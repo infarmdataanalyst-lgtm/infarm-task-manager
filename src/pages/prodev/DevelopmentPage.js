@@ -52,7 +52,7 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
         <div className="pf-grid">
           <div className="field">
             <label className="label" htmlFor="pf-cat">Kategori</label>
-            <input id="pf-cat" className="input" list="pf-cat-list" value={f.category} onChange={set("category")} placeholder="Pupuk" />
+            <input id="pf-cat" className="input" list="pf-cat-list" value={f.category} onChange={set("category")} placeholder="Fertilizer" />
             <datalist id="pf-cat-list">{CATEGORY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
           <div className="field">

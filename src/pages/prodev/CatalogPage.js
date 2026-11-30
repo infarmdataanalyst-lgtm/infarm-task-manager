@@ -42,12 +42,12 @@ function ProductDialog({ product, run, busy, onClose, onSaved }) {
         <h2 id="cp-title" className="h-section">{editing ? "Ubah produk" : "Tambah produk & SKU"}</h2>
         <div className="field">
           <label className="label" htmlFor="cp-name">Nama produk induk</label>
-          <input id="cp-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Polybag tanam" />
+          <input id="cp-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Polybag Kiloan" />
         </div>
         <div className="pf-grid">
           <div className="field">
             <label className="label" htmlFor="cp-cat">Kategori</label>
-            <input id="cp-cat" className="input" list="cp-cat-list" value={f.category} onChange={set("category")} placeholder="Alat berkebun" />
+            <input id="cp-cat" className="input" list="cp-cat-list" value={f.category} onChange={set("category")} placeholder="Garden Tools" />
             <datalist id="cp-cat-list">{CATEGORY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
           <div className="field">
