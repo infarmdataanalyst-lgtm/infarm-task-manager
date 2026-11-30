@@ -12,7 +12,7 @@ import { useCatalog } from "../../data/useCatalog";
 import { archiveProduct, createProduct, productHistory, saveSection, updateProduct } from "../../data/catalogStore";
 import {
   byName, completenessPct, copyText, describeHistory, filledCount, isComplete, listLines, matchesProduct,
-  parseSkuLines, PRODUCT_STATUS, SECTION_COUNT, SECTIONS, SKU_STATUS,
+  parseSkuLines, PRODUCT_STATUS, SECTION_COUNT, SECTIONS, SKU_STATUS, suggestParentCode,
 } from "../../data/catalogModel";
 import { CATEGORY_SUGGESTIONS } from "../../data/prodevModel";
 import SkuDialog from "./SkuDialog";
@@ -23,15 +23,19 @@ const StatusBadge = ({ status }) => <span className={`cond-badge ${PRODUCT_STATU
 
 function ProductDialog({ product, run, busy, onClose, onSaved }) {
   const editing = !!product;
-  const [f, setF] = useState(() => ({ name: product?.name || "", category: product?.category || "", status: product?.status || "aktif", skuText: "" }));
+  const [f, setF] = useState(() => ({ name: product?.name || "", parentCode: product?.parentCode || "", category: product?.category || "", status: product?.status || "aktif", skuText: "" }));
+  const [parentTouched, setParentTouched] = useState(!!product);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const parsed = useMemo(() => parseSkuLines(f.skuText), [f.skuText]);
+  // SKU induk diusulkan dari SKU pertama yang ditempel (Kategori-SKU), selama belum diketik sendiri.
+  const suggested = parsed.skus.length ? suggestParentCode(parsed.skus.map((k) => k.code)) : "";
+  const parentCode = parentTouched ? f.parentCode : suggested || f.parentCode;
   const submit = async (e) => {
     e.preventDefault();
     if (!editing && parsed.errors.length) return;
     const saved = await run(
-      () => (editing ? updateProduct(product, f) : createProduct({ ...f, skus: parsed.skus })),
+      () => (editing ? updateProduct(product, { ...f, parentCode }) : createProduct({ ...f, parentCode, skus: parsed.skus })),
       editing ? "Produk diperbarui." : `Produk ditambahkan${parsed.skus.length ? ` dengan ${parsed.skus.length} SKU` : ""}.`
     );
     if (saved !== undefined) onSaved(editing ? product : saved);
@@ -41,8 +45,14 @@ function ProductDialog({ product, run, busy, onClose, onSaved }) {
       <form className="stack-lg" onSubmit={submit}>
         <h2 id="cp-title" className="h-section">{editing ? "Ubah produk" : "Tambah produk & SKU"}</h2>
         <div className="field">
-          <label className="label" htmlFor="cp-name">Nama produk induk</label>
-          <input id="cp-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Polybag Kiloan" />
+          <label className="label" htmlFor="cp-name">Nama produk</label>
+          <input id="cp-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Polybag Hitam Tebal 0,6 mm Kuat Tidak Mudah Sobek" />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="cp-parent">SKU induk</label>
+          <input id="cp-parent" className="input mono" value={parentCode} spellCheck={false} placeholder="Contoh: BAG-POLYH"
+            onChange={(e) => { setParentTouched(true); setF({ ...f, parentCode: e.target.value.toUpperCase() }); }} />
+          <span className="hint">Kategori-SKU dari kode Kategori-SKU-Varian, mis. NT-GUANO untuk NT-GUANO-500.{!editing && " Terisi otomatis dari SKU pertama."}</span>
         </div>
         <div className="pf-grid">
           <div className="field">
@@ -61,8 +71,8 @@ function ProductDialog({ product, run, busy, onClose, onSaved }) {
           <div className="field">
             <label className="label" htmlFor="cp-skus">SKU (opsional, satu per baris)</label>
             <textarea id="cp-skus" className="textarea mono" rows={5} value={f.skuText} onChange={set("skuText")}
-              placeholder={"GT-POLYBAG-5BUAH, Polybag tanam isi 5, 5 buah\nGT-POLYBAG-10BUAH, Polybag tanam isi 10, 10 buah"} />
-            <span className="hint">Format: kode, nama SKU, isi. Bisa juga menempel tiga kolom dari spreadsheet. Kemasan dan barcode diisi nanti per SKU.</span>
+              placeholder={"BAG-POLYH-1515, Polybag 15x15 isi 30 pcs, 1515\nBAG-POLYH-2020, Polybag 20x20 isi 30 pcs, 2020"} />
+            <span className="hint">Format: kode, nama SKU, varian/isi. Bisa juga menempel tiga kolom dari spreadsheet. Kemasan dan barcode diisi nanti per SKU.</span>
             {parsed.errors.length > 0 && <ul className="field-errors" role="alert">{parsed.errors.map((er) => <li key={er}>{er}</li>)}</ul>}
             {parsed.skus.length > 0 && !parsed.errors.length && <span className="hint">{parsed.skus.length} SKU siap ditambahkan.</span>}
           </div>
@@ -223,6 +233,7 @@ function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
             {product.projectId && <> · <Link to={`/tim/pengembangan/${product.projectId}`}>Lihat riwayat pengembangan</Link></>}
           </p>
           <h2 className="h-page" style={{ marginTop: 2 }}>{product.name}</h2>
+          {product.parentCode && <p className="small"><span className="muted">SKU induk</span> <span className="mono">{product.parentCode}</span></p>}
         </div>
         <StatusBadge status={product.status} />
         <span className={`cond-badge ${filled === SECTION_COUNT ? "cond-berjalan" : "cond-tertahan"}`}>{filled} dari {SECTION_COUNT} bagian terisi</span>
@@ -238,15 +249,14 @@ function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
           <p className="muted">Belum ada SKU.</p>
         ) : (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table" style={{ minWidth: 480 }}>
               <thead>
-                <tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Isi</th><th scope="col">Kemasan</th><th scope="col">Barcode</th><th scope="col">Status</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr>
+                <tr><th scope="col">Kode SKU</th><th scope="col">Varian / isi</th><th scope="col">Kemasan</th><th scope="col">Barcode</th><th scope="col">Status</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr>
               </thead>
               <tbody>
                 {product.skus.map((s) => (
                   <tr key={s.id}>
-                    <td className="mono">{s.code}</td>
-                    <td>{s.name || "-"}</td>
+                    <td className="mono" title={s.name || undefined}>{s.code}</td>
                     <td>{s.size || "-"}</td>
                     <td>{s.packaging || "-"}</td>
                     <td className="mono">{s.barcode || "-"}</td>
@@ -311,8 +321,9 @@ function CatalogTable({ list, onOpen }) {
           <thead>
             <tr>
               <th scope="col">Produk induk</th>
+              <th scope="col">SKU induk</th>
               <th scope="col">Kategori</th>
-              <th scope="col">SKU · isi</th>
+              <th scope="col">SKU · varian</th>
               <th scope="col">Terisi</th>
               {SECTIONS.map((sec, i) => (
                 <th key={sec.key} scope="col" className="cat-col" title={sec.title}><span className="mono">{String(i + 1).padStart(2, "0")}</span><span className="sr-only"> {sec.title}</span></th>
@@ -324,6 +335,7 @@ function CatalogTable({ list, onOpen }) {
             {rows.map((p) => (
               <tr key={p.id}>
                 <td className="cat-name-cell"><button type="button" className="link-btn" onClick={() => onOpen(p)}>{p.name}</button></td>
+                <td className="mono nowrap">{p.parentCode || <span className="muted">-</span>}</td>
                 <td className="nowrap">{p.category}</td>
                 <td className="cat-sku-cell">
                   {p.skus.length === 0 ? <span className="muted">-</span> : p.skus.map((k) => (
@@ -431,7 +443,7 @@ export default function CatalogPage() {
                     <button type="button" className={selected?.id === p.id ? "selected" : ""} aria-current={selected?.id === p.id ? "true" : undefined} onClick={() => navigate(`/tim/katalog/${p.id}`)}>
                       <span className="grow" style={{ minWidth: 0 }}>
                         <strong className="pd-name">{p.name}</strong>
-                        <span className="small muted" style={{ display: "block" }}>{p.category} · {p.skus.length} SKU{p.origin === "pengembangan" ? " · dari pengembangan" : ""}{p.status !== "aktif" ? ` · ${PRODUCT_STATUS[p.status]?.label}` : ""}</span>
+                        <span className="small muted" style={{ display: "block" }}>{p.parentCode && p.parentCode !== p.name ? <><span className="mono">{p.parentCode}</span> · </> : null}{p.category} · {p.skus.length} SKU{p.origin === "pengembangan" ? " · dari pengembangan" : ""}{p.status !== "aktif" ? ` · ${PRODUCT_STATUS[p.status]?.label}` : ""}</span>
                       </span>
                       <span className={`mono small cat-pct ${pct === 100 ? "full" : pct === 0 ? "zero" : ""}`} title={`${filledCount(p)} dari ${SECTION_COUNT} bagian terisi`}>{pct}%</span>
                     </button>

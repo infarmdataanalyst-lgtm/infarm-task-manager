@@ -881,6 +881,18 @@ create table if not exists public.catalog_products (
   constraint catalog_knowledge check (jsonb_typeof(knowledge) = 'object')
 );
 create index if not exists catalog_products_name_idx on public.catalog_products (lower(name));
+-- SKU induk (Kategori-SKU dari kode Kategori-SKU-Varian, mis. NT-GUANO untuk NT-GUANO-500). Opsional, unik, huruf besar.
+alter table public.catalog_products add column if not exists parent_code text;
+alter table public.catalog_products drop constraint if exists catalog_parent_code;
+alter table public.catalog_products add constraint catalog_parent_code
+  check (parent_code is null or (parent_code = upper(parent_code) and parent_code !~ '\s' and length(parent_code) > 0));
+create unique index if not exists catalog_products_parent_code_key on public.catalog_products (parent_code);
+-- SKU induk = bagian "Kategori-SKU" dari kode SKU Kategori-SKU-Varian (mis. GT-POLYBAG). Unik bila diisi.
+alter table public.catalog_products add column if not exists parent_code text;
+alter table public.catalog_products drop constraint if exists catalog_parent_code_format;
+alter table public.catalog_products add constraint catalog_parent_code_format
+  check (parent_code is null or (parent_code = upper(trim(parent_code)) and length(parent_code) > 0 and parent_code !~ '\s'));
+create unique index if not exists catalog_products_parent_code_key on public.catalog_products (parent_code) where parent_code is not null;
 
 create table if not exists public.catalog_skus (
   id uuid primary key default gen_random_uuid(),
@@ -934,6 +946,7 @@ set search_path = public
 as $$
 begin
   new.name := trim(new.name);
+  new.parent_code := nullif(upper(trim(coalesce(new.parent_code, ''))), '');
   new.category := coalesce(nullif(trim(new.category), ''), 'Lainnya');
   -- Bagian kosong dibuang supaya hitungan kelengkapan jujur.
   new.knowledge := coalesce((select jsonb_object_agg(k, v) from jsonb_each(new.knowledge) as e(k, v)
@@ -983,6 +996,8 @@ begin
   into v_changes
   from (
     select 1 as ord, 'name' as field, to_jsonb(old.name) as before, to_jsonb(new.name) as after
+    union all select 2, 'parent_code', to_jsonb(old.parent_code), to_jsonb(new.parent_code)
+    union all select 2, 'parent_code', to_jsonb(old.parent_code), to_jsonb(new.parent_code)
     union all select 2, 'category', to_jsonb(old.category), to_jsonb(new.category)
     union all select 3, 'status', to_jsonb(old.status), to_jsonb(new.status)
     union all
@@ -1099,7 +1114,8 @@ create trigger catalog_skus_after after insert or update or delete on public.cat
 
 -- Tambah produk induk + SKU sekaligus (semua atau tidak sama sekali). Hak akses tetap lewat RLS (security invoker).
 -- p_skus: [{"code": "...", "name": "...", "size": "...", "packaging": "...", "barcode": "..."}]
-create or replace function public.katalog_tambah_produk(p_name text, p_category text, p_status text, p_skus jsonb)
+drop function if exists public.katalog_tambah_produk(text, text, text, jsonb);
+create or replace function public.katalog_tambah_produk(p_name text, p_parent_code text, p_category text, p_status text, p_skus jsonb)
 returns uuid
 language plpgsql
 security invoker
@@ -1108,8 +1124,8 @@ as $$
 declare
   v_id uuid;
 begin
-  insert into public.catalog_products (name, category, status)
-  values (p_name, p_category, coalesce(nullif(p_status, ''), 'aktif'))
+  insert into public.catalog_products (name, parent_code, category, status)
+  values (p_name, p_parent_code, p_category, coalesce(nullif(p_status, ''), 'aktif'))
   returning id into v_id;
   insert into public.catalog_skus (product_id, code, name, size, packaging, barcode)
   select v_id, s.code, coalesce(s.name, ''), coalesce(s.size, ''), coalesce(s.packaging, ''), coalesce(s.barcode, '')
@@ -1217,8 +1233,8 @@ drop policy if exists "Prodev melihat riwayat katalog" on public.catalog_history
 create policy "Prodev melihat riwayat katalog" on public.catalog_history
   for select to authenticated using (public.can_see_prodev());
 
-revoke all on function public.katalog_tambah_produk(text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) from public;
-grant execute on function public.katalog_tambah_produk(text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) to authenticated;
+revoke all on function public.katalog_tambah_produk(text, text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) from public;
+grant execute on function public.katalog_tambah_produk(text, text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) to authenticated;
 
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$

@@ -35,7 +35,7 @@ export default function SkuDialog({ owner, sku, full = true, run, busy, onClose 
             <input id="sku-code" className="input mono" required value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} placeholder="NT-POC-1L" autoCapitalize="characters" spellCheck={false} />
           </div>
           <div className="field">
-            <label className="label" htmlFor="sku-size">Isi / ukuran</label>
+            <label className="label" htmlFor="sku-size">Varian / isi</label>
             <input id="sku-size" className="input" value={f.size} onChange={set("size")} placeholder="1 L" />
           </div>
         </div>
