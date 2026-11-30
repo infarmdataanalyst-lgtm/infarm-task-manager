@@ -100,3 +100,22 @@ Urutan ini penting karena di production SPV sekarang berperan `admin`:
    | BOD | Buka Pengembangan dan Dashboard | Bisa melihat semua (termasuk Internal), tanpa tombol Produk baru/Ubah/Tambah update; Dashboard menampilkan angka per kondisi |
    | Desainer / SPV | Buka `/tim/pengembangan` | "Tidak tersedia untuk peranmu" |
    | Prodev di HP (390px) | Buka daftar, ketuk produk, "Semua produk" | Daftar dan detail bergantian |
+
+## Tahap MD-3: Katalog produk (setelah PR "tahap 3 katalog" di-merge ke `develop`)
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` dari branch `develop` → Run (Ctrl+F `catalog_products` untuk memastikan versinya). Menambah tabel `catalog_products`, `catalog_skus`, `catalog_history` dan fungsi `katalog_tambah_produk`, `katalog_isi_bagian`, `terbitkan_ke_katalog`; data lain tidak berubah.
+2. Uji di preview `develop`:
+
+   | Login sebagai | Coba | Hasil yang benar |
+   |---|---|---|
+   | Tim Prodev | Katalog → Tambah produk & SKU, tempel 2–3 baris `kode, nama SKU, isi` | Produk + SKU masuk; kode huruf kecil jadi huruf besar; baris salah (mis. kode berspasi) ditandai sebelum disimpan |
+   | Tim Prodev | Tambah SKU dengan kode yang sudah ada | Ditolak: "Kode SKU … sudah dipakai" |
+   | Tim Prodev | Isi sekarang di beberapa bagian (mis. Manfaat satu poin per baris) → Salin | Tampil bernomor; Salin menyalin "1. …, 2. …"; angka "x dari 13 bagian terisi" dan persen di daftar naik |
+   | Tim Prodev | Centang "Belum lengkap saja", cari kode SKU atau sasaran | Daftar tersaring; 10 produk per halaman |
+   | Tim Prodev | Buka Riwayat perubahan | Tercatat siapa mengisi/mengubah bagian dan SKU |
+   | Tim Prodev | Pengembangan: produk di tahap terakhir → Tambah SKU → kondisi Selesai → Terbitkan ke katalog | Pindah ke Katalog (status Akan launching, "dari pengembangan"), SKU ikut; di Pengembangan muncul "Sudah terbit di katalog"; perjalanan mencatat SKU dan penerbitan |
+   | Tim Prodev | Terbitkan saat kondisi belum Selesai | Tombol nonaktif dengan penjelasan |
+   | BOD | Buka Katalog | Bisa melihat dan Salin, tanpa Tambah/Isi/Ubah |
+   | Desainer / SPV | Buka `/tim/katalog` | "Tidak tersedia untuk peranmu" |
+   | Prodev di HP (390px) | Daftar → produk → "Semua produk" | Daftar dan detail bergantian |
+

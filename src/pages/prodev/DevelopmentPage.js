@@ -4,12 +4,15 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { ArrowLeft, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { canEditProdev } from "../../lib/roles";
 import { daysBetween, fmtDateTime, fmtDay } from "../../lib/dates";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { useProdev } from "../../data/useProdev";
+import { useCatalog } from "../../data/useCatalog";
+import { publishProject } from "../../data/catalogStore";
+import SkuDialog from "./SkuDialog";
 import { addUpdate, archiveProject, createProject, editProject } from "../../data/prodevStore";
 import {
   byConditionThenTarget, CATEGORY_SUGGESTIONS, CONDITION_ORDER, CONDITIONS, describeUpdate, matchesProject,
@@ -181,8 +184,67 @@ function Timeline({ project, colorOf }) {
   );
 }
 
-function Detail({ project, canEdit, colorOf, run, busy, onEdit, onBack }) {
+// Kotak "SKU produk ini": muncul di tahap terakhir atau saat Selesai. SKU disiapkan di sini lalu ikut terbit ke katalog.
+function SkuBox({ project, drafts, published, canEdit, run, busy }) {
+  const navigate = useNavigate();
+  const [dialog, setDialog] = useState(null); // { sku } | { sku: null }
+  if (published) {
+    return (
+      <section className="card card-pad-lg sku-box row" style={{ gap: 12 }} aria-label="Katalog">
+        <BookOpen size={20} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
+        <p className="grow">Sudah terbit di katalog sebagai <strong>{published.name}</strong> dengan {published.skus.length} SKU.</p>
+        <Link className="btn btn-outline btn-sm" to={`/tim/katalog/${published.id}`}>Lihat di katalog</Link>
+      </section>
+    );
+  }
+  const ready = project.condition === "selesai";
+  const publish = async () => {
+    const id = await run(() => publishProject(project), "Produk terbit di katalog.");
+    if (typeof id === "string") navigate(`/tim/katalog/${id}`);
+  };
+  return (
+    <section className="card card-pad-lg sku-box stack" aria-labelledby="skubox-h">
+      <div className="row-between">
+        <h3 id="skubox-h" className="h-section">SKU produk ini ({drafts.length})</h3>
+        {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDialog({ sku: null })}><Plus size={15} aria-hidden="true" /> Tambah SKU</button>}
+      </div>
+      {drafts.length === 0 ? (
+        <p className="muted small">Belum ada SKU. Isi kode SKU, nama SKU, dan isi/ukuran; semuanya ikut terbit ke katalog.</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="data-table" style={{ minWidth: 420 }}>
+            <thead><tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Isi</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr></thead>
+            <tbody>
+              {drafts.map((s) => (
+                <tr key={s.id}>
+                  <td className="mono">{s.code}</td>
+                  <td>{s.name || "-"}</td>
+                  <td>{s.size || "-"}</td>
+                  {canEdit && <td><button type="button" className="btn btn-text btn-sm" onClick={() => setDialog({ sku: s })} aria-label={`Ubah SKU ${s.code}`}><Pencil size={14} aria-hidden="true" /> Ubah</button></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {canEdit && (
+        <div className="row-between">
+          <span className="small muted">{ready ? (drafts.length ? "Siap diterbitkan. Product knowledge diisi di Katalog setelah terbit." : "Tambahkan minimal satu SKU untuk menerbitkan.") : "Ubah kondisi ke Selesai (lewat Tambah update) untuk menerbitkan ke katalog."}</span>
+          <button type="button" className="btn btn-primary" disabled={busy || !ready || !drafts.length} onClick={publish}>
+            <BookOpen size={16} aria-hidden="true" /> Terbitkan ke katalog
+          </button>
+        </div>
+      )}
+      {dialog && <SkuDialog owner={{ projectId: project.id }} sku={dialog.sku} full={false} run={run} busy={busy} onClose={() => setDialog(null)} />}
+    </section>
+  );
+}
+
+function Detail({ project, catalog, canEdit, colorOf, run, busy, onEdit, onBack }) {
   const idx = stageIndex(project);
+  const drafts = catalog.drafts.filter((s) => s.projectId === project.id);
+  const published = catalog.products.find((p) => p.projectId === project.id);
+  const showSku = published || drafts.length > 0 || project.condition === "selesai" || idx === project.stages.length - 1;
   const daysHere = project.stageSince ? daysBetween(project.stageSince, new Date()) : 0;
   return (
     <section className="stack-lg" aria-label="Detail produk" style={{ minWidth: 0 }}>
@@ -212,6 +274,9 @@ function Detail({ project, canEdit, colorOf, run, busy, onEdit, onBack }) {
         </ol>
         <p className="small muted">Di tahap "{project.currentStage}" sejak {fmtDateTime(project.stageSince)}{daysHere > 0 ? ` (${daysHere} hari)` : ""}.</p>
       </div>
+      {showSku && (canEdit || published || drafts.length > 0) && (
+        <SkuBox project={project} drafts={drafts} published={published} canEdit={canEdit} run={run} busy={busy} />
+      )}
       {canEdit && <UpdateForm project={project} run={run} busy={busy} />}
       <Timeline project={project} colorOf={colorOf} />
     </section>
@@ -221,6 +286,7 @@ function Detail({ project, canEdit, colorOf, run, busy, onEdit, onBack }) {
 export default function DevelopmentPage() {
   const { member, members, colorOf, showToast } = useOutletContext();
   const { projects, loading, error, retry } = useProdev();
+  const catalog = useCatalog();
   const { id } = useParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
@@ -297,7 +363,7 @@ export default function DevelopmentPage() {
 
         <div className="pd-detail">
           {selected ? (
-            <Detail project={selected} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy}
+            <Detail project={selected} catalog={catalog} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy}
               onEdit={() => setForm({ project: selected })} onBack={() => navigate("/tim/pengembangan")} />
           ) : (
             !loading && id && <p className="empty-box">Produk tidak ditemukan atau sudah dihapus. <Link to="/tim/pengembangan">Kembali ke daftar</Link></p>
