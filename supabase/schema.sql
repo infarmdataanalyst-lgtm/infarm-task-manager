@@ -7,7 +7,7 @@
 --   - Requester (tanpa login, peran anon): hanya boleh MENGIRIM request desain + upload lampiran.
 --   - designer   (Tim Desain): baca dan ubah task desain.
 --   - spv_desain (SPV Tim Desain): + mulai task milik PIC lain, pulihkan task terhapus, Audit desain.
---   - prodev     (Tim Prodev): halaman Pengembangan + Katalog (tabelnya menyusul di tahap 2); tidak membaca task desain.
+--   - prodev     (Tim Prodev): halaman Pengembangan + Katalog produk; tidak membaca task desain.
 --   - bod        (BOD/Direksi): membaca semua divisi, tidak mengubah apa pun, tanpa Audit dan Anggota.
 --   - admin      (developer): semua, termasuk kelola anggota dan Audit.
 -- Riwayat (task_history) dan sesi waktu kerja (work_sessions) hanya ditulis trigger.
@@ -853,12 +853,379 @@ create policy "Prodev menulis update" on public.prodev_updates
 revoke all on function public.can_edit_prodev(), public.can_see_prodev_internal() from public;
 grant execute on function public.can_edit_prodev(), public.can_see_prodev_internal() to anon, authenticated;
 
+-- ════════════════════════════════════════════════════════════════
+-- Modul Prodev: Katalog produk (tahap MD-3, 30 Nov 2026)
+-- Produk induk (catalog_products) + SKU (catalog_skus). Product knowledge 13 bagian disimpan di kolom knowledge
+-- (jsonb, kunci per bagian, isi teks). SKU yang masih disiapkan di Pengembangan punya project_id dan product_id
+-- kosong; "Terbitkan ke katalog" membuat produk induk dan memindahkan SKU itu ke sana.
+-- Kode SKU unik di seluruh katalog dan Pengembangan (tidak peka huruf besar/kecil).
+-- Riwayat: catalog_history (katalog) dan prodev_updates (SKU di Pengembangan), ditulis trigger, tidak bisa diubah.
+-- Prodev dan admin mengubah; BOD hanya melihat; Tim Desain tidak melihat.
+-- ════════════════════════════════════════════════════════════════
+
+create table if not exists public.catalog_products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) > 0),
+  category text not null default 'Lainnya',
+  status text not null default 'aktif',
+  origin text not null default 'lama',                   -- lama | pengembangan
+  project_id uuid unique references public.prodev_projects (id) on delete set null,
+  knowledge jsonb not null default '{}'::jsonb,          -- {"ringkasan": "...", "manfaat": "baris1\nbaris2", ...}
+  created_at timestamptz not null default now(),
+  created_by text,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  deleted_by text,
+  constraint catalog_status check (status in ('aktif', 'akan_launching', 'tidak_diproduksi')),
+  constraint catalog_origin check (origin in ('lama', 'pengembangan')),
+  constraint catalog_knowledge check (jsonb_typeof(knowledge) = 'object')
+);
+create index if not exists catalog_products_name_idx on public.catalog_products (lower(name));
+
+create table if not exists public.catalog_skus (
+  id uuid primary key default gen_random_uuid(),
+  code text not null check (code = upper(trim(code)) and length(code) > 0),
+  product_id uuid references public.catalog_products (id) on delete cascade,
+  project_id uuid references public.prodev_projects (id) on delete set null,
+  name text not null default '',
+  size text not null default '',                         -- isi / ukuran
+  packaging text not null default '',
+  barcode text not null default '',
+  status text not null default 'aktif',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint catalog_sku_status check (status in ('aktif', 'tidak_aktif')),
+  constraint catalog_sku_induk check (product_id is not null or project_id is not null)
+);
+create unique index if not exists catalog_skus_code_key on public.catalog_skus (code);
+create index if not exists catalog_skus_product_idx on public.catalog_skus (product_id);
+create index if not exists catalog_skus_project_idx on public.catalog_skus (project_id);
+
+create table if not exists public.catalog_history (
+  id bigint generated always as identity primary key,
+  product_id uuid not null references public.catalog_products (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  actor_email text,
+  actor_name text not null default '',
+  action text not null,          -- dibuat, diterbitkan, diubah, dihapus, dipulihkan, sku_ditambah, sku_diubah, sku_dihapus
+  changes jsonb not null default '[]'::jsonb
+);
+create index if not exists catalog_history_product_idx on public.catalog_history (product_id, created_at desc);
+
+-- Perjalanan produk di Pengembangan mencatat SKU dan penerbitan.
+alter table public.prodev_updates drop constraint if exists prodev_updates_kind;
+alter table public.prodev_updates add constraint prodev_updates_kind
+  check (kind in ('update', 'dibuat', 'diubah', 'dihapus', 'dipulihkan', 'diterbitkan'));
+
+-- Teks SKU singkat untuk riwayat: "KODE · nama · isi".
+create or replace function public.sku_label(s public.catalog_skus)
+returns text
+language sql
+immutable
+as $$
+  select concat_ws(' · ', s.code, nullif(s.name, ''), nullif(s.size, ''));
+$$;
+
+create or replace function public.catalog_products_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.name := trim(new.name);
+  new.category := coalesce(nullif(trim(new.category), ''), 'Lainnya');
+  -- Bagian kosong dibuang supaya hitungan kelengkapan jujur.
+  new.knowledge := coalesce((select jsonb_object_agg(k, v) from jsonb_each(new.knowledge) as e(k, v)
+                             where jsonb_typeof(v) = 'string' and trim(v #>> '{}') <> ''), '{}'::jsonb);
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.created_by := nullif(public.current_email(), '');
+    new.deleted_at := null;
+    new.deleted_by := null;
+  else
+    new.created_at := old.created_at;
+    new.created_by := old.created_by;
+    new.origin := old.origin;
+    new.project_id := old.project_id;
+    if old.deleted_at is null and new.deleted_at is not null then
+      new.deleted_by := public.current_email();
+    elsif new.deleted_at is null then
+      new.deleted_by := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists catalog_products_before on public.catalog_products;
+create trigger catalog_products_before before insert or update on public.catalog_products
+  for each row execute function public.catalog_products_before();
+
+create or replace function public.catalog_products_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_changes jsonb;
+  v_action text;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.catalog_history (product_id, actor_email, actor_name, action)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(),
+            case when new.origin = 'pengembangan' then 'diterbitkan' else 'dibuat' end);
+    return null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord, v.field), '[]'::jsonb)
+  into v_changes
+  from (
+    select 1 as ord, 'name' as field, to_jsonb(old.name) as before, to_jsonb(new.name) as after
+    union all select 2, 'category', to_jsonb(old.category), to_jsonb(new.category)
+    union all select 3, 'status', to_jsonb(old.status), to_jsonb(new.status)
+    union all
+    select 4, 'knowledge.' || k, old.knowledge -> k, new.knowledge -> k
+    from (select jsonb_object_keys(old.knowledge) as k union select jsonb_object_keys(new.knowledge)) keys
+  ) v
+  where v.before is distinct from v.after;
+  v_action := case
+    when old.deleted_at is null and new.deleted_at is not null then 'dihapus'
+    when old.deleted_at is not null and new.deleted_at is null then 'dipulihkan'
+    else 'diubah'
+  end;
+  if v_changes <> '[]'::jsonb or v_action <> 'diubah' then
+    insert into public.catalog_history (product_id, actor_email, actor_name, action, changes)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), v_action, v_changes);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists catalog_products_after on public.catalog_products;
+create trigger catalog_products_after after insert or update on public.catalog_products
+  for each row execute function public.catalog_products_after();
+
+create or replace function public.catalog_skus_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.code := upper(trim(new.code));
+  new.name := trim(coalesce(new.name, ''));
+  new.size := trim(coalesce(new.size, ''));
+  new.packaging := trim(coalesce(new.packaging, ''));
+  new.barcode := trim(coalesce(new.barcode, ''));
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+  else
+    new.created_at := old.created_at;
+  end if;
+  if new.product_id is not null and exists (select 1 from public.catalog_products p where p.id = new.product_id and p.deleted_at is not null) then
+    raise exception 'produk_terhapus' using errcode = '42501';
+  end if;
+  if new.product_id is null and new.project_id is not null
+     and exists (select 1 from public.prodev_projects p where p.id = new.project_id and p.deleted_at is not null) then
+    raise exception 'proyek_terhapus' using errcode = '42501';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists catalog_skus_before on public.catalog_skus;
+create trigger catalog_skus_before before insert or update on public.catalog_skus
+  for each row execute function public.catalog_skus_before();
+
+-- Riwayat SKU: di katalog → catalog_history; masih di Pengembangan → perjalanan produk.
+create or replace function public.catalog_skus_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.catalog_skus := case when tg_op = 'DELETE' then old else new end;
+  v_action text;
+  v_changes jsonb;
+begin
+  if coalesce(current_setting('infarm.catalog_sync', true), '') = '1' then
+    return null;                                          -- penerbitan: dicatat oleh terbitkan_ke_katalog()
+  end if;
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord), '[]'::jsonb)
+    into v_changes
+    from (values
+      (1, 'code', to_jsonb(old.code), to_jsonb(new.code)),
+      (2, 'name', to_jsonb(old.name), to_jsonb(new.name)),
+      (3, 'size', to_jsonb(old.size), to_jsonb(new.size)),
+      (4, 'packaging', to_jsonb(old.packaging), to_jsonb(new.packaging)),
+      (5, 'barcode', to_jsonb(old.barcode), to_jsonb(new.barcode)),
+      (6, 'status', to_jsonb(old.status), to_jsonb(new.status))
+    ) as v(ord, field, before, after)
+    where v.before is distinct from v.after;
+    if v_changes = '[]'::jsonb then
+      return null;
+    end if;
+  end if;
+  v_action := case tg_op when 'INSERT' then 'sku_ditambah' when 'DELETE' then 'sku_dihapus' else 'sku_diubah' end;
+  if r.product_id is not null then
+    if tg_op = 'DELETE' and not exists (select 1 from public.catalog_products where id = r.product_id) then
+      return null;                                        -- produk induk ikut dihapus permanen
+    end if;
+    insert into public.catalog_history (product_id, actor_email, actor_name, action, changes)
+    values (r.product_id, nullif(public.current_email(), ''), public.actor_name(), v_action,
+            case when tg_op = 'UPDATE' then jsonb_build_array(jsonb_build_object('field', 'sku', 'before', to_jsonb(public.sku_label(old)), 'after', to_jsonb(public.sku_label(new))))
+                 else jsonb_build_array(jsonb_build_object('field', 'sku', 'before', case when tg_op = 'DELETE' then to_jsonb(public.sku_label(r)) end,
+                                                                         'after', case when tg_op = 'INSERT' then to_jsonb(public.sku_label(r)) end)) end);
+  elsif r.project_id is not null and exists (select 1 from public.prodev_projects where id = r.project_id) then
+    insert into public.prodev_updates (project_id, kind, stage, condition, changes)
+    select p.id, 'diubah', p.current_stage, p.condition,
+           jsonb_build_array(jsonb_build_object('field', 'sku',
+             'before', case when tg_op <> 'INSERT' then to_jsonb(public.sku_label(old)) end,
+             'after', case when tg_op <> 'DELETE' then to_jsonb(public.sku_label(new)) end))
+    from public.prodev_projects p where p.id = r.project_id;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists catalog_skus_after on public.catalog_skus;
+create trigger catalog_skus_after after insert or update or delete on public.catalog_skus
+  for each row execute function public.catalog_skus_after();
+
+-- Tambah produk induk + SKU sekaligus (semua atau tidak sama sekali). Hak akses tetap lewat RLS (security invoker).
+-- p_skus: [{"code": "...", "name": "...", "size": "...", "packaging": "...", "barcode": "..."}]
+create or replace function public.katalog_tambah_produk(p_name text, p_category text, p_status text, p_skus jsonb)
+returns uuid
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  insert into public.catalog_products (name, category, status)
+  values (p_name, p_category, coalesce(nullif(p_status, ''), 'aktif'))
+  returning id into v_id;
+  insert into public.catalog_skus (product_id, code, name, size, packaging, barcode)
+  select v_id, s.code, coalesce(s.name, ''), coalesce(s.size, ''), coalesce(s.packaging, ''), coalesce(s.barcode, '')
+  from jsonb_to_recordset(coalesce(p_skus, '[]'::jsonb)) as s(code text, name text, size text, packaging text, barcode text);
+  return v_id;
+end;
+$$;
+
+-- Isi atau ubah satu bagian product knowledge tanpa menimpa bagian lain (dua orang bisa mengisi bersamaan).
+-- Teks kosong = bagian dikosongkan. Hak akses lewat RLS (security invoker).
+create or replace function public.katalog_isi_bagian(p_product uuid, p_key text, p_text text)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if p_key not in ('ringkasan', 'deskripsi', 'manfaat', 'keunggulan', 'cara_pakai', 'komposisi', 'sasaran',
+                   'peringatan', 'penyimpanan', 'izin', 'faq', 'pelengkap', 'materi') then
+    raise exception 'bagian_tidak_ada' using errcode = '22023';
+  end if;
+  update public.catalog_products
+    set knowledge = case when trim(coalesce(p_text, '')) = '' then knowledge - p_key
+                         else jsonb_set(knowledge, array[p_key], to_jsonb(trim(p_text))) end
+    where id = p_product and deleted_at is null;
+  if not found then
+    raise exception 'produk_terhapus' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Terbitkan produk Pengembangan yang sudah Selesai ke katalog: produk induk dibuat, SKU-nya pindah ke sana.
+create or replace function public.terbitkan_ke_katalog(p_project uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p public.prodev_projects;
+  v_id uuid;
+  v_n int;
+begin
+  if not public.can_edit_prodev() then
+    raise exception 'tidak_diizinkan' using errcode = '42501';
+  end if;
+  select * into p from public.prodev_projects where id = p_project for update;
+  if p.id is null or p.deleted_at is not null then
+    raise exception 'proyek_tidak_ada' using errcode = '23503';
+  end if;
+  if p.condition <> 'selesai' then
+    raise exception 'belum_selesai' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.catalog_products where project_id = p.id) then
+    raise exception 'sudah_terbit' using errcode = '23505';
+  end if;
+  select count(*) into v_n from public.catalog_skus where project_id = p.id and product_id is null;
+  if v_n = 0 then
+    raise exception 'sku_kosong' using errcode = '23514';
+  end if;
+  insert into public.catalog_products (name, category, status, origin, project_id)
+  values (p.name, p.category, 'akan_launching', 'pengembangan', p.id)
+  returning id into v_id;
+  perform set_config('infarm.catalog_sync', '1', true);
+  update public.catalog_skus set product_id = v_id where project_id = p.id and product_id is null;
+  perform set_config('infarm.catalog_sync', '', true);
+  insert into public.prodev_updates (project_id, kind, stage, condition, note)
+  values (p.id, 'diterbitkan', p.current_stage, p.condition, v_n || ' SKU terbit di katalog');
+  return v_id;
+end;
+$$;
+
+alter table public.catalog_products enable row level security;
+alter table public.catalog_skus enable row level security;
+alter table public.catalog_history enable row level security;
+revoke all on public.catalog_products, public.catalog_skus, public.catalog_history from anon, authenticated;
+grant select, insert, update on public.catalog_products to authenticated;
+grant select, insert, update, delete on public.catalog_skus to authenticated;
+grant select on public.catalog_history to authenticated;
+
+drop policy if exists "Prodev melihat katalog" on public.catalog_products;
+create policy "Prodev melihat katalog" on public.catalog_products
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah katalog" on public.catalog_products;
+create policy "Prodev menambah katalog" on public.catalog_products
+  for insert to authenticated with check (public.can_edit_prodev() and origin = 'lama' and project_id is null);
+drop policy if exists "Prodev mengubah katalog" on public.catalog_products;
+create policy "Prodev mengubah katalog" on public.catalog_products
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat SKU" on public.catalog_skus;
+create policy "Prodev melihat SKU" on public.catalog_skus
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah SKU" on public.catalog_skus;
+create policy "Prodev menambah SKU" on public.catalog_skus
+  for insert to authenticated with check (public.can_edit_prodev());
+drop policy if exists "Prodev mengubah SKU" on public.catalog_skus;
+create policy "Prodev mengubah SKU" on public.catalog_skus
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+drop policy if exists "Prodev menghapus SKU" on public.catalog_skus;
+create policy "Prodev menghapus SKU" on public.catalog_skus
+  for delete to authenticated using (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat riwayat katalog" on public.catalog_history;
+create policy "Prodev melihat riwayat katalog" on public.catalog_history
+  for select to authenticated using (public.can_see_prodev());
+
+revoke all on function public.katalog_tambah_produk(text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) from public;
+grant execute on function public.katalog_tambah_produk(text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) to authenticated;
+
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['tasks', 'task_checklist', 'prodev_projects', 'prodev_updates'] loop
+  foreach tbl in array array['tasks', 'task_checklist', 'prodev_projects', 'prodev_updates', 'catalog_products', 'catalog_skus'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tbl

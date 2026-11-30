@@ -111,7 +111,14 @@ export function describeUpdate(u) {
   if (u.kind === "dibuat") return "membuat produk ini";
   if (u.kind === "dihapus") return "menghapus produk ini";
   if (u.kind === "dipulihkan") return "memulihkan produk ini";
+  if (u.kind === "diterbitkan") return "menerbitkan produk ini ke katalog";
   if (u.kind === "diubah") {
+    const sku = u.changes.find((c) => c.field === "sku");
+    if (sku) {
+      if (!sku.before) return `menambah SKU ${sku.after}`;
+      if (!sku.after) return `menghapus SKU ${sku.before}`;
+      return `mengubah SKU ${sku.before} → ${sku.after}`;
+    }
     return "mengubah " + u.changes.map((c) => `${FIELD_LABEL[c.field] || c.field}: ${show(c.field, c.before)} → ${show(c.field, c.after)}`).join("; ");
   }
   return "";

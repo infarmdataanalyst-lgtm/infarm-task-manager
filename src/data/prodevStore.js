@@ -118,6 +118,7 @@ export function subscribe(fn) {
 }
 
 async function reloadOne(id) {
+  if (!remote) return null;
   const row = must(await db().from("prodev_projects").select(SELECT).eq("id", id).single());
   const p = normalizeProject(row);
   cache = cache ? (cache.some((x) => x.id === id) ? cache.map((x) => (x.id === id ? p : x)) : [p, ...cache]) : [p];
@@ -125,6 +126,9 @@ async function reloadOne(id) {
   notify();
   return p;
 }
+
+// Dipakai Katalog: SKU dan penerbitan ikut tercatat di perjalanan produk.
+export const reloadProject = (id) => reloadOne(id);
 
 // ─── Ubah ───────────────────────────────────────────────────────
 

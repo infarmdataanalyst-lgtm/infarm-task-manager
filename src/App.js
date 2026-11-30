@@ -9,7 +9,7 @@ import AnalyticsPage from "./pages/team/AnalyticsPage";
 import AuditPage from "./pages/team/AuditPage";
 import MembersPage from "./pages/team/MembersPage";
 import DashboardPage from "./pages/team/DashboardPage";
-import { CatalogPage } from "./pages/prodev/ProdevPages";
+import CatalogPage from "./pages/prodev/CatalogPage";
 import DevelopmentPage from "./pages/prodev/DevelopmentPage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
@@ -40,6 +40,7 @@ export default function App() {
           <Route path="pengembangan" element={<DevelopmentPage />} />
           <Route path="pengembangan/:id" element={<DevelopmentPage />} />
           <Route path="katalog" element={<CatalogPage />} />
+          <Route path="katalog/:id" element={<CatalogPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
