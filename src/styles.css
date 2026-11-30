@@ -713,3 +713,36 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .dash-stat.late strong { color: var(--rose-700); }
 .tag-prodev { background: #dcfce7; color: #14532d; }
 .prodev-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--brand-surface); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; }
+
+/* ─── Prodev: Pengembangan (tahap MD-2) ──────────────────── */
+.pd-layout { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.pd-list { flex: 1 1 320px; max-width: 420px; min-width: 0; }
+.pd-detail { flex: 999 1 560px; min-width: 0; }
+.pd-search { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: #fff; border: 1px solid var(--zinc-200); color: var(--text-muted); }
+.pd-search input { border: 0; outline: none; flex: 1; min-width: 0; background: transparent; font: inherit; color: var(--text); }
+.pd-card { text-align: left; font: inherit; color: inherit; background: #fff; border: 1px solid var(--zinc-200); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; width: 100%; }
+.pd-card:hover { border-color: var(--brand-light); }
+.pd-card.selected { border: 2px solid var(--brand-primary); padding: 11px 13px; }
+.pd-name { font-family: var(--font-heading); font-size: 14px; }
+.progress > span { display: block; height: 100%; background: var(--brand-primary); border-radius: 9999px; }
+.cond-badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 9999px; white-space: nowrap; }
+.cond-berjalan { background: #dcfce7; color: #14532d; }
+.cond-tertahan { background: #fef3c7; color: #92400e; }
+.cond-selesai { background: var(--brand-primary); color: #fff; }
+.cond-batal { background: var(--zinc-100); color: var(--zinc-700); }
+.internal-tag { font-weight: 700; color: var(--brand-soil); }
+.pf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.stepper { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stepper li { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; background: #fff; color: var(--zinc-700); border: 1px dashed var(--zinc-300, #d4d4d8); }
+.stepper li .no { font-family: "Geist Mono", ui-monospace, monospace; }
+.stepper li.done { background: #dcfce7; color: #14532d; border: 1px solid transparent; }
+.stepper li.current { background: var(--brand-primary); color: #fff; border: 1px solid transparent; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--zinc-100); }
+.timeline li p { margin: 0; }
+.timeline li .result-link { margin-top: 6px; }
+@media (max-width: 720px) {
+  .pd-list { max-width: none; }
+  .pd-layout:not(.has-detail) .pd-detail { display: none; }
+  .pd-layout.has-detail .pd-list { display: none; }
+}

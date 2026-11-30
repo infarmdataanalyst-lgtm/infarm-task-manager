@@ -94,7 +94,7 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
       {mobile && auth.designTools && (
         <>
           <button type="button" className="menu-item" onClick={onCopy}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form request</button>
-          <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>
+          {auth.canExport && <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>}
         </>
       )}
       <button type="button" className="menu-item" style={{ color: "var(--rose-700)" }} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Keluar</button>
@@ -224,7 +224,8 @@ function TeamApp({ auth }) {
 
   const members = useMemo(() => (auth.members || []).filter((m) => m.active), [auth.members]);
   const designers = useMemo(() => members.filter((m) => m.role === "designer"), [members]);
-  const accountAuth = { ...auth, designTools };
+  // Export CSV hanya untuk yang mengerjakan board desain (BOD tidak).
+  const accountAuth = { ...auth, designTools, canExport: canEditDesign(auth.member) };
   const tasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
   const freshRequests = tasks
     .filter((t) => isNew(t) && (!bannerSeenAt || new Date(t.createdAt) > new Date(bannerSeenAt)))
@@ -289,9 +290,11 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink}>
               <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
             </button>
-            <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
-              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
-            </button>
+            {!readOnly && (
+              <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
+                <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
+              </button>
+            )}
           </>
         )}
         <div ref={menuRef} style={{ position: "relative" }}>

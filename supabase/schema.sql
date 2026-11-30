@@ -608,12 +608,257 @@ create policy "Anggota menghapus lampiran" on storage.objects
   for delete to authenticated
   using (bucket_id = 'references' and public.can_edit_design());
 
+-- ════════════════════════════════════════════════════════════════
+-- Modul Prodev: Pengembangan (tahap MD-2, 30 Nov 2026)
+-- Satu proyek = satu produk yang sedang dikembangkan. Tahap bebas per produk (daftar teks),
+-- kondisi tetap (berjalan/tertahan/selesai/batal). Perjalanan produk = prodev_updates (tidak bisa diubah/dihapus).
+-- Prodev dan admin mengubah; BOD hanya melihat; Tim Desain tidak melihat.
+-- ════════════════════════════════════════════════════════════════
+
+create or replace function public.can_edit_prodev()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('prodev', 'admin'), false);
+$$;
+
+-- Update "internal" (harga, vendor, MOQ). Sekarang sama dengan can_see_prodev(); nanti, bila tim lain diberi akses
+-- baca, mereka hanya melihat update publik.
+create or replace function public.can_see_prodev_internal()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('prodev', 'bod', 'admin'), false);
+$$;
+
+create table if not exists public.prodev_projects (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) > 0),
+  category text not null default 'Lainnya',
+  requested_by text not null default '',                 -- peminta (divisi / orang)
+  target_date date,
+  pic text,                                              -- nama anggota Prodev
+  stages jsonb not null default '[]'::jsonb,             -- ["Riset ide", "Cari vendor", ...] urut
+  current_stage text not null,
+  condition text not null default 'berjalan',
+  stage_since timestamptz not null default now(),        -- sejak kapan di tahap ini (dashboard: terlalu lama)
+  created_at timestamptz not null default now(),
+  created_by text,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,                                -- arsip (hapus = sembunyikan)
+  deleted_by text,
+  constraint prodev_tahapan check (jsonb_typeof(stages) = 'array' and jsonb_array_length(stages) between 1 and 30),
+  constraint prodev_tahap_ada check (stages ? current_stage),
+  constraint prodev_kondisi check (condition in ('berjalan', 'tertahan', 'selesai', 'batal'))
+);
+create index if not exists prodev_projects_updated_idx on public.prodev_projects (updated_at desc);
+
+create table if not exists public.prodev_updates (
+  id bigint generated always as identity primary key,
+  project_id uuid not null references public.prodev_projects (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  author_email text,
+  author_name text not null default '',
+  kind text not null default 'update',                  -- update (ditulis Prodev) | dibuat/diubah/dihapus/dipulihkan (trigger)
+  stage text,
+  condition text,
+  note text not null default '',
+  link text,
+  internal boolean not null default false,
+  changes jsonb not null default '[]'::jsonb,           -- [{field, before, after}] untuk kind diubah
+  constraint prodev_updates_kind check (kind in ('update', 'dibuat', 'diubah', 'dihapus', 'dipulihkan')),
+  constraint prodev_updates_kondisi check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal'))
+);
+create index if not exists prodev_updates_project_idx on public.prodev_updates (project_id, created_at desc);
+
+-- Sebelum tambah/ubah proyek: waktu, pembuat, arsip, tahap aktif harus ada di daftar tahapan.
+create or replace function public.prodev_projects_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.stage_since := now();
+    new.created_by := nullif(public.current_email(), '');
+    new.deleted_at := null;
+    new.deleted_by := null;
+  else
+    if new.current_stage is distinct from old.current_stage then
+      new.stage_since := now();
+    end if;
+    if old.deleted_at is null and new.deleted_at is not null then
+      new.deleted_by := public.current_email();
+    elsif new.deleted_at is null then
+      new.deleted_by := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists prodev_projects_before on public.prodev_projects;
+create trigger prodev_projects_before before insert or update on public.prodev_projects
+  for each row execute function public.prodev_projects_before();
+
+-- Setelah tambah/ubah proyek: catat di perjalanan produk (dibuat, diubah dengan rincian, dihapus, dipulihkan).
+-- Perubahan tahap/kondisi dari "Tambah update" sudah tercatat sebagai update itu sendiri (penanda infarm.prodev_sync).
+create or replace function public.prodev_projects_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_changes jsonb;
+  v_kind text;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.prodev_updates (project_id, author_email, author_name, kind, stage, condition)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), 'dibuat', new.current_stage, new.condition);
+    return null;
+  end if;
+  if coalesce(current_setting('infarm.prodev_sync', true), '') = '1' then
+    return null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord), '[]'::jsonb)
+  into v_changes
+  from (values
+    (1, 'name', to_jsonb(old.name), to_jsonb(new.name)),
+    (2, 'category', to_jsonb(old.category), to_jsonb(new.category)),
+    (3, 'requested_by', to_jsonb(old.requested_by), to_jsonb(new.requested_by)),
+    (4, 'target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
+    (5, 'pic', to_jsonb(old.pic), to_jsonb(new.pic)),
+    (6, 'stages', old.stages, new.stages),
+    (7, 'current_stage', to_jsonb(old.current_stage), to_jsonb(new.current_stage)),
+    (8, 'condition', to_jsonb(old.condition), to_jsonb(new.condition))
+  ) as v(ord, field, before, after)
+  where v.before is distinct from v.after;
+  v_kind := case
+    when old.deleted_at is null and new.deleted_at is not null then 'dihapus'
+    when old.deleted_at is not null and new.deleted_at is null then 'dipulihkan'
+    else 'diubah'
+  end;
+  if v_changes <> '[]'::jsonb or v_kind <> 'diubah' then
+    insert into public.prodev_updates (project_id, author_email, author_name, kind, stage, condition, changes)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), v_kind, new.current_stage, new.condition, v_changes);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists prodev_projects_after on public.prodev_projects;
+create trigger prodev_projects_after after insert or update on public.prodev_projects
+  for each row execute function public.prodev_projects_after();
+
+-- Update dari Prodev: penulis diisi database (tidak bisa dipalsukan), tahap harus ada di proyek,
+-- tahap/kondisi kosong = tetap seperti sekarang.
+create or replace function public.prodev_updates_before_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p public.prodev_projects;
+begin
+  new.created_at := now();
+  new.author_email := nullif(public.current_email(), '');
+  new.author_name := public.actor_name();
+  if new.kind <> 'update' then
+    return new;                                          -- baris dari trigger proyek
+  end if;
+  select * into p from public.prodev_projects where id = new.project_id;
+  if p.id is null then
+    raise exception 'proyek_tidak_ada' using errcode = '23503';
+  end if;
+  if p.deleted_at is not null then
+    raise exception 'proyek_terhapus' using errcode = '42501';
+  end if;
+  new.stage := coalesce(nullif(trim(new.stage), ''), p.current_stage);
+  new.condition := coalesce(new.condition, p.condition);
+  if not (p.stages ? new.stage) then
+    raise exception 'tahap_tidak_ada' using errcode = '23514';
+  end if;
+  new.note := trim(coalesce(new.note, ''));
+  new.link := nullif(trim(coalesce(new.link, '')), '');
+  new.changes := '[]'::jsonb;
+  if new.note = '' and new.link is null and new.stage = p.current_stage and new.condition = p.condition then
+    raise exception 'update_kosong' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists prodev_updates_before_insert on public.prodev_updates;
+create trigger prodev_updates_before_insert before insert on public.prodev_updates
+  for each row execute function public.prodev_updates_before_insert();
+
+-- Setelah update dari Prodev: tahap aktif dan kondisi proyek ikut berubah.
+create or replace function public.prodev_updates_after_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.kind = 'update' then
+    perform set_config('infarm.prodev_sync', '1', true);
+    update public.prodev_projects
+      set current_stage = new.stage, condition = new.condition
+      where id = new.project_id and (current_stage is distinct from new.stage or condition is distinct from new.condition);
+    update public.prodev_projects set updated_at = now() where id = new.project_id;
+    perform set_config('infarm.prodev_sync', '', true);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists prodev_updates_after_insert on public.prodev_updates;
+create trigger prodev_updates_after_insert after insert on public.prodev_updates
+  for each row execute function public.prodev_updates_after_insert();
+
+alter table public.prodev_projects enable row level security;
+alter table public.prodev_updates enable row level security;
+revoke all on public.prodev_projects, public.prodev_updates from anon, authenticated;
+grant select, insert, update on public.prodev_projects to authenticated;
+grant select, insert on public.prodev_updates to authenticated;
+
+drop policy if exists "Prodev melihat proyek" on public.prodev_projects;
+create policy "Prodev melihat proyek" on public.prodev_projects
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah proyek" on public.prodev_projects;
+create policy "Prodev menambah proyek" on public.prodev_projects
+  for insert to authenticated with check (public.can_edit_prodev());
+drop policy if exists "Prodev mengubah proyek" on public.prodev_projects;
+create policy "Prodev mengubah proyek" on public.prodev_projects
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat perjalanan" on public.prodev_updates;
+create policy "Prodev melihat perjalanan" on public.prodev_updates
+  for select to authenticated using (public.can_see_prodev() and (not internal or public.can_see_prodev_internal()));
+drop policy if exists "Prodev menulis update" on public.prodev_updates;
+create policy "Prodev menulis update" on public.prodev_updates
+  for insert to authenticated with check (public.can_edit_prodev() and kind = 'update');
+
+revoke all on function public.can_edit_prodev(), public.can_see_prodev_internal() from public;
+grant execute on function public.can_edit_prodev(), public.can_see_prodev_internal() to anon, authenticated;
+
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['tasks', 'task_checklist'] loop
+  foreach tbl in array array['tasks', 'task_checklist', 'prodev_projects', 'prodev_updates'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tbl

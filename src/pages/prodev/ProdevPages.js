@@ -1,10 +1,9 @@
-// /tim/pengembangan dan /tim/katalog — modul Tim Prodev.
-// Tahap 1 (fondasi peran) hanya menyiapkan halaman dan menunya. Isinya dibangun di tahap 2 (Pengembangan)
-// dan tahap 3 (Katalog), mengikuti mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G
+// /tim/katalog — Katalog produk Tim Prodev. Kerangka saja; isinya dibangun di tahap MD-3,
+// mengikuti mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G
 
 import React from "react";
 import { useOutletContext } from "react-router-dom";
-import { BookOpen, FlaskConical } from "lucide-react";
+import { BookOpen } from "lucide-react";
 
 function Placeholder({ icon: Icon, title, children }) {
   const { readOnly, member } = useOutletContext();
@@ -17,14 +16,6 @@ function Placeholder({ icon: Icon, title, children }) {
       <p style={{ color: "var(--zinc-700)" }}>{children}</p>
       {member.role === "bod" && readOnly && <p className="hint">Sebagai BOD, halaman ini nanti hanya bisa dilihat, tidak diubah.</p>}
     </section>
-  );
-}
-
-export function DevelopmentPage() {
-  return (
-    <Placeholder icon={FlaskConical} title="Pengembangan">
-      Daftar produk yang sedang dikembangkan, tahap dan kondisinya, PIC, serta catatan perjalanan produk akan tampil di sini (tahap 2).
-    </Placeholder>
   );
 }
 

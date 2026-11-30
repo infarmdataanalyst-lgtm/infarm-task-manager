@@ -18,8 +18,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 >
 > **Multi-divisi (branch `develop`, sejak 27 Nov 2026):** BOD meminta modul Tim Prodev (Pengembangan + Katalog produk) dan dashboard BOD
 > digabung ke aplikasi ini. Dikerjakan di `develop` dengan database Supabase dev terpisah (`docs/PANDUAN-DEV.md`); PR ke `develop`, bukan `main`.
-> Mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G. **Tahap MD-1 (lima peran + menu per peran) sudah di kode**; MD-2 Pengembangan,
-> MD-3 Katalog, MD-4 dashboard BOD belum.
+> Mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G. **Tahap MD-1 (lima peran + menu per peran) dan MD-2 (Pengembangan) sudah di kode**;
+> MD-3 Katalog (+ SKU dan "Terbitkan ke katalog"), MD-4 dashboard BOD lengkap belum. Catatan dari tim lain ditunda.
 
 ## Peran dan akses
 
@@ -112,8 +112,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
 | `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
-| `/tim/dashboard` | BOD, admin | Ringkasan semua divisi (MD-1: angka dasar desain; lengkap di MD-4) |
-| `/tim/pengembangan` | Prodev, BOD, admin | Modul Pengembangan (MD-1: halaman kosong; isi di MD-2) |
+| `/tim/dashboard` | BOD, admin | Ringkasan semua divisi: angka dasar desain + Prodev per kondisi dan > 14 hari di satu tahap (lengkap di MD-4) |
+| `/tim/pengembangan` | Prodev, BOD, admin | Pengembangan: ringkasan kondisi, daftar produk + detail produk pertama (desktop) |
+| `/tim/pengembangan/:id` | Prodev, BOD, admin | Detail produk (deep link; di HP daftar dan detail bergantian) |
 | `/tim/katalog` | Prodev, BOD, admin | Katalog produk (MD-1: halaman kosong; isi di MD-3) |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
@@ -175,6 +176,9 @@ Tabel Supabase v8:
 - `task_history`: audit, ditulis trigger database. `actor_email`, `actor_name` (requester: nama dari form; otomatis: "sistem"), `action`, `changes [{field, before, after}]`. Tidak ada izin UPDATE/DELETE untuk siapa pun.
 - `task_reads`: `task_id`, `member_email`, `read_at` (badge "Baru" per akun).
 - `team_members`: `email` (Gmail), `name`, `role: "designer" | "spv_desain" | "prodev" | "bod" | "admin"` (constraint `team_members_role_check`), `active`, `color`. Tim diturunkan dari peran (`roleTeam`), bukan kolom. Constraint trigger `team_members_admin_guard` (deferred): minimal satu admin aktif harus tersisa.
+- `prodev_projects` (MD-2): 1 baris = 1 produk yang dikembangkan. `name`, `category`, `requested_by`, `target_date`, `pic` (nama anggota Prodev), `stages` (jsonb daftar teks, 1–30, bebas per produk), `current_stage` (harus ada di `stages`), `condition` (berjalan/tertahan/selesai/batal), `stage_since` (sejak kapan di tahap ini), `created_by`, `deleted_at`/`deleted_by` (hapus = arsip).
+- `prodev_updates` (MD-2): perjalanan produk, tidak bisa diubah/dihapus. `kind`: `update` (ditulis Prodev: tahap, kondisi, catatan, link, `internal`) atau `dibuat`/`diubah` (+ `changes`)/`dihapus`/`dipulihkan` (ditulis trigger). Penulis (`author_email`, `author_name`) selalu diisi trigger. Update menggeser `current_stage`/`condition` proyek (trigger `prodev_updates_after_insert`, penanda `infarm.prodev_sync` supaya tidak tercatat dua kali). Ditolak: tahap di luar `stages` (`tahap_tidak_ada`), update tanpa isi dan tanpa perubahan (`update_kosong`), produk terarsip (`proyek_terhapus`).
+- RLS Prodev: baca `can_see_prodev()` (Prodev, BOD, admin; update `internal` hanya `can_see_prodev_internal()`, sekarang sama, dipisah untuk akses tim lain nanti); tulis `can_edit_prodev()` (Prodev, admin). Tim Desain tidak membaca apa pun.
 - Storage bucket `references`: `<id task>/<file>` untuk foto, thumbnail, dan PDF (maks 5 MB, JPG/PNG/WEBP/PDF).
 
 Tidak ada migrasi v7 → v8: skema v7 tidak pernah dijalankan di database produksi (proyek Supabase dibuat baru untuk v8). `schema.sql` v8 ditulis untuk database baru dan aman dijalankan ulang.
@@ -268,6 +272,9 @@ src/data/
   taskActions.js           aksi alur kerja (submitRequest, takeTask, moveTask, changePic, editTask, deleteTask, checklist, ...)
   useTasks.js              hook React: daftar task yang ikut berubah otomatis
   useReads.js              hook React: penanda "sudah dilihat" per akun → isNew(task), markRead(id)
+  prodevModel.js           Pengembangan: kondisi, saran tahap/kategori, normalize, parseStages, urutan, teks perjalanan
+  prodevStore.js           Pengembangan: Supabase (prodev_projects + prodev_updates, Realtime) atau localStorage infarm_prodev_v1 (meniru trigger)
+  useProdev.js             hook React: daftar produk yang ikut berubah otomatis
 src/lib/
   worktime.js              jam kerja Sen–Jum 08–17 WIB (padanan work_minutes() di SQL), stageMinutes (per kolom + total), fmtDuration
   dates.js                 tanggal, overdue, tepat waktu
@@ -276,7 +283,7 @@ src/lib/
   links.js                 normalizeUrl, displayUrl
   csv.js                   export CSV (RFC 4180 + BOM untuk Excel)
   changes.js               teks riwayat (aksi + perubahan field)
-  roles.js                 lima peran: label, tim, hak (canSeeDesign, canEditDesign, isDesignLead, canSeeProdev, ...), homePath
+  roles.js                 lima peran: label, tim, hak (canSeeDesign, canEditDesign, isDesignLead, canSeeProdev, canEditProdev, ...), homePath
 src/components/
   ui.js                    AppHeader, LocalModeBanner, StatusBadge, Avatar, Modal, Pager (tombol halaman ‹ ›), Lightbox (galeri, bisa digeser), AttachmentStrip/List, LinkList, useToast, useAction, useNow
   ReferenceEditor.js       input lampiran (foto + PDF, maks 5) + link referensi di form
@@ -284,7 +291,8 @@ src/pages/
   RequestPage.js           "/" form request + "Request sudah masuk"
   team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
   team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
-  prodev/ProdevPages.js    "/tim/pengembangan", "/tim/katalog" (Prodev, BOD, admin): kerangka modul Prodev
+  prodev/DevelopmentPage.js "/tim/pengembangan(/:id)": ringkasan kondisi, daftar (cari, Pegangan saya/Semua), detail (stepper, Tambah update, Perjalanan produk), dialog Produk baru/Ubah/Hapus
+  prodev/ProdevPages.js    "/tim/katalog": kerangka (isi di MD-3)
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
   team/MoveDialog.js       "Pindah ke…": PIC (dari Request), alasan Delay, link hasil Finish
