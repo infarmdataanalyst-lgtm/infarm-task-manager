@@ -11,7 +11,8 @@ export const CONDITION_ORDER = ["berjalan", "tertahan", "selesai", "batal"];
 // Saran saja: tahapan bebas per produk dan bisa ditambah.
 export const STAGE_SUGGESTIONS = ["Riset ide", "Cari vendor", "Sampling", "Uji/QC", "Kemasan", "Izin", "Produksi perdana", "Siap jual"];
 // Kategori produk Infarm (sama dengan awalan kode SKU): NT, BCA, GT, MT, PKT, BAG, POT.
-export const CATEGORY_SUGGESTIONS = ["Fertilizer", "Benih BCA", "Garden Tools", "Media Tanam", "Paket", "Bag", "Pot"];
+// Kategori baku Infarm (awalan kode SKU): NT, BCA, GT, MT, PKT, BAG, POT.
+export const CATEGORY_SUGGESTIONS = ["Fertilizer", "Benih BCA", "Garden Tools", "Media Tanam", "Paket", "Polybag & Planter Bag", "Pot"];
 export const REQUESTER_SUGGESTIONS = ["Sales", "Marketing", "Purchasing", "CS", "Management", "Prodev"];
 
 const arr = (v) => (Array.isArray(v) ? v : []);
