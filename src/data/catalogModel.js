@@ -49,6 +49,7 @@ export function normalizeProduct(p) {
   return {
     id: p.id,
     name: p.name || "",
+    parentCode: p.parentCode ?? p.parent_code ?? null,
     category: p.category || "Lainnya",
     status: p.status || "aktif",
     origin: p.origin || "lama",
@@ -118,14 +119,20 @@ export function parseSkuLines(text) {
 export function matchesProduct(p, q) {
   const s = q.trim().toLowerCase();
   if (!s) return true;
-  return [p.name, p.category, p.knowledge.sasaran, ...p.skus.flatMap((k) => [k.code, k.name])].some((v) => (v || "").toLowerCase().includes(s));
+  return [p.name, p.parentCode, p.category, p.knowledge.sasaran, ...p.skus.flatMap((k) => [k.code, k.name])].some((v) => (v || "").toLowerCase().includes(s));
 }
 
 export const byName = (a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" });
 
+// SKU induk = Kategori-SKU dari kode Kategori-SKU-Varian (mis. NT-GUANO-500 → NT-GUANO). Hanya usulan; Prodev bisa mengubah.
+export function suggestParentCode(codes) {
+  const parts = (codes[0] || "").split("-");
+  return parts.length >= 3 ? parts.slice(0, -1).join("-").replace(/^\d+(?=[A-Z])/, "") : codes[0] || "";
+}
+
 // ─── Teks riwayat ───────────────────────────────────────────────
 
-const FIELD_LABEL = { name: "nama", category: "kategori", status: "status", sku: "SKU" };
+const FIELD_LABEL = { name: "nama", parent_code: "SKU induk", category: "kategori", status: "status", sku: "SKU" };
 const sectionTitle = (field) => SECTIONS.find((s) => `knowledge.${s.key}` === field)?.title;
 const short = (v) => {
   const t = String(v ?? "").replace(/\s+/g, " ").trim();

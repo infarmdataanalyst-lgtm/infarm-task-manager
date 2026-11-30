@@ -22,6 +22,8 @@ function friendly(error) {
   if (msg.includes("catalog_skus_code_key") || (msg.includes("23505") && msg.includes("(code)"))) {
     return new Error(dup ? `Kode SKU ${dup[1]} sudah dipakai di katalog atau Pengembangan.` : "Ada kode SKU yang sudah dipakai di katalog atau Pengembangan.");
   }
+  if (msg.includes("catalog_products_parent_code_key")) return new Error("SKU induk itu sudah dipakai produk lain.");
+  if (msg.includes("catalog_parent_code")) return new Error("SKU induk tidak boleh berisi spasi.");
   if (msg.includes("belum_selesai")) return new Error("Ubah kondisi produk ke Selesai dulu (lewat Tambah update) sebelum diterbitkan.");
   if (msg.includes("sudah_terbit")) return new Error("Produk ini sudah terbit di katalog.");
   if (msg.includes("sku_kosong")) return new Error("Tambahkan minimal satu SKU dulu.");
@@ -151,8 +153,14 @@ const STATUSES = ["aktif", "akan_launching", "tidak_diproduksi"];
 function cleanProduct(f) {
   const name = (f.name || "").trim();
   if (!name) throw new Error("Isi nama produk.");
-  return { name, category: (f.category || "").trim() || "Lainnya", status: STATUSES.includes(f.status) ? f.status : "aktif" };
+  const parentCode = normalizeCode(f.parentCode) || null;
+  if (parentCode && /\s/.test(parentCode)) throw new Error("SKU induk tidak boleh berisi spasi.");
+  return { name, parent_code: parentCode, category: (f.category || "").trim() || "Lainnya", status: STATUSES.includes(f.status) ? f.status : "aktif" };
 }
+const localProduct = (p) => ({ name: p.name, parentCode: p.parent_code, category: p.category, status: p.status });
+const assertParentFreeLocal = (d, code, exceptId) => {
+  if (code && d.products.some((x) => x.id !== exceptId && x.parentCode === code)) throw new Error(`SKU induk ${code} sudah dipakai produk lain.`);
+};
 
 // fields: { name, category, status, skus: [{code, name, size}] }. Produk dan SKU masuk bersamaan atau tidak sama sekali.
 export async function createProduct(fields) {
@@ -162,15 +170,16 @@ export async function createProduct(fields) {
     const m = localActor();
     const d = readLocal();
     assertFreeLocal(d, skus.map((s) => s.code));
+    assertParentFreeLocal(d, p.parent_code);
     const now = new Date().toISOString();
     const id = newId();
-    d.products.unshift({ id, ...p, origin: "lama", projectId: null, knowledge: {}, createdAt: now, updatedAt: now, skus: skus.map((s) => ({ ...s, id: newId(), productId: id, status: "aktif", createdAt: now })) });
+    d.products.unshift({ id, ...localProduct(p), origin: "lama", projectId: null, knowledge: {}, createdAt: now, updatedAt: now, skus: skus.map((s) => ({ ...s, id: newId(), productId: id, status: "aktif", createdAt: now })) });
     logLocal(d, m, id, "dibuat");
     skus.forEach((s) => logLocal(d, m, id, "sku_ditambah", [{ field: "sku", before: null, after: skuLabel(s) }]));
     writeLocal(d);
     return normalizeProduct(d.products[0]);
   }
-  const id = must(await db().rpc("katalog_tambah_produk", { p_name: p.name, p_category: p.category, p_status: p.status, p_skus: skus }));
+  const id = must(await db().rpc("katalog_tambah_produk", { p_name: p.name, p_parent_code: p.parent_code, p_category: p.category, p_status: p.status, p_skus: skus }));
   await refresh();
   return cache.products.find((x) => x.id === id) || { id };
 }
@@ -181,8 +190,11 @@ export async function updateProduct(product, fields) {
     const m = localActor();
     const d = readLocal();
     const old = d.products.find((x) => x.id === product.id);
-    const changes = ["name", "category", "status"].filter((k) => old[k] !== p[k]).map((k) => ({ field: k, before: old[k], after: p[k] }));
-    Object.assign(old, p, { updatedAt: new Date().toISOString() });
+    assertParentFreeLocal(d, p.parent_code, old.id);
+    const next = localProduct(p);
+    const changes = [["name", "name"], ["parentCode", "parent_code"], ["category", "category"], ["status", "status"]]
+      .filter(([k]) => (old[k] ?? null) !== (next[k] ?? null)).map(([k, field]) => ({ field, before: old[k] ?? null, after: next[k] ?? null }));
+    Object.assign(old, next, { updatedAt: new Date().toISOString() });
     if (changes.length) logLocal(d, m, old.id, "diubah", changes);
     writeLocal(d);
     return;

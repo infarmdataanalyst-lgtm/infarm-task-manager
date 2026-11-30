@@ -209,11 +209,11 @@ function SkuBox({ project, drafts, published, canEdit, run, busy }) {
         {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDialog({ sku: null })}><Plus size={15} aria-hidden="true" /> Tambah SKU</button>}
       </div>
       {drafts.length === 0 ? (
-        <p className="muted small">Belum ada SKU. Isi kode SKU, nama SKU, dan isi/ukuran; semuanya ikut terbit ke katalog.</p>
+        <p className="muted small">Belum ada SKU. Isi kode SKU, nama SKU, dan varian/isi; semuanya ikut terbit ke katalog.</p>
       ) : (
         <div className="table-scroll">
           <table className="data-table" style={{ minWidth: 420 }}>
-            <thead><tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Isi</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr></thead>
+            <thead><tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Varian / isi</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr></thead>
             <tbody>
               {drafts.map((s) => (
                 <tr key={s.id}>
