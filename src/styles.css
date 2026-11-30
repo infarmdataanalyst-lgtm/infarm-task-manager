@@ -616,7 +616,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .bottom-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff; border-top: 1px solid #d6ecd6; padding: 8px 4px calc(10px + env(safe-area-inset-bottom)); }
   .bottom-nav a, .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-decoration: none; background: none; border: 0; min-height: 44px; justify-content: center; }
   .bottom-nav .active { color: var(--brand-primary); font-weight: 700; }
-  .bottom-nav.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bottom-nav.count-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bottom-nav.count-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .bottom-nav.count-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 
 /* ─── Analitik: pilih tanggal ────────────────────────────── */
@@ -701,3 +703,13 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .report-table thead { display: table-header-group; }
   .report-table tr { break-inside: avoid; }
 }
+
+/* ─── Multi-divisi (tahap 1): dashboard BOD + halaman Prodev ─ */
+.dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 16px; }
+.dash-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.dash-stat { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--brand-surface); }
+.dash-stat span { font-size: 12px; color: var(--zinc-700); }
+.dash-stat strong { font-family: var(--font-heading); font-size: 20px; }
+.dash-stat.late strong { color: var(--rose-700); }
+.tag-prodev { background: #dcfce7; color: #14532d; }
+.prodev-icon { width: 36px; height: 36px; border-radius: 10px; background: var(--brand-surface); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; }

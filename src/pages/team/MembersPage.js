@@ -1,4 +1,4 @@
-// /tim/anggota — admin mengelola siapa yang boleh masuk board (login Google) dan perannya.
+// /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lima peran, lib/roles.js).
 // Nama tidak bisa diubah setelah dibuat karena PIC dan pengerja checklist disimpan dengan nama.
 
 import React, { useState } from "react";
@@ -7,8 +7,11 @@ import { Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
 import { Avatar, Modal, useAction } from "../../components/ui";
+import { ROLE_ORDER, roleLabel, roleTeam } from "../../lib/roles";
 
-const ROLE_LABEL = { designer: "Desainer", admin: "Admin" };
+function RoleOptions() {
+  return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
+}
 
 function ColorPicker({ value, onChange, label }) {
   return (
@@ -45,8 +48,9 @@ export default function MembersPage() {
   return (
     <>
       <p style={{ color: "var(--zinc-700)" }}>
-        Hanya email di daftar ini yang bisa masuk ke board dengan akun Google. Desainer muncul sebagai pilihan PIC; admin tidak.
-        Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
+        Hanya email di daftar ini yang bisa masuk dengan akun Google. Peran menentukan halaman yang terlihat: Desainer dan SPV Tim Desain
+        di board desain, Tim Prodev di Pengembangan dan Katalog, BOD melihat semua tim tanpa bisa mengubah, Admin mengelola sistem.
+        Hanya Desainer yang muncul sebagai pilihan PIC. Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
       </p>
 
       <section className="card member-list" aria-label="Daftar anggota">
@@ -57,14 +61,13 @@ export default function MembersPage() {
               <Avatar name={m.name} color={m.color} size={36} />
               <span className="grow member-who">
                 <strong>{m.name}{self ? " (kamu)" : ""}</strong>
-                <span className="small muted">{m.email}</span>
+                <span className="small muted">{m.email} · {roleTeam(m.role)}</span>
                 {m.role === "designer" && activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task aktif sebagai PIC</span>}
               </span>
               <select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                 title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
-                onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${ROLE_LABEL[e.target.value]}.`)}>
-                <option value="designer">Desainer</option>
-                <option value="admin">Admin</option>
+                onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
+                <RoleOptions />
               </select>
               <ColorPicker value={m.color} label={`Warna ${m.name}`} onChange={(color) => change(m, { color })} />
               <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
@@ -86,7 +89,7 @@ export default function MembersPage() {
         <h2 id="tambah-anggota" className="h-section">Tambah anggota</h2>
         <div className="member-form">
           <div className="field">
-            <label className="label" htmlFor="m-email">Email Gmail</label>
+            <label className="label" htmlFor="m-email">Email Google</label>
             <input id="m-email" className="input" type="email" required placeholder="nama@gmail.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="field">
@@ -96,8 +99,7 @@ export default function MembersPage() {
           <div className="field">
             <label className="label" htmlFor="m-role">Peran</label>
             <select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="designer">Desainer</option>
-              <option value="admin">Admin</option>
+              <RoleOptions />
             </select>
           </div>
           <div className="field">

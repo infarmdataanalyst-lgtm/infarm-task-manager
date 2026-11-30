@@ -14,7 +14,7 @@ import { displayUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, taskTotalMinutes } from "../../lib/worktime";
 import { AttachmentStrip, Avatar } from "../../components/ui";
 
-export default function TaskCard({ task: t, isNew, fromArchive, now, member, designers, colorOf, busy, draggable, onAssign, onStart, onMove, onDragStart, onDragEnd, dragging }) {
+export default function TaskCard({ task: t, isNew, fromArchive, now, member, designers, colorOf, busy, readOnly, draggable, onAssign, onStart, onMove, onDragStart, onDragEnd, dragging }) {
   const navigate = useNavigate();
   const late = isOverdue(t);
   const done = t.checklist.filter((c) => c.done).length;
@@ -79,6 +79,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
             <span>{t.resultLinks.length > 1 ? displayUrl(l.url) : "Link hasil desain"}</span>
           </a>
         ))}
+      {!readOnly && (
       <div className="card-actions">
         {t.status === "request" && !t.pic ? (
           <>
@@ -109,6 +110,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
           </button>
         )}
       </div>
+      )}
     </article>
   );
 }

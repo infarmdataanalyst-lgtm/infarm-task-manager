@@ -23,9 +23,9 @@ const SELECT_TASK = "*, checklist:task_checklist(*), workSessions:work_sessions(
 function friendlyError(error) {
   const msg = `${error?.message || ""} ${error?.details || ""} ${error?.code || ""}`;
   if (msg.includes("tasks_pic_wajib")) return new Error("Pilih PIC dulu sebelum memindah task dari Request.");
-  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini atau admin yang bisa memulainya.");
+  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini, SPV Tim Desain, atau admin yang bisa memulainya.");
   if (msg.includes("tasks_lampiran_maks")) return new Error("Maksimal 5 lampiran per request.");
-  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya admin yang bisa memulihkannya.");
+  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya SPV Tim Desain atau admin yang bisa memulihkannya.");
   // Kolom/tabel/fungsi belum ada = schema.sql versi terbaru belum dijalankan di Supabase.
   if (msg.includes("42703") || msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
     return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");

@@ -1,6 +1,7 @@
 // Bentuk data task di aplikasi (camelCase) dan konversi ke/dari kolom database (snake_case).
 
 import { newId } from "../lib/images";
+import { isDesignLead } from "../lib/roles";
 
 export const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -148,9 +149,9 @@ export function historyAction(oldStatus, newStatus, oldPic = null, newPic = null
 }
 
 // ─── PIC dan izin memulai (padanan pemeriksaan 'bukan_pic' di tasks_before_update) ──
-// PIC ditentukan di kolom Request. Yang boleh memindahkan task keluar dari Request hanya PIC itu sendiri atau admin.
-export const canLeaveRequest = (task, member) => !!member && (member.role === "admin" || (!!task.pic && task.pic === member.name));
-export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC) atau admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindah task dari Request.");
+// PIC ditentukan di kolom Request. Yang boleh memindahkan task keluar dari Request hanya PIC itu sendiri atau SPV Tim Desain/admin.
+export const canLeaveRequest = (task, member) => !!member && (isDesignLead(member) || (!!task.pic && task.pic === member.name));
+export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC), SPV Tim Desain, atau admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindah task dari Request.");
 
 // ─── Turunan untuk tampilan ─────────────────────────────────────
 

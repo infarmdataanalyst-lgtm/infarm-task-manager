@@ -33,7 +33,7 @@ function matchesDue(task, due) {
 const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-width: 721px) and (pointer: fine)").matches;
 
 export default function BoardPage() {
-  const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef } = useOutletContext();
+  const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly } = useOutletContext();
   const location = useLocation();
   const kanbanRef = useRef(null);
   const { id } = useParams();
@@ -55,7 +55,9 @@ export default function BoardPage() {
     setPages((p) => ({ ...p, [status]: page }));
     bodyRefs.current[status]?.scrollTo?.({ top: 0 });
   }, []);
-  const draggable = useMemo(canDrag, []);
+  // BOD hanya melihat: kartu tidak bisa digeser.
+  const canDragCards = useMemo(canDrag, []);
+  const draggable = canDragCards && !readOnly;
 
   // Task Finish lama yang tidak dimuat board: dari pencarian database dan dari link langsung.
   const [archive, setArchive] = useState([]);
@@ -282,6 +284,7 @@ export default function BoardPage() {
                   designers={designers}
                   colorOf={colorOf}
                   busy={busy}
+                  readOnly={readOnly}
                   draggable={draggable}
                   dragging={dragId === t.id}
                   onDragStart={(task) => setDragId(task.id)}
@@ -320,13 +323,14 @@ export default function BoardPage() {
           colorOf={colorOf}
           run={run}
           busy={busy}
+          readOnly={readOnly}
           onClose={closeDetail}
           onAssign={assign}
           onStart={start}
           onMove={(task, target) => setMoving({ task, target })}
         />
       )}
-      {moving && (
+      {moving && !readOnly && (
         <MoveDialog
           key={moving.task.id}
           task={tasks.find((t) => t.id === moving.task.id) || moving.task}

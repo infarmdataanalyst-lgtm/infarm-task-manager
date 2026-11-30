@@ -1,15 +1,16 @@
-// /tim/* — kerangka halaman tim desain: login Google, header (cari judul, salin link form, export, akun),
-// tab Kanban/Analitik (HP: menu bawah). Data board hanya bisa dibaca anggota (ditegakkan database).
+// /tim/* — kerangka halaman semua tim: login Google, header (desain: cari, salin link form, export; semua: akun),
+// tab sesuai peran (HP: menu bawah). Data hanya bisa dibaca sesuai peran (ditegakkan database, lihat lib/roles.js).
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, ChevronDown, Copy, Download, Inbox, LayoutDashboard, LogOut, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, Copy, Download, FlaskConical, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
 import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
 import { downloadCsv } from "../../lib/csv";
+import { canAudit, canEditDesign, canManageMembers, canSeeDashboard, canSeeDesign, canSeeProdev, homePath, roleLabel } from "../../lib/roles";
 import { AppHeader, Avatar, LocalModeBanner, Modal, useToast } from "../../components/ui";
 
 function GoogleIcon() {
@@ -40,13 +41,13 @@ function LoginScreen({ auth }) {
           <img src="/logo-infarm.png" alt="Logo Infarm" />
         </span>
         <div>
-          <h1 id="login-title" className="h-page">Design Task Hub</h1>
-          <p className="muted" style={{ marginTop: 4 }}>Khusus Tim Desain infarm.id. Masuk dengan akun Google yang sudah didaftarkan admin.</p>
+          <h1 id="login-title" className="h-page">Infarm Task Manager</h1>
+          <p className="muted" style={{ marginTop: 4 }}>Khusus tim internal infarm.id (Tim Desain, Tim Prodev, BOD). Masuk dengan akun Google yang sudah didaftarkan admin.</p>
         </div>
         {auth.status === "denied" && (
           <p role="alert" className="alert-error">
-            <strong>{auth.email} belum terdaftar.</strong> Board ini hanya untuk tim desain. Untuk mengirim request, pakai form request.
-            Kalau kamu anggota tim, minta SPV menambahkan email ini.
+            <strong>{auth.email} belum terdaftar.</strong> Halaman ini hanya untuk anggota tim. Untuk mengirim request desain, pakai form request.
+            Kalau kamu anggota tim, minta admin menambahkan email ini.
           </p>
         )}
         {auth.status === "error" && <p role="alert" className="alert-error">{auth.message}</p>}
@@ -69,7 +70,7 @@ function LoginScreen({ auth }) {
             <LocalModeBanner />
             {readLocalMembers().filter((m) => m.active).map((m) => (
               <button key={m.email} type="button" className="google-btn" onClick={() => signInLocal(m.email)}>
-                <Avatar name={m.name} color={m.color} size={24} /> Masuk sebagai {m.name}{m.role === "admin" ? " (admin)" : ""}
+                <Avatar name={m.name} color={m.color} size={24} /> Masuk sebagai {m.name} ({roleLabel(m.role)})
               </button>
             ))}
           </div>
@@ -86,11 +87,11 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
       <div className="row" style={{ gap: 10, padding: "6px 10px 10px", borderBottom: "1px solid var(--zinc-100)", marginBottom: 4, flexWrap: "nowrap" }}>
         <Avatar name={auth.member.name} color={auth.member.color} size={36} />
         <span style={{ minWidth: 0 }}>
-          <strong style={{ display: "block" }}>{auth.member.name}{auth.member.role === "admin" ? " · admin" : ""}</strong>
+          <strong style={{ display: "block" }}>{auth.member.name} · {roleLabel(auth.member.role)}</strong>
           <span className="small muted" style={{ overflowWrap: "anywhere" }}>{auth.email}</span>
         </span>
       </div>
-      {mobile && (
+      {mobile && auth.designTools && (
         <>
           <button type="button" className="menu-item" onClick={onCopy}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form request</button>
           <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>
@@ -143,12 +144,42 @@ function NewRequestBanner({ items, onSee }) {
   );
 }
 
-const TABS = [
-  { key: "kanban", to: "/tim", label: "Kanban" },
-  { key: "analitik", to: "/tim/analitik", label: "Analitik" },
-  { key: "audit", to: "/tim/audit", label: "Audit", admin: true },
-  { key: "anggota", to: "/tim/anggota", label: "Anggota", admin: true },
+// Semua halaman di /tim beserta siapa yang boleh membukanya.
+const PAGES = {
+  dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
+  kanban: { to: "/tim", label: "Kanban", allowed: canSeeDesign },
+  analitik: { to: "/tim/analitik", label: "Analitik", allowed: canSeeDesign },
+  pengembangan: { to: "/tim/pengembangan", label: "Pengembangan", allowed: canSeeProdev },
+  katalog: { to: "/tim/katalog", label: "Katalog produk", allowed: canSeeProdev },
+  audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
+  anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
+};
+const PAGE_ORDER = ["dashboard", "kanban", "analitik", "pengembangan", "katalog", "audit", "anggota"];
+// Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
+const DESIGN_PAGES = ["kanban", "analitik", "audit"];
+
+// Menu bawah HP: satu tombol per kelompok; kelompok berisi > 1 halaman punya sub-menu di atas konten.
+const GROUPS = [
+  { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
+  { key: "desain", label: "Desain", icon: LayoutDashboard, pages: ["kanban", "analitik"] },
+  { key: "prodev", label: "Prodev", icon: FlaskConical, pages: ["pengembangan", "katalog"] },
+  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["audit", "anggota"] },
 ];
+// Tim Desain tetap seperti sebelumnya: Kanban · Analitik (· Audit untuk SPV) di menu bawah.
+const SPLIT_GROUPS = [
+  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["kanban"] },
+  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik"] },
+  { key: "pengembangan", label: "Pengembangan", icon: FlaskConical, pages: ["pengembangan"] },
+  { key: "katalog", label: "Katalog", icon: BookOpen, pages: ["katalog"] },
+  { key: "audit", label: "Audit", icon: ShieldCheck, pages: ["audit"] },
+];
+
+function headerFor(member) {
+  if (member.role === "designer" || member.role === "spv_desain") return { title: "Design Task Hub", subtitle: "infarm.id · Tim Desain" };
+  if (member.role === "prodev") return { title: "Infarm Task Manager", subtitle: "infarm.id · Product Development" };
+  if (member.role === "bod") return { title: "Infarm Task Manager", subtitle: "infarm.id · Direksi" };
+  return { title: "Infarm Task Manager", subtitle: "infarm.id · Admin" };
+}
 
 function TeamApp({ auth }) {
   const { tasks: allTasks, error: loadError, retry } = useTasks();
@@ -162,10 +193,27 @@ function TeamApp({ auth }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const menuRef = useRef(null);
-  // Bagian aktif: kanban (termasuk /tim/task/:id), analitik, audit, anggota.
-  const section = ["analitik", "audit", "anggota"].find((s) => pathname.startsWith(`/tim/${s}`)) || "kanban";
-  const isAdmin = auth.member.role === "admin";
-  const onAdminPage = section === "audit" || section === "anggota";
+  const member = auth.member;
+  // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
+  const section = PAGE_ORDER.find((s) => s !== "kanban" && pathname.startsWith(`/tim/${s}`)) || "kanban";
+  const pages = PAGE_ORDER.filter((k) => PAGES[k].allowed(member));
+  const allowedHere = PAGES[section].allowed(member);
+  const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
+  const readOnly = !canEditDesign(member);
+  const multiTeam = canSeeDashboard(member);
+  const groups = (multiTeam ? GROUPS : SPLIT_GROUPS)
+    .map((g) => ({ ...g, pages: g.pages.filter((k) => pages.includes(k)) }))
+    .filter((g) => g.pages.length);
+  const group = groups.find((g) => g.pages.includes(section));
+  const header = headerFor(member);
+
+  // Halaman pertama setelah login (link /tim tanpa task): BOD/admin ke Dashboard, Prodev ke Pengembangan.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current) return;
+    landed.current = true;
+    if (pathname === "/tim" && homePath(member) !== "/tim") navigate(homePath(member), { replace: true });
+  }, [pathname, member, navigate]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -176,6 +224,7 @@ function TeamApp({ auth }) {
 
   const members = useMemo(() => (auth.members || []).filter((m) => m.active), [auth.members]);
   const designers = useMemo(() => members.filter((m) => m.role === "designer"), [members]);
+  const accountAuth = { ...auth, designTools };
   const tasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
   const freshRequests = tasks
     .filter((t) => isNew(t) && (!bannerSeenAt || new Date(t.createdAt) > new Date(bannerSeenAt)))
@@ -229,16 +278,22 @@ function TeamApp({ auth }) {
 
   return (
     <>
-      <AppHeader title="Design Task Hub" subtitle="infarm.id · Tim Desain" to="/tim" center={search}>
-        <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari task" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
-          <Search size={18} aria-hidden="true" />
-        </button>
-        <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink}>
-          <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
-        </button>
-        <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
-          <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
-        </button>
+      <AppHeader title={header.title} subtitle={header.subtitle} to={homePath(member)} center={designTools ? search : null}>
+        {designTools && (
+          <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari task" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
+            <Search size={18} aria-hidden="true" />
+          </button>
+        )}
+        {designTools && (
+          <>
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink}>
+              <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
+            </button>
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
+              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
+            </button>
+          </>
+        )}
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -251,42 +306,47 @@ function TeamApp({ auth }) {
             <span className="name">{auth.member.name}</span>
             <ChevronDown size={14} className="chev" aria-hidden="true" />
           </button>
-          {menuOpen && <AccountMenu auth={auth} onCopy={copyRequestLink} onExport={exportCsv} />}
+          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} />}
         </div>
       </AppHeader>
       <main className="container page">
         <LocalModeBanner />
-        <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />
-        {loadError && (
+        {designTools && !readOnly && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
+        {loadError && designTools && (
           <div className="load-error" role="alert">
             <span><strong>Daftar task gagal dimuat.</strong> {loadError}</span>
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
         <nav className="tabs hide-mobile" aria-label="Tampilan">
-          {TABS.filter((t) => !t.admin || isAdmin).map((t) => (
-            <Link key={t.key} to={t.to} className={`tab ${section === t.key ? "active" : ""}`} aria-current={section === t.key ? "page" : undefined}>{t.label}</Link>
+          {pages.map((k) => (
+            <Link key={k} to={PAGES[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
           ))}
         </nav>
-        {onAdminPage && isAdmin && (
-          <nav className="segmented show-mobile" aria-label="Halaman admin" style={{ alignSelf: "flex-start" }}>
-            <Link to="/tim/audit" className={section === "audit" ? "on" : ""} aria-current={section === "audit" ? "page" : undefined}>Audit</Link>
-            <Link to="/tim/anggota" className={section === "anggota" ? "on" : ""} aria-current={section === "anggota" ? "page" : undefined}>Anggota</Link>
+        {group && group.pages.length > 1 && (
+          <nav className="segmented show-mobile" aria-label={`Halaman ${group.label}`} style={{ alignSelf: "flex-start" }}>
+            {group.pages.map((k) => (
+              <Link key={k} to={PAGES[k].to} className={section === k ? "on" : ""} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
+            ))}
           </nav>
         )}
-        {onAdminPage && !isAdmin ? (
-          <p className="empty-box">Halaman ini khusus admin.</p>
+        {allowedHere ? (
+          <Outlet context={{ tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly }} />
         ) : (
-          <Outlet context={{ tasks, allTasks, showToast, query, member: auth.member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef }} />
+          <p className="empty-box">
+            Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>
+          </p>
         )}
       </main>
-      <nav className={`bottom-nav ${isAdmin ? "four" : ""}`} aria-label="Navigasi utama">
-        <Link to="/tim" className={section === "kanban" ? "active" : ""} aria-current={section === "kanban" ? "page" : undefined}><LayoutDashboard size={22} aria-hidden="true" />Kanban</Link>
-        <Link to="/tim/analitik" className={section === "analitik" ? "active" : ""} aria-current={section === "analitik" ? "page" : undefined}><BarChart3 size={22} aria-hidden="true" />Analitik</Link>
-        {isAdmin && <Link to="/tim/audit" className={onAdminPage ? "active" : ""} aria-current={onAdminPage ? "page" : undefined}><ShieldCheck size={22} aria-hidden="true" />Admin</Link>}
+      <nav className={`bottom-nav count-${groups.length + 1}`} aria-label="Navigasi utama">
+        {groups.map((g) => {
+          const Icon = g.icon;
+          const on = g.pages.includes(section);
+          return <Link key={g.key} to={PAGES[g.pages[0]].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{g.label}</Link>;
+        })}
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>
-      {sheetOpen && <AccountMenu auth={auth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
       {toast}
     </>
   );

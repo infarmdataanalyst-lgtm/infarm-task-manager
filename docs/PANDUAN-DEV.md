@@ -47,3 +47,38 @@ on conflict (email) do update
 1. Preview `develop`: banner oranye "Mode uji coba" tidak boleh muncul.
 2. Kirim request `[DEV] uji pisah database` dari preview, login `/tim` dengan Gmail Admin uji → request muncul.
 3. Production `/tim`: request `[DEV]` tidak boleh ada; task asli utuh.
+
+## Tahap MD-1: lima peran (setelah PR "tahap 1 peran" di-merge ke `develop`)
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run → "Success. No rows returned". Data lama tidak hilang; peran `admin` tetap `admin`.
+2. Isi akun uji per peran (ganti email; satu akun Google = satu peran; tambahkan juga di Google Auth Platform → Test users):
+
+   ```sql
+   insert into public.team_members (email, name, role, color) values
+     ('gmail-developer@gmail.com', 'Admin',    'admin',      '#7c3aed'),
+     ('gmail-uji-desain@gmail.com', 'Denny',   'designer',   '#00843b'),
+     ('gmail-uji-spv@gmail.com',    'SPV',     'spv_desain', '#3f3f46'),
+     ('gmail-uji-prodev@gmail.com', 'Prodev 1','prodev',     '#0e7490'),
+     ('gmail-uji-bod@gmail.com',    'Direksi', 'bod',        '#b45309')
+   on conflict (email) do update
+     set name = excluded.name, role = excluded.role, color = excluded.color, active = true;
+   ```
+
+   Setelah ini, peran juga bisa diubah dari halaman **Anggota** (login sebagai Admin). Tanpa banyak akun Google, uji peran satu per satu dengan mengganti peran akun kedua dari halaman Anggota.
+3. Uji di preview `develop` (login ulang setiap ganti peran):
+
+   | Login sebagai | Halaman pertama | Menu | Harus bisa / tidak bisa |
+   |---|---|---|---|
+   | Desainer | Kanban | Kanban · Analitik | Sama seperti production |
+   | SPV Tim Desain | Kanban | Kanban · Analitik · Audit | Mulai task milik PIC lain; hapus lalu pulihkan task di Audit |
+   | Tim Prodev | Pengembangan | Pengembangan · Katalog produk | Buka `/tim` → "tidak tersedia untuk peranmu" |
+   | BOD | Dashboard | Dashboard · Kanban · Analitik · Pengembangan · Katalog produk | Kartu tanpa tombol, tidak bisa digeser, detail tanpa Edit/Hapus; `/tim/anggota` dan `/tim/audit` ditolak |
+   | Admin | Dashboard | semua + Audit · Anggota | Tambah anggota dengan lima pilihan peran |
+
+## Nanti: pindah ke production (setelah semua tahap siap)
+
+Urutan ini penting karena di production SPV sekarang berperan `admin`:
+1. Pastikan akun developer terdaftar sebagai `admin` aktif di production.
+2. Jalankan `schema.sql` dari `develop` di Supabase **production** (aman; aplikasi lama tetap jalan karena `admin` tidak berubah).
+3. Ubah SPV: `update public.team_members set role = 'spv_desain' where email = '<gmail SPV>';` lalu tambahkan akun Prodev dan BOD.
+4. Merge `develop` → `main`.
