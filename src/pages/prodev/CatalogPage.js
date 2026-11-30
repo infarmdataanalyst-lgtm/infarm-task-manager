@@ -3,8 +3,8 @@
 // Prodev dan admin mengubah; BOD hanya melihat (ditegakkan database).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { ArrowLeft, Copy, History, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Check, Copy, History, LayoutList, Pencil, Plus, Search, Table2, Trash2 } from "lucide-react";
 import { Modal, Pager, useAction } from "../../components/ui";
 import { canEditProdev } from "../../lib/roles";
 import { fmtDateTime } from "../../lib/dates";
@@ -96,9 +96,17 @@ function ProductDialog({ product, run, busy, onClose, onSaved }) {
   );
 }
 
-function SectionCard({ product, section, no, canEdit, run, busy, showToast }) {
+// Teks panjang ditampilkan sebagai cuplikan (beberapa baris) dengan tombol Selengkapnya.
+const isLong = (section, text) => (section.list ? listLines(text).length > 4 : text.length > 280 || text.split("\n").length > 4);
+
+function SectionCard({ product, section, no, canEdit, run, busy, showToast, startEditing = false, onDone }) {
   const text = product.knowledge[section.key] || "";
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingRaw] = useState(startEditing);
+  const [expanded, setExpanded] = useState(false);
+  const setEditing = (v) => {
+    setEditingRaw(v);
+    if (!v && onDone) onDone();
+  };
   const [draft, setDraft] = useState(text);
   useEffect(() => { if (!editing) setDraft(text); }, [text, editing]);
   const copy = async () => {
@@ -141,11 +149,20 @@ function SectionCard({ product, section, no, canEdit, run, busy, showToast }) {
           </div>
         </form>
       ) : text ? (
-        section.list ? (
-          <ol className="cat-list">{listLines(text).map((l, i) => <li key={i}>{l}</li>)}</ol>
-        ) : (
-          <p className="cat-text">{text}</p>
-        )
+        <>
+          <div className={isLong(section, text) && !expanded ? "cat-clamp" : ""}>
+            {section.list ? (
+              <ol className="cat-list">{listLines(text).map((l, i) => <li key={i}>{l}</li>)}</ol>
+            ) : (
+              <p className="cat-text">{text}</p>
+            )}
+          </div>
+          {isLong(section, text) && (
+            <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start", paddingLeft: 0 }} onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+              {expanded ? "Ringkas" : "Selengkapnya"}
+            </button>
+          )}
+        </>
       ) : (
         <p className="muted small">Belum diisi</p>
       )}
@@ -188,7 +205,12 @@ function HistoryBox({ product }) {
 
 function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
   const [skuDialog, setSkuDialog] = useState(null); // { sku } | { sku: null }
+  const [opened, setOpened] = useState([]); // bagian kosong yang sedang diisi
+  useEffect(() => setOpened([]), [product.id]);
   const filled = filledCount(product);
+  const indexed = SECTIONS.map((s, i) => ({ s, i }));
+  const shownSections = indexed.filter(({ s }) => (product.knowledge[s.key] || "").trim() || opened.includes(s.key));
+  const emptySections = indexed.filter(({ s }) => !(product.knowledge[s.key] || "").trim() && !opened.includes(s.key));
   return (
     <section className="stack-lg" aria-label="Detail produk" style={{ minWidth: 0 }}>
       <button type="button" className="btn btn-text show-mobile" style={{ alignSelf: "flex-start" }} onClick={onBack}>
@@ -205,12 +227,6 @@ function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
         <StatusBadge status={product.status} />
         <span className={`cond-badge ${filled === SECTION_COUNT ? "cond-berjalan" : "cond-tertahan"}`}>{filled} dari {SECTION_COUNT} bagian terisi</span>
         {canEdit && <button type="button" className="btn btn-secondary" onClick={onEdit}><Pencil size={15} aria-hidden="true" /> Ubah</button>}
-      </div>
-
-      <div className="cat-sections">
-        {SECTIONS.map((s, i) => (
-          <SectionCard key={`${product.id}-${s.key}`} product={product} section={s} no={i + 1} canEdit={canEdit} run={run} busy={busy} showToast={showToast} />
-        ))}
       </div>
 
       <section className="card card-pad-lg stack" aria-labelledby="sku-h">
@@ -246,9 +262,90 @@ function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
         )}
       </section>
 
+      <section className="stack" aria-label="Product knowledge">
+        {shownSections.length > 0 && (
+          <div className="cat-sections">
+            {shownSections.map(({ s, i }) => (
+              <SectionCard key={`${product.id}-${s.key}`} product={product} section={s} no={i + 1} canEdit={canEdit} run={run} busy={busy} showToast={showToast}
+                startEditing={opened.includes(s.key)} onDone={() => setOpened((o) => o.filter((k) => k !== s.key))} />
+            ))}
+          </div>
+        )}
+        {emptySections.length > 0 && (
+          <div className="card card-pad cat-empty">
+            <span className="small muted">Belum diisi ({emptySections.length}){canEdit ? ", klik untuk mengisi" : ""}:</span>
+            <div className="cat-empty-list">
+              {emptySections.map(({ s, i }) =>
+                canEdit ? (
+                  <button key={s.key} type="button" className="cat-empty-chip" onClick={() => setOpened((o) => [...o, s.key])}>
+                    <Plus size={13} aria-hidden="true" /> <span className="mono">{String(i + 1).padStart(2, "0")}</span> {s.title}
+                  </button>
+                ) : (
+                  <span key={s.key} className="cat-empty-chip static"><span className="mono">{String(i + 1).padStart(2, "0")}</span> {s.title}</span>
+                )
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+
       <HistoryBox product={product} />
 
       {skuDialog && <SkuDialog owner={{ productId: product.id }} sku={skuDialog.sku} run={run} busy={busy} onClose={() => setSkuDialog(null)} />}
+    </section>
+  );
+}
+
+const TABLE_PAGE = 50;
+
+// Tampilan tabel: semua produk sekaligus untuk memeriksa hasil impor / kelengkapan tanpa membuka satu per satu.
+function CatalogTable({ list, onOpen }) {
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [list]);
+  const pages = Math.max(1, Math.ceil(list.length / TABLE_PAGE));
+  const rows = list.slice(page * TABLE_PAGE, (page + 1) * TABLE_PAGE);
+  return (
+    <section className="card card-pad stack" aria-label="Tabel katalog">
+      <div className="table-scroll cat-table-wrap">
+        <table className="data-table cat-table">
+          <thead>
+            <tr>
+              <th scope="col">Produk induk</th>
+              <th scope="col">Kategori</th>
+              <th scope="col">SKU · isi</th>
+              <th scope="col">Terisi</th>
+              {SECTIONS.map((sec, i) => (
+                <th key={sec.key} scope="col" className="cat-col" title={sec.title}><span className="mono">{String(i + 1).padStart(2, "0")}</span><span className="sr-only"> {sec.title}</span></th>
+              ))}
+              <th scope="col">Deskripsi (cuplikan)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((p) => (
+              <tr key={p.id}>
+                <td className="cat-name-cell"><button type="button" className="link-btn" onClick={() => onOpen(p)}>{p.name}</button></td>
+                <td className="nowrap">{p.category}</td>
+                <td className="cat-sku-cell">
+                  {p.skus.length === 0 ? <span className="muted">-</span> : p.skus.map((k) => (
+                    <div key={k.id}><span className="mono">{k.code}</span>{k.size ? <span className="muted"> · {k.size}</span> : null}</div>
+                  ))}
+                </td>
+                <td className={`mono nowrap cat-pct ${isComplete(p) ? "full" : filledCount(p) === 0 ? "zero" : ""}`}>{filledCount(p)}/{SECTION_COUNT}</td>
+                {SECTIONS.map((sec) => {
+                  const on = !!(p.knowledge[sec.key] || "").trim();
+                  return (
+                    <td key={sec.key} className={`cat-col ${on ? "on" : ""}`} title={`${sec.title}: ${on ? "terisi" : "belum diisi"}`}>
+                      {on ? <Check size={14} aria-label="terisi" /> : <span aria-label="belum diisi">·</span>}
+                    </td>
+                  );
+                })}
+                <td className="cat-desc-cell">{p.knowledge.deskripsi ? <span className="cat-desc-text">{p.knowledge.deskripsi.replace(/\s+/g, " ").slice(0, 240)}</span> : <span className="muted">-</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {list.length > TABLE_PAGE && <Pager label="tabel katalog" unit="produk" pageSize={TABLE_PAGE} page={page} pages={pages} total={list.length} onPage={setPage} />}
     </section>
   );
 }
@@ -265,6 +362,9 @@ export default function CatalogPage() {
   const [incomplete, setIncomplete] = useState(false);
   const [page, setPage] = useState(0);
   const [form, setForm] = useState(null); // { product } | { product: null }
+  const [params, setParams] = useSearchParams();
+  const tableView = params.get("tampilan") === "tabel" && !id;
+  const setView = (table) => setParams(table ? { tampilan: "tabel" } : {}, { replace: true });
 
   const categories = useMemo(() => [...new Set(products.map((p) => p.category))].sort((a, b) => a.localeCompare(b, "id")), [products]);
   const list = useMemo(
@@ -286,7 +386,14 @@ export default function CatalogPage() {
           <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
         </div>
       )}
-      <div className={`pd-layout ${id ? "has-detail" : ""}`}>
+      <div className="row-between cat-toolbar">
+        <div className="segmented" role="group" aria-label="Tampilan katalog">
+          <button type="button" aria-pressed={!tableView} onClick={() => { setView(false); }}><LayoutList size={15} aria-hidden="true" /> Per produk</button>
+          <button type="button" aria-pressed={tableView} onClick={() => { if (id) navigate("/tim/katalog?tampilan=tabel"); else setView(true); }}><Table2 size={15} aria-hidden="true" /> Tabel</button>
+        </div>
+        <p className="cat-summary small"><strong>Kelengkapan katalog:</strong> {complete} dari {products.length} produk induk lengkap · {skuCount} SKU terdaftar</p>
+      </div>
+      <div className={`pd-layout ${id ? "has-detail" : ""} ${tableView ? "table-view" : ""}`}>
         <section className="pd-list stack" aria-label="Daftar katalog">
           <label className="pd-search">
             <Search size={16} aria-hidden="true" />
@@ -310,12 +417,12 @@ export default function CatalogPage() {
               <Plus size={16} aria-hidden="true" /> Tambah produk &amp; SKU
             </button>
           )}
-          <p className="cat-summary small"><strong>Kelengkapan katalog:</strong> {complete} dari {products.length} produk induk lengkap · {skuCount} SKU terdaftar</p>
+          {tableView && !loading && <p className="small muted">{list.length} produk sesuai filter.</p>}
           {loading && <p className="muted">Memuat…</p>}
           {!loading && list.length === 0 && (
             <p className="empty-box">{products.length ? "Tidak ada produk yang cocok." : canEdit ? "Katalog masih kosong. Klik Tambah produk & SKU, atau terbitkan produk dari Pengembangan." : "Katalog masih kosong."}</p>
           )}
-          {shown.length > 0 && (
+          {shown.length > 0 && !tableView && (
             <ul className="cat-items">
               {shown.map((p) => {
                 const pct = completenessPct(p);
@@ -333,11 +440,13 @@ export default function CatalogPage() {
               })}
             </ul>
           )}
-          {list.length > PAGE_SIZE && <Pager label="katalog" unit="produk" pageSize={PAGE_SIZE} page={page} pages={pages} total={list.length} onPage={setPage} />}
+          {list.length > PAGE_SIZE && !tableView && <Pager label="katalog" unit="produk" pageSize={PAGE_SIZE} page={page} pages={pages} total={list.length} onPage={setPage} />}
         </section>
 
         <div className="pd-detail">
-          {selected ? (
+          {tableView ? (
+            list.length > 0 && <CatalogTable list={list} onOpen={(p) => navigate(`/tim/katalog/${p.id}`)} />
+          ) : selected ? (
             <Detail product={selected} canEdit={canEdit} run={run} busy={busy} showToast={showToast}
               onEdit={() => setForm({ product: selected })} onBack={() => navigate("/tim/katalog")} />
           ) : (

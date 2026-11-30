@@ -772,3 +772,32 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .data-table td { padding: 8px 10px; border-top: 1px solid var(--zinc-100); vertical-align: middle; }
 .field-errors { margin: 4px 0 0; padding-left: 18px; color: var(--rose-700, #be123c); font-size: 12px; }
 .sku-box { border: 1px solid var(--brand-light); background: var(--brand-surface); }
+
+.cat-clamp { max-height: 7.4em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+.cat-empty { display: flex; flex-direction: column; gap: 8px; }
+.cat-empty-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-empty-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px; border-radius: 9999px; border: 1px dashed #d4d4d8; background: #fff; font: inherit; font-size: 12px; color: var(--zinc-700); }
+button.cat-empty-chip { cursor: pointer; }
+button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--brand-primary); background: var(--brand-surface); }
+.cat-toolbar { gap: 12px; }
+.cat-toolbar .segmented button { display: inline-flex; align-items: center; gap: 6px; }
+.cat-toolbar .cat-summary { flex: 1 1 320px; }
+.pd-layout.table-view .pd-list { flex-basis: 260px; max-width: 280px; }
+.cat-table-wrap { max-height: calc(100vh - 220px); overflow: auto; }
+.cat-table { min-width: 1100px; font-size: 12px; }
+.cat-table thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+.cat-table td { vertical-align: top; }
+.cat-table .cat-col { text-align: center; padding: 6px 4px; width: 28px; color: var(--zinc-300, #d4d4d8); }
+.cat-table td.cat-col.on { color: var(--brand-primary); background: var(--brand-surface); }
+.cat-name-cell { min-width: 200px; font-weight: 600; }
+.cat-sku-cell { min-width: 180px; white-space: nowrap; }
+.cat-desc-cell { min-width: 260px; max-width: 360px; color: var(--zinc-700); }
+.cat-desc-cell > span.clamp2, .cat-desc-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.nowrap { white-space: nowrap; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: var(--brand-primary); text-align: left; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+@media (max-width: 720px) {
+  .pd-layout.table-view .pd-list { max-width: none; }
+  .pd-layout.table-view .pd-detail { display: block; }
+  .cat-table-wrap { max-height: none; }
+}

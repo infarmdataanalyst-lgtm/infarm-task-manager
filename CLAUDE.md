@@ -115,8 +115,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/dashboard` | BOD, admin | Ringkasan semua divisi: angka dasar desain + Prodev per kondisi dan > 14 hari di satu tahap (lengkap di MD-4) |
 | `/tim/pengembangan` | Prodev, BOD, admin | Pengembangan: ringkasan kondisi, daftar produk + detail produk pertama (desktop) |
 | `/tim/pengembangan/:id` | Prodev, BOD, admin | Detail produk (deep link; di HP daftar dan detail bergantian) |
-| `/tim/katalog` | Prodev, BOD, admin | Katalog produk: daftar produk induk (cari, kategori, belum lengkap, 10 per halaman) + detail produk pertama |
-| `/tim/katalog/:id` | Prodev, BOD, admin | Detail produk katalog: 13 bagian product knowledge (Salin, Isi/Ubah), SKU, riwayat |
+| `/tim/katalog` | Prodev, BOD, admin | Katalog produk: daftar produk induk (cari, kategori, belum lengkap, 10 per halaman) + detail produk pertama. `?tampilan=tabel`: semua produk dalam tabel (SKU · isi, 13 bagian terisi/belum, cuplikan deskripsi; 50 per halaman) untuk memeriksa tanpa membuka satu per satu |
+| `/tim/katalog/:id` | Prodev, BOD, admin | Detail produk katalog: SKU (langsung di bawah nama), bagian terisi sebagai kartu cuplikan (Selengkapnya, Salin, Ubah), bagian kosong sebagai daftar ringkas "Belum diisi" (klik untuk mengisi), riwayat |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
 
