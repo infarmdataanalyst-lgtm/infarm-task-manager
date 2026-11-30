@@ -238,15 +238,14 @@ function Detail({ product, canEdit, run, busy, showToast, onEdit, onBack }) {
           <p className="muted">Belum ada SKU.</p>
         ) : (
           <div className="table-scroll">
-            <table className="data-table">
+            <table className="data-table" style={{ minWidth: 480 }}>
               <thead>
-                <tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Isi</th><th scope="col">Kemasan</th><th scope="col">Barcode</th><th scope="col">Status</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr>
+                <tr><th scope="col">Kode SKU</th><th scope="col">Isi</th><th scope="col">Kemasan</th><th scope="col">Barcode</th><th scope="col">Status</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr>
               </thead>
               <tbody>
                 {product.skus.map((s) => (
                   <tr key={s.id}>
-                    <td className="mono">{s.code}</td>
-                    <td>{s.name || "-"}</td>
+                    <td className="mono" title={s.name || undefined}>{s.code}</td>
                     <td>{s.size || "-"}</td>
                     <td>{s.packaging || "-"}</td>
                     <td className="mono">{s.barcode || "-"}</td>
