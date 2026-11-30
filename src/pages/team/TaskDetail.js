@@ -97,7 +97,7 @@ function EditForm({ task, run, busy, onDone }) {
 }
 
 // Lampiran: tim bisa menambah (maks 5) dan menghapus. File dihapus dari Storage saat dihapus dari task.
-function Attachments({ task, run, busy }) {
+function Attachments({ task, run, busy, readOnly }) {
   const fileRef = useRef(null);
   const [confirm, setConfirm] = useState(null);
   const room = MAX_ATTACHMENTS - task.attachments.length;
@@ -114,7 +114,7 @@ function Attachments({ task, run, busy }) {
     <>
       <div className="row-between">
         <h3 className="eyebrow">Lampiran ({task.attachments.length} dari {MAX_ATTACHMENTS})</h3>
-        {room > 0 && (
+        {room > 0 && !readOnly && (
           <button type="button" className="btn btn-text btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
             <Paperclip size={14} aria-hidden="true" /> Tambah lampiran
           </button>
@@ -126,7 +126,7 @@ function Attachments({ task, run, busy }) {
         const on = attachmentsDeleteDate(task, ATTACHMENT_RETENTION_DAYS);
         return on && <p className="attach-expiry">Lampiran akan dipindah ke Google Drive {fmtLongDate(on)} ({ATTACHMENT_RETENTION_DAYS} hari setelah {task.deletedAt ? "dihapus" : "selesai"}). Setelah itu buka lewat link "Lampiran (Google Drive)" di bawah.</p>;
       })()}
-      <AttachmentList task={task} onRemove={setConfirm} />
+      <AttachmentList task={task} onRemove={readOnly ? undefined : setConfirm} />
       {confirm && (
         <Modal labelledBy="hapus-lampiran" onClose={() => setConfirm(null)}>
           <h2 id="hapus-lampiran" className="h-section">Hapus lampiran ini?</h2>
@@ -144,7 +144,7 @@ function Attachments({ task, run, busy }) {
   );
 }
 
-function Checklist({ task, designers, colorOf, run }) {
+function Checklist({ task, designers, colorOf, run, readOnly }) {
   const [text, setText] = useState("");
   const [assignee, setAssignee] = useState(task.pic || designers[0]?.name || "");
   const done = task.checklist.filter((c) => c.done).length;
@@ -169,18 +169,21 @@ function Checklist({ task, designers, colorOf, run }) {
       </div>
       {task.checklist.map((c) => (
         <div key={c.id} className={`check-item ${c.done ? "done" : ""}`}>
-          <input type="checkbox" className="checkbox" id={`chk-${c.id}`} checked={c.done}
+          <input type="checkbox" className="checkbox" id={`chk-${c.id}`} checked={c.done} disabled={readOnly}
             onChange={(e) => run(() => actions.updateChecklistItem(task.id, c.id, { done: e.target.checked }))} />
           <label className="text" htmlFor={`chk-${c.id}`}>{c.text}</label>
-          <select aria-label={`Dikerjakan oleh (${c.text})`} value={c.assignee || ""} style={{ color: colorOf(c.assignee) }}
+          <select aria-label={`Dikerjakan oleh (${c.text})`} value={c.assignee || ""} style={{ color: colorOf(c.assignee) }} disabled={readOnly}
             onChange={(e) => run(() => actions.updateChecklistItem(task.id, c.id, { assignee: e.target.value }))}>
             {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
           </select>
-          <button type="button" className="icon-btn icon-btn-plain" aria-label={`Hapus "${c.text}"`} onClick={() => run(() => actions.removeChecklistItem(task.id, c.id))}>
-            <X size={16} />
-          </button>
+          {!readOnly && (
+            <button type="button" className="icon-btn icon-btn-plain" aria-label={`Hapus "${c.text}"`} onClick={() => run(() => actions.removeChecklistItem(task.id, c.id))}>
+              <X size={16} />
+            </button>
+          )}
         </div>
       ))}
+      {!readOnly && (
       <form className="row" style={{ flexWrap: "nowrap" }} onSubmit={add}>
         <input className="input grow" placeholder="Tambah item checklist" aria-label="Item checklist baru" value={text} onChange={(e) => setText(e.target.value)} style={{ background: "var(--brand-surface)" }} />
         <select className="select" style={{ width: "auto" }} aria-label="Dikerjakan oleh" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
@@ -188,6 +191,8 @@ function Checklist({ task, designers, colorOf, run }) {
         </select>
         <button type="submit" className="btn btn-neutral">Tambah</button>
       </form>
+      )}
+      {readOnly && !task.checklist.length && <p className="muted">Belum ada checklist.</p>}
     </section>
   );
 }
@@ -221,7 +226,7 @@ function History({ task }) {
   );
 }
 
-export default function TaskDetail({ task, now, member, designers, colorOf, run, busy, onClose, onAssign, onStart, onMove }) {
+export default function TaskDetail({ task, now, member, designers, colorOf, run, busy, readOnly, onClose, onAssign, onStart, onMove }) {
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingResults, setEditingResults] = useState(false);
@@ -247,8 +252,12 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             {late && <span className="badge badge-late">Terlambat {daysLate(task)} hari</span>}
             <span className={`tag ${late ? "tag-due late" : "tag-due"}`} style={{ marginLeft: 0 }}>Deadline {fmtDay(task.dueDate)}</span>
             <div className="detail-icons">
-              <button type="button" className="icon-btn icon-btn-edit" aria-label="Edit task" title="Edit" disabled={editing} onClick={() => setEditing(true)}><Pencil size={17} /></button>
-              <button type="button" className="icon-btn icon-btn-delete" aria-label="Hapus task" title="Hapus" onClick={() => setConfirmDelete(true)}><Trash2 size={17} /></button>
+              {!readOnly && (
+                <>
+                  <button type="button" className="icon-btn icon-btn-edit" aria-label="Edit task" title="Edit" disabled={editing} onClick={() => setEditing(true)}><Pencil size={17} /></button>
+                  <button type="button" className="icon-btn icon-btn-delete" aria-label="Hapus task" title="Hapus" onClick={() => setConfirmDelete(true)}><Trash2 size={17} /></button>
+                </>
+              )}
               <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" title="Tutup" onClick={onClose}><X size={18} /></button>
             </div>
           </div>
@@ -266,12 +275,14 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
                   <dt>PIC</dt>
                   <dd>
                     {task.pic && <Avatar name={task.pic} color={colorOf(task.pic)} size={22} />}
+                    {readOnly ? (task.pic || "-") : (
                     <select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={task.pic ? "Ganti PIC" : "Tentukan PIC"} value={task.pic || ""}
                       onChange={(e) => e.target.value && (task.status === "request" ? onAssign(task, e.target.value) : run(() => actions.changePic(task.id, e.target.value), `PIC diganti ke ${e.target.value}.`))}>
                       {!task.pic && <option value="">Belum ada, pilih…</option>}
                       {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
                       {task.pic && !designers.some((d) => d.name === task.pic) && <option value={task.pic}>{task.pic}</option>}
                     </select>
+                    )}
                   </dd>
                 </div>
                 <div>
@@ -312,16 +323,16 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
           )}
 
           <section className="stack">
-            <Attachments task={task} run={run} busy={busy} />
+            <Attachments task={task} run={run} busy={busy} readOnly={readOnly} />
             {!editing && <LinkList links={task.referenceLinks} />}
           </section>
 
-          <Checklist key={task.id} task={task} designers={designers} colorOf={colorOf} run={run} />
+          <Checklist key={task.id} task={task} designers={designers} colorOf={colorOf} run={run} readOnly={readOnly} />
 
           <section className="stack">
             <div className="row-between">
               <h3 className="eyebrow">Link hasil desain</h3>
-              {task.status === "finish" && !editingResults && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditingResults(true)}>Ubah</button>}
+              {task.status === "finish" && !editingResults && !readOnly && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditingResults(true)}>Ubah</button>}
             </div>
             {editingResults ? (
               <>
@@ -337,6 +348,9 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
           <History task={task} />
         </div>
 
+        {readOnly ? (
+          <div className="detail-foot"><p className="small muted">Kamu melihat task ini sebagai BOD (lihat saja).</p></div>
+        ) : (
         <div className="detail-foot">
           {task.status === "request" && !task.pic ? (
             <div className="grid-2 keep primary" style={{ gap: 8 }}>
@@ -379,12 +393,13 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             </>
           )}
         </div>
+        )}
       </Modal>
 
       {confirmDelete && (
         <Modal labelledBy="delete-title" onClose={() => setConfirmDelete(false)}>
           <h2 id="delete-title" className="h-section">Hapus task ini?</h2>
-          <p>"{task.title}" akan hilang dari board. Data dan riwayatnya tetap tersimpan, dan admin bisa memulihkannya.</p>
+          <p>"{task.title}" akan hilang dari board. Data dan riwayatnya tetap tersimpan, dan SPV atau admin bisa memulihkannya.</p>
           <div className="modal-actions">
             <button type="button" className="btn btn-neutral" onClick={() => setConfirmDelete(false)}>Batal</button>
             <button type="button" className="btn btn-danger" disabled={busy}

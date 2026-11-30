@@ -1,5 +1,5 @@
 // Konfigurasi aplikasi: daftar pilihan, status, dan koneksi Supabase.
-// Anggota tim (desainer + admin) diatur di database (tabel team_members), bukan di sini.
+// Anggota tim (lima peran, lihat src/lib/roles.js) diatur di database (tabel team_members), bukan di sini.
 
 export const CATEGORIES = [
   "Social Media Post",
@@ -48,5 +48,8 @@ export const STORAGE_MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "local";
 export const LOCAL_MEMBERS = [
   { email: "arum@contoh.id", name: "Arum", role: "designer", color: "#6b4e3d", active: true },
   { email: "denny@contoh.id", name: "Denny", role: "designer", color: "#00843b", active: true },
-  { email: "spv@contoh.id", name: "SPV", role: "admin", color: "#3f3f46", active: true },
+  { email: "spv@contoh.id", name: "SPV", role: "spv_desain", color: "#3f3f46", active: true },
+  { email: "prodev1@contoh.id", name: "Prodev 1", role: "prodev", color: "#0e7490", active: true },
+  { email: "bod@contoh.id", name: "Direksi", role: "bod", color: "#b45309", active: true },
+  { email: "admin@contoh.id", name: "Admin", role: "admin", color: "#7c3aed", active: true },
 ];

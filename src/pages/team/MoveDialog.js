@@ -13,6 +13,7 @@ import { moveTask } from "../../data/taskActions";
 import { canLeaveRequest, notPicMessage } from "../../data/taskModel";
 import { newId } from "../../lib/images";
 import { normalizeUrl } from "../../lib/links";
+import { isDesignLead } from "../../lib/roles";
 import { fmtDuration, stageMinutes } from "../../lib/worktime";
 import { Modal } from "../../components/ui";
 
@@ -31,7 +32,7 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
     task.resultLinks.length ? task.resultLinks.map((l) => ({ id: l.id, value: l.url })) : [{ id: newId(), value: "" }]
   );
   const [error, setError] = useState("");
-  const isAdmin = member?.role === "admin";
+  const isAdmin = isDesignLead(member); // SPV Tim Desain atau admin: memilih PIC dan memulai task orang lain
   const leaving = task.status === "request" && target !== "request";
   // Admin memilih PIC; desainer tanpa PIC otomatis jadi PIC; PIC lain tidak boleh memulai.
   const choosePic = leaving && isAdmin;

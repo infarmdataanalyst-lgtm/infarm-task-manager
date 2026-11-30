@@ -1,12 +1,15 @@
 -- ════════════════════════════════════════════════════════════════
--- Infarm Design Task Manager — skema database Supabase (v8)
+-- Infarm Task Manager — skema database Supabase (v8 + multi-divisi)
 -- Jalankan di Supabase: Dashboard → SQL Editor → New query → tempel seluruh file → Run.
 -- Aman dijalankan ulang (idempotent). Setelah ini, isi supabase/anggota-awal.sql.
 --
--- Akses:
---   - Requester (tanpa login, peran anon): hanya boleh MENGIRIM request + upload lampiran.
---   - Anggota tim (login Google, email ada di team_members dan aktif): baca dan ubah task.
---   - Admin (SPV): + kelola anggota, pulihkan task terhapus.
+-- Akses (peran di team_members.role):
+--   - Requester (tanpa login, peran anon): hanya boleh MENGIRIM request desain + upload lampiran.
+--   - designer   (Tim Desain): baca dan ubah task desain.
+--   - spv_desain (SPV Tim Desain): + mulai task milik PIC lain, pulihkan task terhapus, Audit desain.
+--   - prodev     (Tim Prodev): halaman Pengembangan + Katalog (tabelnya menyusul di tahap 2); tidak membaca task desain.
+--   - bod        (BOD/Direksi): membaca semua divisi, tidak mengubah apa pun, tanpa Audit dan Anggota.
+--   - admin      (developer): semua, termasuk kelola anggota dan Audit.
 -- Riwayat (task_history) dan sesi waktu kerja (work_sessions) hanya ditulis trigger.
 -- ════════════════════════════════════════════════════════════════
 
@@ -16,11 +19,17 @@ create extension if not exists pgcrypto with schema extensions;
 create table if not exists public.team_members (
   email text primary key check (email = lower(trim(email)) and email like '%@%'),
   name text not null check (length(trim(name)) > 0),
-  role text not null default 'designer' check (role in ('designer', 'admin')),
+  role text not null default 'designer',
   active boolean not null default true,
   color text not null default '#00843b',
   created_at timestamptz not null default now()
 );
+
+-- Lima peran (multi-divisi, 27 Nov 2026). Peran lama 'admin' tetap 'admin' (pengelola sistem);
+-- SPV diubah ke 'spv_desain' secara manual (lihat docs/PANDUAN-DEV.md, bagian pindah ke production).
+alter table public.team_members drop constraint if exists team_members_role_check;
+alter table public.team_members add constraint team_members_role_check
+  check (role in ('designer', 'spv_desain', 'prodev', 'bod', 'admin'));
 
 -- Email akun yang sedang login (kosong untuk requester tanpa login).
 create or replace function public.current_email()
@@ -49,6 +58,61 @@ security definer
 set search_path = public
 as $$
   select exists (select 1 from public.team_members where email = public.current_email() and active and role = 'admin');
+$$;
+
+-- Peran akun yang sedang login (null bila bukan anggota aktif). Padanan JS: src/lib/roles.js.
+create or replace function public.my_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select role from public.team_members where email = public.current_email() and active;
+$$;
+
+-- Melihat board desain (task, checklist, waktu kerja, riwayat, lampiran).
+create or replace function public.can_see_design()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('designer', 'spv_desain', 'bod', 'admin'), false);
+$$;
+
+-- Mengubah task desain (BOD hanya melihat).
+create or replace function public.can_edit_design()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('designer', 'spv_desain', 'admin'), false);
+$$;
+
+-- Pemimpin tim desain: mulai task milik PIC lain, ubah/pulihkan task terhapus, Audit desain.
+create or replace function public.is_design_lead()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('spv_desain', 'admin'), false);
+$$;
+
+-- Melihat halaman Prodev (dipakai tabel Prodev di tahap 2).
+create or replace function public.can_see_prodev()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.my_role() in ('prodev', 'bod', 'admin'), false);
 $$;
 
 -- Dipakai aplikasi setelah login Google: apakah email ini anggota aktif?
@@ -256,8 +320,8 @@ security definer
 set search_path = public
 as $$
 begin
-  -- Task terarsip hanya bisa diubah admin, atau oleh sistem (tanpa akun: Edge Function hapus-lampiran / SQL Editor).
-  if old.deleted_at is not null and not public.is_admin() and public.current_email() <> '' then
+  -- Task terarsip hanya bisa diubah SPV Tim Desain/admin, atau oleh sistem (tanpa akun: Edge Function hapus-lampiran / SQL Editor).
+  if old.deleted_at is not null and not public.is_design_lead() and public.current_email() <> '' then
     raise exception 'task_terhapus' using errcode = '42501';
   end if;
   -- Lampiran baru ditambahkan setelah lampiran lama dihapus otomatis: hitungan hapus otomatis berlaku lagi.
@@ -273,8 +337,8 @@ begin
 
   if new.status is distinct from old.status then
     -- PIC ditentukan di kolom Request; yang boleh memindahkan keluar dari Request hanya PIC itu sendiri
-    -- atau admin. Perubahan dari SQL Editor/dashboard (tanpa akun) tidak dibatasi.
-    if old.status = 'request' and public.current_email() <> '' and not public.is_admin()
+    -- atau SPV Tim Desain/admin. Perubahan dari SQL Editor/dashboard (tanpa akun) tidak dibatasi.
+    if old.status = 'request' and public.current_email() <> '' and not public.is_design_lead()
        and new.pic is distinct from (select name from public.team_members where email = public.current_email()) then
       raise exception 'bukan_pic' using errcode = '42501';
     end if;
@@ -448,31 +512,42 @@ create policy "Kirim request baru" on public.tasks
     and result_links = '[]'::jsonb
   );
 
+-- Board desain: dilihat Tim Desain, BOD, admin; diubah Tim Desain dan admin (BOD hanya melihat; Prodev tidak).
 drop policy if exists "Anggota melihat task" on public.tasks;
 create policy "Anggota melihat task" on public.tasks
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Anggota mengubah task" on public.tasks;
 create policy "Anggota mengubah task" on public.tasks
-  for update to authenticated using (public.is_member()) with check (public.is_member());
+  for update to authenticated using (public.can_edit_design()) with check (public.can_edit_design());
 
 drop policy if exists "Anggota mengelola checklist" on public.task_checklist;
-create policy "Anggota mengelola checklist" on public.task_checklist
-  for all to authenticated using (public.is_member()) with check (public.is_member());
+drop policy if exists "Melihat checklist" on public.task_checklist;
+create policy "Melihat checklist" on public.task_checklist
+  for select to authenticated using (public.can_see_design());
+drop policy if exists "Menambah checklist" on public.task_checklist;
+create policy "Menambah checklist" on public.task_checklist
+  for insert to authenticated with check (public.can_edit_design());
+drop policy if exists "Mengubah checklist" on public.task_checklist;
+create policy "Mengubah checklist" on public.task_checklist
+  for update to authenticated using (public.can_edit_design()) with check (public.can_edit_design());
+drop policy if exists "Menghapus checklist" on public.task_checklist;
+create policy "Menghapus checklist" on public.task_checklist
+  for delete to authenticated using (public.can_edit_design());
 
 drop policy if exists "Anggota melihat sesi kerja" on public.work_sessions;
 create policy "Anggota melihat sesi kerja" on public.work_sessions
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Anggota melihat riwayat" on public.task_history;
 create policy "Anggota melihat riwayat" on public.task_history
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Penanda baca milik sendiri" on public.task_reads;
 create policy "Penanda baca milik sendiri" on public.task_reads
   for all to authenticated
-  using (public.is_member() and member_email = public.current_email())
-  with check (public.is_member() and member_email = public.current_email());
+  using (public.can_see_design() and member_email = public.current_email())
+  with check (public.can_see_design() and member_email = public.current_email());
 
 drop policy if exists "Anggota melihat daftar anggota" on public.team_members;
 create policy "Anggota melihat daftar anggota" on public.team_members
@@ -503,8 +578,10 @@ drop policy if exists "Admin mengelola anggota" on public.team_members;
 create policy "Admin mengelola anggota" on public.team_members
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
-revoke all on function public.is_member(), public.is_admin(), public.my_membership(), public.actor_name() from public;
-grant execute on function public.is_member(), public.is_admin(), public.my_membership(), public.current_email() to anon, authenticated;
+revoke all on function public.is_member(), public.is_admin(), public.my_membership(), public.actor_name(),
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev() from public;
+grant execute on function public.is_member(), public.is_admin(), public.my_membership(), public.current_email(),
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev() to anon, authenticated;
 grant execute on function public.work_minutes(timestamptz, timestamptz) to authenticated;
 
 -- ─── Penyimpanan lampiran (foto + PDF) ──────────────────────────
@@ -524,12 +601,12 @@ create policy "Upload lampiran request" on storage.objects
 drop policy if exists "Anggota melihat lampiran" on storage.objects;
 create policy "Anggota melihat lampiran" on storage.objects
   for select to authenticated
-  using (bucket_id = 'references' and public.is_member());
+  using (bucket_id = 'references' and public.can_see_design());
 
 drop policy if exists "Anggota menghapus lampiran" on storage.objects;
 create policy "Anggota menghapus lampiran" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'references' and public.is_member());
+  using (bucket_id = 'references' and public.can_edit_design());
 
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$

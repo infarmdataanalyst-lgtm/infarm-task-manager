@@ -15,18 +15,29 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 
 > **Status:** spesifikasi di bawah adalah **v8** (disepakati dengan pemilik proyek, 30 Oktober 2026).
 > Dikerjakan bertahap, lihat "Tahapan v8". **Tahap 1, tahap 2, dan notifikasi request baru sudah di kode**; sisanya (tahap 3) belum.
+>
+> **Multi-divisi (branch `develop`, sejak 27 Nov 2026):** BOD meminta modul Tim Prodev (Pengembangan + Katalog produk) dan dashboard BOD
+> digabung ke aplikasi ini. Dikerjakan di `develop` dengan database Supabase dev terpisah (`docs/PANDUAN-DEV.md`); PR ke `develop`, bukan `main`.
+> Mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G. **Tahap MD-1 (lima peran + menu per peran) sudah di kode**; MD-2 Pengembangan,
+> MD-3 Katalog, MD-4 dashboard BOD belum.
 
 ## Peran dan akses
 
-| Peran | Siapa | Masuk | Bisa |
+| Peran (`team_members.role`) | Siapa | Masuk | Bisa |
 |---|---|---|---|
 | Requester | divisi lain | tanpa login | Mengisi form request. Setelah terkirim hanya melihat konfirmasi; **tidak** bisa melihat board, progres, atau mengedit request. |
-| Tim desain | Denny, Arum | login Google (Gmail) | Semua aksi task di board; tampilan sama untuk keduanya. |
-| Admin | SPV | login Google (Gmail) | Semua hak tim desain + kelola email yang boleh login, pulihkan task terhapus, halaman audit lengkap. |
+| `designer` (Desainer) | Denny, Arum | login Google (Gmail) | Kanban + Analitik: semua aksi task di board; tampilan sama untuk keduanya. |
+| `spv_desain` (SPV Tim Desain) | SPV | login Google | Hak desainer + mulai task milik PIC lain, pulihkan task terhapus, **Audit desain**. Tidak melihat Prodev, dashboard, Anggota. |
+| `prodev` (Tim Prodev) | 2 orang | login Google | Pengembangan + Katalog produk (isi menyusul MD-2/MD-3). Tidak membaca task desain (RLS). Belum ada Audit. |
+| `bod` (BOD) | 1 akun | login Google | Dashboard + board/analitik desain + Prodev, **lihat saja** (RLS menolak perubahan). Tanpa Audit dan Anggota. |
+| `admin` (Admin) | developer | login Google | Semua, termasuk **Anggota** (satu-satunya yang mengelola anggota) dan Audit. |
 
+- Aturan peran ada di dua tempat yang harus selalu sama: SQL (`my_role()`, `can_see_design()`, `can_edit_design()`, `is_design_lead()`, `can_see_prodev()`, `is_admin()`) dan `src/lib/roles.js` (menu, halaman, tombol). Database yang menegakkan.
+- Halaman pertama setelah login (`homePath`): desainer/SPV `/tim`, Prodev `/tim/pengembangan`, BOD/admin `/tim/dashboard`. Halaman yang tidak diizinkan menampilkan "tidak tersedia untuk peranmu".
+- Judul header: desainer/SPV tetap "Design Task Hub · Tim Desain"; peran lain "Infarm Task Manager". Cari, Salin & buka form, Export CSV, dan banner request baru hanya di halaman desain.
 - Hanya email di daftar anggota (tabel `team_members`, dikelola admin) yang bisa masuk. Akun Google lain ditolak dengan pesan jelas.
 - Board, checklist, riwayat, dan waktu kerja **dikunci di database** (RLS), bukan hanya disembunyikan di UI. Requester (`anon`) hanya boleh `INSERT` request dan meng-upload lampiran; tidak boleh membaca apa pun.
-- Pilihan PIC = anggota aktif berperan desainer (admin tidak muncul sebagai PIC).
+- Pilihan PIC = anggota aktif berperan desainer (peran lain tidak muncul sebagai PIC). "Admin" di aturan board desain di bawah (mulai task milik PIC lain, pulihkan task terhapus) berarti SPV Tim Desain atau admin (`is_design_lead`).
 
 ## Alur kerja (v8)
 
@@ -99,8 +110,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim` | tim + admin | Login Google, lalu board Kanban |
 | `/tim/task/:id` | tim + admin | Board dengan pop-up detail task terbuka (deep link) |
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
-| `/tim/audit` | admin | Riwayat semua perubahan + task terhapus (pulihkan) |
+| `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
+| `/tim/dashboard` | BOD, admin | Ringkasan semua divisi (MD-1: angka dasar desain; lengkap di MD-4) |
+| `/tim/pengembangan` | Prodev, BOD, admin | Modul Pengembangan (MD-1: halaman kosong; isi di MD-2) |
+| `/tim/katalog` | Prodev, BOD, admin | Katalog produk (MD-1: halaman kosong; isi di MD-3) |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
 
@@ -160,7 +174,7 @@ Tabel Supabase v8:
 - `work_sessions`: `task_id`, `status` (kolom: request/on_progress/delay), `started_at`, `ended_at` (null = sedang berjalan). Request baru membuka sesi `request`; setiap pindah kolom menutup sesi lama dan membuka sesi kolom baru; Finish hanya menutup. Menit dihitung hanya jam kerja Senin–Jumat 08.00–17.00 WIB (`work_minutes()` di SQL = `workMinutesBetween()` di JS). `schema.sql` melengkapi data lama sekali (waktu Request = `created_at` sampai `started_at`).
 - `task_history`: audit, ditulis trigger database. `actor_email`, `actor_name` (requester: nama dari form; otomatis: "sistem"), `action`, `changes [{field, before, after}]`. Tidak ada izin UPDATE/DELETE untuk siapa pun.
 - `task_reads`: `task_id`, `member_email`, `read_at` (badge "Baru" per akun).
-- `team_members`: `email` (Gmail), `name`, `role: "designer" | "admin"`, `active`, `color`. Constraint trigger `team_members_admin_guard` (deferred): minimal satu admin aktif harus tersisa.
+- `team_members`: `email` (Gmail), `name`, `role: "designer" | "spv_desain" | "prodev" | "bod" | "admin"` (constraint `team_members_role_check`), `active`, `color`. Tim diturunkan dari peran (`roleTeam`), bukan kolom. Constraint trigger `team_members_admin_guard` (deferred): minimal satu admin aktif harus tersisa.
 - Storage bucket `references`: `<id task>/<file>` untuk foto, thumbnail, dan PDF (maks 5 MB, JPG/PNG/WEBP/PDF).
 
 Tidak ada migrasi v7 → v8: skema v7 tidak pernah dijalankan di database produksi (proyek Supabase dibuat baru untuk v8). `schema.sql` v8 ditulis untuk database baru dan aman dijalankan ulang.
@@ -234,7 +248,7 @@ public/logo-infarm.png     logo + favicon
 vercel.json                rewrite semua path (kecuali /api) ke index.html
 src/index.js               entry: BrowserRouter + styles.css
 src/App.js                 routing: "/" form, "/request" → "/", "/tim/*" (+ redirect link lama "/#/request")
-src/config.js              CATEGORIES, DIVISIONS, STATUS(ES), batas lampiran, koneksi Supabase, LOCAL_MEMBERS (mode uji coba)
+src/config.js              CATEGORIES, DIVISIONS, STATUS(ES), batas lampiran, koneksi Supabase, LOCAL_MEMBERS (mode uji coba: satu akun per peran)
 src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
@@ -262,18 +276,21 @@ src/lib/
   links.js                 normalizeUrl, displayUrl
   csv.js                   export CSV (RFC 4180 + BOM untuk Excel)
   changes.js               teks riwayat (aksi + perubahan field)
+  roles.js                 lima peran: label, tim, hak (canSeeDesign, canEditDesign, isDesignLead, canSeeProdev, ...), homePath
 src/components/
   ui.js                    AppHeader, LocalModeBanner, StatusBadge, Avatar, Modal, Pager (tombol halaman ‹ ›), Lightbox (galeri, bisa digeser), AttachmentStrip/List, LinkList, useToast, useAction, useNow
   ReferenceEditor.js       input lampiran (foto + PDF, maks 5) + link referensi di form
 src/pages/
   RequestPage.js           "/" form request + "Request sudah masuk"
-  team/TeamLayout.js       "/tim/*" login Google, header (cari, salin & buka form, export, akun), banner request baru, tab / menu bawah HP
+  team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
+  team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
+  prodev/ProdevPages.js    "/tim/pengembangan", "/tim/katalog" (Prodev, BOD, admin): kerangka modul Prodev
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
   team/MoveDialog.js       "Pindah ke…": PIC (dari Request), alasan Delay, link hasil Finish
   team/TaskDetail.js       pop-up detail: edit, hapus (arsip), checklist per orang, link hasil, riwayat
   team/AnalyticsPage.js    "/tim/analitik": ringkasan tim + kartu per orang dengan selisih periode sebelumnya + grafik
-  team/AuditPage.js        "/tim/audit" (admin): semua perubahan (filter judul/pelaku/aksi/rentang, tanda perubahan mencurigakan) + task terhapus (Pulihkan)
+  team/AuditPage.js        "/tim/audit" (SPV Tim Desain, admin): semua perubahan (filter judul/pelaku/aksi/rentang, tanda perubahan mencurigakan) + task terhapus (Pulihkan)
   team/MembersPage.js      "/tim/anggota" (admin): kelola anggota
 ```
 
@@ -297,8 +314,10 @@ src/pages/
 ## Integrasi Supabase
 
 - Requester (`anon`): hanya `INSERT` request bersih (tanpa membaca balik; konfirmasi memakai isian form) dan upload ke Storage `references`.
-- Anggota aktif (`authenticated`, email ∈ `team_members`): `SELECT/UPDATE` task, kelola `task_checklist`, baca `work_sessions`, `task_history`, `team_members`, baca/tambah `task_reads` miliknya sendiri. Tidak ada `DELETE` task (hapus = `deleted_at`).
-- Admin: + kelola `team_members`, ubah/pulihkan task terarsip.
+- Anggota aktif (`authenticated`, email ∈ `team_members`): baca `team_members`.
+- Board desain: `can_see_design()` (desainer, SPV, BOD, admin) membaca task, checklist, `work_sessions`, `task_history`, lampiran, dan `task_reads` miliknya; `can_edit_design()` (desainer, SPV, admin) mengubah task dan checklist, menghapus lampiran. BOD hanya membaca; Prodev tidak membaca apa pun dari board desain. Tidak ada `DELETE` task (hapus = `deleted_at`).
+- SPV Tim Desain/admin (`is_design_lead()`): + ubah/pulihkan task terarsip, memindah task keluar dari Request walau bukan PIC.
+- Admin: + kelola `team_members`.
 - `task_history` dan `work_sessions` hanya ditulis trigger (`security definer`); tidak ada izin tulis untuk siapa pun.
 - Setelah update, aplikasi membaca ulang task (sesi kerja dibuat trigger setelah update, tidak ikut terbaca di permintaan yang sama).
 - Uji lokal: Postgres 16 + stub role `anon`/`authenticated`, `auth.jwt()` dari `request.jwt.claims`, schema `storage`, publication `supabase_realtime`. Uji end-to-end memakai server tiruan PostgREST yang meneruskan permintaan ke Postgres tersebut dengan peran dari token (lihat riwayat sesi; skripnya tidak disimpan di repo).
