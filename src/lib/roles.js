@@ -24,6 +24,8 @@ export const canEditDesign = (m) => is(m, "designer", "spv_desain", "admin");
 export const isDesignLead = (m) => is(m, "spv_desain", "admin");
 // Halaman Prodev (Pengembangan + Katalog).
 export const canSeeProdev = (m) => is(m, "prodev", "bod", "admin");
+// Mengubah data Prodev (BOD hanya melihat). Padanan SQL: can_edit_prodev().
+export const canEditProdev = (m) => is(m, "prodev", "admin");
 export const canSeeDashboard = (m) => is(m, "bod", "admin");
 export const canAudit = (m) => is(m, "spv_desain", "admin");
 export const canManageMembers = (m) => is(m, "admin");

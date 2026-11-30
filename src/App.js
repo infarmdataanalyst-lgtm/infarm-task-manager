@@ -9,7 +9,8 @@ import AnalyticsPage from "./pages/team/AnalyticsPage";
 import AuditPage from "./pages/team/AuditPage";
 import MembersPage from "./pages/team/MembersPage";
 import DashboardPage from "./pages/team/DashboardPage";
-import { CatalogPage, DevelopmentPage } from "./pages/prodev/ProdevPages";
+import { CatalogPage } from "./pages/prodev/ProdevPages";
+import DevelopmentPage from "./pages/prodev/DevelopmentPage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
 function LegacyHashRedirect() {
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="anggota" element={<MembersPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="pengembangan" element={<DevelopmentPage />} />
+          <Route path="pengembangan/:id" element={<DevelopmentPage />} />
           <Route path="katalog" element={<CatalogPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

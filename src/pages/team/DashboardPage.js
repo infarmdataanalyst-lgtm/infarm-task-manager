@@ -1,9 +1,14 @@
 // /tim/dashboard — BOD dan admin: ringkasan semua divisi.
-// Tahap 1 (fondasi peran): angka Tim Desain yang sudah ada + tempat untuk Prodev. Dashboard lengkap menyusul di tahap 4.
+// MD-1/MD-2: angka dasar Tim Desain dan Prodev (per kondisi). Dashboard lengkap menyusul di tahap MD-4.
 
 import React from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { daysBetween, isOverdue } from "../../lib/dates";
+import { useProdev } from "../../data/useProdev";
+import { CONDITION_ORDER, CONDITIONS } from "../../data/prodevModel";
+
+// Produk dianggap "terlalu lama di satu tahap" setelah sekian hari (berjalan/tertahan).
+const STUCK_DAYS = 14;
 
 const FINISH_WINDOW_DAYS = 30;
 
@@ -18,6 +23,8 @@ function Stat({ label, value, tone }) {
 
 export default function DashboardPage() {
   const { tasks } = useOutletContext();
+  const { projects } = useProdev();
+  const stuck = projects.filter((p) => (p.condition === "berjalan" || p.condition === "tertahan") && p.stageSince && daysBetween(p.stageSince, new Date()) > STUCK_DAYS).length;
   const recent = (t) => t.finishedAt && daysBetween(t.finishedAt, new Date()) < FINISH_WINDOW_DAYS;
   const count = (fn) => tasks.filter(fn).length;
 
@@ -50,10 +57,13 @@ export default function DashboardPage() {
             </span>
             <Link to="/tim/pengembangan" className="small" style={{ fontWeight: 600 }}>Buka Pengembangan</Link>
           </div>
-          <p className="empty-box">Ringkasan Prodev (produk per kondisi, produk yang terlalu lama di satu tahap, kelengkapan katalog) tampil setelah modul Pengembangan dan Katalog selesai.</p>
+          <div className="dash-stats">
+            {CONDITION_ORDER.map((c) => <Stat key={c} label={CONDITIONS[c].label} value={projects.filter((p) => p.condition === c).length} />)}
+            <Stat label={`Lebih dari ${STUCK_DAYS} hari di satu tahap`} value={stuck} tone={stuck ? "late" : ""} />
+          </div>
         </section>
       </div>
-      <p className="hint">Tahap 1: dashboard ini baru berisi angka dasar. Perbandingan periode, kinerja per orang, dan daftar yang perlu perhatian menyusul di tahap 4.</p>
+      <p className="hint">Dashboard ini baru berisi angka dasar. Perbandingan periode, kinerja per orang, kelengkapan katalog, dan daftar yang perlu perhatian menyusul di tahap berikutnya.</p>
     </>
   );
 }

@@ -82,3 +82,21 @@ Urutan ini penting karena di production SPV sekarang berperan `admin`:
 2. Jalankan `schema.sql` dari `develop` di Supabase **production** (aman; aplikasi lama tetap jalan karena `admin` tidak berubah).
 3. Ubah SPV: `update public.team_members set role = 'spv_desain' where email = '<gmail SPV>';` lalu tambahkan akun Prodev dan BOD.
 4. Merge `develop` → `main`.
+
+## Tahap MD-2: Pengembangan (setelah PR "tahap 2 pengembangan" di-merge ke `develop`)
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` dari branch `develop` → Run → "Success. No rows returned" (Ctrl+F `prodev_projects` untuk memastikan versinya). Menambah tabel `prodev_projects` dan `prodev_updates`; data desain tidak berubah.
+2. Uji di preview `develop`:
+
+   | Login sebagai | Coba | Hasil yang benar |
+   |---|---|---|
+   | Tim Prodev | Produk baru (isi nama, kategori, peminta, target, PIC, tahapan) | Produk muncul di daftar dan detail; perjalanan: "membuat produk ini" |
+   | Tim Prodev | Tambah update: pindah tahap + catatan | Stepper pindah; kartu "Tahap 2/7"; perjalanan mencatat nama penulis |
+   | Tim Prodev | Update dengan centang Internal + link | Label "Internal" di perjalanan; link bisa dibuka |
+   | Tim Prodev | Simpan update tanpa isi dan tanpa perubahan | Ditolak: "Isi catatan atau link, atau ubah tahap/kondisi dulu." |
+   | Tim Prodev | Ubah → ganti PIC / target; Ubah → hapus tahap yang sedang aktif | PIC berubah + tercatat; hapus tahap aktif ditolak dengan penjelasan |
+   | Tim Prodev | Kondisi Tertahan | Angka Tertahan di atas naik; kartu berlabel Tertahan |
+   | Prodev lain (atau tab kedua) | Biarkan halaman terbuka | Perubahan muncul tanpa muat ulang (Realtime) |
+   | BOD | Buka Pengembangan dan Dashboard | Bisa melihat semua (termasuk Internal), tanpa tombol Produk baru/Ubah/Tambah update; Dashboard menampilkan angka per kondisi |
+   | Desainer / SPV | Buka `/tim/pengembangan` | "Tidak tersedia untuk peranmu" |
+   | Prodev di HP (390px) | Buka daftar, ketuk produk, "Semua produk" | Daftar dan detail bergantian |
