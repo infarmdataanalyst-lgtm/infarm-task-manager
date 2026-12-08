@@ -9,7 +9,7 @@ import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { GROUPS } from "../../data/boardModel";
 import { deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
-import { roleLabel } from "../../lib/roles";
+import { isAdmin, roleLabel } from "../../lib/roles";
 
 const GROUP_KEYS = ["belum", "berjalan", "tertahan", "selesai"];
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -200,7 +200,7 @@ function TemplatesSection({ board, run, busy }) {
 function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
   const [email, setEmail] = useState("");
   const [access, setAccess] = useState("anggota");
-  const auto = people.filter((m) => board.roleDefault && m.role === board.roleDefault);
+  const auto = [];
   const listed = board.members.filter((m) => !auto.some((a) => a.email === m.email));
   const candidates = people.filter((m) => !["admin", "bod"].includes(m.role) && !auto.some((a) => a.email === m.email) && !board.members.some((x) => x.email === m.email));
   return (
@@ -241,7 +241,7 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
         </select>
         <button type="submit" className="btn btn-secondary" disabled={busy || !email}><Plus size={16} aria-hidden="true" /> Tambah</button>
       </form>
-      <p className="small muted" style={{ margin: 0 }}>Orang yang belum ada di daftar: tambahkan Gmail-nya dulu di <Link to="/tim/anggota">Anggota</Link>.</p>
+      <p className="small muted" style={{ margin: 0 }}>Orang yang belum terdaftar: tambahkan Gmail-nya di <Link to="/tim/divisi">Divisi &amp; tim</Link> (Anggota baru).</p>
     </section>
   );
 }
@@ -273,8 +273,12 @@ function FeaturesSection({ board, run, busy }) {
 
 export default function BoardSettingsPage() {
   const { slug } = useParams();
-  const { allMembers, colorOf, showToast } = useOutletContext();
-  const { divisions, boards, cards, loading, error, retry } = useBoards();
+  const { member, allMembers, colorOf, showToast } = useOutletContext();
+  const { divisions: allDivisions, boards: allBoards, cards, loading, error, retry } = useBoards();
+  // SPV hanya mengatur board di divisinya.
+  const admin = isAdmin(member);
+  const divisions = admin ? allDivisions : allDivisions.filter((d) => member.spvDivisions?.includes(d.id));
+  const boards = allBoards.filter((b) => divisions.some((d) => d.id === b.divisionId));
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -284,7 +288,7 @@ export default function BoardSettingsPage() {
   if (loading) return <p className="muted">Memuat board…</p>;
   if (!slug && boards[0]) return <Navigate to={`/tim/atur-board/${boards[0].slug}`} replace />;
   const board = boards.find((b) => b.slug === slug);
-  if (!board) return <p className="empty-box">Board tidak ditemukan. <Link to="/tim/divisi">Kembali ke Divisi &amp; tim</Link> {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
+  if (!board) return <p className="empty-box">Board tidak ditemukan{admin ? "" : " di divisimu"}. <Link to="/tim/divisi">Kembali ke Divisi &amp; tim</Link> {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
   const division = divisions.find((d) => d.id === board.divisionId);
   const cardCount = cards.filter((c) => c.boardId === board.id).length;
 
@@ -308,6 +312,19 @@ export default function BoardSettingsPage() {
         </span>
       </div>
 
+      {board.kind === "desain" ? (
+        <div className="ab-layout">
+          <section className="card card-pad-lg stack" aria-labelledby="ab-legacy">
+            <h2 id="ab-legacy" className="h-section" style={{ margin: 0 }}>Board Tim Desain</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Tim Desain masih memakai board lama: Request → On Progress → Delay → Finish, form request publik, waktu kerja, dan pemindahan lampiran ke Google Drive.
+              Kolom dan template belum bisa diatur di sini. Yang diatur di sini: siapa anggota Tim Desain (pilihan PIC) dan tamu.
+            </p>
+            <Link to="/tim" className="btn btn-secondary" style={{ alignSelf: "flex-start" }}>Buka board Desain</Link>
+          </section>
+          <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
+        </div>
+      ) : (
       <div className="ab-layout">
         <div className="stack-lg" style={{ minWidth: 0 }}>
           <InfoSection board={board} divisions={divisions} run={run} busy={busy} />
@@ -324,6 +341,7 @@ export default function BoardSettingsPage() {
           </section>
         </div>
       </div>
+      )}
 
       {confirmDelete && (
         <Modal labelledBy="ab-del-title" onClose={() => setConfirmDelete(false)}>

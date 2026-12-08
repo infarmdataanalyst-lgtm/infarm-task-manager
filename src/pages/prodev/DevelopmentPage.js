@@ -10,6 +10,7 @@ import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom
 import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Avatar, Modal, Pager, useAction, useNow } from "../../components/ui";
 import { canEditProdev } from "../../lib/roles";
+import { useBoards } from "../../data/useBoards";
 import { daysBetween, fmtDate, fmtDateTime, fmtDay } from "../../lib/dates";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { useProdev } from "../../data/useProdev";
@@ -47,7 +48,7 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
     category: project?.category || "",
     requestedBy: project?.requestedBy || "",
     targetDate: project?.targetDate || "",
-    pic: project?.pic || (me.role === "prodev" ? me.name : prodevMembers[0]?.name || ""),
+    pic: project?.pic || (prodevMembers.some((m) => m.email === me.email) ? me.name : prodevMembers[0]?.name || ""),
     stagesText: (project?.stages || STAGE_SUGGESTIONS).join("\n"),
   }));
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -456,7 +457,9 @@ export default function DevelopmentPage() {
   const [form, setForm] = useState(null); // { project } | { project: null }
   const [update, setUpdate] = useState(null); // { initial }
   const canEdit = canEditProdev(member);
-  const prodevMembers = members.filter((m) => m.role === "prodev");
+  const { boards } = useBoards();
+  const prodevTeam = boards.find((b) => b.slug === "prodev");
+  const prodevMembers = members.filter((m) => prodevTeam?.members.some((x) => x.email === m.email && x.access === "anggota"));
   const selected = id ? projects.find((p) => p.id === id) : null;
   const first = CONDITION_ORDER.map((c) => projects.find((p) => p.condition === c)).find(Boolean);
   const open = (p) => p && navigate(`/tim/pengembangan/${p.id}`);

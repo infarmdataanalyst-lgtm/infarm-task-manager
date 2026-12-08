@@ -7,6 +7,7 @@
 import { STORAGE_MODE } from "../config";
 import { newId } from "../lib/images";
 import { canEditProdev } from "../lib/roles";
+import { localAccess } from "./boardStore";
 import { localMember } from "./auth";
 import { CONDITIONS, needsReason, normalizeProject, normalizeUpdate, toProjectRow } from "./prodevModel";
 import { db } from "./supabaseClient";
@@ -60,7 +61,7 @@ const writeLocal = (list) => {
   notify();
 };
 const localActor = () => {
-  const m = localMember();
+  const m = localAccess(localMember());
   if (!canEditProdev(m)) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
   return m;
 };

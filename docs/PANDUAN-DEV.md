@@ -99,12 +99,23 @@ on conflict (email) do update
 3. Uji (login admin): Admin › Divisi & tim → pilih Marketing → tunjuk SPV → Tim baru (mis. Tim Content Creator) → Atur board: ganti nama kolom, tambah kolom,
    urutkan, template, tambah anggota/tamu. Tambah Gmail baru di Anggota dengan peran **Anggota tim**, lalu masukkan ke board. Login sebagai orang itu: Tugas saya + board-nya saja.
 
+## 8 Des 2026 (sore): peran baru (Direksi, Admin, SPV, Anggota)
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run. Yang terjadi otomatis:
+   - board `desain` (Tim Desain) dibuat di Divisi Marketing;
+   - akun `designer` → Anggota + anggota Tim Desain; akun `prodev` → Anggota + anggota Tim Prodev;
+   - akun `spv_desain` → SPV + SPV Divisi Marketing; `bod` tetap (tampil sebagai Direksi).
+2. Cek di aplikasi (login admin): Admin › Divisi & tim → Marketing: Tim Desain berisi Denny dan Arum, SPV Marketing terisi.
+   Untuk SPV divisi lain: ubah peran akunnya menjadi SPV di Anggota, lalu pilih di Divisi & tim.
+3. Uji: login SPV Marketing (hanya Marketing, bisa Tim baru, Anggota baru, centang tim, Audit desain); login Arum setelah dicentang di dua tim
+   (Tugas saya ada filter Tim); login Direksi (semua, tanpa tombol ubah); login Prodev (tidak melihat Desain).
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:
 1. Pastikan akun developer terdaftar sebagai `admin` aktif di production.
 2. Jalankan `schema.sql` dari `develop` di Supabase **production** (aman; aplikasi lama tetap jalan karena `admin` tidak berubah).
-3. Ubah SPV: `update public.team_members set role = 'spv_desain' where email = '<gmail SPV>';` lalu tambahkan akun Prodev dan BOD.
+3. Ubah SPV: `update public.team_members set role = 'spv' where email = '<gmail SPV>';` lalu pilih SPV Marketing di Divisi & tim; tambahkan akun Prodev (Anggota + Tim Prodev) dan Direksi.
 4. Merge `develop` → `main`.
 
 ## Tahap MD-2: Pengembangan (setelah PR "tahap 2 pengembangan" di-merge ke `develop`)

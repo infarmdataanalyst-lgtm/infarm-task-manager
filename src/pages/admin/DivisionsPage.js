@@ -1,33 +1,18 @@
-// /tim/divisi — Admin: divisi, SPV divisi, tim (board) di tiap divisi, dan siapa mengerjakan board mana (8 Des 2026).
-// Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2, "Admin divisi dan anggota").
-// Akun (Gmail, peran, aktif) tetap dikelola di /tim/anggota; di sini hanya hubungan orang ↔ divisi/board.
+// /tim/divisi — Divisi, tim, dan anggota (8 Des 2026, peran v9).
+// Admin: semua divisi (tambah/ganti nama divisi, tunjuk SPV). SPV: hanya divisinya (seperti admin, terbatas di divisinya).
+// Anggota diatur masuk ke tim mana lewat centang tim; Anggota baru (Gmail) bisa ditambah SPV langsung ke timnya.
+// Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2 nomor 13 dan 25).
 
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, UserPlus } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
-import { boardAccess } from "../../data/boardModel";
-import { addDivision, createBoard, updateDivision } from "../../data/boardStore";
-import { roleLabel } from "../../lib/roles";
+import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
+import { refreshAuth } from "../../data/auth";
+import { MEMBER_COLORS } from "../../data/members";
+import { isAdmin, roleLabel } from "../../lib/roles";
 
-const teamName = (b) => b.name.replace(/^Tim /, "");
-
-// Tim yang dikerjakan / dikunjungi satu orang, mis. "Prodev · tamu di Sales Online".
-function teamsOf(member, boards, divisions) {
-  if (member.role === "admin") return "Semua (admin)";
-  if (member.role === "bod") return "Semua (lihat saja)";
-  const parts = [];
-  if (["designer", "spv_desain"].includes(member.role)) parts.push("Desain");
-  divisions.filter((d) => d.spvEmail === member.email).forEach((d) => parts.push(`SPV ${d.name}`));
-  boards.forEach((b) => {
-    if (b.spvEmail === member.email) return;
-    const acc = boardAccess(b, member);
-    if (acc === "edit") parts.push(teamName(b));
-    if (acc === "comment") parts.push(`tamu di ${teamName(b)}`);
-  });
-  return parts.join(" · ") || "Belum ada tim";
-}
 
 function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
   const [f, setF] = useState({ name: "", cardLabel: "Kartu", firstLabel: "", copyFrom: "" });
@@ -96,52 +81,107 @@ function NewDivisionDialog({ run, busy, onClose, onCreated }) {
   );
 }
 
+// Anggota baru langsung ke tim di divisi ini (peran Anggota). Email Anggota yang sudah terdaftar cukup ditambahkan ke timnya.
+function NewMemberForm({ teams, run, busy }) {
+  const [f, setF] = useState({ email: "", name: "", color: MEMBER_COLORS[0], boards: teams[0] ? [teams[0].id] : [] });
+  const toggle = (id) => setF({ ...f, boards: f.boards.includes(id) ? f.boards.filter((x) => x !== id) : [...f.boards, id] });
+  const submit = async (e) => {
+    e.preventDefault();
+    const ok = await run(async () => {
+      await addTeamMember(f, f.boards);
+      refreshAuth();
+    }, `${f.name.trim() || f.email.trim()} ditambahkan ke tim.`);
+    if (ok) setF({ ...f, email: "", name: "" });
+  };
+  return (
+    <form className="card card-pad-lg stack" onSubmit={submit} aria-labelledby="ad-new">
+      <h2 id="ad-new" className="h-section" style={{ margin: 0 }}>Anggota baru</h2>
+      <div className="pf-grid">
+        <div className="field">
+          <label className="label" htmlFor="ad-new-email">Gmail</label>
+          <input id="ad-new-email" className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@gmail.com" />
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="ad-new-name">Nama</label>
+          <input id="ad-new-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nama panggilan (dipakai sebagai PIC)" />
+        </div>
+      </div>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="label">Tim</legend>
+        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {teams.map((t) => (
+            <label key={t.id} className={`ad-team-check ${f.boards.includes(t.id) ? "on" : ""}`}>
+              <input type="checkbox" checked={f.boards.includes(t.id)} onChange={() => toggle(t.id)} /> {t.name.replace(/^Tim /, "")}
+            </label>
+          ))}
+        </span>
+      </fieldset>
+      <p className="small muted" style={{ margin: 0 }}>Peran: Anggota. Akun SPV, Direksi, dan Admin dibuat oleh Admin di halaman Anggota. Email Anggota yang sudah terdaftar cukup ditambahkan ke tim yang dicentang.</p>
+      <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-end" }} disabled={busy || !f.boards.length}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
+    </form>
+  );
+}
+
 export default function DivisionsPage() {
-  const { allMembers, colorOf, showToast } = useOutletContext();
-  const { divisions, boards, cards, loading, error, retry } = useBoards();
+  const { member, allMembers, colorOf, showToast } = useOutletContext();
+  const { divisions: allDivisions, boards, cards, loading, error, retry } = useBoards();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const [dialog, setDialog] = useState(null); // "team" | "division"
   const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState(null);
+  const admin = isAdmin(member);
+  // SPV hanya melihat divisinya.
+  const divisions = admin ? allDivisions : allDivisions.filter((d) => member.spvDivisions?.includes(d.id));
 
   const selId = params.get("divisi") || divisions[0]?.id;
   const div = divisions.find((d) => d.id === selId) || divisions[0];
-  const people = useMemo(() => allMembers.filter((m) => m.active).sort((a, b) => a.name.localeCompare(b.name, "id")), [allMembers]);
+  const people = useMemo(() => [...allMembers].sort((a, b) => a.name.localeCompare(b.name, "id")), [allMembers]);
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
 
   if (loading) return <p className="muted">Memuat divisi…</p>;
-  if (!div) return <p className="empty-box">Belum ada divisi. {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
+  if (!div) return <p className="empty-box">{admin ? "Belum ada divisi." : "Kamu belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
 
   const divBoards = boards.filter((b) => b.divisionId === div.id);
-  // Tim Desain masih memakai board lama (tabel tasks), tampil sebagai tim di Marketing.
-  const designHere = div.id === "marketing";
-  const shownMembers = people.filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()));
+  const inDivision = (m) => m.email === div.spvEmail || divBoards.some((b) => b.members.some((x) => x.email === m.email && x.access === "anggota"));
+  const divPeople = people.filter(inDivision);
+  const shownMembers = divPeople.filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()));
   const subtitle = (d) => {
-    const n = boards.filter((b) => b.divisionId === d.id).length + (d.id === "marketing" ? 1 : 0);
+    const n = boards.filter((b) => b.divisionId === d.id).length;
     return [n ? `${n} tim` : "belum ada tim", d.spvEmail ? `SPV ${nameOf(d.spvEmail)}` : "SPV belum ditentukan"].join(" · ");
   };
+  const isMemberOf = (b, email) => b.members.some((x) => x.email === email && x.access === "anggota");
+  const toggleTeam = (b, m) => run(() => setBoardMember(b, m.email, isMemberOf(b, m.email) ? null : "anggota"),
+    isMemberOf(b, m.email) ? `${m.name} dikeluarkan dari ${b.name}.` : `${m.name} masuk ${b.name}.`);
 
   return (
     <>
       {error && <div className="load-error" role="alert"><span><strong>Data gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page" style={{ margin: 0 }}>Divisi, tim &amp; anggota</h1>
-          <p className="small muted" style={{ margin: 0 }}>Setiap tim punya satu board. SPV divisi bisa mengerjakan semua board di divisinya. Akun Gmail dan peran diatur di <Link to="/tim/anggota">Anggota</Link>.</p>
+          <h1 className="h-page" style={{ margin: 0 }}>{admin ? "Divisi, tim & anggota" : `Divisi ${div.name}: tim & anggota`}</h1>
+          <p className="small muted" style={{ margin: 0 }}>
+            Setiap tim punya satu board. Centang tim untuk mengatur anggota masuk ke tim mana; satu orang boleh di lebih dari satu tim.
+            {admin ? <> Akun SPV, Direksi, dan Admin diatur di <Link to="/tim/anggota">Anggota</Link>.</> : " Divisi lain tidak tampil."}
+          </p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>
+        <span className="row" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-secondary" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
+          {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
+        </span>
       </div>
 
-      <div className="ad-layout">
-        <nav className="card ad-divs" aria-label="Divisi">
-          {divisions.map((d) => (
-            <button key={d.id} type="button" className={`ad-div ${d.id === div.id ? "on" : ""}`} aria-current={d.id === div.id ? "true" : undefined} onClick={() => setParams({ divisi: d.id })}>
-              <strong>{d.name}</strong><span>{subtitle(d)}</span>
-            </button>
-          ))}
-        </nav>
+      <div className={admin || divisions.length > 1 ? "ad-layout" : ""}>
+        {(admin || divisions.length > 1) && (
+          <nav className="card ad-divs" aria-label="Divisi">
+            {divisions.map((d) => (
+              <button key={d.id} type="button" className={`ad-div ${d.id === div.id ? "on" : ""}`} aria-current={d.id === div.id ? "true" : undefined} onClick={() => setParams({ divisi: d.id })}>
+                <strong>{d.name}</strong><span>{subtitle(d)}</span>
+              </button>
+            ))}
+          </nav>
+        )}
 
         <div className="stack-lg" style={{ minWidth: 0 }}>
           <section className="card card-pad-lg stack" aria-labelledby="ad-div-title">
@@ -155,52 +195,46 @@ export default function DivisionsPage() {
                 </form>
               ) : (
                 <h2 id="ad-div-title" className="h-section" style={{ margin: 0 }}>
-                  Divisi {div.name} <button type="button" className="btn btn-text btn-sm" onClick={() => setRenaming(div.name)}>Ubah nama</button>
+                  Tim di {div.name} {admin && <button type="button" className="btn btn-text btn-sm" onClick={() => setRenaming(div.name)}>Ubah nama divisi</button>}
                 </h2>
               )}
-              <label className="row small" style={{ gap: 8 }}>
-                <strong>SPV divisi</strong>
-                <select className="select" value={div.spvEmail || ""} disabled={busy}
-                  onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
-                  <option value="">Belum ditentukan</option>
-                  {people.filter((m) => !["bod", "admin"].includes(m.role)).map((m) => <option key={m.email} value={m.email}>{m.name} ({roleLabel(m.role)})</option>)}
-                </select>
-              </label>
+              {admin ? (
+                <label className="row small" style={{ gap: 8 }}>
+                  <strong>SPV divisi</strong>
+                  <select className="select" value={div.spvEmail || ""} disabled={busy}
+                    onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
+                    <option value="">Belum ditentukan</option>
+                    {people.filter((m) => m.active && m.role === "spv").map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+                  </select>
+                </label>
+              ) : <span className="small muted">SPV: {nameOf(div.spvEmail)}</span>}
             </div>
+            {admin && !people.some((m) => m.active && m.role === "spv") && <p className="small muted" style={{ margin: 0 }}>Belum ada akun berperan SPV. Ubah peran akunnya di Anggota dulu.</p>}
 
-            {designHere && (
-              <div className="ad-team">
-                <span className="stack" style={{ gap: 2 }}>
-                  <strong>Tim Desain</strong>
-                  <span className="small muted">Board lama (Request → On Progress → Delay → Finish), form request publik. Anggota: peran Desainer dan SPV Tim Desain.</span>
-                </span>
-                <Link to="/tim" className="btn btn-secondary btn-sm">Buka board</Link>
-              </div>
-            )}
             {divBoards.map((b) => {
               const open = cards.filter((c) => c.boardId === b.id && !c.closed).length;
-              const anggota = b.members.filter((m) => m.access === "anggota").length + people.filter((m) => b.roleDefault && m.role === b.roleDefault).length;
+              const n = b.members.filter((m) => m.access === "anggota").length;
               const tamu = b.members.filter((m) => m.access === "tamu").length;
+              const legacy = b.kind === "desain";
               return (
                 <div key={b.id} className="ad-team">
                   <span className="stack" style={{ gap: 2 }}>
                     <strong>{b.name}</strong>
-                    <span className="small muted">{b.columns.length} kolom · {open} {b.cardLabel.toLowerCase()} aktif · {anggota} anggota{tamu ? ` · ${tamu} tamu` : ""}</span>
+                    <span className="small muted">{legacy ? "Board Request → On Progress → Delay → Finish, form request publik" : `${b.columns.length} kolom · ${open} ${b.cardLabel.toLowerCase()} aktif`} · {n} anggota{tamu ? ` · ${tamu} tamu` : ""}</span>
                   </span>
                   <span className="row" style={{ gap: 8 }}>
-                    <Link to={`/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
-                    <Link to={`/tim/atur-board/${b.slug}`} className="btn btn-outline btn-sm">Atur board</Link>
+                    <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
+                    <Link to={`/tim/atur-board/${b.slug}`} className="btn btn-outline btn-sm">{legacy ? "Atur anggota" : "Atur board"}</Link>
                   </span>
                 </div>
               );
             })}
-            {!designHere && !divBoards.length && <p className="muted small" style={{ margin: 0 }}>Divisi ini belum punya tim.</p>}
-            <button type="button" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru di divisi ini</button>
+            {!divBoards.length && <p className="muted small" style={{ margin: 0 }}>Divisi ini belum punya tim.</p>}
           </section>
 
           <section className="card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
             <div className="row-between" style={{ padding: "14px 16px 10px", flexWrap: "wrap", gap: 8 }}>
-              <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota ({people.length})</h2>
+              <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} ({divPeople.length})</h2>
               <label className="pd-search" style={{ width: 260 }}>
                 <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
                 <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -208,38 +242,61 @@ export default function DivisionsPage() {
             </div>
             <div className="table-scroll">
               <table className="data-table ad-table">
-                <colgroup><col style={{ width: "30%" }} /><col style={{ width: "18%" }} /><col style={{ width: "52%" }} /></colgroup>
-                <thead><tr><th scope="col">Nama</th><th scope="col">Peran</th><th scope="col">Tim</th></tr></thead>
+                <colgroup><col style={{ width: "30%" }} /><col style={{ width: "12%" }} /><col style={{ width: "44%" }} /><col style={{ width: "14%" }} /></colgroup>
+                <thead><tr><th scope="col">Nama</th><th scope="col">Peran</th><th scope="col">Tim</th><th scope="col">Status</th></tr></thead>
                 <tbody>
-                  {shownMembers.map((m) => (
-                    <tr key={m.email}>
-                      <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
-                      <td>{roleLabel(m.role)}</td>
-                      <td className="small">{teamsOf(m, boards, divisions)}</td>
-                    </tr>
-                  ))}
+                  {shownMembers.map((m) => {
+                    const spvHere = m.email === div.spvEmail;
+                    const canToggleActive = m.role === "anggota";
+                    return (
+                      <tr key={m.email} className={m.active ? "" : "inactive"}>
+                        <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
+                        <td>{spvHere ? "SPV" : roleLabel(m.role)}</td>
+                        <td>
+                          {spvHere ? <span className="small muted">Semua tim {div.name} (otomatis)</span> : (
+                            <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                              {divBoards.map((b) => (
+                                <label key={b.id} className={`ad-team-check ${isMemberOf(b, m.email) ? "on" : ""}`}>
+                                  <input type="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)} /> {b.name.replace(/^Tim /, "")}
+                                </label>
+                              ))}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          {canToggleActive ? (
+                            <button type="button" className="btn btn-text btn-sm" disabled={busy}
+                              onClick={() => run(async () => { await setMemberActive(m.email, !m.active); refreshAuth(); }, m.active ? `${m.name} dinonaktifkan.` : `${m.name} diaktifkan lagi.`)}>
+                              {m.active ? "Aktif · nonaktifkan" : "Nonaktif · aktifkan"}
+                            </button>
+                          ) : <span className="small muted">{m.active ? "Aktif" : "Nonaktif"}</span>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!shownMembers.length && <tr><td colSpan={4} className="muted small">Belum ada anggota di divisi ini.</td></tr>}
                 </tbody>
               </table>
             </div>
-            <p className="small muted" style={{ padding: "10px 16px", margin: 0 }}>Menambah orang ke tim (anggota atau tamu): buka <strong>Atur board</strong> tim itu. Orang baru: tambahkan Gmail-nya di <Link to="/tim/anggota">Anggota</Link> dengan peran Anggota tim.</p>
           </section>
+
+          {divBoards.length > 0 && <NewMemberForm key={div.id} teams={divBoards} run={run} busy={busy} />}
 
           <section className="card card-pad-lg" aria-labelledby="ad-roles">
             <h2 id="ad-roles" className="h-section">Peran</h2>
             <dl className="ad-roles">
               {[
-                ["Anggota tim", "Mengerjakan board tim yang ditambahkan Admin. Bisa menjadi tamu di board lain: melihat dan berkomentar."],
-                ["SPV divisi", "Mengerjakan semua board di divisinya (ditunjuk di halaman ini)."],
-                ["Desainer, SPV Tim Desain, Tim Prodev", "Peran lama: otomatis anggota board timnya."],
-                ["BOD", "Dashboard, semua board dan analitik, hanya melihat."],
-                ["Admin", "Semua, termasuk divisi, tim, anggota, dan pengaturan board."],
+                ["Anggota", "Melihat dan mengerjakan tim tempat dia dicentang, dengan filter Tugas saya. Bisa menjadi tamu di board lain (melihat dan berkomentar)."],
+                ["SPV", "Satu per divisi. Bisa semua yang bisa dilakukan Admin, tetapi hanya di divisinya: tim, board, anggota, dan audit."],
+                ["Direksi", "Melihat semua divisi dan tim, tanpa bisa mengubah."],
+                ["Admin", "Semua, termasuk divisi baru, akun SPV/Direksi/Admin, dan pengaturan sistem."],
               ].map(([r, d]) => <React.Fragment key={r}><dt>{r}</dt><dd>{d}</dd></React.Fragment>)}
             </dl>
           </section>
         </div>
       </div>
 
-      {dialog === "team" && <NewTeamDialog division={div} boards={boards} run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(slug) => navigate(`/tim/atur-board/${slug}`)} />}
+      {dialog === "team" && <NewTeamDialog division={div} boards={boards.filter((b) => b.kind !== "desain")} run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(slug) => navigate(`/tim/atur-board/${slug}`)} />}
       {dialog === "division" && <NewDivisionDialog run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); setParams({ divisi: id }); }} />}
     </>
   );

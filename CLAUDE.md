@@ -50,23 +50,33 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 
 ## Peran dan akses
 
-| Peran (`team_members.role`) | Siapa | Masuk | Bisa |
-|---|---|---|---|
-| Requester | divisi lain | tanpa login | Mengisi form request. Setelah terkirim hanya melihat konfirmasi; **tidak** bisa melihat board, progres, atau mengedit request. |
-| `designer` (Desainer) | Denny, Arum | login Google (Gmail) | Kanban + Analitik: semua aksi task di board; tampilan sama untuk keduanya. |
-| `spv_desain` (SPV Tim Desain) | SPV | login Google | Hak desainer + mulai task milik PIC lain, pulihkan task terhapus, **Audit desain**. Tidak melihat Prodev, dashboard, Anggota. |
-| `prodev` (Tim Prodev) | 2 orang | login Google | Pengembangan + Katalog produk. Tidak membaca task desain (RLS). Belum ada Audit. |
-| `bod` (BOD) | 1 akun | login Google | Dashboard + board/analitik desain + Prodev, **lihat saja** (RLS menolak perubahan). Tanpa Audit dan Anggota. |
-| `anggota` (Anggota tim) | tim baru (Content Creator, Sales, …) | login Google | Board yang ditambahkan Admin (anggota = edit, tamu = komentar) + Tugas saya. |
-| `spv` (SPV divisi) | SPV divisi selain Desain | login Google | Edit semua board di divisi yang menunjuknya (`divisions.spv_email`). SPV Tim Desain bisa juga ditunjuk sebagai SPV Marketing. |
-| `admin` (Admin) | developer | login Google | Semua, termasuk **Anggota** (satu-satunya yang mengelola anggota) dan Audit. |
+**Peran v9 (8 Des 2026, menggantikan lima/tujuh peran sebelumnya).** Peran = tingkat akses; tim = keanggotaan board (`board_members`, access `anggota`/`tamu`).
+Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; task tetap di tabel `tasks`). Mockup: Page 2 nomor 21–26.
+
+| Peran (`team_members.role`) | Siapa | Bisa |
+|---|---|---|
+| Requester | divisi lain, tanpa login | Mengisi form request desain saja. |
+| `anggota` (Anggota) | Denny, Arum, Prodev 1/2, Content Creator, … | Melihat dan mengerjakan tim tempat dia anggota (boleh > 1 tim) + Tugas saya. Tamu di board lain: lihat + komentar. |
+| `spv` (SPV) | satu per divisi (`divisions.spv_email`) | Semua yang bisa dilakukan Admin, terbatas di divisinya: board, task desain (memulai task PIC lain, pulihkan, Audit), buat tim, atur board/kolom/template, anggota tim, tambah akun **Anggota** baru (`tambah_anggota_tim()`), aktif/nonaktif Anggota (`atur_aktif_anggota()`). Tidak melihat divisi lain (hanya status bantuan yang dimintanya). |
+| `bod` (Direksi) | 1 akun | Melihat semua divisi, **tanpa mengubah apa pun** (RLS). Tanpa Tugas saya. |
+| `admin` (Admin) | developer | Semua, termasuk divisi baru, akun SPV/Direksi/Admin (halaman Anggota), SPV tiap divisi. |
+
+- Peran lama dipindah otomatis oleh `schema.sql`: `designer` → `anggota` + anggota board `desain`; `prodev` → `anggota` + anggota board `prodev`;
+  `spv_desain` → `spv` + SPV divisi Marketing; `boards.role_default` dikosongkan. Constraint peran: `anggota, spv, bod, admin`.
+- Fungsi SQL: `is_spv_of(divisi)`, `in_team(slug)`, `leads_team(slug)` (admin/SPV divisinya), `can_see_design()` (Direksi/leads/anggota desain), `can_edit_design()`,
+  `is_design_lead()` (= leads_team('desain')), `can_see_prodev()`/`can_edit_prodev()` (sama, untuk `prodev`), `board_access()` (admin/SPV divisi/anggota = edit, tamu = comment, Direksi = view).
+  Padanan JS `src/lib/roles.js`; akun dilengkapi `withAccess(member, boards, divisions)` di `TeamLayout` (tim + divisi SPV) dan `localAccess()` di mode uji coba.
+- Halaman pertama (`homePath`): Direksi/Admin `/tim/dashboard`, SPV `/tim/kanban-semua`, Anggota `/tim/tugas`. Menu Admin untuk SPV bernama "Admin divisi" (Divisi & tim · Atur board · Audit bila timnya Desain).
+- Anggota beberapa tim: Tugas saya punya label warna tim + filter "Semua timku · …"; Kanban satu tim, tim terakhir diingat (`infarm_last_<menu>_<email>`).
+- Pilihan PIC board desain = anggota board `desain`; PIC board umum = anggota board itu (bukan tamu/SPV/admin).
+- Header: "Infarm Task Manager · <peran/divisi/tim>" untuk semua peran.
 
 - Aturan peran ada di dua tempat yang harus selalu sama: SQL (`my_role()`, `can_see_design()`, `can_edit_design()`, `is_design_lead()`, `can_see_prodev()`, `is_admin()`) dan `src/lib/roles.js` (menu, halaman, tombol). Database yang menegakkan.
-- Halaman pertama setelah login (`homePath`): desainer/SPV `/tim`, Prodev `/tim/pengembangan`, BOD/admin `/tim/dashboard`. Halaman yang tidak diizinkan menampilkan "tidak tersedia untuk peranmu".
-- Judul header: desainer/SPV tetap "Design Task Hub · Tim Desain"; peran lain "Infarm Task Manager". Cari, Salin & buka form, Export CSV, dan banner request baru hanya di halaman desain.
+- Halaman yang tidak diizinkan menampilkan "tidak tersedia untuk peranmu".
+- Cari, Salin & buka form, Export CSV, dan banner request baru hanya di halaman desain.
 - Hanya email di daftar anggota (tabel `team_members`, dikelola admin) yang bisa masuk. Akun Google lain ditolak dengan pesan jelas.
 - Board, checklist, riwayat, dan waktu kerja **dikunci di database** (RLS), bukan hanya disembunyikan di UI. Requester (`anon`) hanya boleh `INSERT` request dan meng-upload lampiran; tidak boleh membaca apa pun.
-- Pilihan PIC = anggota aktif berperan desainer (peran lain tidak muncul sebagai PIC). "Admin" di aturan board desain di bawah (mulai task milik PIC lain, pulihkan task terhapus) berarti SPV Tim Desain atau admin (`is_design_lead`).
+- "Admin" di aturan board desain di bawah (mulai task milik PIC lain, pulihkan task terhapus) berarti SPV divisi Marketing atau admin (`is_design_lead`).
 
 ## Alur kerja (v8)
 
@@ -148,8 +158,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/analitik-prodev` | Prodev, BOD, admin | Analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
-| `/tim/divisi` | admin | Divisi, SPV divisi, tim per divisi, tim baru, daftar orang + timnya |
-| `/tim/atur-board(/:slug)` | admin | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
+| `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
+| `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/pengembangan` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.

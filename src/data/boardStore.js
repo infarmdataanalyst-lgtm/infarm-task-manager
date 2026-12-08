@@ -4,10 +4,12 @@
 // - Mode uji coba: localStorage infarm_boards_v1, diisi data dummy Tim Prodev (boardDummy.js) saat pertama dibuka.
 // Komponen membaca lewat useBoards(), mengubah lewat fungsi di file ini.
 
-import { STORAGE_MODE } from "../config";
+import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
+import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
 import { boardAccess, normalizeBoard, normalizeCard } from "./boardModel";
+import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
 
@@ -27,6 +29,10 @@ function friendly(error) {
   if (msg.includes("kolom_minimal")) return new Error("Board butuh minimal 2 kolom.");
   if (msg.includes("kolom_kembar") || msg.includes("board_columns_board_id_name_key")) return new Error("Nama kolom tidak boleh sama.");
   if (msg.includes("nama_wajib")) return new Error("Isi nama dulu.");
+  if (msg.includes("board_desain")) return new Error("Board Tim Desain tidak bisa dihapus.");
+  if (msg.includes("tim_wajib")) return new Error("Pilih minimal satu tim.");
+  if (msg.includes("email_tidak_valid")) return new Error("Isi Gmail yang benar, contoh nama@gmail.com.");
+  if (msg.includes("sudah_terdaftar")) return new Error("Email ini sudah terdaftar dengan peran lain. Hubungi Admin.");
   if (msg.includes("board_templates_board_id_name_key")) return new Error("Nama template itu sudah ada.");
   if (msg.includes("23503") && msg.includes("cards")) return new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
   if (msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST205") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
@@ -72,7 +78,7 @@ function seedLocal() {
   const colId = (name) => columns.find((c) => c.name === name).id;
   const board = {
     id: boardId, slug: "prodev", division_id: "product-development", name: "Tim Prodev", description: "Satu kartu = satu produk. Tahapan khusus produk ada di subtask.",
-    role_default: "prodev", card_label: "Produk", first_label: "Usulan produk", features: { subtask: true, tamu: true, bantuan: true }, position: 1,
+    role_default: null, card_label: "Produk", first_label: "Usulan produk", features: { subtask: true, tamu: true, bantuan: true }, position: 1,
     columns, templates: Object.entries(DUMMY_TEMPLATES).map(([name, items], i) => ({ id: `tpl-${i}`, name, items })), members: [],
   };
   const help = [];
@@ -94,17 +100,70 @@ function seedLocal() {
       history,
     };
   });
-  return { divisions: DIVISIONS, boards: [board], cards, help };
+  return migrateLocal({ divisions: DIVISIONS, boards: [board], cards, help });
+}
+
+// Peran v9 (8 Des 2026) di mode uji coba: board "desain" (Tim Desain), board contoh Content Creator,
+// keanggotaan dari peran lama / LOCAL_TEAMS, SPV per divisi dari LOCAL_SPV. Sekali saja (raw.v9).
+function migrateLocal(raw) {
+  if (raw.v9) return raw;
+  const legacy = readLocalMembersRaw();
+  if (!raw.boards.some((b) => b.slug === "desain")) {
+    raw.boards.unshift({ id: "local-desain", slug: "desain", kind: "desain", division_id: "marketing", name: "Tim Desain", description: "Request → On Progress → Delay → Finish, dengan form request publik.", role_default: null, card_label: "Task", first_label: "Request", features: { bantuan: true }, position: 0, columns: [], templates: [], members: [] });
+  }
+  if (!raw.boards.some((b) => b.slug === "content-creator")) {
+    const id = "local-konten";
+    const columns = [["Ide", "belum", false], ["Dikerjakan", "berjalan", false], ["Tertahan", "tertahan", true], ["Selesai", "selesai", false]]
+      .map(([name, group, reason], i) => ({ id: `kcol-${i + 1}`, board_id: id, name, position: i + 1, status_group: group, reason_required: reason }));
+    raw.boards.push({ id, slug: "content-creator", division_id: "marketing", name: "Tim Content Creator", description: "Satu kartu = satu konten.", role_default: null, card_label: "Konten", first_label: "Konten baru", features: { subtask: true, tamu: true, bantuan: true }, position: 2, columns, templates: [], members: [] });
+    const card = (cid, title, col, pic, target, subs) => ({ id: cid, board_id: id, column_id: `kcol-${col}`, title, description: "", category: "Reels", pic, target_date: ymdIn(target), position: 1, column_since: agoIso(2), hold_reason: col === 3 ? "Menunggu sampel produk dari Prodev" : null, closed: null, created_at: agoIso(5), updated_at: agoIso(2),
+      subtasks: subs.map(([t, p, due, done], i) => ({ id: `${cid}-s${i}`, column_id: `kcol-${col}`, title: t, pic: p, due_date: ymdIn(due), done, done_at: done ? agoIso(1) : null, position: i + 1 })), comments: [], history: [{ id: `${cid}-h`, action: "dibuat", actor_name: pic, detail: { column: "Ide" }, created_at: agoIso(5) }] });
+    raw.cards.push(
+      card("konten-1", "Reels promo pupuk organik", 2, "Arum", 2, [["Tulis skrip", "Arum", 0, false], ["Ambil video", "Konten 1", 2, false]]),
+      card("konten-2", "Unboxing Polybag Premium", 2, "Konten 1", 4, [["Edit video unboxing", "Arum", 4, false]]),
+      card("konten-3", "Kalender konten Januari", 1, "Konten 1", 12, [["Daftar tema mingguan", "Konten 1", 6, false]]),
+      card("konten-4", "Testimoni petani cabai", 3, "Konten 1", 7, []),
+    );
+  }
+  const addMember = (slug, email) => {
+    const b = raw.boards.find((x) => x.slug === slug);
+    if (b && !b.members.some((m) => m.email === email)) b.members.push({ email, access: "anggota" });
+  };
+  Object.entries(LOCAL_TEAMS).forEach(([slug, emails]) => emails.forEach((e) => legacy.some((m) => m.email === e) && addMember(slug, e)));
+  legacy.forEach((m) => {
+    if (m.role === "designer") addMember("desain", m.email);
+    if (m.role === "prodev") addMember("prodev", m.email);
+  });
+  raw.boards.forEach((b) => { b.role_default = null; });
+  raw.divisions = raw.divisions.map((d) => ({ ...d, spv_email: d.spv_email ?? d.spvEmail ?? LOCAL_SPV[d.id] ?? (d.id === "marketing" ? legacy.find((m) => m.role === "spv_desain")?.email : null) ?? null }));
+  raw.v9 = true;
+  return raw;
 }
 const readLocalRaw = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
-    if (raw && Array.isArray(raw.boards)) return { help: [], ...raw };
+    if (raw && Array.isArray(raw.boards)) {
+      if (!raw.v9) {
+        const next = migrateLocal({ help: [], ...raw });
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
+        return next;
+      }
+      return { help: [], ...raw };
+    }
   } catch {}
   const seeded = seedLocal();
   localStorage.setItem(LOCAL_KEY, JSON.stringify(seeded));
   return seeded;
 };
+const spvOfRaw = (raw, divisionId) => raw.divisions.find((d) => d.id === divisionId)?.spv_email || null;
+const normLocalBoard = (raw, board) => normalizeBoard({ ...board, spvEmail: spvOfRaw(raw, board.division_id) });
+
+// Akun mode uji coba beserta tim dan divisi SPV-nya (untuk localStore/taskModel: isDesignLead, dll.).
+export function localAccess(member) {
+  if (!member) return member;
+  const c = toCache(readLocalRaw());
+  return withAccess(member, c.boards, c.divisions);
+}
 // Divisi + SPV-nya; board membawa email SPV divisinya supaya boardAccess() bisa memberi hak edit ke SPV.
 const normalizeDivision = (d) => ({ id: d.id, name: d.name, position: d.position ?? 0, spvEmail: d.spvEmail ?? d.spv_email ?? null });
 function shape(divisions, boards, cards) {
@@ -127,7 +186,7 @@ function localEdit(cardId, fn) {
   const raw = readLocalRaw();
   const card = raw.cards.find((c) => c.id === cardId);
   const board = raw.boards.find((b) => b.id === card?.board_id);
-  if (!card || boardAccess(normalizeBoard(board), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (!card || boardAccess(normLocalBoard(raw, board), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
   const log = (action, detail) => card.history.push({ id: newId(), action, actor_name: m.name, detail, created_at: new Date().toISOString() });
   const result = fn(card, board, log, m, raw);
   card.updated_at = new Date().toISOString();
@@ -347,7 +406,7 @@ export async function addComment(card, body) {
     const m = localMember();
     const raw = readLocalRaw();
     const c = raw.cards.find((x) => x.id === card.id);
-    const board = normalizeBoard(raw.boards.find((b) => b.id === c.board_id));
+    const board = normLocalBoard(raw, raw.boards.find((b) => b.id === c.board_id));
     if (!["edit", "comment"].includes(boardAccess(board, m))) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
     c.comments.push({ id: newId(), author_email: m.email, author_name: m.name, body: body.trim(), created_at: new Date().toISOString() });
     writeLocal(raw);
@@ -382,10 +441,12 @@ export async function helpStatus(cardIds) {
 // ─── Admin: divisi, board, kolom, template, anggota board (8 Des 2026) ──
 // Database: hanya admin (RLS "Admin mengatur …", buat_board(), atur_kolom()). Mode uji coba meniru aturan yang sama.
 
-function localAdmin(fn) {
+// divisions: divisi yang disentuh aksi ini; SPV boleh bila memimpin semuanya. Tanpa divisions = khusus admin.
+function localAdmin(fn, divisions = null) {
   const m = localMember();
-  if (m?.role !== "admin") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
   const raw = readLocalRaw();
+  const spvOk = divisions && divisions.length && divisions.every((d) => spvOfRaw(raw, d) === m?.email);
+  if (m?.role !== "admin" && !spvOk) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
   const result = fn(raw);
   writeLocal(raw);
   return result;
@@ -437,13 +498,13 @@ export async function createBoard({ divisionId, name, cardLabel, firstLabel, cop
         : [["Antrean", "belum", false], ["Dikerjakan", "berjalan", false], ["Tertahan", "tertahan", true], ["Selesai", "selesai", false]]
             .map(([n, g, r], i) => ({ id: newId(), board_id: id, name: n, position: i + 1, status_group: g, reason_required: r }));
       raw.boards.push({
-        id, slug, division_id: divisionId, name: name.trim(), description: "", role_default: null,
+        id, slug, kind: "umum", division_id: divisionId, name: name.trim(), description: "", role_default: null,
         card_label: cardLabel?.trim() || "Kartu", first_label: firstLabel?.trim() || "Kartu baru",
         features: { subtask: true, tamu: true, bantuan: true }, position: Math.max(0, ...raw.boards.map((b) => b.position || 0)) + 1,
         columns: cols, templates: src ? src.templates.map((t) => ({ ...t, id: newId() })) : [], members: [],
       });
       return slug;
-    });
+    }, [divisionId]);
   }
   const slug = must(await db().rpc("buat_board", { p_division: divisionId, p_name: name, p_slug: "", p_card_label: cardLabel || "", p_first_label: firstLabel || "", p_copy_from: copyFrom || null }));
   await reload();
@@ -462,7 +523,7 @@ export async function updateBoard(board, fields) {
   if (fields.cardLabel !== undefined) row.card_label = fields.cardLabel.trim() || "Kartu";
   if (fields.firstLabel !== undefined) row.first_label = fields.firstLabel.trim() || "Kartu baru";
   if (fields.features !== undefined) row.features = fields.features;
-  if (!remote) return localAdmin((raw) => { Object.assign(localBoard(raw, board), row); });
+  if (!remote) return localAdmin((raw) => { Object.assign(localBoard(raw, board), row); }, [board.divisionId, row.division_id || board.divisionId]);
   must(await db().from("boards").update(row).eq("id", board.id).select("id").single());
   await reload();
 }
@@ -471,9 +532,10 @@ export async function updateBoard(board, fields) {
 export async function deleteBoard(board) {
   if (!remote) {
     return localAdmin((raw) => {
+      if (board.kind === "desain") throw new Error("Board Tim Desain tidak bisa dihapus.");
       if (raw.cards.some((c) => c.board_id === board.id)) throw new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
       raw.boards = raw.boards.filter((b) => b.id !== board.id);
-    });
+    }, [board.divisionId]);
   }
   must(await db().from("boards").delete().eq("id", board.id).select("id").single());
   await reload();
@@ -493,7 +555,7 @@ export async function saveColumns(board, cols) {
       const ren = Object.fromEntries(b.columns.filter((c) => keep.has(c.id)).map((c) => [c.name, list.find((x) => x.id === c.id).name]));
       b.columns = list.map((c, i) => ({ id: c.id || newId(), board_id: b.id, name: c.name, position: i + 1, status_group: c.group, reason_required: c.reason }));
       b.templates = b.templates.map((t) => ({ ...t, items: t.items.filter((it) => ren[it.column]).map((it) => ({ ...it, column: ren[it.column] })) }));
-    });
+    }, [board.divisionId]);
   }
   must(await db().rpc("atur_kolom", { p_board: board.id, p_cols: list }));
   await reload();
@@ -511,14 +573,14 @@ export async function saveTemplate(board, tpl) {
       const t = b.templates.find((x) => x.id === tpl.id);
       if (t) Object.assign(t, { name, items });
       else b.templates.push({ id: newId(), name, items });
-    });
+    }, [board.divisionId]);
   }
   if (tpl.id) must(await db().from("board_templates").update({ name, items }).eq("id", tpl.id).select("id").single());
   else must(await db().from("board_templates").insert({ board_id: board.id, name, items }));
   await reload();
 }
 export async function deleteTemplate(board, tpl) {
-  if (!remote) return localAdmin((raw) => { const b = localBoard(raw, board); b.templates = b.templates.filter((t) => t.id !== tpl.id); });
+  if (!remote) return localAdmin((raw) => { const b = localBoard(raw, board); b.templates = b.templates.filter((t) => t.id !== tpl.id); }, [board.divisionId]);
   must(await db().from("board_templates").delete().eq("id", tpl.id));
   await reload();
 }
@@ -532,9 +594,42 @@ export async function setBoardMember(board, email, access) {
       const b = localBoard(raw, board);
       b.members = b.members.filter((m) => m.email !== e);
       if (access) b.members.push({ email: e, access });
-    });
+    }, [board.divisionId]);
   }
   if (access) must(await db().from("board_members").upsert({ board_id: board.id, email: e, access }));
   else must(await db().from("board_members").delete().eq("board_id", board.id).eq("email", e));
   await reload();
+}
+
+// ─── SPV / admin: akun Anggota baru langsung ke tim, aktif/nonaktif (8 Des 2026) ──
+// Database: tambah_anggota_tim() dan atur_aktif_anggota() (SPV hanya untuk tim di divisinya).
+export async function addTeamMember({ email, name, color }, boardIds) {
+  const e = (email || "").trim().toLowerCase();
+  if (!boardIds?.length) throw new Error("Pilih minimal satu tim.");
+  if (!remote) {
+    const raw = readLocalRaw();
+    const divs = boardIds.map((id) => raw.boards.find((b) => b.id === id)?.division_id);
+    return localAdmin((r) => {
+      const existing = readLocalMembers().find((m) => m.email === e);
+      if (!existing) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Error("Isi Gmail yang benar, contoh nama@gmail.com.");
+        if (!name?.trim()) throw new Error("Isi nama.");
+        addLocalAnggota({ email: e, name: name.trim(), color });
+      } else if (existing.role !== "anggota") throw new Error("Email ini sudah terdaftar dengan peran lain. Hubungi Admin.");
+      boardIds.forEach((id) => {
+        const b = r.boards.find((x) => x.id === id);
+        b.members = b.members.filter((m) => m.email !== e).concat({ email: e, access: "anggota" });
+      });
+    }, divs);
+  }
+  must(await db().rpc("tambah_anggota_tim", { p_email: e, p_name: name || "", p_color: color || "", p_boards: boardIds }));
+  await reload();
+}
+export async function setMemberActive(email, active) {
+  if (!remote) {
+    const raw = readLocalRaw();
+    const divs = [...new Set(raw.boards.filter((b) => b.members.some((m) => m.email === email && m.access === "anggota")).map((b) => b.division_id))];
+    return localAdmin(() => setLocalActive(email, active), divs.length ? divs : null);
+  }
+  must(await db().rpc("atur_aktif_anggota", { p_email: email, p_active: active }));
 }

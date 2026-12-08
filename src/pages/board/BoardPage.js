@@ -3,7 +3,7 @@
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, ChevronLeft, ChevronRight, Clock, Columns3, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
 import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
@@ -213,7 +213,8 @@ export default function BoardPage() {
   const board = boards.find((b) => b.slug === slug);
   const access = board ? boardAccess(board, member) : null;
   const canEdit = access === "edit";
-  const people = useMemo(() => (board ? members.filter((m) => m.role !== "bod" && (boardAccess(board, m) === "edit") && (m.role !== "admin" || board.roleDefault === "admin")) : []), [board, members]);
+  // Pilihan PIC = anggota tim ini (bukan tamu, SPV, atau admin).
+  const people = useMemo(() => (board ? members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "anggota")) : []), [board, members]);
   const boardCards = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const open = boardCards.filter((c) => !c.closed);
   const closed = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
@@ -223,8 +224,9 @@ export default function BoardPage() {
   const closeCardView = () => navigate(`/tim/board/${slug}${view === "list" ? "?tampilan=list" : ""}`);
 
   if (loading) return <p className="muted">Memuat board…</p>;
+  if (board?.kind === "desain") return <Navigate to="/tim" replace />; // Tim Desain memakai board lama
   if (!board) return <p className="empty-box">Board tidak ditemukan. {error && <>({error}) <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button></>}</p>;
-  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta Admin menambahkanmu sebagai anggota atau tamu.</p>;
+  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
 
   const count = (fn) => open.filter(fn).length;
   const year = today().getFullYear();
