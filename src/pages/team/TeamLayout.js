@@ -156,6 +156,8 @@ const PAGES = {
   pengembangan: { to: "/tim/pengembangan", label: "Prodev (tampilan lama)", allowed: canSeeProdev },
   analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
   analitikProdev: { to: "/tim/analitik-prodev", label: "Prodev", allowed: canSeeProdev },
+  divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageMembers },
+  aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageMembers },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
   anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
 };
@@ -169,7 +171,7 @@ const GROUPS = [
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
   { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
   { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analitikProdev"] },
-  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["audit", "anggota"] },
+  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
 
@@ -199,6 +201,7 @@ function headerFor(member) {
   if (member.role === "designer" || member.role === "spv_desain") return { title: "Design Task Hub", subtitle: "infarm.id · Tim Desain" };
   if (member.role === "prodev") return { title: "Infarm Task Manager", subtitle: "infarm.id · Product Development" };
   if (member.role === "bod") return { title: "Infarm Task Manager", subtitle: "infarm.id · Direksi" };
+  if (member.role === "anggota" || member.role === "spv") return { title: "Infarm Task Manager", subtitle: `infarm.id · ${roleLabel(member.role)}` };
   return { title: "Infarm Task Manager", subtitle: "infarm.id · Admin" };
 }
 

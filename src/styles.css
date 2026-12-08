@@ -1025,3 +1025,47 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .bd-mt-row { flex-wrap: wrap; }
   .bd-sub { flex-wrap: wrap; }
 }
+
+/* ── Admin: divisi & tim, atur board (8 Des 2026) ─────────────── */
+.ad-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ad-divs { padding: 8px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 12px; }
+.ad-div { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; }
+.ad-div span { font-size: 12px; color: var(--text-muted); }
+.ad-div:hover { background: var(--zinc-50, #fafafa); }
+.ad-div.on { background: var(--brand-primary); color: #fff; }
+.ad-div.on span { color: rgba(255, 255, 255, 0.85); }
+.ad-div:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.ad-team { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--zinc-100); border-radius: 12px; padding: 12px; }
+.ad-table { table-layout: fixed; width: 100%; min-width: 620px; }
+.ad-table td { vertical-align: middle; }
+.ad-roles { display: grid; grid-template-columns: 220px minmax(0, 1fr); margin: 0; font-size: 13px; }
+.ad-roles dt, .ad-roles dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
+.ad-roles dt { font-weight: 700; }
+.ab-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.ab-col { display: grid; grid-template-columns: 72px minmax(0, 1fr) 170px 80px 40px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
+.ab-col-head { font-size: 12px; font-weight: 600; color: var(--text-muted); border-top: 0; padding-bottom: 0; }
+.ab-tpl-tabs { flex-wrap: wrap; align-self: flex-start; }
+.ab-tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.ab-tpl-col { border: 1px solid var(--zinc-100); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ab-members { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ab-members li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
+.ab-members li:first-child { border-top: 0; }
+.ab-members .select { min-width: 0; }
+.select-sm { height: 32px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+.ab-add { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: 8px; }
+.ab-feature { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--zinc-100); }
+.ab-switch { width: 38px; height: 22px; border-radius: 999px; background: var(--zinc-300, #d4d4d8); position: relative; flex: none; transition: background 0.2s; }
+.ab-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: #fff; transition: left 0.2s; }
+.ab-switch.on { background: var(--brand-primary); }
+.ab-switch.on::after { left: 19px; }
+.ab-feature input:focus-visible + .ab-switch { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+@media (max-width: 1100px) { .ab-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .ad-layout { grid-template-columns: minmax(0, 1fr); } .ad-divs { position: static; flex-direction: row; overflow-x: auto; } .ad-div { flex: none; } }
+@media (max-width: 720px) {
+  .ab-col { grid-template-columns: 64px minmax(0, 1fr) 40px; }
+  .ab-col-head { display: none; }
+  .ab-col > select, .ab-col > label { grid-column: 2; }
+  .ad-roles { grid-template-columns: minmax(0, 1fr); }
+  .ad-roles dd { border-top: 0; padding-top: 0; }
+  .ab-add { grid-template-columns: minmax(0, 1fr); }
+}

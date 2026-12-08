@@ -41,7 +41,12 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`/tim/board/prodev`, 7 kolom Usulan → Riset → Vendor & sampling → Uji & izin → Persiapan launching → Tertahan → Launching). Halaman **Tugas saya** (`/tim/tugas`,
 > halaman pertama Prodev). Data dummy: `supabase/board-prodev-dummy.sql` (dibuat `supabase/tools/gen-dummy-prodev.py`; mode uji coba memakai `boardDummy.js`).
 > Kanban Prodev per produk (`/tim/pengembangan`, tabel `prodev_*`) masih ada sebagai "tampilan lama" di luar menu. Board Desain belum dipindah (diputuskan nanti).
-> **Belum:** struktur Divisi › Tim › Anggota (6 divisi, satu SPV per divisi, board untuk tim baru) — butuh tabel divisi/tim dan mesin board umum.
+> **Admin divisi & board (8 Des 2026 sore):** `/tim/divisi` (Divisi & tim: tambah/ganti nama divisi, **SPV divisi** = `divisions.spv_email`, tim per divisi,
+> "Tim baru" lewat `buat_board()` dengan kolom bawaan Antrean → Dikerjakan → Tertahan → Selesai atau salinan board lain, daftar orang + timnya) dan
+> `/tim/atur-board/:slug` (info board, kolom lewat `atur_kolom()` (urutan, kelompok status, alasan wajib; kolom berisi kartu tidak bisa dihapus; ganti nama ikut
+> mengubah template), template subtask, fitur `bantuan`, anggota/tamu, hapus board kosong). Peran baru `anggota` (Anggota tim) dan `spv` (SPV divisi);
+> SPV divisi = edit di semua board divisinya (`board_access()` / `boardAccess()`). Menu Admin: Divisi & tim · Atur board · Anggota · Audit.
+> **Belum:** pemindahan board Desain ke mesin board umum (diputuskan nanti).
 
 ## Peran dan akses
 
@@ -52,6 +57,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `spv_desain` (SPV Tim Desain) | SPV | login Google | Hak desainer + mulai task milik PIC lain, pulihkan task terhapus, **Audit desain**. Tidak melihat Prodev, dashboard, Anggota. |
 | `prodev` (Tim Prodev) | 2 orang | login Google | Pengembangan + Katalog produk. Tidak membaca task desain (RLS). Belum ada Audit. |
 | `bod` (BOD) | 1 akun | login Google | Dashboard + board/analitik desain + Prodev, **lihat saja** (RLS menolak perubahan). Tanpa Audit dan Anggota. |
+| `anggota` (Anggota tim) | tim baru (Content Creator, Sales, …) | login Google | Board yang ditambahkan Admin (anggota = edit, tamu = komentar) + Tugas saya. |
+| `spv` (SPV divisi) | SPV divisi selain Desain | login Google | Edit semua board di divisi yang menunjuknya (`divisions.spv_email`). SPV Tim Desain bisa juga ditunjuk sebagai SPV Marketing. |
 | `admin` (Admin) | developer | login Google | Semua, termasuk **Anggota** (satu-satunya yang mengelola anggota) dan Audit. |
 
 - Aturan peran ada di dua tempat yang harus selalu sama: SQL (`my_role()`, `can_see_design()`, `can_edit_design()`, `is_design_lead()`, `can_see_prodev()`, `is_admin()`) dan `src/lib/roles.js` (menu, halaman, tombol). Database yang menegakkan.
@@ -141,6 +148,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/analitik-prodev` | Prodev, BOD, admin | Analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
+| `/tim/divisi` | admin | Divisi, SPV divisi, tim per divisi, tim baru, daftar orang + timnya |
+| `/tim/atur-board(/:slug)` | admin | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/pengembangan` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
