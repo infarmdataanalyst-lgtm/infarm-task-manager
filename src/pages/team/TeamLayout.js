@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, ChevronDown, Copy, Download, FlaskConical, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, ChevronDown, Copy, Download, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -11,7 +11,7 @@ import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageMembers, canSeeDashboard, canSeeDesign, canSeeProdev, homePath, roleLabel } from "../../lib/roles";
-import { AppHeader, Avatar, LocalModeBanner, Modal, useToast } from "../../components/ui";
+import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
   return (
@@ -147,30 +147,42 @@ function NewRequestBanner({ items, onSee }) {
 // Semua halaman di /tim beserta siapa yang boleh membukanya.
 const PAGES = {
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
-  kanban: { to: "/tim", label: "Kanban", allowed: canSeeDesign },
-  analitik: { to: "/tim/analitik", label: "Analitik", allowed: canSeeDesign },
+  semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeDashboard },
+  kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
   pengembangan: { to: "/tim/pengembangan", label: "Prodev", allowed: canSeeProdev },
+  analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
+  analitikProdev: { to: "/tim/analitik-prodev", label: "Prodev", allowed: canSeeProdev },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
   anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
 };
-const PAGE_ORDER = ["dashboard", "kanban", "analitik", "pengembangan", "audit", "anggota"];
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
 const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 
-// Menu bawah HP: satu tombol per kelompok; kelompok berisi > 1 halaman punya sub-menu di atas konten.
+// Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
+// mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
 const GROUPS = [
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
-  { key: "desain", label: "Desain", icon: LayoutDashboard, pages: ["kanban", "analitik"] },
-  { key: "prodev", label: "Prodev", icon: FlaskConical, pages: ["pengembangan"] },
+  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "pengembangan"] },
+  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analitikProdev"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["audit", "anggota"] },
 ];
-// Tim Desain tetap seperti sebelumnya: Kanban · Analitik (· Audit untuk SPV) di menu bawah.
-const SPLIT_GROUPS = [
-  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["kanban"] },
-  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik"] },
-  { key: "pengembangan", label: "Prodev", icon: FlaskConical, pages: ["pengembangan"] },
-  { key: "audit", label: "Audit", icon: ShieldCheck, pages: ["audit"] },
-];
+const groupLabel = (g) => (g.key === "admin" && g.pages.length === 1 ? PAGES[g.pages[0]].label : g.label);
+
+// Halaman aktif dari path: cocok persis atau sub-path (/tim/pengembangan/:id); selain itu board desain (/tim, /tim/task/:id).
+function sectionOf(pathname) {
+  const hit = Object.keys(PAGES).find((k) => PAGES[k].to !== "/tim" && (pathname === PAGES[k].to || pathname.startsWith(`${PAGES[k].to}/`)));
+  return hit || "kanban";
+}
+
+// Tanggal dan jam di header (detik berjalan), mis. "Sel, 8 Des 2026 · 10.06.16 WIB".
+function HeaderClock() {
+  const now = useNow(1000);
+  return (
+    <span className="header-clock hide-mobile" aria-label={`Hari ini ${now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`}>
+      {now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB
+    </span>
+  );
+}
 
 function headerFor(member) {
   if (member.role === "designer" || member.role === "spv_desain") return { title: "Design Task Hub", subtitle: "infarm.id · Tim Desain" };
@@ -193,13 +205,12 @@ function TeamApp({ auth }) {
   const menuRef = useRef(null);
   const member = auth.member;
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
-  const section = PAGE_ORDER.find((s) => s !== "kanban" && pathname.startsWith(`/tim/${s}`)) || "kanban";
-  const pages = PAGE_ORDER.filter((k) => PAGES[k].allowed(member));
+  const section = sectionOf(pathname);
+  const pages = Object.keys(PAGES).filter((k) => PAGES[k].allowed(member));
   const allowedHere = PAGES[section].allowed(member);
   const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
   const readOnly = !canEditDesign(member);
-  const multiTeam = canSeeDashboard(member);
-  const groups = (multiTeam ? GROUPS : SPLIT_GROUPS)
+  const groups = GROUPS
     .map((g) => ({ ...g, pages: g.pages.filter((k) => pages.includes(k)) }))
     .filter((g) => g.pages.length);
   const group = groups.find((g) => g.pages.includes(section));
@@ -295,6 +306,7 @@ function TeamApp({ auth }) {
             )}
           </>
         )}
+        <HeaderClock />
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -319,13 +331,17 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        {pages.length > 1 && <nav className="tabs hide-mobile" aria-label="Tampilan">
-          {pages.map((k) => (
-            <Link key={k} to={PAGES[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
-          ))}
-        </nav>}
+        {groups.length > 1 && (
+          <nav className="tabs hide-mobile" aria-label="Menu">
+            {groups.map((g) => {
+              const on = g.pages.includes(section);
+              return <Link key={g.key} to={PAGES[g.pages[0]].to} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g)}</Link>;
+            })}
+          </nav>
+        )}
         {group && group.pages.length > 1 && (
-          <nav className="segmented show-mobile" aria-label={`Halaman ${group.label}`} style={{ alignSelf: "flex-start" }}>
+          <nav className="segmented subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
+            <span className="subnav-label">{group.label}:</span>
             {group.pages.map((k) => (
               <Link key={k} to={PAGES[k].to} className={section === k ? "on" : ""} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
             ))}
@@ -343,7 +359,7 @@ function TeamApp({ auth }) {
         {groups.map((g) => {
           const Icon = g.icon;
           const on = g.pages.includes(section);
-          return <Link key={g.key} to={PAGES[g.pages[0]].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{g.label}</Link>;
+          return <Link key={g.key} to={PAGES[g.pages[0]].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{groupLabel(g)}</Link>;
         })}
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>

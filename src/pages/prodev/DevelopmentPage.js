@@ -7,7 +7,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Avatar, Modal, Pager, useAction, useNow } from "../../components/ui";
 import { canEditProdev } from "../../lib/roles";
 import { daysBetween, fmtDate, fmtDateTime, fmtDay } from "../../lib/dates";
@@ -38,17 +38,6 @@ function metaText(p, now) {
   if (p.condition === "batal") return `Berhenti di tahap ${idx + 1}`;
   if (p.condition === "gagal") return `Gagal di tahap ${idx + 1}`;
   return `Tahap ${idx + 1} dari ${p.stages.length} · ${daysIn(p, now)} hari`;
-}
-
-function Clock() {
-  const now = useNow(30000);
-  return (
-    <p className="pd-clock">
-      <CalendarDays size={15} aria-hidden="true" />
-      <strong>Hari ini: {now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</strong>
-      <span className="mono">{now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB</span>
-    </p>
-  );
 }
 
 function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }) {
@@ -484,7 +473,6 @@ export default function DevelopmentPage() {
         <div className="stack" style={{ gap: 4 }}>
           <span className="eyebrow">Pengembangan produk</span>
           <h1 className="h-page" style={{ margin: 0 }}>Kanban Prodev</h1>
-          <Clock />
         </div>
         <div className="row" style={{ gap: 10 }}>
           <div className="segmented" role="group" aria-label="Tampilan">

@@ -28,6 +28,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `tertahan` Tertahan, `selesai` **Sudah launching**, `batal` **Dihentikan**, `gagal` **Gagal launching** (baru); selain Berjalan dan Sudah launching
 > alasan (catatan update) wajib. Tanggal tahap diturunkan dari `prodev_updates` (`stageTimeline`), alasan kondisi dari update yang mengubahnya
 > (`conditionInfo`). Dashboard Direksi diperbarui (angka utama, produk per tahap, Perlu perhatian > 21 hari/tertahan, launching terbaru, Tim Desain, kinerja per orang).
+> **Menu gabungan (8 Des 2026):** menu utama = Dashboard · **Kanban** · **Analitik** · Admin (`GROUPS` di `TeamLayout.js`). Kelompok berisi > 1 halaman
+> menampilkan baris pilihan tim di bawahnya: Kanban → **Semua tim** (`/tim/kanban-semua`, BOD/admin) · Desain (`/tim`) · Prodev; Analitik → Desain · **Prodev**
+> (`/tim/analitik-prodev`). Peran satu tim (desainer, Prodev) tetap melihat tab "Kanban · Analitik" tanpa baris pilihan. Tanggal + jam berjalan (detik) di header kanan
+> ("Sel, 8 Des 2026 · 10.06.16 WIB", `HeaderClock`; disembunyikan < 1100px).
 > **Belum:** struktur Divisi › Tim › Anggota (6 divisi, satu SPV per divisi, board untuk tim baru) — butuh tabel divisi/tim dan mesin board umum.
 
 ## Peran dan akses
@@ -124,6 +128,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/dashboard` | BOD, admin | Ringkasan semua divisi: angka dasar desain + Prodev per kondisi dan > 14 hari di satu tahap (lengkap di MD-4) |
 | `/tim/pengembangan` | Prodev, BOD, admin | Kanban Prodev "Semua produk": tab kondisi, cari, PIC, urutkan, baris tahapan per produk, 8 per halaman |
 | `/tim/pengembangan/:id` | Prodev, BOD, admin | Kanban "Per produk": pilih produk (dikelompokkan per kondisi), Ubah kondisi, banner kondisi, kolom = tahapan, Perjalanan produk |
+| `/tim/kanban-semua` | BOD, admin | Kanban semua tim dalam satu halaman: ringkas Desain (4 kolom, 2 kartu teratas) + Prodev (jumlah per kondisi, 4 produk paling lama di tahapnya), "Hanya yang perlu perhatian" |
+| `/tim/analitik-prodev` | Prodev, BOD, admin | Analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/pengembangan` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
@@ -303,6 +309,8 @@ src/pages/
   RequestPage.js           "/" form request + "Request sudah masuk"
   team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
   team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
+  team/AllTeamsPage.js     "/tim/kanban-semua" (BOD, admin): semua kanban dalam satu halaman
+  prodev/ProdevAnalyticsPage.js "/tim/analitik-prodev": analitik Tim Prodev (dari prodev_updates)
   prodev/DevelopmentPage.js "/tim/pengembangan(/:id)": Kanban Prodev (Semua produk / Per produk), dialog Produk baru/Atur tahapan/Update Prodev
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
