@@ -39,7 +39,6 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
         {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />target {fmtDayShort(card.targetDate)}</span>}
       </div>
       <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
-      {card.requestedBy && <span className="task-sub">diminta {card.requestedBy}</span>}
       {total > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           <span className="row-between small muted"><span>Subtask {done}/{total}</span><span>{Math.round((done / total) * 100)}%</span></span>

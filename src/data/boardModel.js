@@ -130,7 +130,7 @@ export function columnSegments(card) {
 
 export const matchesCard = (card, q) => {
   const s = q.trim().toLowerCase();
-  return !s || [card.title, card.category, card.requestedBy, card.pic, card.description].some((v) => (v || "").toLowerCase().includes(s))
+  return !s || [card.title, card.category, card.pic, card.description].some((v) => (v || "").toLowerCase().includes(s))
     || card.subtasks.some((t) => t.title.toLowerCase().includes(s));
 };
 

@@ -10,7 +10,6 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   const [f, setF] = useState(() => ({
     title: card?.title || "",
     category: card?.category || "",
-    requestedBy: card?.requestedBy || "",
     pic: card?.pic || (people.some((p) => p.name === me.name) ? me.name : people[0]?.name || ""),
     targetDate: card?.targetDate || "",
     description: card?.description || "",
@@ -23,7 +22,7 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   const tpl = board.templates.find((t) => t.name === template);
   const submit = async (e) => {
     e.preventDefault();
-    const fields = { title: f.title, category: f.category, requestedBy: f.requestedBy, pic: f.pic || null, targetDate: f.targetDate || null, description: f.description };
+    const fields = { title: f.title, category: f.category, pic: f.pic || null, targetDate: f.targetDate || null, description: f.description };
     const saved = await run(() => (editing ? updateCard(card, fields) : createCard(board, fields, template)), editing ? "Kartu diperbarui." : `${board.cardLabel} ditambahkan ke ${board.columns[0]?.name}.`);
     if (saved) onSaved(typeof saved === "string" ? saved : card?.id);
   };
@@ -40,10 +39,6 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
             <label className="label" htmlFor="cf-cat">Kategori</label>
             <input id="cf-cat" className="input" list="cf-cat-list" value={f.category} onChange={set("category")} placeholder="Fertilizer" />
             <datalist id="cf-cat-list">{board.templates.map((t) => <option key={t.id} value={t.name} />)}</datalist>
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="cf-req">Diminta oleh</label>
-            <input id="cf-req" className="input" value={f.requestedBy} onChange={set("requestedBy")} placeholder="Sales" />
           </div>
           <div className="field">
             <label className="label" htmlFor="cf-pic">PIC</label>
