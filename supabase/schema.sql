@@ -611,7 +611,7 @@ create policy "Anggota menghapus lampiran" on storage.objects
 -- ════════════════════════════════════════════════════════════════
 -- Modul Prodev: Pengembangan (tahap MD-2, 30 Nov 2026)
 -- Satu proyek = satu produk yang sedang dikembangkan. Tahap bebas per produk (daftar teks),
--- kondisi tetap (berjalan/tertahan/selesai/batal). Perjalanan produk = prodev_updates (tidak bisa diubah/dihapus).
+-- kondisi tetap (berjalan/tertahan/selesai/batal/gagal). Perjalanan produk = prodev_updates (tidak bisa diubah/dihapus).
 -- Prodev dan admin mengubah; BOD hanya melihat; Tim Desain tidak melihat.
 -- ════════════════════════════════════════════════════════════════
 
@@ -655,7 +655,7 @@ create table if not exists public.prodev_projects (
   deleted_by text,
   constraint prodev_tahapan check (jsonb_typeof(stages) = 'array' and jsonb_array_length(stages) between 1 and 30),
   constraint prodev_tahap_ada check (stages ? current_stage),
-  constraint prodev_kondisi check (condition in ('berjalan', 'tertahan', 'selesai', 'batal'))
+  constraint prodev_kondisi check (condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'))
 );
 create index if not exists prodev_projects_updated_idx on public.prodev_projects (updated_at desc);
 
@@ -673,9 +673,17 @@ create table if not exists public.prodev_updates (
   internal boolean not null default false,
   changes jsonb not null default '[]'::jsonb,           -- [{field, before, after}] untuk kind diubah
   constraint prodev_updates_kind check (kind in ('update', 'dibuat', 'diubah', 'dihapus', 'dipulihkan')),
-  constraint prodev_updates_kondisi check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal'))
+  constraint prodev_updates_kondisi check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'))
 );
 create index if not exists prodev_updates_project_idx on public.prodev_updates (project_id, created_at desc);
+
+-- 8 Des 2026: kondisi kelima "gagal" (Gagal launching). Label di aplikasi: selesai = Sudah launching, batal = Dihentikan.
+alter table public.prodev_projects drop constraint if exists prodev_kondisi;
+alter table public.prodev_projects add constraint prodev_kondisi
+  check (condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'));
+alter table public.prodev_updates drop constraint if exists prodev_updates_kondisi;
+alter table public.prodev_updates add constraint prodev_updates_kondisi
+  check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'));
 
 -- Sebelum tambah/ubah proyek: waktu, pembuat, arsip, tahap aktif harus ada di daftar tahapan.
 create or replace function public.prodev_projects_before()

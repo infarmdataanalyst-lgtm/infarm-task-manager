@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, BookOpen, ChevronDown, Copy, Download, FlaskConical, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, ChevronDown, Copy, Download, FlaskConical, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -149,12 +149,11 @@ const PAGES = {
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
   kanban: { to: "/tim", label: "Kanban", allowed: canSeeDesign },
   analitik: { to: "/tim/analitik", label: "Analitik", allowed: canSeeDesign },
-  pengembangan: { to: "/tim/pengembangan", label: "Pengembangan", allowed: canSeeProdev },
-  katalog: { to: "/tim/katalog", label: "Katalog produk", allowed: canSeeProdev },
+  pengembangan: { to: "/tim/pengembangan", label: "Prodev", allowed: canSeeProdev },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
   anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
 };
-const PAGE_ORDER = ["dashboard", "kanban", "analitik", "pengembangan", "katalog", "audit", "anggota"];
+const PAGE_ORDER = ["dashboard", "kanban", "analitik", "pengembangan", "audit", "anggota"];
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
 const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 
@@ -162,15 +161,14 @@ const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 const GROUPS = [
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
   { key: "desain", label: "Desain", icon: LayoutDashboard, pages: ["kanban", "analitik"] },
-  { key: "prodev", label: "Prodev", icon: FlaskConical, pages: ["pengembangan", "katalog"] },
+  { key: "prodev", label: "Prodev", icon: FlaskConical, pages: ["pengembangan"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["audit", "anggota"] },
 ];
 // Tim Desain tetap seperti sebelumnya: Kanban · Analitik (· Audit untuk SPV) di menu bawah.
 const SPLIT_GROUPS = [
   { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["kanban"] },
   { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik"] },
-  { key: "pengembangan", label: "Pengembangan", icon: FlaskConical, pages: ["pengembangan"] },
-  { key: "katalog", label: "Katalog", icon: BookOpen, pages: ["katalog"] },
+  { key: "pengembangan", label: "Prodev", icon: FlaskConical, pages: ["pengembangan"] },
   { key: "audit", label: "Audit", icon: ShieldCheck, pages: ["audit"] },
 ];
 
@@ -321,11 +319,11 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        <nav className="tabs hide-mobile" aria-label="Tampilan">
+        {pages.length > 1 && <nav className="tabs hide-mobile" aria-label="Tampilan">
           {pages.map((k) => (
             <Link key={k} to={PAGES[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
           ))}
-        </nav>
+        </nav>}
         {group && group.pages.length > 1 && (
           <nav className="segmented show-mobile" aria-label={`Halaman ${group.label}`} style={{ alignSelf: "flex-start" }}>
             {group.pages.map((k) => (

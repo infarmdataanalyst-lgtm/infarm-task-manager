@@ -8,7 +8,7 @@ import { STORAGE_MODE } from "../config";
 import { newId } from "../lib/images";
 import { canEditProdev } from "../lib/roles";
 import { localMember } from "./auth";
-import { normalizeProject, normalizeUpdate, toProjectRow } from "./prodevModel";
+import { CONDITIONS, needsReason, normalizeProject, normalizeUpdate, toProjectRow } from "./prodevModel";
 import { db } from "./supabaseClient";
 
 const remote = STORAGE_MODE === "supabase";
@@ -18,6 +18,7 @@ const POLL_MS = 60000;
 
 function friendly(error) {
   const msg = `${error?.message || ""} ${error?.details || ""} ${error?.code || ""}`;
+  if (msg.includes("prodev_kondisi") || msg.includes("prodev_updates_kondisi")) return new Error("Kondisi Gagal launching belum dikenal database. Admin perlu menjalankan ulang supabase/schema.sql di Supabase dev.");
   if (msg.includes("tahap_tidak_ada") || msg.includes("prodev_tahap_ada")) return new Error("Tahap itu tidak ada di rencana tahapan produk ini.");
   if (msg.includes("update_kosong")) return new Error("Isi catatan atau link, atau ubah tahap/kondisi dulu.");
   if (msg.includes("proyek_terhapus")) return new Error("Produk ini sudah dihapus.");
@@ -185,6 +186,9 @@ export async function addUpdate(project, update) {
   };
   if (!entry.note && !entry.link && entry.stage === project.currentStage && entry.condition === project.condition) {
     throw new Error("Isi catatan atau link, atau ubah tahap/kondisi dulu.");
+  }
+  if (entry.condition !== project.condition && needsReason(entry.condition) && !entry.note) {
+    throw new Error(`Tulis alasannya di catatan sebelum mengubah kondisi ke ${CONDITIONS[entry.condition].label}.`);
   }
   if (!remote) {
     const m = localActor();

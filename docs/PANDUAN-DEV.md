@@ -75,6 +75,12 @@ on conflict (email) do update
    | BOD | Dashboard | Dashboard · Kanban · Analitik · Pengembangan · Katalog produk | Kartu tanpa tombol, tidak bisa digeser, detail tanpa Edit/Hapus; `/tim/anggota` dan `/tim/audit` ditolak |
    | Admin | Dashboard | semua + Audit · Anggota | Tambah anggota dengan lima pilihan peran |
 
+## 8 Des 2026: Kanban Prodev + Gagal launching (setelah PR ini di-merge ke `develop`)
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run. Yang berubah hanya aturan kondisi Prodev (menambah `gagal`); data lama tidak berubah.
+2. Tanpa langkah 1, halaman tetap terbuka, tetapi mengubah kondisi ke **Gagal launching** ditolak dengan pesan "jalankan ulang supabase/schema.sql".
+3. Uji di preview `develop` (login sebagai Prodev): Semua produk (tab, cari, PIC, urutkan, halaman), Per produk (Sebelumnya/Berikutnya, Ubah kondisi → alasan wajib, banner), Dashboard (login BOD/admin). Menu Katalog sudah tidak ada.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:

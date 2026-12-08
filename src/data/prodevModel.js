@@ -1,12 +1,18 @@
 // Model data modul Prodev: Pengembangan (tahap MD-2). Tabel: prodev_projects + prodev_updates (supabase/schema.sql).
 
+// Nilai di database tetap (selesai/batal) supaya data lama tidak berubah; labelnya mengikuti keputusan 8 Des 2026.
 export const CONDITIONS = {
   berjalan: { label: "Berjalan", dot: "#00843b" },
-  tertahan: { label: "Tertahan", dot: "#d97706" },
-  selesai: { label: "Selesai", dot: "#14532d" },
-  batal: { label: "Batal", dot: "#a1a1aa" },
+  tertahan: { label: "Tertahan", dot: "#c2410c" },
+  selesai: { label: "Sudah launching", dot: "#14532d" },
+  batal: { label: "Dihentikan", dot: "#64748b" },
+  gagal: { label: "Gagal launching", dot: "#e11d48" },
 };
-export const CONDITION_ORDER = ["berjalan", "tertahan", "selesai", "batal"];
+export const CONDITION_ORDER = ["berjalan", "tertahan", "selesai", "batal", "gagal"];
+// Kondisi yang menghentikan pengembangan (tahap berikutnya tidak dikerjakan).
+export const isStopped = (c) => c === "batal" || c === "gagal";
+// Selain Berjalan dan Sudah launching, alasan (catatan) wajib diisi saat kondisi diubah.
+export const needsReason = (c) => c === "tertahan" || isStopped(c);
 
 // Saran saja: tahapan bebas per produk dan bisa ditambah.
 export const STAGE_SUGGESTIONS = ["Riset ide", "Cari vendor", "Sampling", "Uji/QC", "Kemasan", "Izin", "Produksi perdana", "Siap jual"];
@@ -74,6 +80,58 @@ export function parseStages(text) {
 }
 
 export const stageIndex = (p) => Math.max(0, p.stages.indexOf(p.currentStage));
+// Tanggal per tahap dari perjalanan produk (urut waktu): kapan masuk dan kapan selesai tiap tahap.
+// state: done | current | todo. date: selesai (done), mulai (current), kosong (todo).
+export function stageTimeline(p) {
+  const asc = [...p.updates].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id);
+  const entered = {};
+  const finished = {};
+  let cur = null;
+  let launchedAt = null;
+  let cond = null;
+  for (const u of asc) {
+    if (u.stage && u.stage !== cur) {
+      if (cur) finished[cur] = u.createdAt;
+      entered[u.stage] = u.createdAt;
+      cur = u.stage;
+    }
+    if (u.condition && u.condition !== cond) {
+      if (u.condition === "selesai") launchedAt = u.createdAt;
+      cond = u.condition;
+    }
+  }
+  const idx = stageIndex(p);
+  const launched = p.condition === "selesai";
+  return p.stages.map((name, i) => {
+    if (launched || i < idx) {
+      const next = p.stages[i + 1];
+      const date = finished[name] || (next && entered[next]) || (i === p.stages.length - 1 ? launchedAt : null) || entered[name] || null;
+      return { name, state: "done", date };
+    }
+    if (i === idx) return { name, state: "current", date: p.stageSince || entered[name] || p.createdAt };
+    return { name, state: "todo", date: null };
+  });
+}
+
+// Sejak kapan kondisi sekarang berlaku dan alasannya (catatan pada update yang mengubah kondisi).
+export function conditionInfo(p) {
+  const asc = [...p.updates].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id);
+  let cond = null;
+  let since = p.createdAt;
+  let note = "";
+  for (const u of asc) {
+    if (!u.condition) continue;
+    if (u.condition !== cond) {
+      cond = u.condition;
+      since = u.createdAt;
+      note = u.kind === "update" ? u.note : "";
+    } else if (!note && u.kind === "update" && u.note) {
+      note = u.note;
+    }
+  }
+  return { since, note };
+}
+
 export const progressPct = (p) => (p.condition === "selesai" ? 100 : Math.round(((stageIndex(p) + 1) / Math.max(1, p.stages.length)) * 100));
 
 // Urutan daftar: berjalan → tertahan → selesai → batal; di dalamnya target terdekat dulu (tanpa target paling bawah).
