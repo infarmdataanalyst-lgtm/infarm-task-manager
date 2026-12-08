@@ -33,6 +33,7 @@ export function normalizeBoard(b) {
     firstLabel: b.firstLabel ?? b.first_label ?? "Kartu baru",
     features: b.features || {},
     position: b.position ?? 0,
+    spvEmail: b.spvEmail ?? null, // SPV divisi board ini (diisi boardStore dari tabel divisions)
     columns: arr(b.columns).map((c) => ({
       id: c.id, boardId: c.boardId ?? c.board_id, name: c.name, position: c.position ?? 0,
       group: c.group ?? c.status_group, reasonRequired: !!(c.reasonRequired ?? c.reason_required),
@@ -79,6 +80,7 @@ export function normalizeCard(c) {
 export function boardAccess(board, member) {
   if (!member) return null;
   if (member.role === "admin") return "edit";
+  if (board.spvEmail && board.spvEmail === member.email) return "edit";
   const m = board.members.find((x) => x.email === member.email);
   if (m?.access === "anggota") return "edit";
   if (board.roleDefault && board.roleDefault === member.role) return "edit";

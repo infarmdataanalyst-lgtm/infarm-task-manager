@@ -8,6 +8,8 @@ import BoardPage from "./pages/team/BoardPage";
 import AnalyticsPage from "./pages/team/AnalyticsPage";
 import AuditPage from "./pages/team/AuditPage";
 import MembersPage from "./pages/team/MembersPage";
+import DivisionsPage from "./pages/admin/DivisionsPage";
+import BoardSettingsPage from "./pages/admin/BoardSettingsPage";
 import DashboardPage from "./pages/team/DashboardPage";
 import DevelopmentPage from "./pages/prodev/DevelopmentPage";
 import ProdevAnalyticsPage from "./pages/prodev/ProdevAnalyticsPage";
@@ -39,6 +41,9 @@ export default function App() {
           <Route path="analitik" element={<AnalyticsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="anggota" element={<MembersPage />} />
+          <Route path="divisi" element={<DivisionsPage />} />
+          <Route path="atur-board" element={<BoardSettingsPage />} />
+          <Route path="atur-board/:slug" element={<BoardSettingsPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="kanban-semua" element={<AllTeamsPage />} />
           <Route path="tugas" element={<MyTasksPage />} />

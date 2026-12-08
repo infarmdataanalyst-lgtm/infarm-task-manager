@@ -22,6 +22,13 @@ function friendly(error) {
   if (msg.includes("cards_tutup_beralasan")) return new Error("Tulis alasan menutup kartu.");
   if (msg.includes("kolom_salah")) return new Error("Kolom itu tidak ada di board ini.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
+  if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
+  if (msg.includes("kolom_berisi")) return new Error("Kolom yang dihapus masih berisi kartu. Pindahkan kartunya dulu (termasuk kartu di Arsip).");
+  if (msg.includes("kolom_minimal")) return new Error("Board butuh minimal 2 kolom.");
+  if (msg.includes("kolom_kembar") || msg.includes("board_columns_board_id_name_key")) return new Error("Nama kolom tidak boleh sama.");
+  if (msg.includes("nama_wajib")) return new Error("Isi nama dulu.");
+  if (msg.includes("board_templates_board_id_name_key")) return new Error("Nama template itu sudah ada.");
+  if (msg.includes("23503") && msg.includes("cards")) return new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
   if (msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST205") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
     return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");
   }
@@ -98,11 +105,18 @@ const readLocalRaw = () => {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(seeded));
   return seeded;
 };
-const toCache = (raw) => ({
-  divisions: raw.divisions,
-  boards: raw.boards.map(normalizeBoard),
-  cards: raw.cards.filter((c) => !c.deleted_at).map(normalizeCard),
-});
+// Divisi + SPV-nya; board membawa email SPV divisinya supaya boardAccess() bisa memberi hak edit ke SPV.
+const normalizeDivision = (d) => ({ id: d.id, name: d.name, position: d.position ?? 0, spvEmail: d.spvEmail ?? d.spv_email ?? null });
+function shape(divisions, boards, cards) {
+  const divs = divisions.map(normalizeDivision).sort((a, b) => a.position - b.position);
+  const spv = Object.fromEntries(divs.map((d) => [d.id, d.spvEmail]));
+  return {
+    divisions: divs,
+    boards: boards.map((b) => normalizeBoard({ ...b, spvEmail: spv[b.division_id ?? b.divisionId] || null })).sort((a, b) => a.position - b.position),
+    cards: cards.map(normalizeCard),
+  };
+}
+const toCache = (raw) => shape(raw.divisions, raw.boards, raw.cards.filter((c) => !c.deleted_at));
 function writeLocal(raw) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(raw));
   cache = toCache(raw);
@@ -133,7 +147,7 @@ async function fetchAll() {
     db().from("boards").select("*, columns:board_columns(*), templates:board_templates(*), members:board_members(*)").order("position").then(must),
     db().from("cards").select(CARD_SELECT).is("deleted_at", null).order("position").limit(2000).then(must),
   ]);
-  cache = { divisions, boards: boards.map(normalizeBoard), cards: cards.map(normalizeCard) };
+  cache = shape(divisions, boards, cards);
   return cache;
 }
 // Satu permintaan berjalan sekaligus: halaman yang membuka bersamaan memakai hasil yang sama (tidak memuat dobel).
@@ -364,4 +378,164 @@ export async function helpStatus(cardIds) {
   const map = (h) => ({ id: h.id, cardId: h.card_id, target: h.target, title: h.title, dueDate: h.due_date, createdByName: h.created_by_name, createdAt: h.created_at, status: h.status, group: h.status_group, pic: h.pic });
   if (!remote) return readLocalRaw().help.filter((h) => cardIds.includes(h.card_id)).map(map);
   return must(await db().rpc("status_bantuan", { p_cards: cardIds })).map(map);
+}
+
+// ─── Admin: divisi, board, kolom, template, anggota board (8 Des 2026) ──
+// Database: hanya admin (RLS "Admin mengatur …", buat_board(), atur_kolom()). Mode uji coba meniru aturan yang sama.
+
+function localAdmin(fn) {
+  const m = localMember();
+  if (m?.role !== "admin") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  const raw = readLocalRaw();
+  const result = fn(raw);
+  writeLocal(raw);
+  return result;
+}
+const slugify = (text) => (text || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/(^-+|-+$)/g, "");
+const localBoard = (raw, board) => {
+  const b = raw.boards.find((x) => x.id === board.id);
+  if (!b) throw new Error("Board tidak ditemukan.");
+  return b;
+};
+
+// Divisi baru (id dari nama) atau ubah nama / SPV.
+export async function addDivision(name) {
+  const n = (name || "").trim();
+  if (!n) throw new Error("Isi nama divisi.");
+  const id = slugify(n);
+  if (!id) throw new Error("Isi nama divisi.");
+  if (cache?.divisions.some((d) => d.id === id)) throw new Error("Divisi itu sudah ada.");
+  const position = Math.max(0, ...(cache?.divisions || []).map((d) => d.position)) + 1;
+  if (!remote) return localAdmin((raw) => { raw.divisions.push({ id, name: n, position, spv_email: null }); return id; });
+  must(await db().from("divisions").insert({ id, name: n, position }));
+  await reload();
+  return id;
+}
+export async function updateDivision(division, { name, spvEmail }) {
+  const row = {};
+  if (name !== undefined) {
+    if (!name.trim()) throw new Error("Isi nama divisi.");
+    row.name = name.trim();
+  }
+  if (spvEmail !== undefined) row.spv_email = spvEmail || null;
+  if (!remote) return localAdmin((raw) => { Object.assign(raw.divisions.find((d) => d.id === division.id), row); });
+  must(await db().from("divisions").update(row).eq("id", division.id).select("id").single());
+  await reload();
+}
+
+// Board baru (tim baru) di satu divisi: kolom bawaan atau salinan kolom + template board lain. Mengembalikan slug.
+export async function createBoard({ divisionId, name, cardLabel, firstLabel, copyFrom }) {
+  if (!name?.trim()) throw new Error("Isi nama tim.");
+  if (!remote) {
+    return localAdmin((raw) => {
+      const slug = slugify(name);
+      if (!slug) throw new Error("Isi nama tim.");
+      if (raw.boards.some((b) => b.slug === slug)) throw new Error("Nama board itu sudah dipakai. Pakai nama lain.");
+      const id = newId();
+      const src = raw.boards.find((b) => b.id === copyFrom);
+      const cols = src
+        ? src.columns.map((c) => ({ ...c, id: newId(), board_id: id }))
+        : [["Antrean", "belum", false], ["Dikerjakan", "berjalan", false], ["Tertahan", "tertahan", true], ["Selesai", "selesai", false]]
+            .map(([n, g, r], i) => ({ id: newId(), board_id: id, name: n, position: i + 1, status_group: g, reason_required: r }));
+      raw.boards.push({
+        id, slug, division_id: divisionId, name: name.trim(), description: "", role_default: null,
+        card_label: cardLabel?.trim() || "Kartu", first_label: firstLabel?.trim() || "Kartu baru",
+        features: { subtask: true, tamu: true, bantuan: true }, position: Math.max(0, ...raw.boards.map((b) => b.position || 0)) + 1,
+        columns: cols, templates: src ? src.templates.map((t) => ({ ...t, id: newId() })) : [], members: [],
+      });
+      return slug;
+    });
+  }
+  const slug = must(await db().rpc("buat_board", { p_division: divisionId, p_name: name, p_slug: "", p_card_label: cardLabel || "", p_first_label: firstLabel || "", p_copy_from: copyFrom || null }));
+  await reload();
+  return slug;
+}
+
+// Nama, deskripsi, divisi, sebutan kartu, tombol tambah, fitur.
+export async function updateBoard(board, fields) {
+  const row = {};
+  if (fields.name !== undefined) {
+    if (!fields.name.trim()) throw new Error("Isi nama tim.");
+    row.name = fields.name.trim();
+  }
+  if (fields.description !== undefined) row.description = fields.description.trim();
+  if (fields.divisionId !== undefined) row.division_id = fields.divisionId;
+  if (fields.cardLabel !== undefined) row.card_label = fields.cardLabel.trim() || "Kartu";
+  if (fields.firstLabel !== undefined) row.first_label = fields.firstLabel.trim() || "Kartu baru";
+  if (fields.features !== undefined) row.features = fields.features;
+  if (!remote) return localAdmin((raw) => { Object.assign(localBoard(raw, board), row); });
+  must(await db().from("boards").update(row).eq("id", board.id).select("id").single());
+  await reload();
+}
+
+// Hapus board: hanya bila belum pernah berisi kartu (database menolak lewat foreign key).
+export async function deleteBoard(board) {
+  if (!remote) {
+    return localAdmin((raw) => {
+      if (raw.cards.some((c) => c.board_id === board.id)) throw new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
+      raw.boards = raw.boards.filter((b) => b.id !== board.id);
+    });
+  }
+  must(await db().from("boards").delete().eq("id", board.id).select("id").single());
+  await reload();
+}
+
+// Semua kolom sekaligus, urutan = urutan daftar: [{ id?, name, group, reasonRequired }].
+export async function saveColumns(board, cols) {
+  const list = cols.map((c) => ({ id: c.id || "", name: (c.name || "").trim(), group: c.group, reason: !!c.reasonRequired }));
+  if (list.length < 2) throw new Error("Board butuh minimal 2 kolom.");
+  if (list.some((c) => !c.name)) throw new Error("Isi nama setiap kolom.");
+  if (new Set(list.map((c) => c.name.toLowerCase())).size !== list.length) throw new Error("Nama kolom tidak boleh sama.");
+  if (!remote) {
+    return localAdmin((raw) => {
+      const b = localBoard(raw, board);
+      const keep = new Set(list.map((c) => c.id).filter(Boolean));
+      if (raw.cards.some((k) => k.board_id === b.id && !keep.has(k.column_id))) throw new Error("Kolom yang dihapus masih berisi kartu. Pindahkan kartunya dulu (termasuk kartu di Arsip).");
+      const ren = Object.fromEntries(b.columns.filter((c) => keep.has(c.id)).map((c) => [c.name, list.find((x) => x.id === c.id).name]));
+      b.columns = list.map((c, i) => ({ id: c.id || newId(), board_id: b.id, name: c.name, position: i + 1, status_group: c.group, reason_required: c.reason }));
+      b.templates = b.templates.map((t) => ({ ...t, items: t.items.filter((it) => ren[it.column]).map((it) => ({ ...it, column: ren[it.column] })) }));
+    });
+  }
+  must(await db().rpc("atur_kolom", { p_board: board.id, p_cols: list }));
+  await reload();
+}
+
+// Template subtask: { id?, name, items: [{ column, title }] }.
+export async function saveTemplate(board, tpl) {
+  const name = (tpl.name || "").trim();
+  if (!name) throw new Error("Isi nama template.");
+  const items = (tpl.items || []).map((it) => ({ column: it.column, title: (it.title || "").trim() })).filter((it) => it.title);
+  if (board.templates.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== tpl.id)) throw new Error("Nama template itu sudah ada.");
+  if (!remote) {
+    return localAdmin((raw) => {
+      const b = localBoard(raw, board);
+      const t = b.templates.find((x) => x.id === tpl.id);
+      if (t) Object.assign(t, { name, items });
+      else b.templates.push({ id: newId(), name, items });
+    });
+  }
+  if (tpl.id) must(await db().from("board_templates").update({ name, items }).eq("id", tpl.id).select("id").single());
+  else must(await db().from("board_templates").insert({ board_id: board.id, name, items }));
+  await reload();
+}
+export async function deleteTemplate(board, tpl) {
+  if (!remote) return localAdmin((raw) => { const b = localBoard(raw, board); b.templates = b.templates.filter((t) => t.id !== tpl.id); });
+  must(await db().from("board_templates").delete().eq("id", tpl.id));
+  await reload();
+}
+
+// Anggota board: access 'anggota' (mengerjakan) / 'tamu' (lihat + komentar) / null (keluarkan).
+export async function setBoardMember(board, email, access) {
+  const e = (email || "").trim().toLowerCase();
+  if (!e) throw new Error("Pilih orangnya dulu.");
+  if (!remote) {
+    return localAdmin((raw) => {
+      const b = localBoard(raw, board);
+      b.members = b.members.filter((m) => m.email !== e);
+      if (access) b.members.push({ email: e, access });
+    });
+  }
+  if (access) must(await db().from("board_members").upsert({ board_id: board.id, email: e, access }));
+  else must(await db().from("board_members").delete().eq("board_id", board.id).eq("email", e));
+  await reload();
 }

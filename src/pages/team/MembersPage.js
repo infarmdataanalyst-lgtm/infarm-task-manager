@@ -1,8 +1,8 @@
-// /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lima peran, lib/roles.js).
+// /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lib/roles.js).
 // Nama tidak bisa diubah setelah dibuat karena PIC dan pengerja checklist disimpan dengan nama.
 
 import React, { useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
@@ -49,8 +49,9 @@ export default function MembersPage() {
     <>
       <p style={{ color: "var(--zinc-700)" }}>
         Hanya email di daftar ini yang bisa masuk dengan akun Google. Peran menentukan halaman yang terlihat: Desainer dan SPV Tim Desain
-        di board desain, Tim Prodev di Pengembangan dan Katalog, BOD melihat semua tim tanpa bisa mengubah, Admin mengelola sistem.
-        Hanya Desainer yang muncul sebagai pilihan PIC. Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
+        di board desain, Tim Prodev di board Prodev, Anggota tim dan SPV divisi di board yang diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>,
+        BOD melihat semua tim tanpa bisa mengubah, Admin mengelola sistem. Hanya Desainer yang muncul sebagai pilihan PIC board desain.
+        Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
       </p>
 
       <section className="card member-list" aria-label="Daftar anggota">

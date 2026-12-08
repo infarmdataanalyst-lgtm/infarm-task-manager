@@ -1,4 +1,4 @@
-// Lima peran (multi-divisi, 27 Nov 2026). Padanan fungsi SQL di supabase/schema.sql:
+// Peran (multi-divisi, 27 Nov 2026; + Anggota tim dan SPV divisi, 8 Des 2026). Padanan fungsi SQL di supabase/schema.sql:
 // my_role(), can_see_design(), can_edit_design(), is_design_lead(), can_see_prodev(), is_admin().
 // Database yang menegakkan aturan ini (RLS); di aplikasi hanya untuk menampilkan menu dan tombol yang sesuai.
 
@@ -6,11 +6,15 @@ export const ROLES = {
   designer: { label: "Desainer", team: "Tim Desain" },
   spv_desain: { label: "SPV Tim Desain", team: "Tim Desain" },
   prodev: { label: "Tim Prodev", team: "Product Development" },
+  // Anggota tim baru (Content Creator, Sales, ...): board yang dikerjakan diatur di Admin › Divisi & tim.
+  anggota: { label: "Anggota tim", team: "Sesuai board" },
+  // SPV divisi: semua board di divisi yang menunjuknya (Admin › Divisi & tim).
+  spv: { label: "SPV divisi", team: "Sesuai divisi" },
   bod: { label: "BOD", team: "Semua tim (lihat saja)" },
   admin: { label: "Admin", team: "Sistem" },
 };
 
-export const ROLE_ORDER = ["designer", "spv_desain", "prodev", "bod", "admin"];
+export const ROLE_ORDER = ["designer", "spv_desain", "prodev", "anggota", "spv", "bod", "admin"];
 
 export const roleLabel = (role) => ROLES[role]?.label || role;
 export const roleTeam = (role) => ROLES[role]?.team || "";
@@ -33,6 +37,6 @@ export const canManageMembers = (m) => is(m, "admin");
 // Halaman pertama setelah login.
 export function homePath(m) {
   if (canSeeDashboard(m)) return "/tim/dashboard";
-  if (m?.role === "prodev") return "/tim/tugas";
+  if (["prodev", "anggota", "spv"].includes(m?.role)) return "/tim/tugas";
   return "/tim";
 }

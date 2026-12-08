@@ -25,11 +25,12 @@ create table if not exists public.team_members (
   created_at timestamptz not null default now()
 );
 
--- Lima peran (multi-divisi, 27 Nov 2026). Peran lama 'admin' tetap 'admin' (pengelola sistem);
+-- Peran (multi-divisi, 27 Nov 2026; + 'anggota' dan 'spv' 8 Des 2026: anggota tim baru dan SPV divisi,
+-- aksesnya ke board diatur di Admin › Divisi & tim, bukan dari peran). Peran lama 'admin' tetap 'admin' (pengelola sistem);
 -- SPV diubah ke 'spv_desain' secara manual (lihat docs/PANDUAN-DEV.md, bagian pindah ke production).
 alter table public.team_members drop constraint if exists team_members_role_check;
 alter table public.team_members add constraint team_members_role_check
-  check (role in ('designer', 'spv_desain', 'prodev', 'bod', 'admin'));
+  check (role in ('designer', 'spv_desain', 'prodev', 'anggota', 'spv', 'bod', 'admin'));
 
 -- Email akun yang sedang login (kosong untuk requester tanpa login).
 create or replace function public.current_email()
@@ -1257,6 +1258,8 @@ create table if not exists public.divisions (
   name text not null,
   position int not null default 0
 );
+-- SPV divisi (satu per divisi): bisa mengerjakan semua board di divisinya. Diatur Admin.
+alter table public.divisions add column if not exists spv_email text;
 
 create table if not exists public.boards (
   id uuid primary key default gen_random_uuid(),
@@ -1385,6 +1388,8 @@ as $$
   select case
     when public.my_role() is null then null
     when public.my_role() = 'admin' then 'edit'
+    when exists (select 1 from public.boards b join public.divisions d on d.id = b.division_id
+                 where b.id = p_board and d.spv_email = public.current_email()) then 'edit'
     when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'anggota') then 'edit'
     when exists (select 1 from public.boards b where b.id = p_board and b.role_default = public.my_role()) then 'edit'
     when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'tamu') then 'comment'
@@ -1652,6 +1657,92 @@ as $$
   where h.card_id = any (p_cards) and public.board_access(k.board_id) is not null;
 $$;
 
+
+-- ─── Admin: buat board dan atur kolom (8 Des 2026) ──────────────
+-- Board baru: kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salinan kolom + template board lain.
+create or replace function public.buat_board(p_division text, p_name text, p_slug text, p_card_label text, p_first_label text, p_copy_from uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  nb public.boards;
+  v_slug text := lower(regexp_replace(regexp_replace(trim(coalesce(nullif(p_slug, ''), p_name)), '[^a-zA-Z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'));
+begin
+  if not public.is_admin() then raise exception 'tidak_boleh'; end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib'; end if;
+  if v_slug = '' then raise exception 'nama_wajib'; end if;
+  if exists (select 1 from public.boards b where b.slug = v_slug) then raise exception 'slug_dipakai'; end if;
+  insert into public.boards (slug, division_id, name, card_label, first_label, features, position)
+  values (v_slug, p_division, trim(p_name), coalesce(nullif(trim(p_card_label), ''), 'Kartu'), coalesce(nullif(trim(p_first_label), ''), 'Kartu baru'),
+          '{"subtask": true, "tamu": true, "bantuan": true}'::jsonb,
+          (select coalesce(max(position), 0) + 1 from public.boards))
+  returning * into nb;
+  if p_copy_from is not null then
+    insert into public.board_columns (board_id, name, position, status_group, reason_required)
+      select nb.id, name, position, status_group, reason_required from public.board_columns where board_id = p_copy_from;
+    insert into public.board_templates (board_id, name, items)
+      select nb.id, name, items from public.board_templates where board_id = p_copy_from;
+  end if;
+  if not exists (select 1 from public.board_columns where board_id = nb.id) then
+    insert into public.board_columns (board_id, name, position, status_group, reason_required) values
+      (nb.id, 'Antrean', 1, 'belum', false), (nb.id, 'Dikerjakan', 2, 'berjalan', false),
+      (nb.id, 'Tertahan', 3, 'tertahan', true), (nb.id, 'Selesai', 4, 'selesai', false);
+  end if;
+  return v_slug;
+end;
+$$;
+
+-- Simpan semua kolom board sekaligus (urutan = urutan array): [{id?, name, group, reason}].
+-- Kolom yang tidak ada di daftar dihapus (ditolak bila masih berisi kartu). Ganti nama ikut mengubah template subtask.
+create or replace function public.atur_kolom(p_board uuid, p_cols jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c jsonb;
+  i int := 0;
+  keep uuid[] := '{}';
+  cid uuid;
+  ren jsonb := '{}'::jsonb;   -- nama lama → nama baru (kolom yang dipertahankan)
+begin
+  if not public.is_admin() then raise exception 'tidak_boleh'; end if;
+  if jsonb_typeof(p_cols) <> 'array' or jsonb_array_length(p_cols) < 2 then raise exception 'kolom_minimal'; end if;
+  if exists (select 1 from jsonb_array_elements(p_cols) x where length(trim(coalesce(x ->> 'name', ''))) = 0) then raise exception 'nama_wajib'; end if;
+  if (select count(distinct lower(trim(x ->> 'name'))) from jsonb_array_elements(p_cols) x) <> jsonb_array_length(p_cols) then raise exception 'kolom_kembar'; end if;
+  if exists (select 1 from public.cards k join public.board_columns bc on bc.id = k.column_id
+             where bc.board_id = p_board and bc.id::text not in (select coalesce(x ->> 'id', '') from jsonb_array_elements(p_cols) x)) then
+    raise exception 'kolom_berisi';
+  end if;
+  select coalesce(jsonb_object_agg(bc.name, trim(x ->> 'name')), '{}'::jsonb) into ren
+    from public.board_columns bc join jsonb_array_elements(p_cols) x on x ->> 'id' = bc.id::text
+    where bc.board_id = p_board;
+  -- Nama sementara supaya menukar nama antar kolom tidak bentrok dengan unique (board_id, name).
+  update public.board_columns set name = '~' || id::text where board_id = p_board;
+  for c in select * from jsonb_array_elements(p_cols) loop
+    i := i + 1;
+    cid := nullif(c ->> 'id', '')::uuid;
+    if cid is not null and exists (select 1 from public.board_columns where id = cid and board_id = p_board) then
+      update public.board_columns set name = trim(c ->> 'name'), position = i, status_group = c ->> 'group',
+        reason_required = coalesce((c ->> 'reason')::boolean, false) where id = cid;
+    else
+      insert into public.board_columns (board_id, name, position, status_group, reason_required)
+        values (p_board, trim(c ->> 'name'), i, c ->> 'group', coalesce((c ->> 'reason')::boolean, false)) returning id into cid;
+    end if;
+    keep := keep || cid;
+  end loop;
+  delete from public.board_columns where board_id = p_board and not (id = any (keep));
+  update public.board_templates t set items = coalesce((
+    select jsonb_agg(jsonb_set(it, '{column}', to_jsonb(ren ->> (it ->> 'column'))) order by ord)
+    from jsonb_array_elements(t.items) with ordinality as e(it, ord) where ren ? (it ->> 'column')
+  ), '[]'::jsonb)
+  where t.board_id = p_board;
+end;
+$$;
+
 -- ─── RLS ────────────────────────────────────────────────────────
 alter table public.divisions enable row level security;
 alter table public.boards enable row level security;
@@ -1711,15 +1802,16 @@ drop policy if exists "Melihat bantuan" on public.card_help;
 create policy "Melihat bantuan" on public.card_help for select to authenticated using (public.card_access(card_id) is not null);
 
 revoke all on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
-  public.status_bantuan(uuid[]), public.card_log(uuid, text, jsonb) from public;
+  public.status_bantuan(uuid[]), public.card_log(uuid, text, jsonb), public.buat_board(text, text, text, text, text, uuid),
+  public.atur_kolom(uuid, jsonb) from public;
 grant execute on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
-  public.status_bantuan(uuid[]) to authenticated;
+  public.status_bantuan(uuid[]), public.buat_board(text, text, text, text, text, uuid), public.atur_kolom(uuid, jsonb) to authenticated;
 
 -- ─── Data awal: 6 divisi + board Tim Prodev ─────────────────────
 insert into public.divisions (id, name, position) values
   ('marketing', 'Marketing', 1), ('product-development', 'Product Development', 2), ('sales', 'Sales', 3),
   ('supply-chain', 'Supply Chain', 4), ('finance', 'Finance, Tax & Accounting', 5), ('hrd-ga', 'HRD-GA', 6)
-on conflict (id) do update set name = excluded.name, position = excluded.position;
+on conflict (id) do nothing;   -- nama/urutan bisa diubah Admin, jangan ditimpa saat schema dijalankan ulang
 
 insert into public.boards (slug, division_id, name, description, role_default, card_label, first_label, features, position)
 values ('prodev', 'product-development', 'Tim Prodev', 'Satu kartu = satu produk. Tahapan khusus produk ada di subtask.', 'prodev',

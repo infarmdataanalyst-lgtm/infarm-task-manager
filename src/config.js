@@ -51,6 +51,7 @@ export const LOCAL_MEMBERS = [
   { email: "spv@contoh.id", name: "SPV", role: "spv_desain", color: "#3f3f46", active: true },
   { email: "prodev1@contoh.id", name: "Prodev 1", role: "prodev", color: "#0e7490", active: true },
   { email: "prodev2@contoh.id", name: "Prodev 2", role: "prodev", color: "#be185d", active: true },
+  { email: "konten1@contoh.id", name: "Konten 1", role: "anggota", color: "#4d7c0f", active: true },
   { email: "bod@contoh.id", name: "Direksi", role: "bod", color: "#b45309", active: true },
   { email: "admin@contoh.id", name: "Admin", role: "admin", color: "#7c3aed", active: true },
 ];

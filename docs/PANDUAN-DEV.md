@@ -91,6 +91,14 @@ on conflict (email) do update
    `insert into public.board_members (board_id, email, access) select id, 'gmail-sales@gmail.com', 'tamu' from public.boards where slug = 'prodev';`
 4. Uji (login Prodev): Tugas saya → Kanban (board Prodev) → buka kartu → tambah/centang subtask → Minta bantuan (muncul di board Desain sebagai request) → Tandai tertahan (alasan wajib) → Tutup kartu → Arsip → Buka lagi → tampilan List. Login BOD/admin: Kanban Semua tim, Dashboard, Analitik Prodev.
 
+## 8 Des 2026 (sore): Admin › Divisi & tim, Atur board
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run. Menambah peran `anggota` dan `spv`, kolom `divisions.spv_email`,
+   fungsi `buat_board()` dan `atur_kolom()`. Data lama tidak berubah. Tanpa langkah ini, halaman Admin terbuka tetapi menyimpan ditolak dengan pesan "jalankan ulang supabase/schema.sql".
+2. Tamu dan anggota board sekarang ditambah dari **Admin › Atur board** (tidak perlu SQL lagi).
+3. Uji (login admin): Admin › Divisi & tim → pilih Marketing → tunjuk SPV → Tim baru (mis. Tim Content Creator) → Atur board: ganti nama kolom, tambah kolom,
+   urutkan, template, tambah anggota/tamu. Tambah Gmail baru di Anggota dengan peran **Anggota tim**, lalu masukkan ke board. Login sebagai orang itu: Tugas saya + board-nya saja.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:
