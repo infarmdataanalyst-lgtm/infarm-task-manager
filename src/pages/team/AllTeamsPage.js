@@ -8,8 +8,8 @@ import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useNow } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, daysLate, fmtDayShort, fmtShort, isOverdue } from "../../lib/dates";
-import { useProdev } from "../../data/useProdev";
-import { CONDITION_ORDER, CONDITIONS, stageIndex, stageTimeline } from "../../data/prodevModel";
+import { useBoards } from "../../data/useBoards";
+import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate } from "../../data/boardModel";
 
 const STUCK_DAYS = 21;
 const FINISH_DAYS = 30;
@@ -19,16 +19,10 @@ const COLS = [
   { key: "delay", bg: "var(--amber-50)" },
   { key: "finish", bg: "var(--brand-surface)" },
 ];
-const CELL = {
-  done: { background: "var(--brand-surface)", border: "1px solid var(--brand-light)", color: "#3b4a2e" },
-  todo: { background: "#fff", border: "1px dashed #a1a1aa", color: "var(--zinc-700)" },
-  berjalan: { background: "var(--brand-primary)", color: "#fff" },
-  tertahan: { background: "#fff7ed", border: "1px solid #c2410c", color: "#9a3412" },
-};
 
 export default function AllTeamsPage() {
-  const { tasks } = useOutletContext();
-  const { projects } = useProdev();
+  const { tasks, member } = useOutletContext();
+  const { boards, cards, divisions } = useBoards();
   const navigate = useNavigate();
   const now = useNow(60000);
   const [attention, setAttention] = useState(false);
@@ -46,12 +40,6 @@ export default function AllTeamsPage() {
   }), [tasks, attention, now]);
   const active = tasks.filter((t) => t.status !== "finish").length;
   const late = tasks.filter(isOverdue).length;
-
-  const counts = Object.fromEntries(CONDITION_ORDER.map((c) => [c, projects.filter((p) => p.condition === c).length]));
-  const days = (p) => (p.stageSince ? Math.max(0, daysBetween(p.stageSince, now)) : 0);
-  const open = projects.filter((p) => p.condition === "berjalan" || p.condition === "tertahan");
-  const pool = attention ? open.filter((p) => p.condition === "tertahan" || days(p) > STUCK_DAYS) : open;
-  const topProducts = [...pool].sort((a, b) => days(b) - days(a)).slice(0, 4);
 
   return (
     <>
@@ -98,36 +86,43 @@ export default function AllTeamsPage() {
         </div>
       </section>
 
-      <section className="card card-pad-lg ks-section" aria-labelledby="ks-prodev">
-        <div className="ks-head">
-          <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
-            <span className="eyebrow">Product Development</span>
-            <h2 id="ks-prodev" className="h-section" style={{ margin: 0 }}>Tim Prodev</h2>
-            <span className="small muted">kolom mengikuti tahapan tiap produk</span>
-          </span>
-          <Link to="/tim/pengembangan" className="btn btn-secondary btn-sm">Buka Kanban Prodev</Link>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          {CONDITION_ORDER.map((c) => <span key={c} className={`cond-badge cond-${c}`} style={{ fontSize: 13, padding: "5px 12px" }}>{CONDITIONS[c].label} {counts[c]}</span>)}
-        </div>
-        {topProducts.map((p) => (
-          <button key={p.id} type="button" className="ks-prow" onClick={() => navigate(`/tim/pengembangan/${p.id}`)}>
-            <span className="stack" style={{ width: 250, flex: "none", gap: 3 }}>
-              <strong style={{ fontFamily: "var(--font-heading)", fontSize: 14 }}>{p.name}</strong>
-              <span className="small muted">{CONDITIONS[p.condition].label} · {p.stages[stageIndex(p)]} · {days(p)} hari</span>
-            </span>
-            <span className="ks-mini" aria-label={`Tahap ${stageIndex(p) + 1} dari ${p.stages.length}`}>
-              {stageTimeline(p).map((s, i) => (
-                <span key={s.name} title={s.name} style={s.state === "current" ? CELL[p.condition] : CELL[s.state]}>{i + 1}</span>
-              ))}
-            </span>
-          </button>
-        ))}
-        {topProducts.length === 0 && <p className="muted" style={{ margin: 0 }}>{attention ? "Tidak ada produk yang tertahan atau terlalu lama di satu tahap." : "Belum ada produk yang sedang dikembangkan."}</p>}
-        {pool.length > topProducts.length && (
-          <span className="small muted">Menampilkan {topProducts.length} produk yang paling lama di tahapnya. {pool.length - topProducts.length} lainnya ada di Kanban Prodev.</span>
-        )}
-      </section>
+      {boards.filter((b) => boardAccess(b, member)).map((b) => {
+        const open = cards.filter((c) => c.boardId === b.id && !c.closed);
+        const needs = (c) => groupOf(b, c) === "tertahan" || c.subtasks.some(isSubtaskLate) || (groupOf(b, c) === "berjalan" && daysInColumn(c, now) > STUCK_DAYS);
+        const late = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
+        return (
+          <section key={b.id} className="card card-pad-lg ks-section" aria-labelledby={`ks-${b.slug}`}>
+            <div className="ks-head">
+              <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
+                <span className="eyebrow">{divisions.find((d) => d.id === b.divisionId)?.name}</span>
+                <h2 id={`ks-${b.slug}`} className="h-section" style={{ margin: 0 }}>{b.name}</h2>
+                <span className="small muted">{b.columns.length} kolom · {open.length} kartu{late ? ` · ${late} subtask terlambat` : ""}</span>
+              </span>
+              <span className="row" style={{ gap: 6 }}>
+                {["belum", "berjalan", "tertahan"].map((g) => <span key={g} className="cond-badge" style={{ background: "#fff", border: `1px solid ${GROUPS[g].dot}`, color: GROUPS[g].dot }}>{GROUPS[g].label} {open.filter((c) => groupOf(b, c) === g).length}</span>)}
+                <Link to={`/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
+              </span>
+            </div>
+            <div className="ks-cols" style={{ gridTemplateColumns: `repeat(${b.columns.length}, minmax(130px, 1fr))`, overflowX: "auto" }}>
+              {b.columns.map((col, i) => {
+                const list = open.filter((c) => c.columnId === col.id && (!attention || needs(c))).sort((x, y) => daysInColumn(y, now) - daysInColumn(x, now));
+                return (
+                  <div key={col.id} className="ks-col" style={{ background: columnTint(col, i) }}>
+                    <div className="row-between" style={{ flexWrap: "nowrap", gap: 4 }}><strong className="small">{col.name}</strong><span className="cond-badge" style={{ background: "#fff", border: "1px solid var(--zinc-200)" }}>{open.filter((c) => c.columnId === col.id).length}</span></div>
+                    {list.slice(0, 2).map((c) => (
+                      <button key={c.id} type="button" className={`ks-card ${needs(c) ? "late" : ""}`} onClick={() => navigate(`/tim/board/${b.slug}/kartu/${c.id}`)}>
+                        <span style={{ fontWeight: 500 }}>{c.title}</span>
+                        <span className="small muted">{c.pic || "-"} · {daysInColumn(c, now)} hari</span>
+                      </button>
+                    ))}
+                    {list.length > 2 && <span className="small muted">+{list.length - 2} lainnya</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
 
       <p className="small muted" style={{ margin: 0 }}>Tim lain (mis. Content Creator, Sales) akan muncul di halaman ini setelah struktur divisi dan tim dibuat.</p>
     </>

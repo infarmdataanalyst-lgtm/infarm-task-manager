@@ -33,6 +33,6 @@ export const canManageMembers = (m) => is(m, "admin");
 // Halaman pertama setelah login.
 export function homePath(m) {
   if (canSeeDashboard(m)) return "/tim/dashboard";
-  if (m?.role === "prodev") return "/tim/pengembangan";
+  if (m?.role === "prodev") return "/tim/tugas";
   return "/tim";
 }

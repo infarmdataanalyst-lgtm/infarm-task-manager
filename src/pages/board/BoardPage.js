@@ -1,0 +1,295 @@
+// /tim/board/:slug (+ /kartu/:cardId) — board umum satu tim (8 Des 2026). Pola sama dengan board Desain:
+// chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
+// Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
+
+import React, { useMemo, useState } from "react";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, Clock, Columns3, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
+import { Avatar, Modal, useAction, useNow } from "../../components/ui";
+import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
+import { useBoards } from "../../data/useBoards";
+import {
+  boardAccess, CLOSED, columnOf, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, isCardLate, isSubtaskLate, matchesCard,
+} from "../../data/boardModel";
+import { moveCard, reopenCard } from "../../data/boardStore";
+import CardDetail from "./CardDetail";
+import { CardFormDialog, MoveDialog } from "./CardDialogs";
+
+const NEW_DAYS = 3;
+
+function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd }) {
+  const col = columnOf(board, card);
+  const done = card.subtasks.filter((s) => s.done).length;
+  const total = card.subtasks.length;
+  const lateSubs = card.subtasks.filter(isSubtaskLate).length;
+  const cur = currentSubtask(card);
+  const days = daysInColumn(card, now);
+  const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
+  const lateCard = isCardLate(board, card);
+  return (
+    <article className={`task-card ${dragging ? "dragging" : ""}`} draggable={canEdit} onClick={onOpen}
+      onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
+      <div className="card-top">
+        {isNew && <span className="badge badge-new">Baru</span>}
+        {col?.group === "tertahan" && <span className="badge" style={{ background: "#fff7ed", color: "#c2410c" }}>Tertahan {days} hari</span>}
+        {lateSubs > 0 && <span className="badge badge-late">{lateSubs} subtask terlambat</span>}
+        {lateCard && <span className="badge badge-late">Lewat target</span>}
+        {col?.group === "selesai" && <span className="badge" style={{ background: "var(--brand-primary)", color: "#fff" }}>Selesai {fmtDate(card.columnSince)}</span>}
+        {card.category && <span className="tag tag-category">{card.category}</span>}
+        {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />target {fmtDayShort(card.targetDate)}</span>}
+      </div>
+      <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
+      {card.requestedBy && <span className="task-sub">diminta {card.requestedBy}</span>}
+      {total > 0 && (
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="row-between small muted"><span>Subtask {done}/{total}</span><span>{Math.round((done / total) * 100)}%</span></span>
+          <div className="progress"><div style={{ width: `${(done / total) * 100}%` }} /></div>
+        </div>
+      )}
+      {col?.group === "tertahan" && card.holdReason && <span className="delay-note">{card.holdReason}</span>}
+      {cur && col?.group !== "selesai" && col?.group !== "tertahan" && (
+        <span className="bd-now"><span className="muted">Sekarang:</span> {cur.title}{cur.pic ? ` · ${cur.pic}` : ""}{cur.dueDate ? ` · ${fmtDayShort(cur.dueDate)}` : ""}</span>
+      )}
+      <div className="task-meta">
+        {card.pic ? <span className="pic"><Avatar name={card.pic} color={colorOf(card.pic)} size={20} />{card.pic}</span> : <span className="muted">PIC belum ditentukan</span>}
+        <span className="time" style={{ fontWeight: 500, color: "var(--text-muted)" }}>
+          {card.comments.length > 0 && <span className="row" style={{ gap: 3 }}><MessageSquare size={13} aria-hidden="true" />{card.comments.length}</span>}
+          {card.history.some((h) => h.action === "bantuan_diminta") && <span className="row" style={{ gap: 3, color: "var(--brand-soil)" }}><Hand size={13} aria-hidden="true" />{card.history.filter((h) => h.action === "bantuan_diminta").length}</span>}
+          <span>{days} hari</span>
+        </span>
+      </div>
+      {canEdit && (
+        <div className="card-actions">
+          <button type="button" className="btn btn-neutral btn-sm" style={{ width: "100%" }} onClick={(e) => { e.stopPropagation(); onMove(); }}>
+            <ArrowLeftRight size={14} aria-hidden="true" /> Pindah ke…
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function ListView({ board, cards, colorOf, onOpen }) {
+  const [open, setOpen] = useState({});
+  return (
+    <div className="stack">
+      {board.columns.map((col) => {
+        const rows = cards.filter((c) => c.columnId === col.id);
+        if (!rows.length) return null;
+        return (
+          <section key={col.id} className="card bd-list" aria-label={col.name}>
+            <div className="bd-list-head"><span className="dot" style={{ background: GROUPS[col.group].dot }} /><strong>{col.name}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{rows.length}</span></div>
+            <div className="table-scroll">
+              <table className="data-table bd-table">
+                <thead><tr><th scope="col">Nama</th><th scope="col">PIC</th><th scope="col">Target / deadline</th><th scope="col">Progres subtask</th><th scope="col">Di kolom</th></tr></thead>
+                <tbody>
+                  {rows.map((c) => {
+                    const done = c.subtasks.filter((s) => s.done).length;
+                    const isOpen = !!open[c.id];
+                    return (
+                      <React.Fragment key={c.id}>
+                        <tr>
+                          <td>
+                            <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                              <button type="button" className="icon-btn icon-btn-plain" style={{ width: 28, height: 28 }} aria-expanded={isOpen} aria-label={`${isOpen ? "Tutup" : "Buka"} subtask ${c.title}`} onClick={() => setOpen({ ...open, [c.id]: !isOpen })}>{isOpen ? "▾" : "▸"}</button>
+                              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
+                              {c.subtasks.some(isSubtaskLate) && <span className="badge badge-late">{c.subtasks.filter(isSubtaskLate).length} terlambat</span>}
+                            </span>
+                          </td>
+                          <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}</span> : "-"}</td>
+                          <td>{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
+                          <td>{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
+                          <td className="small muted">{daysInColumn(c)} hari</td>
+                        </tr>
+                        {isOpen && c.subtasks.map((s) => (
+                          <tr key={s.id} className="bd-subrow">
+                            <td><span className="row" style={{ gap: 8, paddingLeft: 34, flexWrap: "nowrap" }}><input type="checkbox" className="checkbox" checked={s.done} readOnly tabIndex={-1} aria-label={s.done ? "Selesai" : "Belum"} /><span className={s.done ? "muted" : ""} style={s.done ? { textDecoration: "line-through" } : undefined}>{s.title}</span></span></td>
+                            <td>{s.pic ? <span className="row small" style={{ gap: 6 }}><Avatar name={s.pic} color={colorOf(s.pic)} size={18} />{s.pic}</span> : "-"}</td>
+                            <td>{isSubtaskLate(s) ? <span className="badge badge-late">{fmtDayShort(s.dueDate)}</span> : <span className="small">{s.dueDate ? fmtDayShort(s.dueDate) : "-"}</span>}</td>
+                            <td className="small muted">{board.columns.find((x) => x.id === s.columnId)?.name || ""}</td>
+                            <td />
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+      {!cards.length && <p className="empty-box">Tidak ada kartu yang cocok dengan filter ini.</p>}
+    </div>
+  );
+}
+
+function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
+  return (
+    <Modal labelledBy="ar-title" onClose={onClose}>
+      <div className="stack-lg">
+        <h2 id="ar-title" className="h-section">Arsip: kartu yang ditutup ({cards.length})</h2>
+        {cards.length === 0 && <p className="muted">Belum ada kartu yang ditutup.</p>}
+        {cards.map((c) => (
+          <div key={c.id} className="bd-archive-row">
+            <div className="grow stack" style={{ gap: 2 }}>
+              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
+              <span className="small muted">{CLOSED[c.closed]?.label} {fmtDate(c.closedAt)} di {columnOf(board, c)?.name} · {c.closedReason}</span>
+            </div>
+            {canEdit && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => reopenCard(c), "Kartu dibuka lagi.")}>Buka lagi</button>}
+          </div>
+        ))}
+        <div className="modal-actions"><button type="button" className="btn btn-neutral" onClick={onClose}>Tutup</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function BoardPage() {
+  const { member, members, colorOf, showToast } = useOutletContext();
+  const { boards, cards: allCards, divisions, loading, error, retry } = useBoards();
+  const { slug, cardId } = useParams();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const view = params.get("tampilan") === "list" ? "list" : "board";
+  const [run, busy] = useAction(showToast);
+  const now = useNow(60000);
+  const [mine, setMine] = useState(false);
+  const [pic, setPic] = useState("");
+  const [cat, setCat] = useState("");
+  const [q, setQ] = useState("");
+  const [form, setForm] = useState(null); // { card } | { card: null }
+  const [move, setMove] = useState(null); // { card, columnId }
+  const [archive, setArchive] = useState(false);
+  const [dragId, setDragId] = useState(null);
+  const [dropCol, setDropCol] = useState(null);
+
+  const board = boards.find((b) => b.slug === slug);
+  const access = board ? boardAccess(board, member) : null;
+  const canEdit = access === "edit";
+  const people = useMemo(() => (board ? members.filter((m) => m.role !== "bod" && (boardAccess(board, m) === "edit") && (m.role !== "admin" || board.roleDefault === "admin")) : []), [board, members]);
+  const boardCards = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
+  const open = boardCards.filter((c) => !c.closed);
+  const closed = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
+  const shown = open.filter((c) => (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q));
+  const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
+  const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${view === "list" ? "?tampilan=list" : ""}`);
+  const closeCardView = () => navigate(`/tim/board/${slug}${view === "list" ? "?tampilan=list" : ""}`);
+
+  if (loading) return <p className="muted">Memuat board…</p>;
+  if (!board) return <p className="empty-box">Board tidak ditemukan. {error && <>({error}) <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button></>}</p>;
+  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta Admin menambahkanmu sebagai anggota atau tamu.</p>;
+
+  const count = (fn) => open.filter(fn).length;
+  const year = today().getFullYear();
+  const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
+  const done = (c) => groupOf(board, c) === "selesai" && c.columnSince && new Date(c.columnSince).getFullYear() === year;
+  const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
+  const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
+  const division = divisions.find((d) => d.id === board.divisionId);
+  const drop = async (col) => {
+    const card = boardCards.find((c) => c.id === dragId);
+    setDragId(null);
+    setDropCol(null);
+    if (!card || card.columnId === col.id) return;
+    if (col.reasonRequired) setMove({ card, columnId: col.id });
+    else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
+  };
+
+  return (
+    <>
+      {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
+      <div className="pd-title-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="eyebrow">{division?.name} · board</span>
+          <h1 className="h-page" style={{ margin: 0 }}>{board.name}</h1>
+          {board.description && <p className="small muted" style={{ margin: 0 }}>{board.description}</p>}
+        </div>
+        <span className="row" style={{ gap: 8 }}>
+          {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
+          {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }}>Tamu: lihat dan komentar</span>}
+          {canEdit && <button type="button" className="btn btn-primary btn-cta" onClick={() => setForm({ card: null })}><Plus size={18} aria-hidden="true" /> {board.firstLabel}</button>}
+        </span>
+      </div>
+
+      <section className="chips" aria-label="Ringkasan">
+        {["belum", "berjalan", "tertahan"].map((g) => (
+          <div key={g} className="chip"><span className="dot" style={{ background: GROUPS[g].dot }} /><span className="label">{GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong></div>
+        ))}
+        <div className={`chip ${lateSubs ? "late" : ""}`}><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></div>
+        <div className="chip"><span className="dot" style={{ background: GROUPS.selesai.dot }} /><span className="label">Selesai {year}</span><strong>{count(done)}</strong></div>
+      </section>
+
+      <div className="filter-bar">
+        <div className="segmented" role="group" aria-label="Tampilkan">
+          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
+          <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+        </div>
+        {pics.map((n) => (
+          <button key={n} type="button" className={`pill ${pic === n ? "on" : ""}`} aria-pressed={pic === n} onClick={() => setPic(pic === n ? "" : n)}>
+            <Avatar name={n} color={colorOf(n)} size={20} /> {n} ({open.filter((c) => c.pic === n).length})
+          </button>
+        ))}
+        {cats.length > 0 && (
+          <select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
+            <option value="">Semua kategori</option>
+            {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        )}
+        <label className="pd-search" style={{ flex: "1 1 220px", maxWidth: 320 }}>
+          <Search size={16} aria-hidden="true" /><span className="sr-only">Cari kartu</span>
+          <input type="search" placeholder="Cari kartu atau subtask" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
+          <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
+          <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
+        </span>
+      </div>
+
+      {view === "board" ? (
+        <div className="bd-board-scroll">
+          <div className="bd-board" style={{ gridTemplateColumns: `repeat(${board.columns.length}, 272px)` }}>
+            {board.columns.map((col, i) => {
+              const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
+              return (
+                <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
+                  onDragOver={(e) => { if (canEdit && dragId) { e.preventDefault(); setDropCol(col.id); } }} onDragLeave={() => setDropCol(null)} onDrop={(e) => { e.preventDefault(); drop(col); }}>
+                  <div className="column-head"><span className="dot" style={{ width: 10, height: 10, borderRadius: 999, background: GROUPS[col.group].dot }} /><strong>{col.name}</strong><span className="count">{items.length}</span></div>
+                  <div className="column-body">
+                    {items.map((c) => (
+                      <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={canEdit} now={now} dragging={dragId === c.id}
+                        onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
+                    ))}
+                    {!items.length && <div className="column-empty">{col.reasonRequired ? "Tidak ada yang tertahan" : "Kosong"}</div>}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <ListView board={board} cards={shown} colorOf={colorOf} onOpen={openCard} />
+      )}
+
+      <div className="card card-pad-lg row-between" style={{ padding: "12px 16px" }}>
+        <span><strong>Ditutup ({closed.length})</strong> <span className="muted">· {Object.entries(CLOSED).map(([k, v]) => `${v.label} ${closed.filter((c) => c.closed === k).length}`).join(" · ")}. Kartu yang ditutup keluar dari board, alasannya tersimpan.</span></span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchive(true)}>Lihat arsip</button>
+      </div>
+
+      {selected && (
+        <CardDetail board={board} boards={boards} card={selected} access={access} people={people} colorOf={colorOf} run={run} busy={busy}
+          onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
+      )}
+      {cardId && !selected && !loading && (
+        <Modal labelledBy="nf" onClose={closeCardView}><h2 id="nf" className="h-section">Kartu tidak ditemukan</h2><p>Kartu mungkin sudah dihapus. <Link to={`/tim/board/${slug}`}>Kembali ke board</Link></p></Modal>
+      )}
+      {form && (
+        <CardFormDialog board={board} card={form.card} people={people} me={member} run={run} busy={busy} onClose={() => setForm(null)}
+          onSaved={(id) => { setForm(null); if (id) navigate(`/tim/board/${slug}/kartu/${id}`); else closeCardView(); }} />
+      )}
+      {move && <MoveDialog board={board} card={move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
+      {archive && <ArchiveDialog board={board} cards={closed} canEdit={canEdit} run={run} busy={busy} onOpen={(c) => { setArchive(false); openCard(c); }} onClose={() => setArchive(false)} />}
+    </>
+  );
+}
+

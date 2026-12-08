@@ -1,0 +1,158 @@
+// Model board umum (8 Des 2026): Divisi › Board tim › Kolom › Kartu › Subtask. Tabel di supabase/schema.sql
+// (divisions, boards, board_columns, board_members, board_templates, cards, subtasks, card_comments, card_history, card_help).
+
+import { daysBetween, parseDay, today } from "../lib/dates";
+
+// Kelompok status: setiap kolom board mana pun masuk ke salah satu, supaya dashboard bisa membandingkan semua tim.
+export const GROUPS = {
+  belum: { label: "Belum mulai", dot: "#71717a" },
+  berjalan: { label: "Berjalan", dot: "#00843b" },
+  tertahan: { label: "Tertahan", dot: "#c2410c" },
+  selesai: { label: "Selesai", dot: "#14532d" },
+};
+export const CLOSED = {
+  dihentikan: { label: "Dihentikan", note: "Pengembangan tidak dilanjutkan" },
+  gagal: { label: "Gagal launching", note: "Sudah sampai akhir tapi tidak bisa dijual" },
+};
+// Warna latar kolom mengikuti urutan (soft, sesuai design system Infarm).
+const COLUMN_TINTS = ["#f4f4f5", "#f0f9ff", "#faf6f1", "#f5f3ff", "#f0fdfa", "#fff7ed", "#f5ffef"];
+export const columnTint = (col, i) => (col.group === "tertahan" ? "#fff7ed" : col.group === "selesai" ? "#f5ffef" : col.group === "belum" ? "#f4f4f5" : COLUMN_TINTS[(i % 4) + 1]);
+
+const arr = (v) => (Array.isArray(v) ? v : []);
+const byPos = (a, b) => (a.position ?? 0) - (b.position ?? 0);
+
+export function normalizeBoard(b) {
+  return {
+    id: b.id,
+    slug: b.slug,
+    divisionId: b.divisionId ?? b.division_id,
+    name: b.name,
+    description: b.description || "",
+    roleDefault: b.roleDefault ?? b.role_default ?? null,
+    cardLabel: b.cardLabel ?? b.card_label ?? "Kartu",
+    firstLabel: b.firstLabel ?? b.first_label ?? "Kartu baru",
+    features: b.features || {},
+    position: b.position ?? 0,
+    columns: arr(b.columns).map((c) => ({
+      id: c.id, boardId: c.boardId ?? c.board_id, name: c.name, position: c.position ?? 0,
+      group: c.group ?? c.status_group, reasonRequired: !!(c.reasonRequired ?? c.reason_required),
+    })).sort(byPos),
+    templates: arr(b.templates).map((t) => ({ id: t.id, name: t.name, items: arr(t.items) })).sort((a, b2) => a.name.localeCompare(b2.name, "id")),
+    members: arr(b.members).map((m) => ({ email: m.email, access: m.access })),
+  };
+}
+
+export function normalizeCard(c) {
+  return {
+    id: c.id,
+    boardId: c.boardId ?? c.board_id,
+    columnId: c.columnId ?? c.column_id,
+    title: c.title || "",
+    description: c.description || "",
+    category: c.category || "",
+    requestedBy: c.requestedBy ?? c.requested_by ?? "",
+    pic: c.pic || null,
+    targetDate: c.targetDate ?? c.target_date ?? null,
+    position: c.position ?? 0,
+    columnSince: c.columnSince ?? c.column_since ?? null,
+    holdReason: c.holdReason ?? c.hold_reason ?? null,
+    closed: c.closed || null,
+    closedReason: c.closedReason ?? c.closed_reason ?? null,
+    closedAt: c.closedAt ?? c.closed_at ?? null,
+    helpForCard: c.helpForCard ?? c.help_for_card ?? null,
+    createdBy: c.createdBy ?? c.created_by ?? null,
+    createdAt: c.createdAt ?? c.created_at ?? null,
+    updatedAt: c.updatedAt ?? c.updated_at ?? null,
+    deletedAt: c.deletedAt ?? c.deleted_at ?? null,
+    subtasks: arr(c.subtasks).map((s) => ({
+      id: s.id, cardId: s.cardId ?? s.card_id ?? c.id, columnId: s.columnId ?? s.column_id ?? null, title: s.title, pic: s.pic || null,
+      dueDate: s.dueDate ?? s.due_date ?? null, done: !!s.done, doneAt: s.doneAt ?? s.done_at ?? null, position: s.position ?? 0,
+    })).sort(byPos),
+    comments: arr(c.comments).map((m) => ({ id: m.id, authorEmail: m.authorEmail ?? m.author_email, authorName: m.authorName ?? m.author_name ?? "", body: m.body, createdAt: m.createdAt ?? m.created_at }))
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    history: arr(c.history).map((h) => ({ id: h.id, actorName: h.actorName ?? h.actor_name ?? "", action: h.action, detail: h.detail || {}, createdAt: h.createdAt ?? h.created_at }))
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt) || (b.id > a.id ? 1 : -1)),
+  };
+}
+
+// Hak akses (padanan board_access() di SQL; database yang menegakkan).
+export function boardAccess(board, member) {
+  if (!member) return null;
+  if (member.role === "admin") return "edit";
+  const m = board.members.find((x) => x.email === member.email);
+  if (m?.access === "anggota") return "edit";
+  if (board.roleDefault && board.roleDefault === member.role) return "edit";
+  if (m?.access === "tamu") return "comment";
+  if (member.role === "bod") return "view";
+  return null;
+}
+
+export const columnOf = (board, card) => board.columns.find((c) => c.id === card.columnId);
+export const groupOf = (board, card) => columnOf(board, card)?.group || "belum";
+export const daysInColumn = (card, now = new Date()) => (card.columnSince ? Math.max(0, daysBetween(card.columnSince, now)) : 0);
+
+export const isSubtaskLate = (s) => !s.done && !!s.dueDate && parseDay(s.dueDate) < today();
+export const isSubtaskToday = (s) => !s.done && !!s.dueDate && parseDay(s.dueDate).getTime() === today().getTime();
+// Kartu terlambat: target lewat dan belum di kolom Selesai (kartu tertutup tidak dihitung).
+export const isCardLate = (board, card) => !card.closed && groupOf(board, card) !== "selesai" && !!card.targetDate && parseDay(card.targetDate) < today();
+
+// Subtask yang sedang dikerjakan: subtask belum selesai paling awal di kolom kartu (atau mana pun).
+export function currentSubtask(card) {
+  const open = card.subtasks.filter((s) => !s.done);
+  return open.find((s) => s.columnId === card.columnId) || open.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"))[0] || null;
+}
+
+// Tanggal masuk Selesai / ditutup dari riwayat.
+export function finishedAt(board, card) {
+  const doneCols = new Set(board.columns.filter((c) => c.group === "selesai").map((c) => c.id));
+  if (!doneCols.has(card.columnId)) return null;
+  return card.columnSince;
+}
+
+// Potongan waktu per kolom dari riwayat (untuk analitik): [{ columnId, name, start, end }].
+export function columnSegments(card) {
+  const moves = [...card.history].filter((h) => h.action === "dipindah").sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  const segs = [];
+  let start = card.createdAt;
+  let colId = moves[0]?.detail?.from_id ?? card.columnId;
+  let name = moves[0]?.detail?.from ?? "";
+  for (const m of moves) {
+    segs.push({ columnId: colId, name, start, end: m.createdAt });
+    colId = m.detail.to_id;
+    name = m.detail.to;
+    start = m.createdAt;
+  }
+  segs.push({ columnId: colId, name, start, end: card.closed ? card.closedAt : null });
+  return segs;
+}
+
+export const matchesCard = (card, q) => {
+  const s = q.trim().toLowerCase();
+  return !s || [card.title, card.category, card.requestedBy, card.pic, card.description].some((v) => (v || "").toLowerCase().includes(s))
+    || card.subtasks.some((t) => t.title.toLowerCase().includes(s));
+};
+
+const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target" };
+// Teks satu baris riwayat kartu.
+export function describeHistory(h) {
+  const d = h.detail || {};
+  switch (h.action) {
+    case "dibuat": return `membuat kartu di ${d.column || "kolom pertama"}`;
+    case "dipindah": return `memindah ke ${d.to}${d.reason ? ` (alasan: ${d.reason})` : ""}`;
+    case "ditutup": return `menutup kartu: ${CLOSED[d.kind]?.label || d.kind} (${d.reason})`;
+    case "dibuka_lagi": return "membuka lagi kartu";
+    case "dihapus": return "menghapus kartu";
+    case "dipulihkan": return "memulihkan kartu";
+    case "subtask_ditambah": return `menambah subtask "${d.title}"`;
+    case "subtask_selesai": return `menyelesaikan subtask "${d.title}"`;
+    case "subtask_dibuka": return `membuka lagi subtask "${d.title}"`;
+    case "subtask_dihapus": return `menghapus subtask "${d.title}"`;
+    case "subtask_diubah": return `mengubah subtask "${d.title}"`;
+    case "bantuan_diminta": return `meminta bantuan ${d.target === "desain" ? "Tim Desain" : d.target}: ${d.title}`;
+    case "diubah": return "mengubah " + (d.changes || []).map((c) => FIELD[c.field] || c.field).join(", ");
+    default: return h.action;
+  }
+}
+
+// Label status bantuan (dari status_bantuan()).
+export const HELP_STATUS = { request: "Request", on_progress: "On Progress", delay: "Delay", finish: "Finish" };

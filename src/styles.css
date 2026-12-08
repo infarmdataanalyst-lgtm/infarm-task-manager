@@ -947,3 +947,50 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .ap-bar { grid-template-columns: 100px minmax(0, 1fr) 90px; }
   .ap-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* ── Board umum (8 Des 2026) ──────────────────────────────────── */
+.bottom-nav.count-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.bd-board-scroll { overflow-x: auto; padding-bottom: 6px; }
+.bd-board { display: grid; gap: 12px; align-items: start; }
+.bd-now { font-size: 12px; background: var(--zinc-50, #fafafa); border-radius: 8px; padding: 6px 8px; }
+.bd-link { all: unset; cursor: pointer; font-weight: 600; color: var(--text); text-decoration: underline; text-decoration-color: var(--brand-light); text-underline-offset: 3px; }
+.bd-link:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
+.bd-list-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
+.bd-list-head .dot { width: 10px; height: 10px; border-radius: 9999px; }
+.bd-table { min-width: 760px; }
+.bd-subrow td { background: #fcfcfc; }
+.bd-archive-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--zinc-100); }
+.modal.bd-modal { max-width: 1080px; width: 100%; }
+.bd-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; background: #fafafa; border-radius: 12px; padding: 12px; }
+.bd-info div { display: flex; flex-direction: column; gap: 2px; }
+.bd-info span { font-size: 12px; color: var(--text-muted); }
+.bd-detail-grid { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.bd-detail-grid > section { flex: 999 1 520px; }
+.bd-detail-grid > aside { flex: 1 1 300px; }
+.bd-group { border: 1px solid var(--zinc-100); border-radius: 12px; padding: 4px 12px; }
+.bd-group-head { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+.bd-group-head:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 6px; }
+.bd-subs { list-style: none; margin: 0; padding: 0; }
+.bd-sub { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
+.bd-sub .done { text-decoration: line-through; color: var(--text-muted); }
+.bd-addsub { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; }
+.bd-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.bd-help { border: 1px solid var(--brand-cream); background: #fffdf8; border-radius: 14px; padding: 14px; }
+.bd-help-item { background: #fff; border: 1px solid var(--zinc-100); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.bd-comments { border: 1px solid var(--zinc-100); border-radius: 14px; padding: 14px; }
+.bd-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--zinc-100); padding-top: 14px; }
+.bd-radio { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--zinc-200); border-radius: 12px; padding: 12px; cursor: pointer; }
+.bd-radio.on { border: 2px solid #334155; padding: 11px; }
+.bd-mytasks { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.bd-mt-group { overflow: hidden; }
+.bd-mt-head { display: flex; gap: 8px; align-items: center; padding: 12px 14px; background: #fafafa; }
+.bd-mt-row { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--zinc-100); }
+.bd-mt-title { text-decoration: none; color: inherit; min-width: 0; }
+.bd-mt-title:hover strong { color: var(--brand-primary); }
+@media (max-width: 960px) { .bd-mytasks { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .bd-addsub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bd-addsub > :first-child { grid-column: span 2; }
+  .bd-mt-row { flex-wrap: wrap; }
+  .bd-sub { flex-wrap: wrap; }
+}
