@@ -3,7 +3,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { RotateCcw, Search } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { textHas } from "../../components/PageFind";
 import * as actions from "../../data/taskActions";
 import { ACTION_LABEL, describeEntry } from "../../lib/changes";
 import { fmtDateTime } from "../../lib/dates";
@@ -34,12 +35,11 @@ function flagOf(h) {
 }
 
 export default function AuditPage() {
-  const { allTasks, allMembers, colorOf, showToast } = useOutletContext();
+  const { allTasks, allMembers, colorOf, showToast, query: q } = useOutletContext();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const [view, setView] = useState("log");
   const [entries, setEntries] = useState(null);
-  const [q, setQ] = useState("");
   const [actor, setActor] = useState("all");
   const [action, setAction] = useState("all");
   const [range, setRange] = useState("7");
@@ -67,20 +67,19 @@ export default function AuditPage() {
     };
   }, [version, showToast]);
 
-  const deleted = allTasks.filter((t) => t.deletedAt).sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
+  const deleted = allTasks.filter((t) => t.deletedAt && textHas(q, t.title, t.requesterName, t.division, t.pic)).sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
   const nameOfEmail = (email) => allMembers.find((m) => m.email === email)?.name || email || "-";
 
   const actors = useMemo(() => [...new Set((entries || []).map((h) => h.actorName))].sort(), [entries]);
   const actionsPresent = useMemo(() => [...new Set((entries || []).map((h) => h.action))], [entries]);
   const filtered = useMemo(() => {
     const since = range === "all" ? 0 : Date.now() - Number(range) * 86400000;
-    const query = q.trim().toLowerCase();
     return (entries || []).filter(
       (h) =>
         new Date(h.createdAt).getTime() >= since &&
         (actor === "all" || h.actorName === actor) &&
         (action === "all" || h.action === action) &&
-        (!query || h.taskTitle.toLowerCase().includes(query))
+        textHas(q, h.taskTitle, h.actorName, h.action, JSON.stringify(h.changes || []))
     );
   }, [entries, q, actor, action, range]);
   const log = pageOf(filtered, logPage);
@@ -98,11 +97,6 @@ export default function AuditPage() {
       {view === "log" ? (
         <>
           <div className="filter-bar">
-            <label className="input row" style={{ flex: "1 1 260px", gap: 8, color: "var(--text-muted)", flexWrap: "nowrap" }}>
-              <Search size={16} aria-hidden="true" />
-              <span className="sr-only">Cari judul task</span>
-              <input type="search" placeholder="Cari judul task" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: "none", flex: 1, minWidth: 0, background: "transparent", color: "var(--text)" }} />
-            </label>
             <select className="select" aria-label="Pelaku" value={actor} onChange={(e) => setActor(e.target.value)}>
               <option value="all">Semua pelaku</option>
               {actors.map((a) => <option key={a} value={a}>{a}</option>)}

@@ -59,6 +59,33 @@ const SECTIONS = [
             "Menu utama di bawah header: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu.",
             "Menu Kanban dan Analitik punya baris pilihan tim di bawahnya bila kamu bisa melihat lebih dari satu tim. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
+            "Kotak cari di tengah header (di HP: ikon kaca pembesar) berlaku di setiap halaman. Lihat bagian Mencari di halaman.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "cari", title: "Mencari di halaman", roles: ALL,
+    body: (
+      <>
+        <p>Kotak cari di header mencari di halaman yang sedang dibuka. Ketik minimal 2 huruf; huruf besar/kecil tidak berpengaruh dan sebagian kata sudah cukup.</p>
+        <Table
+          head={["Halaman", "Yang dicari"]}
+          rows={[
+            ["Board Desain", "Judul, brief, nama peminta, dan divisi. Task Finish lama yang tidak tampil di board ikut dicari ke database (label Dari arsip lama)."],
+            ["Board tim", "Nama kartu, kategori, PIC, peminta, deskripsi, kolom, alasan tertahan/ditutup, subtask (nama dan PIC), dan komentar. Kartu di arsip ikut disaring."],
+            ["Tugas saya", "Nama tugas, kartu dan tim asalnya, kolom, dan brief task desain."],
+            ["Kanban semua tim", "Task Desain dan kartu semua tim yang terlihat olehmu."],
+            ["Divisi & tim, Audit", "Orang (nama, email, peran, tim) dan riwayat (judul task, pelaku, aksi, isi perubahan)."],
+            ["Halaman lain", "Semua tulisan yang tampil, seperti Dashboard, Analitik, Atur board, dan Panduan ini."],
+          ]}
+        />
+        <Points
+          items={[
+            "Di halaman berdata, daftar langsung disaring hanya yang cocok. Di semua halaman, teks yang cocok ditandai kuning, dan hasil yang sedang dilihat ditandai oranye.",
+            "Angka di kotak cari (mis. 2/9) menunjukkan hasil ke berapa dari berapa. Pakai tombol panah atau Enter (hasil berikutnya) dan Shift+Enter (sebelumnya). Esc mengosongkan pencarian.",
+            "Pindah halaman mengosongkan kotak cari.",
           ]}
         />
       </>
@@ -169,7 +196,7 @@ const SECTIONS = [
             "Riwayat mencatat semua perubahan beserta akun pelakunya.",
           ]}
         />
-        <p>Lainnya: cari judul, brief, peminta, atau divisi di kolom cari header; saring Tugas saya/Semua, PIC, dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti filter yang aktif; tampilan Board · Timeline · Kalender.</p>
+        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring Tugas saya/Semua, PIC, dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti filter yang aktif; tampilan Board · Timeline · Kalender.</p>
         <Note>Kartu merah bertanda Terlambat berarti sudah lewat deadline dan belum Finish. Terlambat bukan kolom.</Note>
       </>
     ),
@@ -179,7 +206,7 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
-        <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori, cari) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
+        <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
           items={[

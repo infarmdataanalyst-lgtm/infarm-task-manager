@@ -13,7 +13,8 @@ import { useBoards } from "../../data/useBoards";
 import { CalendarView, Timeline } from "../../components/Schedule";
 import { taskItem } from "../../lib/schedule";
 import { scheduleItems } from "../board/BoardSchedule";
-import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate } from "../../data/boardModel";
+import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate, matchesCard } from "../../data/boardModel";
+import { textHas } from "../../components/PageFind";
 
 const STUCK_DAYS = 21;
 const FINISH_DAYS = 30;
@@ -25,9 +26,12 @@ const COLS = [
 ];
 
 export default function AllTeamsPage() {
-  const { tasks, member, allMembers = [], colorOf } = useOutletContext();
+  const { tasks: allTasks, member, allMembers = [], colorOf, query } = useOutletContext();
   const [mode, setMode] = useState("ringkas"); // ringkas | timeline | kalender
-  const { boards, cards, divisions } = useBoards();
+  const { boards, cards: allCards, divisions } = useBoards();
+  // Kotak cari header: task Desain (judul, brief, requester, divisi, PIC) dan kartu semua tim (lihat matchesCard).
+  const tasks = useMemo(() => allTasks.filter((t) => textHas(query, t.title, t.description, t.requesterName, t.division, t.pic, t.category)), [allTasks, query]);
+  const cards = useMemo(() => allCards.filter((c) => matchesCard(c, query, boards.find((b) => b.id === c.boardId))), [allCards, query, boards]);
   // SPV: hanya divisinya (database juga hanya memberi data divisinya). Direksi/Admin: semua divisi.
   const showDesign = canSeeDesign(member);
   const scope = isSpv(member) && member.role !== "admin" && member.role !== "bod"

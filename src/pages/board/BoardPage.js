@@ -4,7 +4,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
 import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
@@ -193,7 +193,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 }
 
 export default function BoardPage() {
-  const { member, members, colorOf, showToast } = useOutletContext();
+  const { member, members, colorOf, showToast, query: q } = useOutletContext();
   const { boards, cards: allCards, divisions, loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
@@ -205,7 +205,6 @@ export default function BoardPage() {
   const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("");
   const [cat, setCat] = useState("");
-  const [q, setQ] = useState("");
   const [form, setForm] = useState(null); // { card } | { card: null }
   const [move, setMove] = useState(null); // { card, columnId }
   const [archive, setArchive] = useState(false);
@@ -220,8 +219,10 @@ export default function BoardPage() {
   const people = useMemo(() => (board ? members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "anggota")) : []), [board, members]);
   const boardCards = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const open = boardCards.filter((c) => !c.closed);
-  const closed = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
-  const shown = open.filter((c) => (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q));
+  const closedAll = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
+  // Saat mencari, arsip ikut disaring supaya kartu yang sudah ditutup tetap bisa ditemukan.
+  const closed = q.trim() ? closedAll.filter((c) => matchesCard(c, q, board)) : closedAll;
+  const shown = open.filter((c) => (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q, board));
   const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
   const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
   const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
@@ -286,10 +287,6 @@ export default function BoardPage() {
             {cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         )}
-        <label className="pd-search" style={{ flex: "1 1 220px", maxWidth: 320 }}>
-          <Search size={16} aria-hidden="true" /><span className="sr-only">Cari kartu</span>
-          <input type="search" placeholder="Cari kartu atau subtask" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
@@ -331,7 +328,7 @@ export default function BoardPage() {
       )}
 
       <div className="card card-pad-lg row-between" style={{ padding: "12px 16px" }}>
-        <span><strong>Ditutup ({closed.length})</strong> <span className="muted">· {Object.entries(CLOSED).map(([k, v]) => `${v.label} ${closed.filter((c) => c.closed === k).length}`).join(" · ")}. Kartu yang ditutup keluar dari board, alasannya tersimpan.</span></span>
+        <span><strong>{q.trim() ? `Ditutup yang cocok (${closed.length} dari ${closedAll.length})` : `Ditutup (${closed.length})`}</strong> <span className="muted">· {Object.entries(CLOSED).map(([k, v]) => `${v.label} ${closed.filter((c) => c.closed === k).length}`).join(" · ")}. Kartu yang ditutup keluar dari board, alasannya tersimpan.</span></span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchive(true)}>Lihat arsip</button>
       </div>
 
