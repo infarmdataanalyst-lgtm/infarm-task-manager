@@ -110,6 +110,13 @@ on conflict (email) do update
 3. Uji: login SPV Marketing (hanya Marketing, bisa Tim baru, Anggota baru, centang tim, Audit desain); login Arum setelah dicentang di dua tim
    (Tugas saya ada filter Tim); login Direksi (semua, tanpa tombol ubah); login Prodev (tidak melihat Desain).
 
+## 8 Des 2026 (sore): jadwal, Timeline, Kalender
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run (menambah `subtasks.start_date` dan `cards.stage_plan`).
+2. Opsional, contoh jadwal untuk kartu dummy Prodev: tempel `supabase/board-prodev-jadwal-dummy.sql` → Run.
+3. Uji: buka kartu Prodev → ikon pensil di subtask (ubah PIC, mulai, deadline) → Rencana tahap → board Prodev tampilan Timeline (Produk / PIC) dan Kalender;
+   Tugas saya → Kalender; board Desain → Timeline; Kanban Semua tim (SPV/Direksi) → Timeline/Kalender.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:

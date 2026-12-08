@@ -46,7 +46,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `/tim/atur-board/:slug` (info board, kolom lewat `atur_kolom()` (urutan, kelompok status, alasan wajib; kolom berisi kartu tidak bisa dihapus; ganti nama ikut
 > mengubah template), template subtask, fitur `bantuan`, anggota/tamu, hapus board kosong). Peran baru `anggota` (Anggota tim) dan `spv` (SPV divisi);
 > SPV divisi = edit di semua board divisinya (`board_access()` / `boardAccess()`). Menu Admin: Divisi & tim · Atur board · Anggota · Audit.
-> **Belum:** pemindahan board Desain ke mesin board umum (diputuskan nanti).
+> **Jadwal (8 Des 2026 sore, mockup Page 2 nomor 15–20):** subtask bisa diubah langsung di detail kartu (nama, PIC, tahap, **mulai opsional**
+> `subtasks.start_date`, deadline; riwayat mencatat sebelum → sesudah). **Rencana tahap** opsional per kartu `cards.stage_plan` (`{columnId: {start, end}}`,
+> dialog "Rencana tahap"; tidak mengikat: lewat rencana = badge "Lewat rencana", bukan terlambat; `isPastPlan`). Tampilan **Timeline** dan **Kalender**
+> (`src/components/Schedule.js`, item dari `src/lib/schedule.js`): board umum `?tampilan=timeline|kalender` (kelompok per kartu dengan subtask bisa dibuka,
+> atau per PIC; panel Belum dijadwalkan), board Desain (Board · Timeline · Kalender, task = mulai dikerjakan s.d. deadline, Request = titik deadline),
+> Tugas saya (Daftar · Kalender, warna tim), Kanban Semua tim (Ringkas · Timeline · Kalender; Tim › PIC atau Tim). Contoh data: `supabase/board-prodev-jadwal-dummy.sql`.
+> **Belum:** pemindahan board Desain ke mesin board umum (diputuskan nanti); tamu hanya melihat kartu terkait; Dashboard/Analitik versi SPV.
 
 ## Peran dan akses
 

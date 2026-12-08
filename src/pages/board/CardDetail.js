@@ -2,15 +2,62 @@
 // dan aksi (tandai tertahan, tutup kartu, pindah). Tampilan sama dengan pop-up detail task Desain.
 
 import React, { useEffect, useState } from "react";
-import { Hand, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, Hand, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort } from "../../lib/dates";
-import { CLOSED, columnOf, describeHistory, GROUPS, HELP_STATUS, isSubtaskLate, isSubtaskToday } from "../../data/boardModel";
-import { addComment, addSubtask, deleteSubtask, helpStatus, moveCard, reopenCard, updateSubtask } from "../../data/boardStore";
+import { CLOSED, columnOf, describeHistory, GROUPS, HELP_STATUS, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
+import { addComment, addSubtask, deleteSubtask, helpStatus, moveCard, reopenCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { CloseDialog, HelpDialog, MoveDialog } from "./CardDialogs";
 
-function SubtaskRow({ card, s, canEdit, colorOf, run, busy }) {
+// Rentang tanggal singkat, mis. "2–6 Des" atau "28 Nov – 3 Des".
+export function fmtRange(start, end) {
+  if (!start) return end ? fmtDayShort(end) : "";
+  if (!end) return `mulai ${fmtDayShort(start)}`;
+  const a = new Date(`${start}T00:00:00`);
+  const b = new Date(`${end}T00:00:00`);
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${a.getDate()}–${fmtDayShort(end)}`;
+  return `${fmtDayShort(start)} – ${fmtDayShort(end)}`;
+}
+
+function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
   const late = isSubtaskLate(s);
+  const [edit, setEdit] = useState(null);
+  if (edit) {
+    const save = async (e) => {
+      e.preventDefault();
+      if (await run(() => updateSubtask(card, s, edit), "Subtask diperbarui.")) setEdit(null);
+    };
+    return (
+      <li className="bd-sub-edit">
+        <form className="bd-subform" onSubmit={save}>
+          <label className="field"><span className="label">Subtask</span>
+            <input className="input" required autoFocus value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
+          <label className="field"><span className="label">PIC</span>
+            <select className="select" value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
+              <option value="">Tanpa PIC</option>
+              {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
+              {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{edit.pic}</option>}
+            </select></label>
+          <label className="field"><span className="label">Tahap</span>
+            <select className="select" value={edit.columnId || ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
+              {board.columns.filter((c) => c.group !== "tertahan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">Tanpa kelompok</option>
+            </select></label>
+          <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
+            <input className="input" type="date" value={edit.startDate || ""} max={edit.dueDate || undefined} onChange={(e) => setEdit({ ...edit, startDate: e.target.value })} /></label>
+          <label className="field"><span className="label">Deadline</span>
+            <input className="input" type="date" value={edit.dueDate || ""} min={edit.startDate || undefined} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} /></label>
+          <div className="bd-subform-foot">
+            <span className="small muted">Isi Mulai bila ingin tampil sebagai rentang di Timeline dan Kalender. Kosongkan bila cukup deadline saja.</span>
+            <span className="row" style={{ gap: 6 }}>
+              <button type="button" className="btn btn-neutral btn-sm" onClick={() => setEdit(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Simpan</button>
+            </span>
+          </div>
+        </form>
+      </li>
+    );
+  }
   return (
     <li className="bd-sub">
       <input type="checkbox" className="checkbox" checked={s.done} disabled={!canEdit || busy} aria-label={`Selesai: ${s.title}`}
@@ -19,22 +66,67 @@ function SubtaskRow({ card, s, canEdit, colorOf, run, busy }) {
       <span className="row small" style={{ gap: 6, flexWrap: "nowrap", minWidth: 110 }}>
         {s.pic ? <><Avatar name={s.pic} color={colorOf(s.pic)} size={20} />{s.pic}</> : <span className="muted">Tanpa PIC</span>}
       </span>
-      <span style={{ minWidth: 96 }}>
+      <span className="stack" style={{ minWidth: 104, gap: 1 }}>
+        {s.startDate && <span className="small">{fmtRange(s.startDate, s.dueDate)}</span>}
         {late ? <span className="badge badge-late">Lewat {daysBetween(s.dueDate, new Date())} hari</span>
           : isSubtaskToday(s) ? <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Hari ini</span>
-          : <span className="small muted">{s.dueDate ? fmtDayShort(s.dueDate) : "–"}</span>}
+          : <span className="small muted">{s.dueDate ? `${s.startDate ? "deadline " : ""}${fmtDayShort(s.dueDate)}` : "belum dijadwalkan"}</span>}
       </span>
       {canEdit && (
-        <button type="button" className="icon-btn" aria-label={`Hapus subtask ${s.title}`} disabled={busy} onClick={() => run(() => deleteSubtask(card, s), "Subtask dihapus.")}>
-          <Trash2 size={14} aria-hidden="true" />
-        </button>
+        <span className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
+          <button type="button" className="icon-btn icon-btn-plain" aria-label={`Ubah subtask ${s.title}`} disabled={busy}
+            onClick={() => setEdit({ title: s.title, pic: s.pic || "", columnId: s.columnId || "", startDate: s.startDate || "", dueDate: s.dueDate || "" })}>
+            <Pencil size={14} aria-hidden="true" />
+          </button>
+          <button type="button" className="icon-btn icon-btn-plain" aria-label={`Hapus subtask ${s.title}`} disabled={busy} onClick={() => run(() => deleteSubtask(card, s), "Subtask dihapus.")}>
+            <Trash2 size={14} aria-hidden="true" />
+          </button>
+        </span>
       )}
     </li>
   );
 }
 
+// Rencana tahap (opsional, tidak mengikat): mulai dan selesai tiap kolom selain Tertahan.
+function StagePlanDialog({ board, card, run, busy, onClose }) {
+  const cols = board.columns.filter((c) => c.group !== "tertahan");
+  const [plan, setPlan] = useState(() => Object.fromEntries(cols.map((c) => [c.id, { start: card.stagePlan?.[c.id]?.start || "", end: card.stagePlan?.[c.id]?.end || "" }])));
+  const set = (id, k, v) => setPlan({ ...plan, [id]: { ...plan[id], [k]: v } });
+  const save = async (e) => {
+    e.preventDefault();
+    if (await run(() => updateStagePlan(card, plan), "Rencana tahap disimpan.")) onClose();
+  };
+  return (
+    <Modal labelledBy="sp-title" onClose={onClose}>
+      <form className="stack-lg" onSubmit={save}>
+        <div>
+          <h2 id="sp-title" className="h-section">Rencana tahap: {card.title}</h2>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>Semua tanggal opsional. Isi hanya tanggal selesai bila cukup tenggatnya saja. Kolom Tertahan tidak punya rencana.</p>
+        </div>
+        <div className="sp-grid">
+          <span className="small muted">Tahap</span><span className="small muted">Mulai</span><span className="small muted">Selesai</span>
+          {cols.map((c) => (
+            <React.Fragment key={c.id}>
+              <strong className="small" style={{ alignSelf: "center" }}><span className="dot" style={{ background: GROUPS[c.group]?.dot }} aria-hidden="true" /> {c.name}</strong>
+              <input className="input" type="date" aria-label={`Mulai ${c.name}`} value={plan[c.id].start} max={plan[c.id].end || undefined} onChange={(e) => set(c.id, "start", e.target.value)} />
+              <input className="input" type="date" aria-label={`Selesai ${c.name}`} value={plan[c.id].end} min={plan[c.id].start || undefined} onChange={(e) => set(c.id, "end", e.target.value)} />
+            </React.Fragment>
+          ))}
+        </div>
+        <p className="small" style={{ margin: 0, background: "var(--amber-50)", color: "var(--amber-800)", padding: "8px 10px", borderRadius: 8 }}>
+          Rencana tidak mengikat: kartu tetap bisa dipindah kapan saja. Bila lewat rencana, kartu diberi tanda "lewat rencana", bukan terlambat.
+        </p>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>Simpan rencana</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 function AddSubtask({ board, card, people, run, busy }) {
-  const blank = () => ({ title: "", pic: card.pic || "", dueDate: "", columnId: card.columnId });
+  const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: "", columnId: card.columnId });
   const [f, setF] = useState(blank);
   const [open, setOpen] = useState(false);
   if (!open) return <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}><Plus size={14} aria-hidden="true" /> Subtask</button>;
@@ -51,8 +143,10 @@ function AddSubtask({ board, card, people, run, busy }) {
         <option value="">Tanpa PIC</option>
         {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
       </select>
+      <label className="sr-only" htmlFor="as-start">Mulai (opsional)</label>
+      <input id="as-start" className="input" type="date" title="Mulai (opsional)" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
       <label className="sr-only" htmlFor="as-due">Deadline</label>
-      <input id="as-due" className="input" type="date" value={f.dueDate} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
+      <input id="as-due" className="input" type="date" title="Deadline" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
       <label className="sr-only" htmlFor="as-col">Kelompok</label>
       <select id="as-col" className="select" value={f.columnId || ""} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
         {board.columns.filter((c) => c.group === "berjalan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -74,13 +168,14 @@ export default function CardDetail({ board, boards, card, access, people, colorO
   const [help, setHelp] = useState([]);
   const [comment, setComment] = useState("");
   const [openGroups, setOpenGroups] = useState({});
+  const [planOpen, setPlanOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     helpStatus([card.id]).then((h) => alive && setHelp(h)).catch(() => {});
     return () => { alive = false; };
   }, [card.id, card.history.length]);
 
-  const groups = [...board.columns.filter((c) => card.subtasks.some((s) => s.columnId === c.id)).map((c) => ({ id: c.id, name: c.name })),
+  const groups = [...board.columns.filter((c) => card.subtasks.some((s) => s.columnId === c.id) || (c.group !== "tertahan" && planOf(card, c.id))).map((c) => ({ id: c.id, name: c.name })),
     ...(card.subtasks.some((s) => !s.columnId || !board.columns.some((c) => c.id === s.columnId)) ? [{ id: null, name: "Tanpa kelompok" }] : [])];
   const subsOf = (g) => card.subtasks.filter((s) => (g.id ? s.columnId === g.id : !s.columnId || !board.columns.some((c) => c.id === s.columnId)));
   const isOpen = (g) => openGroups[g.id] ?? (g.id === card.columnId || subsOf(g).some((s) => !s.done && (isSubtaskLate(s) || g.id === card.columnId)));
@@ -105,6 +200,7 @@ export default function CardDetail({ board, boards, card, access, people, colorO
               {card.closed ? <span className={`cond-badge cond-${card.closed === "gagal" ? "gagal" : "batal"}`}>{CLOSED[card.closed].label}</span>
                 : <span className="cond-badge" style={{ background: "#fff", border: `1px solid ${GROUPS[col?.group]?.dot}`, color: GROUPS[col?.group]?.dot }}>{GROUPS[col?.group]?.label}</span>}
               {lateN > 0 && <span className="badge badge-late">{lateN} subtask terlambat</span>}
+              {isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
             </span>
             <h2 id="cd-title" className="h-page" style={{ margin: 0, fontSize: 20 }}>{card.title}</h2>
           </div>
@@ -118,7 +214,7 @@ export default function CardDetail({ board, boards, card, access, people, colorO
           <div><span>Kategori</span><strong>{card.category || "-"}</strong></div>
           <div><span>PIC</span><strong>{card.pic || "Belum ditentukan"}</strong></div>
           <div><span>Target</span><strong>{card.targetDate ? fmtDay(card.targetDate) : "-"}</strong></div>
-          <div><span>Di kolom ini</span><strong>{card.columnSince ? `${Math.max(0, daysBetween(card.columnSince, new Date()))} hari` : "-"}</strong></div>
+          <div><span>Di kolom ini</span><strong>{card.columnSince ? `${Math.max(0, daysBetween(card.columnSince, new Date()))} hari` : "-"}{planOf(card, card.columnId)?.end ? ` · rencana sampai ${fmtDayShort(planOf(card, card.columnId).end)}` : ""}</strong></div>
         </div>
         {card.closed && <div className="pd-banner b-batal"><strong>{CLOSED[card.closed].label} {fmtDateTime(card.closedAt)}.</strong> {card.closedReason}</div>}
         {!card.closed && col?.group === "tertahan" && <div className="pd-banner b-tertahan"><strong>Tertahan sejak {fmtDay(card.columnSince?.slice(0, 10))}.</strong> {card.holdReason}</div>}
@@ -128,7 +224,12 @@ export default function CardDetail({ board, boards, card, access, people, colorO
           <section className="stack" aria-labelledby="cd-subs" style={{ minWidth: 0 }}>
             <div className="row-between">
               <h3 id="cd-subs" className="h-section">Subtask ({doneN}/{card.subtasks.length})</h3>
-              {canEdit && <AddSubtask board={board} card={card} people={people} run={run} busy={busy} />}
+              {canEdit && (
+                <span className="row" style={{ gap: 6 }}>
+                  <button type="button" className="btn btn-neutral btn-sm" onClick={() => setPlanOpen(true)}><CalendarDays size={14} aria-hidden="true" /> Rencana tahap</button>
+                  <AddSubtask board={board} card={card} people={people} run={run} busy={busy} />
+                </span>
+              )}
             </div>
             {card.subtasks.length === 0 && <p className="muted small" style={{ margin: 0 }}>Belum ada subtask. Pecah pekerjaan kartu ini menjadi langkah dengan PIC dan deadline.</p>}
             {groups.map((g) => {
@@ -137,10 +238,13 @@ export default function CardDetail({ board, boards, card, access, people, colorO
               return (
                 <div key={g.id || "none"} className="bd-group">
                   <button type="button" className="bd-group-head" aria-expanded={open} onClick={() => setOpenGroups({ ...openGroups, [g.id]: !open })}>
-                    <strong>{open ? "▾" : "▸"} {g.name}</strong>
+                    <span className="row" style={{ gap: 8 }}>
+                      <strong>{open ? "▾" : "▸"} {g.name}</strong>
+                      {g.id && planOf(card, g.id) && <span className="bd-plan-chip"><CalendarDays size={12} aria-hidden="true" /> {fmtRange(planOf(card, g.id).start, planOf(card, g.id).end)}</span>}
+                    </span>
                     <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{g.id === card.columnId ? " · kolom sekarang" : ""}</span>
                   </button>
-                  {open && <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} card={card} s={s} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy} />)}</ul>}
+                  {open && <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} board={board} card={card} s={s} canEdit={canEdit} people={people} colorOf={colorOf} run={run} busy={busy} />)}</ul>}
                 </div>
               );
             })}
@@ -213,6 +317,7 @@ export default function CardDetail({ board, boards, card, access, people, colorO
           </div>
         )}
       </div>
+      {planOpen && <StagePlanDialog board={board} card={card} run={run} busy={busy} onClose={() => setPlanOpen(false)} />}
       {dialog === "move" && <MoveDialog board={board} card={card} run={run} busy={busy} onClose={() => setDialog(null)} />}
       {dialog === "hold" && <MoveDialog board={board} card={card} presetColumnId={hold.id} run={run} busy={busy} onClose={() => setDialog(null)} />}
       {dialog === "close" && <CloseDialog card={card} run={run} busy={busy} onClose={() => setDialog(null)} />}

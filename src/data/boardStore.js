@@ -72,6 +72,17 @@ const DIVISIONS = [
   ["supply-chain", "Supply Chain"], ["finance", "Finance, Tax & Accounting"], ["hrd-ga", "HRD-GA"],
 ].map(([id, name], i) => ({ id, name, position: i + 1 }));
 
+function localPlan(columns, currentId, sinceAgo, closed) {
+  const cur = columns.find((c) => c.id === currentId);
+  if (!cur || closed) return {};
+  const plan = {};
+  columns.filter((c) => c.position >= cur.position && ["belum", "berjalan"].includes(c.status_group)).forEach((c) => {
+    const k = c.position - cur.position;
+    plan[c.id] = { start: ymdIn(-sinceAgo + k * 21), end: ymdIn(-sinceAgo + k * 21 + 20) };
+  });
+  return plan;
+}
+
 function seedLocal() {
   const boardId = "local-prodev";
   const columns = LOCAL_COLUMNS.map(([name, group, reason], i) => ({ id: `col-${i + 1}`, board_id: boardId, name, position: i + 1, status_group: group, reason_required: reason }));
@@ -95,7 +106,9 @@ function seedLocal() {
       id: c.id, board_id: boardId, column_id: colId(c.column), title: c.title, description: c.description, category: c.category, requested_by: c.requestedBy,
       pic: c.pic, target_date: ymdIn(c.target), position: c.position, column_since: agoIso(c.columnSinceAgo), hold_reason: c.hold,
       closed: c.closed, closed_reason: c.closedReason, closed_at: c.closed ? agoIso(c.closedAgo) : null, created_at: agoIso(c.createdAgo), updated_at: agoIso(c.columnSinceAgo),
-      subtasks: c.subtasks.map((s) => ({ id: s.id, column_id: colId(s.column), title: s.title, pic: s.pic, due_date: ymdIn(s.due), done: s.done, done_at: s.done ? agoIso(s.doneAgo) : null, position: s.pos })),
+      // Contoh jadwal: 2 dari 3 subtask punya tanggal mulai; rencana tahap 3 minggu per tahap mulai dari kolom sekarang.
+      stage_plan: localPlan(columns, colId(c.column), c.columnSinceAgo, c.closed),
+      subtasks: c.subtasks.map((s, i) => ({ id: s.id, column_id: colId(s.column), title: s.title, pic: s.pic, start_date: i % 3 !== 2 ? ymdIn(s.due - 3 - (i % 6)) : null, due_date: ymdIn(s.due), done: s.done, done_at: s.done ? agoIso(s.doneAgo) : null, position: s.pos })),
       comments: c.comments.map((m, i) => ({ id: `${c.id}-c${i}`, author_name: m.name, body: m.body, created_at: agoIso(m.ago) })),
       history,
     };
@@ -302,6 +315,26 @@ export async function updateCard(card, fields) {
   await reload();
 }
 
+// Rencana tahap kartu (opsional): { [columnId]: { start, end } }; tahap tanpa tanggal tidak disimpan.
+export async function updateStagePlan(card, plan) {
+  const clean = {};
+  Object.entries(plan || {}).forEach(([col, p]) => {
+    const start = p?.start || null;
+    const end = p?.end || null;
+    if (start && end && start > end) throw new Error("Tanggal mulai tahap harus sebelum atau sama dengan tanggal selesai.");
+    if (start || end) clean[col] = { ...(start ? { start } : {}), ...(end ? { end } : {}) };
+  });
+  if (!remote) {
+    return localEdit(card.id, (c, b, log) => {
+      const before = c.stage_plan || {};
+      c.stage_plan = clean;
+      if (JSON.stringify(before) !== JSON.stringify(clean)) log("diubah", { changes: [{ field: "stage_plan", before, after: clean }] });
+    });
+  }
+  must(await db().from("cards").update({ stage_plan: clean }).eq("id", card.id).select("id").single());
+  await reload();
+}
+
 export async function moveCard(card, column, holdReason) {
   if (column.reasonRequired && !holdReason?.trim()) throw new Error("Tulis alasannya dulu untuk kolom ini.");
   if (!remote) {
@@ -353,7 +386,10 @@ export async function archiveCard(card) {
 
 // ─── Subtask ────────────────────────────────────────────────────
 
-const subRow = (f) => ({ title: f.title?.trim(), pic: f.pic || null, due_date: f.dueDate || null, column_id: f.columnId || null });
+const subRow = (f) => {
+  if (f.startDate && f.dueDate && f.startDate > f.dueDate) throw new Error("Tanggal mulai harus sebelum atau sama dengan deadline.");
+  return { title: f.title?.trim(), pic: f.pic || null, start_date: f.startDate || null, due_date: f.dueDate || null, column_id: f.columnId || null };
+};
 
 export async function addSubtask(card, fields) {
   if (!fields.title?.trim()) throw new Error("Isi nama subtask.");
@@ -377,12 +413,13 @@ export async function updateSubtask(card, sub, fields) {
         s.done_at = fields.done ? new Date().toISOString() : null;
         log(fields.done ? "subtask_selesai" : "subtask_dibuka", { title: s.title, pic: s.pic, due: s.due_date });
       } else {
-        Object.assign(s, subRow({ ...{ title: s.title, pic: s.pic, dueDate: s.due_date, columnId: s.column_id }, ...fields }));
-        log("subtask_diubah", { title: s.title, pic: s.pic, due: s.due_date });
+        const before = { title: s.title, pic: s.pic, due: s.due_date, start: s.start_date || null };
+        Object.assign(s, subRow({ ...{ title: s.title, pic: s.pic, startDate: s.start_date, dueDate: s.due_date, columnId: s.column_id }, ...fields }));
+        log("subtask_diubah", { title: s.title, pic: s.pic, due: s.due_date, start: s.start_date, before });
       }
     });
   }
-  const patch = "done" in fields ? { done: fields.done } : subRow({ title: sub.title, pic: sub.pic, dueDate: sub.dueDate, columnId: sub.columnId, ...fields });
+  const patch = "done" in fields ? { done: fields.done } : subRow({ title: sub.title, pic: sub.pic, startDate: sub.startDate, dueDate: sub.dueDate, columnId: sub.columnId, ...fields });
   must(await db().from("subtasks").update(patch).eq("id", sub.id).select("id").single());
   await reload();
 }

@@ -4,12 +4,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, ChevronLeft, ChevronRight, Clock, Columns3, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
+import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
 import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
-  boardAccess, CLOSED, columnOf, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, isCardLate, isSubtaskLate, matchesCard,
+  boardAccess, CLOSED, columnOf, isPastPlan, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, isCardLate, isSubtaskLate, matchesCard,
 } from "../../data/boardModel";
 import { moveCard, reopenCard } from "../../data/boardStore";
 import CardDetail from "./CardDetail";
@@ -34,6 +35,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
         {col?.group === "tertahan" && <span className="badge" style={{ background: "#fff7ed", color: "#c2410c" }}>Tertahan {days} hari</span>}
         {lateSubs > 0 && <span className="badge badge-late">{lateSubs} subtask terlambat</span>}
         {lateCard && <span className="badge badge-late">Lewat target</span>}
+        {!lateCard && isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
         {col?.group === "selesai" && <span className="badge" style={{ background: "var(--brand-primary)", color: "#fff" }}>Selesai {fmtDate(card.columnSince)}</span>}
         {card.category && <span className="tag tag-category">{card.category}</span>}
         {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />target {fmtDayShort(card.targetDate)}</span>}
@@ -196,7 +198,8 @@ export default function BoardPage() {
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const view = params.get("tampilan") === "list" ? "list" : "board";
+  const view = ["list", "timeline", "kalender"].includes(params.get("tampilan")) ? params.get("tampilan") : "board";
+  const viewSuffix = view === "board" ? "" : `?tampilan=${view}`;
   const [run, busy] = useAction(showToast);
   const now = useNow(60000);
   const [mine, setMine] = useState(false);
@@ -220,8 +223,8 @@ export default function BoardPage() {
   const closed = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
   const shown = open.filter((c) => (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q));
   const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
-  const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${view === "list" ? "?tampilan=list" : ""}`);
-  const closeCardView = () => navigate(`/tim/board/${slug}${view === "list" ? "?tampilan=list" : ""}`);
+  const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
+  const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
 
   if (loading) return <p className="muted">Memuat board…</p>;
   if (board?.kind === "desain") return <Navigate to="/tim" replace />; // Tim Desain memakai board lama
@@ -290,6 +293,8 @@ export default function BoardPage() {
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
+          <button type="button" aria-pressed={view === "timeline"} onClick={() => setParams({ tampilan: "timeline" })}><GanttChart size={15} aria-hidden="true" /> Timeline</button>
+          <button type="button" aria-pressed={view === "kalender"} onClick={() => setParams({ tampilan: "kalender" })}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
         </span>
       </div>
 
@@ -317,8 +322,12 @@ export default function BoardPage() {
           </div>
         </div>
         </>
-      ) : (
+      ) : view === "list" ? (
         <ListView board={board} cards={shown} colorOf={colorOf} onOpen={openCard} />
+      ) : view === "timeline" ? (
+        <BoardTimeline board={board} cards={shown} people={people} colorOf={colorOf} suffix={viewSuffix} />
+      ) : (
+        <BoardCalendar board={board} cards={shown} colorOf={colorOf} suffix={viewSuffix} />
       )}
 
       <div className="card card-pad-lg row-between" style={{ padding: "12px 16px" }}>

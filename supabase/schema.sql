@@ -1403,6 +1403,12 @@ create table if not exists public.subtasks (
   created_at timestamptz not null default now()
 );
 create index if not exists subtasks_card_idx on public.subtasks (card_id);
+-- Jadwal (8 Des 2026): tanggal mulai opsional (rentang di Timeline/Kalender); tanpa mulai = hanya deadline.
+alter table public.subtasks add column if not exists start_date date;
+alter table public.subtasks drop constraint if exists subtasks_mulai_check;
+alter table public.subtasks add constraint subtasks_mulai_check check (start_date is null or due_date is null or start_date <= due_date);
+-- Rencana tahap per kartu (opsional, tidak mengikat): {"<column_id>": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}}.
+alter table public.cards add column if not exists stage_plan jsonb not null default '{}'::jsonb;
 
 create table if not exists public.card_comments (
   id bigint generated always as identity primary key,
@@ -1568,7 +1574,8 @@ begin
     ('category', to_jsonb(old.category), to_jsonb(new.category)),
     ('requested_by', to_jsonb(old.requested_by), to_jsonb(new.requested_by)),
     ('pic', to_jsonb(old.pic), to_jsonb(new.pic)),
-    ('target_date', to_jsonb(old.target_date), to_jsonb(new.target_date))
+    ('target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
+    ('stage_plan', old.stage_plan, new.stage_plan)
   ) as x(f, b, a)
   where b is distinct from a;
   if jsonb_array_length(v_changes) > 0 then
@@ -1624,8 +1631,9 @@ begin
     perform public.card_log(new.card_id, 'subtask_selesai', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date));
   elsif not new.done and old.done then
     perform public.card_log(new.card_id, 'subtask_dibuka', jsonb_build_object('title', new.title));
-  elsif (new.title, new.pic, new.due_date, new.column_id) is distinct from (old.title, old.pic, old.due_date, old.column_id) then
-    perform public.card_log(new.card_id, 'subtask_diubah', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date));
+  elsif (new.title, new.pic, new.due_date, new.column_id, new.start_date) is distinct from (old.title, old.pic, old.due_date, old.column_id, old.start_date) then
+    perform public.card_log(new.card_id, 'subtask_diubah', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date, 'start', new.start_date,
+      'before', jsonb_build_object('title', old.title, 'pic', old.pic, 'due', old.due_date, 'start', old.start_date)));
   end if;
   return new;
 end;

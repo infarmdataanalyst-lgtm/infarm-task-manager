@@ -8,6 +8,9 @@ import { STATUS } from "../../config";
 import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import { myTeams } from "../../lib/roles";
+import { ymd } from "../../lib/schedule";
+import { CalendarView } from "../../components/Schedule";
+import { CalendarDays, List } from "lucide-react";
 import { boardAccess, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 
@@ -33,6 +36,7 @@ export default function MyTasksPage() {
   const [filter, setFilter] = useState("semua");
   const [groupBy, setGroupBy] = useState("deadline");
   const [team, setTeam] = useState("semua");
+  const [mode, setMode] = useState("daftar"); // daftar | kalender
   const [help, setHelp] = useState([]);
   const [expanded, setExpanded] = useState({});
   const me = member.name;
@@ -49,11 +53,11 @@ export default function MyTasksPage() {
       }
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
         key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${b.name} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
-        due: s.dueDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
+        due: s.dueDate, start: s.startDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
       }));
     });
     tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
-      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
+      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, start: t.status !== "request" && t.startedAt ? ymd(new Date(t.startedAt)) : null, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
     }));
     return out.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   }, [cards, boards, tasks, member, me]);
@@ -96,12 +100,18 @@ export default function MyTasksPage() {
           <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => `Tim ${t.name}`).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
         </div>
         <span className="row" style={{ gap: 8 }}>
+          <span className="segmented" role="group" aria-label="Tampilan">
+            <button type="button" aria-pressed={mode === "daftar"} onClick={() => setMode("daftar")}><List size={15} aria-hidden="true" /> Daftar</button>
+            <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
+          </span>
+          {mode === "daftar" && <>
           <span className="segmented" role="group" aria-label="Saring">
             {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN ? ` (${lateN})` : ""}</button>)}
           </span>
           <label className="pd-filter">Kelompokkan
             <select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></select>
           </label>
+          </>}
         </span>
       </div>
       {multiTeam && (
@@ -118,6 +128,12 @@ export default function MyTasksPage() {
         </div>
       )}
 
+      {mode === "kalender" ? (
+        <CalendarView items={items.filter(inTeamFilter).map((it) => ({
+          id: it.key, title: it.title, sub: it.crumb, start: it.start || null, end: it.due || null,
+          color: multiTeam ? teamOf(it.slug)?.color : colorOf(it.who), late: bucket(it.due) === "telat", href: it.href,
+        })).filter((it) => it.start || it.end)} />
+      ) : (
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
           {loading && <p className="muted">Memuat…</p>}
@@ -192,6 +208,7 @@ export default function MyTasksPage() {
           </section>
         </aside>
       </div>
+      )}
     </>
   );
 }
