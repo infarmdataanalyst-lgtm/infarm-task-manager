@@ -58,8 +58,7 @@ export default function AllTeamsPage() {
       <section className="card card-pad-lg ks-section" aria-labelledby="ks-desain">
         <div className="ks-head">
           <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
-            <span className="eyebrow">Marketing</span>
-            <h2 id="ks-desain" className="h-section" style={{ margin: 0 }}>Tim Desain</h2>
+            <h2 id="ks-desain" className="h-section div-team" style={{ margin: 0 }}>Marketing <span className="sep" aria-hidden="true">|</span> Desain</h2>
             <span className="small muted">{active} task aktif · {late} terlambat</span>
           </span>
           <Link to="/tim" className="btn btn-secondary btn-sm">Buka board Desain</Link>
@@ -94,8 +93,7 @@ export default function AllTeamsPage() {
           <section key={b.id} className="card card-pad-lg ks-section" aria-labelledby={`ks-${b.slug}`}>
             <div className="ks-head">
               <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
-                <span className="eyebrow">{divisions.find((d) => d.id === b.divisionId)?.name}</span>
-                <h2 id={`ks-${b.slug}`} className="h-section" style={{ margin: 0 }}>{b.name}</h2>
+                <h2 id={`ks-${b.slug}`} className="h-section div-team" style={{ margin: 0 }}>{divisions.find((d) => d.id === b.divisionId)?.name} <span className="sep" aria-hidden="true">|</span> {b.name.replace(/^Tim /, "")}</h2>
                 <span className="small muted">{b.columns.length} kolom · {open.length} kartu{late ? ` · ${late} subtask terlambat` : ""}</span>
               </span>
               <span className="row" style={{ gap: 6 }}>

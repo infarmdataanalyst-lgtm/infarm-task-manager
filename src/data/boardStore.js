@@ -136,7 +136,13 @@ async function fetchAll() {
   cache = { divisions, boards: boards.map(normalizeBoard), cards: cards.map(normalizeCard) };
   return cache;
 }
-export const loadBoards = () => (cache ? Promise.resolve(cache) : fetchAll());
+// Satu permintaan berjalan sekaligus: halaman yang membuka bersamaan memakai hasil yang sama (tidak memuat dobel).
+let inflight = null;
+export const loadBoards = () => {
+  if (cache) return Promise.resolve(cache);
+  if (!inflight) inflight = fetchAll().finally(() => { inflight = null; });
+  return inflight;
+};
 
 let channel = null;
 let timer = null;

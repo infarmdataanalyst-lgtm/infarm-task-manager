@@ -5,6 +5,7 @@
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
 
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { CalendarDays, Info, Printer, X } from "lucide-react";
 import { CATEGORIES, DIVISIONS } from "../../config";
@@ -517,7 +518,7 @@ function RangePanel({ initial, onApply, onClose }) {
 }
 
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef, navSlot } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -636,14 +637,20 @@ export default function AnalyticsPage() {
         </div>
       </header>
       <div className="filter-bar no-print">
-        <div className="segmented" role="group" aria-label="Periode">
-          {PERIODS.map((p) => (
-            <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
-          ))}
-          <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
-            <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
-          </button>
-        </div>
+        {(() => {
+          // Periode tampil di baris menu (Admin | Analitik: … | periode) lewat navSlot; cadangan: di sini.
+          const periodCtl = (
+            <div className="segmented no-print" role="group" aria-label="Periode">
+              {PERIODS.map((p) => (
+                <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
+              ))}
+              <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
+                <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
+              </button>
+            </div>
+          );
+          return navSlot ? createPortal(periodCtl, navSlot) : periodCtl;
+        })()}
         <span className="small muted grow">
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
           {cmp.progress.running && ` · periode masih berjalan, hari ke-${cmp.progress.day} dari ${cmp.progress.days}`}
