@@ -297,3 +297,16 @@ export function Pager({ label, unit, pageSize, page, pages, total, onPage }) {
     </nav>
   );
 }
+
+// Judul board "Divisi | Tim" + deskripsi singkat, sebaris dengan kartu angka (opsi B, 8 Des 2026):
+// tidak menambah baris di atas kanban. Pakai di dalam <div className="chips-row"> sebelum <section className="chips">.
+export function BoardTitle({ division, team, description }) {
+  return (
+    <div className="chips-title">
+      <h1 className="div-team" title={`${division ? `${division} | ` : ""}${team}`}>
+        {division && <>{division} <span className="sep" aria-hidden="true">|</span> </>}{team}
+      </h1>
+      {description && <span className="small muted" title={description}>{description}</span>}
+    </div>
+  );
+}

@@ -1224,3 +1224,21 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tip-hint { padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.18); color: #c7d2cc; font-size: 11px; }
 @media (hover: none) { .tip-hint { display: none; } }
 
+
+/* Judul board sebaris dengan kartu angka (opsi B, 8 Des 2026) */
+.chips-row { display: flex; gap: 8px; align-items: stretch; }
+.chips-row .chips { flex: 1 1 auto; min-width: 0; }
+.chips-title { flex: 0 0 320px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; }
+.chips-title h1 { margin: 0; font-family: var(--font-heading); font-size: 17px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips-title .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .chips-title { flex-basis: 240px; } }
+@media (max-width: 720px) {
+  .chips-row { flex-direction: column; gap: 6px; }
+  .chips-title { flex-basis: auto; padding: 0; }
+}
+/* Lebar kolom board tim: ≤5 kolom membagi rata; >5 kolom = 5 terlihat, sisanya digeser. HP: 272px, digeser. */
+.bd-board.fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+.bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 48px) / 5 * var(--n) + (var(--n) - 1) * 12px); }
+@media (max-width: 720px) {
+  .bd-board.fit, .bd-board.wide { grid-template-columns: repeat(var(--n), 272px); width: max-content; }
+}

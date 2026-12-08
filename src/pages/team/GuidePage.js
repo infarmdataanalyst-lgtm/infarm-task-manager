@@ -196,6 +196,7 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
+        <p>Nama board ("Divisi | Tim") dan deskripsi singkatnya ada di kiri baris angka. Board sampai 5 kolom tampil penuh selebar halaman; board dengan lebih dari 5 kolom menampilkan 5 kolom sekaligus, sisanya digeser ke samping lewat penunjuk kolom ‹ › di atas board.</p>
         <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
