@@ -63,10 +63,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Timeline (8 Des 2026 sore, masukan pemilik proyek):** periode kalender penuh (Minggu Sen–Min, Bulan satu bulan, Kuartal tiga bulan; ‹ › per periode),
 > kontrol periode di kanan sebaris dengan "Kelompokkan" (prop `toolbar`), 10 baris per halaman + centang "Sembunyikan … tanpa jadwal di periode ini" (aktif bawaan),
 > baris kartu tertutup = rencana tahap + ringkasan "3/7 subtask" + target, klik nama (bukan panah) membuka subtask (`row.onToggle`), ikon membuka detail kartu.
-> **Cari di halaman (8 Des 2026 sore):** kotak cari header ada di **semua** halaman tim (placeholder per halaman `searchHint`, dikosongkan saat pindah halaman).
-> Halaman berdata menyaring dengan `query` dari outlet context: board Desain (`matchesQuery` + `searchTasks` ke database), board umum (`matchesCard`: judul, kategori, PIC,
-> peminta, deskripsi, kolom, alasan, subtask, komentar; arsip ikut disaring), Tugas saya, Kanban semua tim, Divisi & tim, Audit (kotak cari lokal di halaman-halaman itu dihapus).
-> Semua halaman: teks yang cocok ditandai (`useFindInPage` di `src/components/PageFind.js`, CSS Custom Highlight API `::highlight(cari)`), angka "2/9", ‹ › / Enter / Shift+Enter.
+> **Cari (8 Des 2026 sore, diputuskan ulang):** kotak cari header **hanya di halaman kanban**: board Desain (`matchesQuery` + `searchTasks` ke database) dan board tim
+> (`/tim/board/:slug`, `matchesCard`: judul, kategori, PIC, peminta, deskripsi, kolom, alasan, subtask, komentar; arsip ikut disaring; kotak cari lokal board dihapus).
+> Placeholder per board (`searchHint`), dikosongkan saat pindah halaman. Cari di semua halaman + penanda teks (PR #31) dibatalkan; Divisi & tim dan Audit kembali memakai kotak cari lokalnya.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

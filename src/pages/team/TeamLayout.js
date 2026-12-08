@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, BookOpen, ChevronDown, ChevronUp, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -13,7 +13,6 @@ import { useBoards } from "../../data/useBoards";
 import { boardAccess } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
-import { useFindInPage } from "../../components/PageFind";
 import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
@@ -165,18 +164,8 @@ const PAGES = {
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
 const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 
-// Kotak cari di header ada di semua halaman. Halaman berdata menyaring isinya; semua halaman menandai teks yang cocok.
-function searchHint(section) {
-  if (section === "kanban") return "Cari judul, brief, requester, atau divisi";
-  if (section.startsWith("board:")) return "Cari kartu, subtask, PIC, deskripsi, atau komentar";
-  if (section === "tugas") return "Cari tugas, kartu, atau tim";
-  if (section === "semua") return "Cari kartu, task, atau PIC di semua tim";
-  if (section === "divisi") return "Cari nama, email, atau tim";
-  if (section === "audit") return "Cari judul task, pelaku, atau perubahan";
-  if (section === "anggota") return "Cari nama atau email";
-  if (section === "panduan") return "Cari di panduan";
-  return "Cari di halaman ini";
-}
+// Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
+const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi" : "Cari kartu, subtask, PIC, deskripsi, atau komentar");
 
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
 // mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
@@ -278,8 +267,7 @@ function TeamApp({ auth }) {
   useEffect(() => {
     setQuery("");
   }, [section]);
-  const mainRef = useRef(null);
-  const find = useFindInPage(mainRef, query, pathname);
+  const searchHere = section === "kanban" || (section.startsWith("board:") && section !== "board:?");
 
   // Halaman pertama setelah login (link /tim tanpa task): BOD/admin ke Dashboard, Prodev ke Pengembangan.
   const landed = useRef(false);
@@ -350,29 +338,16 @@ function TeamApp({ auth }) {
       <label className="header-search">
         <Search size={16} aria-hidden="true" />
                 <input type="search" placeholder={searchHint(section)} aria-label={searchHint(section)} value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              if (e.shiftKey) find.prev();
-              else find.next();
-            } else if (e.key === "Escape") setQuery("");
-          }} />
-        {find.searching && (
-          <span className="find-nav">
-            <span className={`find-count ${find.count ? "" : "none"}`} aria-live="polite">{find.count ? `${find.active}/${find.count}${find.capped ? "+" : ""}` : "Tidak ada"}</span>
-            <button type="button" aria-label="Hasil sebelumnya" disabled={!find.count} onClick={find.prev}><ChevronUp size={16} aria-hidden="true" /></button>
-            <button type="button" aria-label="Hasil berikutnya" disabled={!find.count} onClick={find.next}><ChevronDown size={16} aria-hidden="true" /></button>
-          </span>
-        )}
+          onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
       </label>
     </div>
   );
 
   return (
     <>
-      <AppHeader title={header.title} subtitle={header.subtitle} to={homePath(member)} center={search}>
-        {(
-          <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di halaman ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
+      <AppHeader title={header.title} subtitle={header.subtitle} to={homePath(member)} center={searchHere ? search : null}>
+        {searchHere && (
+          <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di board ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={18} aria-hidden="true" />
           </button>
         )}
@@ -404,7 +379,7 @@ function TeamApp({ auth }) {
           {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setMenuOpen(false)} />}
         </div>
       </AppHeader>
-      <main className="container page" ref={mainRef}>
+      <main className="container page">
         <LocalModeBanner />
         {designTools && !readOnly && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
         {loadError && designTools && (
@@ -414,7 +389,7 @@ function TeamApp({ auth }) {
           </div>
         )}
         {/* Satu baris: menu utama | pilihan tim | alat halaman (mis. periode analitik, diisi halaman lewat navSlot). */}
-        <div className="navrow no-find">
+        <div className="navrow">
           {groups.length > 1 && (
             <nav className="tabs hide-mobile" aria-label="Menu">
               {groups.map((g) => {

@@ -5,8 +5,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { Plus, UserPlus } from "lucide-react";
-import { textHas } from "../../components/PageFind";
+import { Plus, Search, UserPlus } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
@@ -124,12 +123,13 @@ function NewMemberForm({ teams, run, busy }) {
 }
 
 export default function DivisionsPage() {
-  const { member, allMembers, colorOf, showToast, query: q } = useOutletContext();
+  const { member, allMembers, colorOf, showToast } = useOutletContext();
   const { divisions: allDivisions, boards, cards, loading, error, retry } = useBoards();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const [dialog, setDialog] = useState(null); // "team" | "division"
+  const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState(null);
   const admin = isAdmin(member);
   // SPV hanya melihat divisinya.
@@ -146,9 +146,7 @@ export default function DivisionsPage() {
   const divBoards = boards.filter((b) => b.divisionId === div.id);
   const inDivision = (m) => m.email === div.spvEmail || divBoards.some((b) => b.members.some((x) => x.email === m.email && x.access === "anggota"));
   const divPeople = people.filter(inDivision);
-  // Kotak cari header: nama, email, peran, atau nama tim orang itu.
-  const teamsOf = (m) => boards.filter((b) => b.members.some((x) => x.email === m.email)).map((b) => b.name);
-  const shownMembers = divPeople.filter((m) => textHas(q, m.name, m.email, roleLabel(m.role), teamsOf(m)));
+  const shownMembers = divPeople.filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()));
   const subtitle = (d) => {
     const n = boards.filter((b) => b.divisionId === d.id).length;
     return [n ? `${n} tim` : "belum ada tim", d.spvEmail ? `SPV ${nameOf(d.spvEmail)}` : "SPV belum ditentukan"].join(" · ");
@@ -237,7 +235,10 @@ export default function DivisionsPage() {
           <section className="card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
             <div className="row-between" style={{ padding: "14px 16px 10px", flexWrap: "wrap", gap: 8 }}>
               <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} ({divPeople.length})</h2>
-              {q.trim() && <span className="small muted">{shownMembers.length} cocok dengan pencarian</span>}
+              <label className="pd-search" style={{ width: 260 }}>
+                <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
+                <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => setQ(e.target.value)} />
+              </label>
             </div>
             <div className="table-scroll">
               <table className="data-table ad-table">
