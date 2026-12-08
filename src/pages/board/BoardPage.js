@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { Avatar, Modal, useAction, useNow } from "../../components/ui";
+import { Avatar, BoardTitle, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -70,15 +70,21 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   );
 }
 
+// Lebar kolom (8 Des 2026): sampai 5 kolom membagi rata lebar halaman; lebih dari 5 kolom = 5 kolom terlihat dengan
+// lebar yang sama, sisanya digeser ke samping (penunjuk kolom ‹ ›). HP: kolom 272px, digeser.
+const MAX_FIT = 5;
+const GAP = 12;
+// Lebar satu langkah geser = lebar kolom + jarak, dihitung dari board yang tampil.
+const colStep = (el, n) => (n ? (el.scrollWidth + GAP) / n : 272 + GAP);
 // Penunjuk kolom (pengganti scrollbar samping): ‹ › + chip tiap kolom; chip kolom yang sedang terlihat disorot.
-const COL_W = 272 + 12;
 function ColumnNav({ scrollRef, columns, counts }) {
   const [view, setView] = useState({ first: 0, last: 0, start: true, end: true });
   const update = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
-    const first = Math.round(el.scrollLeft / COL_W);
-    const last = Math.min(columns.length - 1, Math.floor((el.scrollLeft + el.clientWidth + 12) / COL_W) - 1);
+    const step = colStep(el, columns.length);
+    const first = Math.round(el.scrollLeft / step);
+    const last = Math.min(columns.length - 1, Math.floor((el.scrollLeft + el.clientWidth + GAP) / step) - 1);
     const next = { first, last: Math.max(first, last), start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 };
     el.dataset.start = String(next.start);
     el.dataset.end = String(next.end);
@@ -94,7 +100,10 @@ function ColumnNav({ scrollRef, columns, counts }) {
     window.addEventListener("resize", onScroll);
     return () => { cancelAnimationFrame(frame); el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
   }, [scrollRef, update]);
-  const go = (i) => scrollRef.current?.scrollTo({ left: Math.max(0, i) * COL_W, behavior: "smooth" });
+  const go = (i) => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ left: Math.max(0, i) * colStep(el, columns.length), behavior: "smooth" });
+  };
   if (view.start && view.end) return null; // semua kolom sudah terlihat
   const step = Math.max(1, view.last - view.first);
   return (
@@ -251,18 +260,8 @@ export default function BoardPage() {
   return (
     <>
       {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
-      <div className="pd-title-row">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page div-team" style={{ margin: 0 }}>{division?.name && <>{division.name} <span className="sep" aria-hidden="true">|</span> </>}{board.name.replace(/^Tim /, "")}</h1>
-          {board.description && <p className="small muted" style={{ margin: 0 }}>{board.description}</p>}
-        </div>
-        <span className="row" style={{ gap: 8 }}>
-          {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
-          {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait, lihat dan komentar</span>}
-          {canEdit && <button type="button" className="btn btn-primary btn-cta" onClick={() => setForm({ card: null })}><Plus size={18} aria-hidden="true" /> {board.firstLabel}</button>}
-        </span>
-      </div>
-
+      <div className="chips-row">
+      <BoardTitle division={division?.name} team={board.name.replace(/^Tim /, "")} description={board.description} />
       <section className="chips" aria-label="Ringkasan">
         {["belum", "berjalan", "tertahan"].map((g) => (
           <div key={g} className="chip"><span className="dot" style={{ background: GROUPS[g].dot }} /><span className="label">{GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong></div>
@@ -270,6 +269,7 @@ export default function BoardPage() {
         <div className={`chip ${lateSubs ? "late" : ""}`}><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></div>
         <div className="chip"><span className="dot" style={{ background: GROUPS.selesai.dot }} /><span className="label">Selesai {year}</span><strong>{count(done)}</strong></div>
       </section>
+      </div>
 
       <div className="filter-bar">
         <div className="segmented" role="group" aria-label="Tampilkan">
@@ -293,13 +293,16 @@ export default function BoardPage() {
           <button type="button" aria-pressed={view === "timeline"} onClick={() => setParams({ tampilan: "timeline" })}><GanttChart size={15} aria-hidden="true" /> Timeline</button>
           <button type="button" aria-pressed={view === "kalender"} onClick={() => setParams({ tampilan: "kalender" })}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
         </span>
+        {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
+        {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
+        {canEdit && <button type="button" className="btn btn-primary" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 
       {view === "board" ? (
         <>
         <ColumnNav scrollRef={scrollRef} columns={board.columns} counts={Object.fromEntries(board.columns.map((c) => [c.id, shown.filter((x) => x.columnId === c.id).length]))} />
         <div className="bd-board-scroll" ref={scrollRef}>
-          <div className="bd-board" style={{ gridTemplateColumns: `repeat(${board.columns.length}, 272px)` }}>
+          <div className={`bd-board ${board.columns.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": board.columns.length }}>
             {board.columns.map((col, i) => {
               const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
               return (

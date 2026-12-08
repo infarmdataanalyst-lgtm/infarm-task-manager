@@ -66,6 +66,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Cari (8 Des 2026 sore, diputuskan ulang):** kotak cari header **hanya di halaman kanban**: board Desain (`matchesQuery` + `searchTasks` ke database) dan board tim
 > (`/tim/board/:slug`, `matchesCard`: judul, kategori, PIC, peminta, deskripsi, kolom, alasan, subtask, komentar; arsip ikut disaring; kotak cari lokal board dihapus).
 > Placeholder per board (`searchHint`), dikosongkan saat pindah halaman. Cari di semua halaman + penanda teks (PR #31) dibatalkan; Divisi & tim dan Audit kembali memakai kotak cari lokalnya.
+> **Judul board + lebar kolom (8 Des 2026 sore, mockup Page 2 nomor 27–30, opsi B):** judul "Divisi | Tim" + deskripsi singkat sebaris dengan kartu angka
+> (`BoardTitle` di `ui.js`, `.chips-row`/`.chips-title`), di board Desain dan board tim; baris judul sendiri dihapus, tombol tambah pindah ke kanan baris filter.
+> Lebar kolom board tim: ≤5 kolom membagi rata lebar halaman (`.bd-board.fit`); >5 kolom = 5 kolom terlihat selebar itu, sisanya digeser (`.bd-board.wide`, penunjuk ‹ ›); HP 272px.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
