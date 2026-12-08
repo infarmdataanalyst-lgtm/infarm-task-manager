@@ -101,24 +101,31 @@ export function useNow(intervalMs = 60000) {
 }
 
 // Tumpukan pop-up yang terbuka: Escape hanya menutup yang paling atas.
+// Kunci scroll halaman dihitung dari tumpukan (bukan disimpan per pop-up), supaya halaman tidak tetap terkunci
+// saat beberapa pop-up tertutup bersamaan (mis. konfirmasi + detail kartu ditutup sekaligus).
 const modalStack = [];
+const syncBodyLock = () => {
+  document.body.style.overflow = modalStack.length ? "hidden" : "";
+};
 
 export function Modal({ labelledBy, onClose, className = "", children }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const token = {};
     modalStack.push(token);
-    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && onClose();
+    syncBodyLock();
+    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && closeRef.current();
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      modalStack.splice(modalStack.indexOf(token), 1);
-      document.body.style.overflow = prev;
+      const i = modalStack.indexOf(token);
+      if (i >= 0) modalStack.splice(i, 1);
+      syncBodyLock();
     };
-  }, [onClose]);
+  }, []);
   return (
-    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && closeRef.current()}>
       <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
         {children}
       </div>

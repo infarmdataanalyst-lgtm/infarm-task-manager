@@ -4,6 +4,7 @@
 // Periode sama dengan analitik Desain: Minggu ini / Bulan ini (+ Tahun ini), dibanding periode penuh tepat sebelumnya.
 
 import React, { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useOutletContext } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
 import { comparePeriods, rangeLabel } from "../../lib/periods";
@@ -64,7 +65,7 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
 }
 
 export default function ProdevAnalyticsPage() {
-  const { colorOf } = useOutletContext();
+  const { colorOf, navSlot } = useOutletContext();
   const { boards, cards: allCards, loading } = useBoards();
   const board = boards.find((b) => b.slug === "prodev");
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
@@ -123,13 +124,17 @@ export default function ProdevAnalyticsPage() {
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <span className="eyebrow">Analitik</span>
-          <h1 className="h-page" style={{ margin: 0 }}>Analitik Tim Prodev</h1>
+          <h1 className="h-page div-team" style={{ margin: 0 }}>Product Development <span className="sep" aria-hidden="true">|</span> Prodev</h1>
           <p className="small muted" style={{ margin: 0 }}>{rangeLabel(cmp.current)} dibanding {pl} ({rangeLabel(cmp.previous)}). Hijau = membaik, merah = memburuk.</p>
         </div>
-        <div className="segmented" role="group" aria-label="Periode">
-          {PERIOD_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={periodKey === o.key} onClick={() => setPeriodKey(o.key)}>{o.label}</button>)}
-        </div>
+        {(() => {
+          const periodCtl = (
+            <div className="segmented" role="group" aria-label="Periode">
+              {PERIOD_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={periodKey === o.key} onClick={() => setPeriodKey(o.key)}>{o.label}</button>)}
+            </div>
+          );
+          return navSlot ? createPortal(periodCtl, navSlot) : periodCtl;
+        })()}
       </div>
       {loading && <p className="muted">Memuat…</p>}
 

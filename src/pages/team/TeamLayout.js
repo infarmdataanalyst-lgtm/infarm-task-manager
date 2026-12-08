@@ -213,6 +213,7 @@ function TeamApp({ auth }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [navSlot, setNavSlot] = useState(null);
   const menuRef = useRef(null);
   const member = auth.member;
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
@@ -344,24 +345,31 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        {groups.length > 1 && (
-          <nav className="tabs hide-mobile" aria-label="Menu">
-            {groups.map((g) => {
-              const on = g.pages.includes(section);
-              return <Link key={g.key} to={ALL[g.pages[0]].to} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
-            })}
-          </nav>
-        )}
-        {group && group.pages.length > 1 && (
-          <nav className="segmented subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
-            <span className="subnav-label">{group.label}:</span>
-            {group.pages.map((k) => (
-              <Link key={k} to={ALL[k].to} className={section === k ? "on" : ""} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
-            ))}
-          </nav>
-        )}
+        {/* Satu baris: menu utama | pilihan tim | alat halaman (mis. periode analitik, diisi halaman lewat navSlot). */}
+        <div className="navrow">
+          {groups.length > 1 && (
+            <nav className="tabs hide-mobile" aria-label="Menu">
+              {groups.map((g) => {
+                const on = g.pages.includes(section);
+                return <Link key={g.key} to={ALL[g.pages[0]].to} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
+              })}
+            </nav>
+          )}
+          {group && group.pages.length > 1 && (
+            <>
+              {groups.length > 1 && <span className="nav-sep hide-mobile" aria-hidden="true">|</span>}
+              <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
+                <span className="subnav-label">{group.label}:</span>
+                {group.pages.map((k) => (
+                  <Link key={k} to={ALL[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
+                ))}
+              </nav>
+            </>
+          )}
+          <span className="nav-slot" ref={setNavSlot} />
+        </div>
         {allowedHere ? (
-          <Outlet context={{ tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly }} />
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly }} />
         ) : (
           <p className="empty-box">
             Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>

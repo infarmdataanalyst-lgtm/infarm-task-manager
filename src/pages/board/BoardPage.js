@@ -2,9 +2,9 @@
 // chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
 
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, Clock, Columns3, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, ChevronRight, Clock, Columns3, Hand, List, MessageSquare, Plus, Search } from "lucide-react";
 import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
@@ -69,6 +69,51 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   );
 }
 
+// Penunjuk kolom (pengganti scrollbar samping): ‹ › + chip tiap kolom; chip kolom yang sedang terlihat disorot.
+const COL_W = 272 + 12;
+function ColumnNav({ scrollRef, columns, counts }) {
+  const [view, setView] = useState({ first: 0, last: 0, start: true, end: true });
+  const update = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const first = Math.round(el.scrollLeft / COL_W);
+    const last = Math.min(columns.length - 1, Math.floor((el.scrollLeft + el.clientWidth + 12) / COL_W) - 1);
+    const next = { first, last: Math.max(first, last), start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 };
+    el.dataset.start = String(next.start);
+    el.dataset.end = String(next.end);
+    setView((v) => (v.first === next.first && v.last === next.last && v.start === next.start && v.end === next.end ? v : next));
+  }, [scrollRef, columns.length]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    let frame = 0;
+    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { cancelAnimationFrame(frame); el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
+  }, [scrollRef, update]);
+  const go = (i) => scrollRef.current?.scrollTo({ left: Math.max(0, i) * COL_W, behavior: "smooth" });
+  if (view.start && view.end) return null; // semua kolom sudah terlihat
+  const step = Math.max(1, view.last - view.first);
+  return (
+    <div className="bd-colnav" aria-label="Geser ke kolom">
+      <button type="button" className="bd-colnav-arrow" onClick={() => go(view.first - step)} disabled={view.start} aria-label="Kolom sebelumnya"><ChevronLeft size={18} aria-hidden="true" /></button>
+      <div className="bd-colnav-track">
+        {columns.map((c, i) => {
+          const on = i >= view.first && i <= view.last;
+          return (
+            <button key={c.id} type="button" className={`bd-colnav-chip ${on ? "on" : ""}`} onClick={() => go(i)} aria-current={on ? "true" : undefined}>
+              <span className="dot" style={{ background: GROUPS[c.group].dot }} aria-hidden="true" />{c.name}<span className="n">{counts[c.id] || 0}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" className="bd-colnav-arrow next" onClick={() => go(view.first + step)} disabled={view.end} aria-label="Kolom berikutnya"><ChevronRight size={18} aria-hidden="true" /></button>
+    </div>
+  );
+}
+
 function ListView({ board, cards, colorOf, onOpen }) {
   const [open, setOpen] = useState({});
   return (
@@ -81,6 +126,7 @@ function ListView({ board, cards, colorOf, onOpen }) {
             <div className="bd-list-head"><span className="dot" style={{ background: GROUPS[col.group].dot }} /><strong>{col.name}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{rows.length}</span></div>
             <div className="table-scroll">
               <table className="data-table bd-table">
+                <colgroup><col style={{ width: "40%" }} /><col style={{ width: "17%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "12%" }} /></colgroup>
                 <thead><tr><th scope="col">Nama</th><th scope="col">PIC</th><th scope="col">Target / deadline</th><th scope="col">Progres subtask</th><th scope="col">Di kolom</th></tr></thead>
                 <tbody>
                   {rows.map((c) => {
@@ -163,6 +209,7 @@ export default function BoardPage() {
   const [archive, setArchive] = useState(false);
   const [dragId, setDragId] = useState(null);
   const [dropCol, setDropCol] = useState(null);
+  const scrollRef = useRef(null);
 
   const board = boards.find((b) => b.slug === slug);
   const access = board ? boardAccess(board, member) : null;
@@ -201,8 +248,7 @@ export default function BoardPage() {
       {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <span className="eyebrow">{division?.name} · board</span>
-          <h1 className="h-page" style={{ margin: 0 }}>{board.name}</h1>
+          <h1 className="h-page div-team" style={{ margin: 0 }}>{division?.name && <>{division.name} <span className="sep" aria-hidden="true">|</span> </>}{board.name.replace(/^Tim /, "")}</h1>
           {board.description && <p className="small muted" style={{ margin: 0 }}>{board.description}</p>}
         </div>
         <span className="row" style={{ gap: 8 }}>
@@ -247,7 +293,9 @@ export default function BoardPage() {
       </div>
 
       {view === "board" ? (
-        <div className="bd-board-scroll">
+        <>
+        <ColumnNav scrollRef={scrollRef} columns={board.columns} counts={Object.fromEntries(board.columns.map((c) => [c.id, shown.filter((x) => x.columnId === c.id).length]))} />
+        <div className="bd-board-scroll" ref={scrollRef}>
           <div className="bd-board" style={{ gridTemplateColumns: `repeat(${board.columns.length}, 272px)` }}>
             {board.columns.map((col, i) => {
               const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
@@ -267,6 +315,7 @@ export default function BoardPage() {
             })}
           </div>
         </div>
+        </>
       ) : (
         <ListView board={board} cards={shown} colorOf={colorOf} onOpen={openCard} />
       )}
