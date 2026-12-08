@@ -26,7 +26,7 @@ function ColorPicker({ value, onChange, label }) {
 export default function MembersPage() {
   const { allMembers, member: me, tasks, showToast } = useOutletContext();
   const [run, busy] = useAction(showToast);
-  const [form, setForm] = useState({ email: "", name: "", role: "designer", color: MEMBER_COLORS[0] });
+  const [form, setForm] = useState({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
   const [confirmRemove, setConfirmRemove] = useState(null);
 
   const change = (m, fields, message) => run(async () => {
@@ -40,7 +40,7 @@ export default function MembersPage() {
       await addMember(form);
       refreshAuth();
     }, `${form.name.trim()} ditambahkan.`);
-    if (ok) setForm({ email: "", name: "", role: "designer", color: MEMBER_COLORS[0] });
+    if (ok) setForm({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
   };
 
   const activeTasks = (name) => tasks.filter((t) => t.pic === name && t.status !== "finish").length;
@@ -48,9 +48,9 @@ export default function MembersPage() {
   return (
     <>
       <p style={{ color: "var(--zinc-700)" }}>
-        Hanya email di daftar ini yang bisa masuk dengan akun Google. Peran menentukan halaman yang terlihat: Desainer dan SPV Tim Desain
-        di board desain, Tim Prodev di board Prodev, Anggota tim dan SPV divisi di board yang diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>,
-        BOD melihat semua tim tanpa bisa mengubah, Admin mengelola sistem. Hanya Desainer yang muncul sebagai pilihan PIC board desain.
+        Hanya email di daftar ini yang bisa masuk dengan akun Google. Empat peran: <strong>Anggota</strong> (melihat timnya),
+        <strong>SPV</strong> (satu divisi, seperti Admin di divisinya), <strong>Direksi</strong> (melihat semua tanpa mengubah), dan <strong>Admin</strong>.
+        Tim setiap anggota dan SPV setiap divisi diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>; SPV juga bisa menambah Anggota baru di divisinya.
         Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
       </p>
 
@@ -63,7 +63,7 @@ export default function MembersPage() {
               <span className="grow member-who">
                 <strong>{m.name}{self ? " (kamu)" : ""}</strong>
                 <span className="small muted">{m.email} · {roleTeam(m.role)}</span>
-                {m.role === "designer" && activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task aktif sebagai PIC</span>}
+                {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
               <select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                 title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}

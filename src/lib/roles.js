@@ -1,42 +1,67 @@
-// Peran (multi-divisi, 27 Nov 2026; + Anggota tim dan SPV divisi, 8 Des 2026). Padanan fungsi SQL di supabase/schema.sql:
-// my_role(), can_see_design(), can_edit_design(), is_design_lead(), can_see_prodev(), is_admin().
+// Peran v9 (8 Des 2026): Direksi, Admin, SPV, Anggota. Padanan fungsi SQL di supabase/schema.sql:
+// my_role(), is_spv_of(), in_team(), leads_team(), can_see_design(), can_edit_design(), is_design_lead(), can_see_prodev(), is_admin().
 // Database yang menegakkan aturan ini (RLS); di aplikasi hanya untuk menampilkan menu dan tombol yang sesuai.
+//
+// Peran = tingkat akses. Tim = keanggotaan board (board_members); Tim Desain = board slug "desain".
+// SPV = divisions.spv_email: semua yang bisa dilakukan Admin, terbatas di divisinya.
+// Fungsi hak di bawah memakai akun yang sudah dilengkapi withAccess() (tim dan divisi SPV-nya).
 
 export const ROLES = {
-  designer: { label: "Desainer", team: "Tim Desain" },
-  spv_desain: { label: "SPV Tim Desain", team: "Tim Desain" },
-  prodev: { label: "Tim Prodev", team: "Product Development" },
-  // Anggota tim baru (Content Creator, Sales, ...): board yang dikerjakan diatur di Admin › Divisi & tim.
-  anggota: { label: "Anggota tim", team: "Sesuai board" },
-  // SPV divisi: semua board di divisi yang menunjuknya (Admin › Divisi & tim).
-  spv: { label: "SPV divisi", team: "Sesuai divisi" },
-  bod: { label: "BOD", team: "Semua tim (lihat saja)" },
-  admin: { label: "Admin", team: "Sistem" },
+  anggota: { label: "Anggota", team: "Sesuai tim" },
+  spv: { label: "SPV", team: "Satu divisi" },
+  bod: { label: "Direksi", team: "Semua (lihat saja)" },
+  admin: { label: "Admin", team: "Semua" },
 };
 
-export const ROLE_ORDER = ["designer", "spv_desain", "prodev", "anggota", "spv", "bod", "admin"];
+export const ROLE_ORDER = ["anggota", "spv", "bod", "admin"];
 
 export const roleLabel = (role) => ROLES[role]?.label || role;
 export const roleTeam = (role) => ROLES[role]?.team || "";
 
-const is = (member, ...roles) => !!member && roles.includes(member.role);
+// Lengkapi akun dengan tim dan divisi SPV-nya dari daftar board + divisi (yang boleh dibaca semua anggota).
+// teams: [{ boardId, slug, kind, name, divisionId, access: "anggota" | "tamu" }]
+export function withAccess(member, boards = [], divisions = []) {
+  if (!member) return member;
+  const teams = boards.flatMap((b) => {
+    const m = (b.members || []).find((x) => x.email === member.email);
+    return m ? [{ boardId: b.id, slug: b.slug, kind: b.kind, name: b.name, divisionId: b.divisionId, access: m.access }] : [];
+  });
+  const spvDivisions = divisions.filter((d) => d.spvEmail && d.spvEmail === member.email).map((d) => d.id);
+  const boardDivision = Object.fromEntries(boards.map((b) => [b.slug, b.divisionId]));
+  return { ...member, teams, spvDivisions, boardDivision };
+}
 
-// Board desain: lihat / ubah. BOD hanya melihat.
-export const canSeeDesign = (m) => is(m, "designer", "spv_desain", "bod", "admin");
-export const canEditDesign = (m) => is(m, "designer", "spv_desain", "admin");
-// SPV Tim Desain / admin: mulai task milik PIC lain, pulihkan task terhapus, Audit desain.
-export const isDesignLead = (m) => is(m, "spv_desain", "admin");
-// Halaman Prodev (Pengembangan + Katalog).
-export const canSeeProdev = (m) => is(m, "prodev", "bod", "admin");
-// Mengubah data Prodev (BOD hanya melihat). Padanan SQL: can_edit_prodev().
-export const canEditProdev = (m) => is(m, "prodev", "admin");
+const is = (m, ...roles) => !!m && roles.includes(m.role);
+export const isAdmin = (m) => is(m, "admin");
+export const isDireksi = (m) => is(m, "bod");
+export const isSpvOf = (m, divisionId) => !!m && !!divisionId && (m.spvDivisions || []).includes(divisionId);
+export const isSpv = (m) => !!m && (m.spvDivisions || []).length > 0;
+export const inTeam = (m, slug) => !!m && (m.teams || []).some((t) => t.slug === slug && t.access === "anggota");
+export const leadsTeam = (m, slug) => isAdmin(m) || isSpvOf(m, m?.boardDivision?.[slug]);
+// Tim tempat akun ini anggota (bukan tamu), mis. untuk label dan filter Tugas saya.
+export const myTeams = (m) => (m?.teams || []).filter((t) => t.access === "anggota");
+
+// Board desain: lihat / ubah. Direksi hanya melihat.
+export const canSeeDesign = (m) => isDireksi(m) || leadsTeam(m, "desain") || inTeam(m, "desain");
+export const canEditDesign = (m) => leadsTeam(m, "desain") || inTeam(m, "desain");
+// SPV divisi Tim Desain / admin: mulai task milik PIC lain, pulihkan task terhapus, Audit desain.
+export const isDesignLead = (m) => leadsTeam(m, "desain");
+// Data Prodev (analitik + tampilan lama).
+export const canSeeProdev = (m) => isDireksi(m) || leadsTeam(m, "prodev") || inTeam(m, "prodev");
+export const canEditProdev = (m) => leadsTeam(m, "prodev") || inTeam(m, "prodev");
 export const canSeeDashboard = (m) => is(m, "bod", "admin");
-export const canAudit = (m) => is(m, "spv_desain", "admin");
-export const canManageMembers = (m) => is(m, "admin");
+// Kanban semua tim: Direksi, Admin (semua divisi), SPV (divisinya).
+export const canSeeAllTeams = (m) => is(m, "bod", "admin") || isSpv(m);
+export const canAudit = isDesignLead;
+// Divisi & tim, Atur board: Admin (semua divisi) dan SPV (divisinya).
+export const canManageDivision = (m) => isAdmin(m) || isSpv(m);
+// Akun Gmail semua peran: hanya Admin. SPV menambah Anggota lewat Divisi & tim.
+export const canManageMembers = isAdmin;
+export const canSeeMyTasks = (m) => !!m && m.role !== "bod";
 
 // Halaman pertama setelah login.
 export function homePath(m) {
   if (canSeeDashboard(m)) return "/tim/dashboard";
-  if (["prodev", "anggota", "spv"].includes(m?.role)) return "/tim/tugas";
-  return "/tim";
+  if (isSpv(m)) return "/tim/kanban-semua";
+  return "/tim/tugas";
 }

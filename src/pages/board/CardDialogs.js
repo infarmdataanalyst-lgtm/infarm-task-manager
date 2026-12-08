@@ -162,7 +162,7 @@ export function CloseDialog({ card, run, busy, onClose }) {
 }
 
 export function HelpDialog({ board, boards, card, run, busy, onClose }) {
-  const targets = [{ value: "desain", label: "Tim Desain (Marketing)" }, ...boards.filter((b) => b.id !== board.id && b.features?.bantuan).map((b) => ({ value: b.slug, label: b.name }))];
+  const targets = [{ value: "desain", label: "Tim Desain (Marketing)" }, ...boards.filter((b) => b.kind !== "desain" && b.id !== board.id && b.features?.bantuan).map((b) => ({ value: b.slug, label: b.name }))];
   const [f, setF] = useState({ target: targets[0].value, title: "", detail: "", dueDate: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {

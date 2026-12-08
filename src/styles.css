@@ -1069,3 +1069,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .ad-roles dd { border-top: 0; padding-top: 0; }
   .ab-add { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Tugas saya: label tim untuk anggota beberapa tim (8 Des 2026). */
+.mt-team-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+.mt-team-tag { background: #fff; border: 1px solid; font-weight: 600; }
+.ad-team-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--zinc-200); background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.ad-team-check.on { border-color: #96d296; background: var(--brand-surface); }
+.ad-table tr.inactive td { opacity: 0.55; }

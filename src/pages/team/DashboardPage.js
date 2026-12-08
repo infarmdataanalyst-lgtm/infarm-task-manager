@@ -25,7 +25,7 @@ function Kpi({ team, label, value, note, tone }) {
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 
 export default function DashboardPage() {
-  const { tasks, members, colorOf } = useOutletContext();
+  const { tasks, colorOf, designers: teamDesigners } = useOutletContext();
   const { boards, cards } = useBoards();
   const now = useNow(60000);
   const monthStart = startOfMonth(now);
@@ -80,7 +80,7 @@ export default function DashboardPage() {
       const start = new Date(end); start.setDate(start.getDate() - 6); start.setHours(0, 0, 0, 0);
       return { label: `${start.getDate()}–${end.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`, n: finished.filter((t) => new Date(t.finishedAt) >= start && new Date(t.finishedAt) <= end).length };
     });
-    const designers = members.filter((m) => m.role === "designer").map((m) => {
+    const designers = teamDesigners.map((m) => {
       const mine = month.filter((t) => t.pic === m.name);
       return {
         name: m.name, team: "Desain",
@@ -97,7 +97,7 @@ export default function DashboardPage() {
       month: month.length, onTime, pct: month.length ? Math.round((onTime / month.length) * 100) : null,
       weeks, designers,
     };
-  }, [tasks, members, now, monthStart]);
+  }, [tasks, teamDesigners, now, monthStart]);
 
   const maxStage = Math.max(1, ...prodev.stages.map((s) => s[1]));
   const maxWeek = Math.max(1, ...design.weeks.map((w) => w.n));

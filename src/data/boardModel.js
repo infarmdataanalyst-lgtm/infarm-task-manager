@@ -28,7 +28,7 @@ export function normalizeBoard(b) {
     divisionId: b.divisionId ?? b.division_id,
     name: b.name,
     description: b.description || "",
-    roleDefault: b.roleDefault ?? b.role_default ?? null,
+    kind: b.kind || "umum", // "desain" = Tim Desain (board lama, task di tabel tasks); hanya untuk divisi dan keanggotaan
     cardLabel: b.cardLabel ?? b.card_label ?? "Kartu",
     firstLabel: b.firstLabel ?? b.first_label ?? "Kartu baru",
     features: b.features || {},
@@ -83,7 +83,6 @@ export function boardAccess(board, member) {
   if (board.spvEmail && board.spvEmail === member.email) return "edit";
   const m = board.members.find((x) => x.email === member.email);
   if (m?.access === "anggota") return "edit";
-  if (board.roleDefault && board.roleDefault === member.role) return "edit";
   if (m?.access === "tamu") return "comment";
   if (member.role === "bod") return "view";
   return null;

@@ -27,13 +27,27 @@ const must = ({ data, error }) => {
 
 // ─── Mode uji coba ──────────────────────────────────────────────
 
-export function readLocalMembers() {
+// Peran lama (sebelum 8 Des 2026) dibaca sebagai peran baru; keanggotaan timnya dipindah boardStore (migrateLocal).
+const LEGACY_ROLE = { designer: "anggota", prodev: "anggota", spv_desain: "spv" };
+export const readLocalMembersRaw = () => {
   try {
     const list = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
     return Array.isArray(list) ? list : LOCAL_MEMBERS;
   } catch {
     return LOCAL_MEMBERS;
   }
+};
+export const readLocalMembers = () => readLocalMembersRaw().map((m) => (LEGACY_ROLE[m.role] ? { ...m, role: LEGACY_ROLE[m.role] } : m));
+
+// Anggota baru dari SPV (mode uji coba): peran Anggota, tanpa cek admin.
+export function addLocalAnggota({ email, name, color }) {
+  const list = readLocalMembers();
+  const row = { email, name, role: "anggota", color: color || MEMBER_COLORS[0], active: true };
+  localStorage.setItem(LOCAL_KEY, JSON.stringify([...list, row]));
+  return row;
+}
+export function setLocalActive(email, active) {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(readLocalMembers().map((m) => (m.email === email ? { ...m, active } : m))));
 }
 
 function writeLocal(next) {

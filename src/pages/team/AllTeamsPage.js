@@ -8,6 +8,7 @@ import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useNow } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, daysLate, fmtDayShort, fmtShort, isOverdue } from "../../lib/dates";
+import { canSeeDesign, isSpv } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
 import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate } from "../../data/boardModel";
 
@@ -23,6 +24,11 @@ const COLS = [
 export default function AllTeamsPage() {
   const { tasks, member } = useOutletContext();
   const { boards, cards, divisions } = useBoards();
+  // SPV: hanya divisinya (database juga hanya memberi data divisinya). Direksi/Admin: semua divisi.
+  const showDesign = canSeeDesign(member);
+  const scope = isSpv(member) && member.role !== "admin" && member.role !== "bod"
+    ? divisions.filter((d) => member.spvDivisions.includes(d.id)).map((d) => d.name).join(", ")
+    : "Semua divisi";
   const navigate = useNavigate();
   const now = useNow(60000);
   const [attention, setAttention] = useState(false);
@@ -45,8 +51,7 @@ export default function AllTeamsPage() {
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <span className="eyebrow">Kanban · semua tim</span>
-          <h1 className="h-page" style={{ margin: 0 }}>Semua kanban dalam satu halaman</h1>
+          <h1 className="h-page div-team" style={{ margin: 0 }}>{scope} <span className="sep" aria-hidden="true">|</span> Semua tim</h1>
           <p className="small muted" style={{ margin: 0 }}>Ringkas per tim. Klik kartu atau "Buka board" untuk kanban lengkap.</p>
         </div>
         <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
@@ -55,6 +60,7 @@ export default function AllTeamsPage() {
         </button>
       </div>
 
+      {showDesign && (
       <section className="card card-pad-lg ks-section" aria-labelledby="ks-desain">
         <div className="ks-head">
           <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
@@ -84,8 +90,9 @@ export default function AllTeamsPage() {
           ))}
         </div>
       </section>
+      )}
 
-      {boards.filter((b) => boardAccess(b, member)).map((b) => {
+      {boards.filter((b) => b.kind !== "desain" && boardAccess(b, member)).map((b) => {
         const open = cards.filter((c) => c.boardId === b.id && !c.closed);
         const needs = (c) => groupOf(b, c) === "tertahan" || c.subtasks.some(isSubtaskLate) || (groupOf(b, c) === "berjalan" && daysInColumn(c, now) > STUCK_DAYS);
         const late = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);

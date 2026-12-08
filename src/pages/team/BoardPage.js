@@ -107,7 +107,7 @@ export default function BoardPage() {
     kanbanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focusAt, goPage]);
   const closeDetail = useCallback(() => navigate("/tim"), [navigate]);
-  const isDesigner = member.role === "designer";
+  const isDesigner = designers.some((d) => d.email === member.email);
 
   // Angka ringkas selalu dari SEMUA task (tidak terpengaruh filter).
   const recentFinished = (t) => t.finishedAt && daysBetween(t.finishedAt, new Date()) < FINISH_WINDOW_DAYS;

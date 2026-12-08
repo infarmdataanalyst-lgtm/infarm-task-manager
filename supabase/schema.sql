@@ -72,48 +72,102 @@ as $$
   select role from public.team_members where email = public.current_email() and active;
 $$;
 
--- Melihat board desain (task, checklist, waktu kerja, riwayat, lampiran).
+-- ─── Peran v9 (8 Des 2026): Direksi (bod), Admin, SPV, Anggota ─────
+-- Peran = tingkat akses. Tim = keanggotaan board (board_members). Tim Desain = board slug 'desain' (kind 'desain').
+-- SPV = divisions.spv_email: semua yang bisa dilakukan admin, terbatas di divisinya. Padanan JS: src/lib/roles.js.
+-- plpgsql supaya fungsi boleh dibuat sebelum tabel divisions/boards ada (dibuat di bagian board umum).
+
+-- Akun ini SPV divisi tsb?
+create or replace function public.is_spv_of(p_division text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_member() and exists (select 1 from public.divisions where id = p_division and spv_email = public.current_email());
+end;
+$$;
+
+-- Akun ini anggota (bukan tamu) tim dengan slug board tsb?
+create or replace function public.in_team(p_slug text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_member() and exists (
+    select 1 from public.board_members m join public.boards b on b.id = m.board_id
+    where b.slug = p_slug and m.email = public.current_email() and m.access = 'anggota');
+end;
+$$;
+
+-- Admin, atau SPV divisi tempat tim itu berada.
+create or replace function public.leads_team(p_slug text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_admin() or exists (select 1 from public.boards b where b.slug = p_slug and public.is_spv_of(b.division_id));
+end;
+$$;
+
+-- Melihat board desain (task, checklist, waktu kerja, riwayat, lampiran): Direksi, admin, SPV Marketing, anggota Tim Desain.
 create or replace function public.can_see_design()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('designer', 'spv_desain', 'bod', 'admin'), false);
+begin
+  return coalesce(public.my_role() = 'bod', false) or public.leads_team('desain') or public.in_team('desain');
+end;
 $$;
 
--- Mengubah task desain (BOD hanya melihat).
+-- Mengubah task desain (Direksi hanya melihat).
 create or replace function public.can_edit_design()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('designer', 'spv_desain', 'admin'), false);
+begin
+  return public.leads_team('desain') or public.in_team('desain');
+end;
 $$;
 
--- Pemimpin tim desain: mulai task milik PIC lain, ubah/pulihkan task terhapus, Audit desain.
+-- Pemimpin tim desain (SPV divisinya / admin): mulai task milik PIC lain, ubah/pulihkan task terhapus, Audit desain.
 create or replace function public.is_design_lead()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('spv_desain', 'admin'), false);
+begin
+  return public.leads_team('desain');
+end;
 $$;
 
--- Melihat halaman Prodev (dipakai tabel Prodev di tahap 2).
+-- Melihat data Prodev lama (prodev_projects/prodev_updates, "tampilan lama").
 create or replace function public.can_see_prodev()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('prodev', 'bod', 'admin'), false);
+begin
+  return coalesce(public.my_role() = 'bod', false) or public.leads_team('prodev') or public.in_team('prodev');
+end;
 $$;
 
 -- Dipakai aplikasi setelah login Google: apakah email ini anggota aktif?
@@ -580,9 +634,11 @@ create policy "Admin mengelola anggota" on public.team_members
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 revoke all on function public.is_member(), public.is_admin(), public.my_membership(), public.actor_name(),
-  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev() from public;
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev(),
+  public.is_spv_of(text), public.in_team(text), public.leads_team(text) from public;
 grant execute on function public.is_member(), public.is_admin(), public.my_membership(), public.current_email(),
-  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev() to anon, authenticated;
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev(),
+  public.is_spv_of(text), public.in_team(text), public.leads_team(text) to anon, authenticated;
 grant execute on function public.work_minutes(timestamptz, timestamptz) to authenticated;
 
 -- ─── Penyimpanan lampiran (foto + PDF) ──────────────────────────
@@ -618,24 +674,27 @@ create policy "Anggota menghapus lampiran" on storage.objects
 
 create or replace function public.can_edit_prodev()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('prodev', 'admin'), false);
+begin
+  return public.leads_team('prodev') or public.in_team('prodev');
+end;
 $$;
 
--- Update "internal" (harga, vendor, MOQ). Sekarang sama dengan can_see_prodev(); nanti, bila tim lain diberi akses
--- baca, mereka hanya melihat update publik.
+-- Update "internal" (harga, vendor, MOQ). Sekarang sama dengan can_see_prodev().
 create or replace function public.can_see_prodev_internal()
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select coalesce(public.my_role() in ('prodev', 'bod', 'admin'), false);
+begin
+  return public.can_see_prodev();
+end;
 $$;
 
 create table if not exists public.prodev_projects (
@@ -1274,6 +1333,11 @@ create table if not exists public.boards (
   position int not null default 0,
   created_at timestamptz not null default now()
 );
+-- Jenis board (8 Des 2026): 'umum' = mesin board ini; 'desain' = Tim Desain (task di tabel tasks, board lama).
+-- Board 'desain' hanya dipakai untuk divisi dan keanggotaan tim, tanpa kolom/kartu.
+alter table public.boards add column if not exists kind text not null default 'umum';
+alter table public.boards drop constraint if exists boards_kind_check;
+alter table public.boards add constraint boards_kind_check check (kind in ('umum', 'desain'));
 
 create table if not exists public.board_columns (
   id uuid primary key default gen_random_uuid(),
@@ -1391,7 +1455,6 @@ as $$
     when exists (select 1 from public.boards b join public.divisions d on d.id = b.division_id
                  where b.id = p_board and d.spv_email = public.current_email()) then 'edit'
     when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'anggota') then 'edit'
-    when exists (select 1 from public.boards b where b.id = p_board and b.role_default = public.my_role()) then 'edit'
     when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'tamu') then 'comment'
     when public.my_role() = 'bod' then 'view'
     else null
@@ -1670,7 +1733,7 @@ declare
   nb public.boards;
   v_slug text := lower(regexp_replace(regexp_replace(trim(coalesce(nullif(p_slug, ''), p_name)), '[^a-zA-Z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'));
 begin
-  if not public.is_admin() then raise exception 'tidak_boleh'; end if;
+  if not (public.is_admin() or public.is_spv_of(p_division)) then raise exception 'tidak_boleh'; end if;
   if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib'; end if;
   if v_slug = '' then raise exception 'nama_wajib'; end if;
   if exists (select 1 from public.boards b where b.slug = v_slug) then raise exception 'slug_dipakai'; end if;
@@ -1709,7 +1772,8 @@ declare
   cid uuid;
   ren jsonb := '{}'::jsonb;   -- nama lama → nama baru (kolom yang dipertahankan)
 begin
-  if not public.is_admin() then raise exception 'tidak_boleh'; end if;
+  if not exists (select 1 from public.boards b where b.id = p_board and b.kind = 'umum'
+                 and (public.is_admin() or public.is_spv_of(b.division_id))) then raise exception 'tidak_boleh'; end if;
   if jsonb_typeof(p_cols) <> 'array' or jsonb_array_length(p_cols) < 2 then raise exception 'kolom_minimal'; end if;
   if exists (select 1 from jsonb_array_elements(p_cols) x where length(trim(coalesce(x ->> 'name', ''))) = 0) then raise exception 'nama_wajib'; end if;
   if (select count(distinct lower(trim(x ->> 'name'))) from jsonb_array_elements(p_cols) x) <> jsonb_array_length(p_cols) then raise exception 'kolom_kembar'; end if;
@@ -1814,7 +1878,7 @@ insert into public.divisions (id, name, position) values
 on conflict (id) do nothing;   -- nama/urutan bisa diubah Admin, jangan ditimpa saat schema dijalankan ulang
 
 insert into public.boards (slug, division_id, name, description, role_default, card_label, first_label, features, position)
-values ('prodev', 'product-development', 'Tim Prodev', 'Satu kartu = satu produk. Tahapan khusus produk ada di subtask.', 'prodev',
+values ('prodev', 'product-development', 'Tim Prodev', 'Satu kartu = satu produk. Tahapan khusus produk ada di subtask.', null,
         'Produk', 'Usulan produk', '{"subtask": true, "tamu": true, "bantuan": true}'::jsonb, 1)
 on conflict (slug) do nothing;
 
@@ -1840,6 +1904,115 @@ cross join (values
 ) as t(name, items)
 where b.slug = 'prodev'
 on conflict (board_id, name) do nothing;
+
+-- ─── Peran v9: Tim Desain sebagai tim, peran lama → keanggotaan (8 Des 2026) ──
+-- Aman dijalankan ulang. Urutan: board 'desain' → keanggotaan dari peran lama → SPV Marketing → peran baru → constraint.
+insert into public.boards (slug, division_id, name, description, kind, card_label, first_label, features, position)
+values ('desain', 'marketing', 'Tim Desain', 'Request → On Progress → Delay → Finish, dengan form request publik.', 'desain',
+        'Task', 'Request', '{"bantuan": true}'::jsonb, 0)
+on conflict (slug) do nothing;
+
+insert into public.board_members (board_id, email, access)
+  select b.id, t.email, 'anggota' from public.team_members t join public.boards b on b.slug = 'desain' where t.role = 'designer'
+  on conflict do nothing;
+insert into public.board_members (board_id, email, access)
+  select b.id, t.email, 'anggota' from public.team_members t join public.boards b on b.slug = 'prodev' where t.role = 'prodev'
+  on conflict do nothing;
+update public.divisions d set spv_email = (select email from public.team_members where role = 'spv_desain' order by created_at limit 1)
+  where d.id = 'marketing' and d.spv_email is null and exists (select 1 from public.team_members where role = 'spv_desain');
+update public.team_members set role = 'anggota' where role in ('designer', 'prodev');
+update public.team_members set role = 'spv' where role = 'spv_desain';
+update public.boards set role_default = null where role_default is not null;   -- digantikan board_members
+
+alter table public.team_members alter column role set default 'anggota';
+alter table public.team_members drop constraint if exists team_members_role_check;
+alter table public.team_members add constraint team_members_role_check check (role in ('anggota', 'spv', 'bod', 'admin'));
+
+-- Board 'desain' tidak boleh dihapus (akses Tim Desain bergantung padanya).
+create or replace function public.boards_before_delete()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.kind = 'desain' then raise exception 'board_desain' using hint = 'Board Tim Desain tidak bisa dihapus.'; end if;
+  return old;
+end;
+$$;
+drop trigger if exists boards_before_delete on public.boards;
+create trigger boards_before_delete before delete on public.boards for each row execute function public.boards_before_delete();
+
+-- SPV mengatur divisinya sendiri: board (ubah/hapus), anggota board, template. Membuat board dan kolom lewat buat_board()/atur_kolom().
+drop policy if exists "SPV mengubah board divisinya" on public.boards;
+create policy "SPV mengubah board divisinya" on public.boards for update to authenticated
+  using (public.is_spv_of(division_id)) with check (public.is_spv_of(division_id));
+drop policy if exists "SPV menghapus board divisinya" on public.boards;
+create policy "SPV menghapus board divisinya" on public.boards for delete to authenticated using (public.is_spv_of(division_id));
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['board_members', 'board_templates'] loop
+    execute format('drop policy if exists "SPV mengatur %1$s" on public.%1$I', tbl);
+    execute format('create policy "SPV mengatur %1$s" on public.%1$I for all to authenticated
+      using (exists (select 1 from public.boards b where b.id = board_id and public.is_spv_of(b.division_id)))
+      with check (exists (select 1 from public.boards b where b.id = board_id and public.is_spv_of(b.division_id)))', tbl);
+  end loop;
+end;
+$$;
+
+-- SPV menambah akun baru sebagai Anggota, langsung ke tim di divisinya (admin juga boleh memakainya).
+-- Email yang sudah terdaftar sebagai Anggota cukup ditambahkan ke timnya.
+create or replace function public.tambah_anggota_tim(p_email text, p_name text, p_color text, p_boards uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  e text := lower(trim(coalesce(p_email, '')));
+  existing public.team_members;
+begin
+  if coalesce(cardinality(p_boards), 0) = 0 then raise exception 'tim_wajib' using hint = 'Pilih minimal satu tim.'; end if;
+  if exists (select 1 from unnest(p_boards) x left join public.boards b on b.id = x
+             where b.id is null or not (public.is_admin() or public.is_spv_of(b.division_id))) then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  select * into existing from public.team_members where email = e;
+  if existing.email is null then
+    if e not like '%_@_%' then raise exception 'email_tidak_valid' using hint = 'Isi Gmail yang benar.'; end if;
+    if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib' using hint = 'Isi nama.'; end if;
+    insert into public.team_members (email, name, role, color, active) values (e, trim(p_name), 'anggota', coalesce(nullif(p_color, ''), '#00843b'), true);
+  elsif existing.role <> 'anggota' then
+    raise exception 'sudah_terdaftar' using hint = 'Email ini sudah terdaftar dengan peran lain. Hubungi Admin.';
+  end if;
+  insert into public.board_members (board_id, email, access) select x, e, 'anggota' from unnest(p_boards) x
+    on conflict (board_id, email) do update set access = 'anggota';
+end;
+$$;
+
+-- SPV menonaktifkan / mengaktifkan lagi Anggota di divisinya (admin juga boleh).
+create or replace function public.atur_aktif_anggota(p_email text, p_active boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t public.team_members;
+begin
+  select * into t from public.team_members where email = lower(trim(p_email));
+  if t.email is null then raise exception 'tidak_ada' using hint = 'Anggota tidak ditemukan.'; end if;
+  if not public.is_admin() and not (t.role = 'anggota' and exists (
+      select 1 from public.board_members m join public.boards b on b.id = m.board_id
+      where m.email = t.email and public.is_spv_of(b.division_id))) then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  update public.team_members set active = p_active where email = t.email;
+end;
+$$;
+
+revoke all on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) from public;
+grant execute on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) to authenticated;
 
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$

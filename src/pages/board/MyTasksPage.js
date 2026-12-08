@@ -7,10 +7,14 @@ import { Avatar, useAction } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
+import { myTeams } from "../../lib/roles";
 import { boardAccess, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 
 const FILTERS = [["semua", "Semua"], ["hari", "Hari ini"], ["minggu", "Minggu ini"], ["telat", "Terlambat"]];
+
+// Warna label tim di Tugas saya (urutan tim akun ini).
+const TEAM_COLORS = ["#00843b", "#b45309", "#0e7490", "#7c3aed", "#be185d"];
 
 function bucket(due) {
   if (!due) return "tanpa";
@@ -28,6 +32,7 @@ export default function MyTasksPage() {
   const [run, busy] = useAction(showToast);
   const [filter, setFilter] = useState("semua");
   const [groupBy, setGroupBy] = useState("deadline");
+  const [team, setTeam] = useState("semua");
   const [help, setHelp] = useState([]);
   const [expanded, setExpanded] = useState({});
   const me = member.name;
@@ -40,15 +45,15 @@ export default function MyTasksPage() {
       const col = columnOf(b, c);
       const canEdit = boardAccess(b, member) === "edit";
       if (c.pic === me && groupOf(b, c) !== "selesai") {
-        out.push({ key: `k-${c.id}`, kind: "Kartu", title: c.title, crumb: b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, who: c.pic });
+        out.push({ key: `k-${c.id}`, kind: "Kartu", title: c.title, crumb: b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: c.pic });
       }
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
         key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${b.name} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
-        due: s.dueDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, who: s.pic, sub: s, card: c, canEdit,
+        due: s.dueDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
       }));
     });
     tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
-      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, href: `/tim/task/${t.id}`, board: "Tim Desain", who: t.pic,
+      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
     }));
     return out.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   }, [cards, boards, tasks, member, me]);
@@ -66,29 +71,52 @@ export default function MyTasksPage() {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, 6);
 
-  const shown = items.filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
+  // Anggota di lebih dari satu tim (mis. Arum: Desain + Content Creator): label warna tim + filter Tim.
+  const teamList = useMemo(() => {
+    const slugs = [...new Set([...myTeams(member).map((t) => t.slug), ...items.map((it) => it.slug)])];
+    return slugs.map((slug, i) => {
+      const b = boards.find((x) => x.slug === slug);
+      return { slug, name: (b?.name || "Tim Desain").replace(/^Tim /, ""), color: TEAM_COLORS[i % TEAM_COLORS.length] };
+    });
+  }, [member, items, boards]);
+  const multiTeam = teamList.length > 1;
+  const teamOf = (slug) => teamList.find((t) => t.slug === slug);
+  const inTeamFilter = (it) => team === "semua" || it.slug === team;
+  const shown = items.filter(inTeamFilter).filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
   const groups = groupBy === "deadline"
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
     : [...new Set(shown.map((it) => it.board))].map((b) => ({ key: b, label: b, items: shown.filter((it) => it.board === b) }));
-  const lateN = items.filter((it) => bucket(it.due) === "telat").length;
+  const lateN = items.filter(inTeamFilter).filter((it) => bucket(it.due) === "telat").length;
 
   return (
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <span className="eyebrow">Semua board</span>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
-          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, dan task desain milikmu dari semua board, diurutkan dari deadline terdekat.</p>
+          <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => `Tim ${t.name}`).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
         </div>
         <span className="row" style={{ gap: 8 }}>
           <span className="segmented" role="group" aria-label="Saring">
             {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN ? ` (${lateN})` : ""}</button>)}
           </span>
           <label className="pd-filter">Kelompokkan
-            <select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Board</option></select>
+            <select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></select>
           </label>
         </span>
       </div>
+      {multiTeam && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="subnav-label">Tim:</span>
+          <span className="segmented" role="group" aria-label="Saring tim">
+            <button type="button" aria-pressed={team === "semua"} onClick={() => setTeam("semua")}>Semua timku ({items.length})</button>
+            {teamList.map((t) => (
+              <button key={t.slug} type="button" aria-pressed={team === t.slug} onClick={() => setTeam(t.slug)}>
+                <span className="mt-team-dot" style={{ background: t.color }} aria-hidden="true" />{t.name} ({items.filter((it) => it.slug === t.slug).length})
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
 
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
@@ -100,7 +128,7 @@ export default function MyTasksPage() {
               {(["nanti", "tanpa"].includes(g.key) && !expanded[g.key] ? g.items.slice(0, 5) : g.items).map((it) => {
                 const b = bucket(it.due);
                 return (
-                  <div key={it.key} className="bd-mt-row">
+                  <div key={it.key} className="bd-mt-row" style={multiTeam ? { boxShadow: `inset 3px 0 0 ${teamOf(it.slug)?.color}` } : undefined}>
                     {it.sub ? (
                       <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || busy} aria-label={`Tandai selesai: ${it.title}`}
                         onChange={() => run(() => updateSubtask(it.card, it.sub, { done: true }), "Subtask selesai.")} />
@@ -109,6 +137,7 @@ export default function MyTasksPage() {
                       <strong>{it.title}</strong>
                       <span className="small muted">{it.kind} · {it.crumb}</span>
                     </Link>
+                    {multiTeam && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name}</span>}
                     <span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{it.column}</span>
                     <span style={{ minWidth: 96, textAlign: "right" }}>
                       {b === "telat" ? <span className="badge badge-late">Lewat {daysBetween(parseDay(it.due), today())} hari</span>
