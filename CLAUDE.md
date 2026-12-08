@@ -20,6 +20,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > digabung ke aplikasi ini. Dikerjakan di `develop` dengan database Supabase dev terpisah (`docs/PANDUAN-DEV.md`); PR ke `develop`, bukan `main`.
 > Mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G. **Tahap MD-1 (lima peran + menu per peran), MD-2 (Pengembangan), dan MD-3 (Katalog + SKU + "Terbitkan ke katalog") sudah di kode**;
 > MD-4 dashboard BOD lengkap dan impor 800 SKU lama belum. Catatan dari tim lain ditunda.
+>
+> **8 Des 2026 (keputusan atasan, mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3):** Katalog produk **tidak diperlukan**: menu dan halaman
+> dihapus (tabel `catalog_*` dibiarkan di database; `/tim/katalog` dialihkan ke `/tim/pengembangan`). Pengembangan menjadi **Kanban Prodev**
+> (menu "Prodev"): "Semua produk" = satu baris per produk, kotak = tahapan produk itu (`1 | Riset ide` + tanggal), tab per kondisi, cari, filter PIC,
+> urutkan, 8 per halaman; "Per produk" = kolom kanban = tahapan produk, kartu = update di tahap itu. **Lima kondisi**: `berjalan` Berjalan,
+> `tertahan` Tertahan, `selesai` **Sudah launching**, `batal` **Dihentikan**, `gagal` **Gagal launching** (baru); selain Berjalan dan Sudah launching
+> alasan (catatan update) wajib. Tanggal tahap diturunkan dari `prodev_updates` (`stageTimeline`), alasan kondisi dari update yang mengubahnya
+> (`conditionInfo`). Dashboard Direksi diperbarui (angka utama, produk per tahap, Perlu perhatian > 21 hari/tertahan, launching terbaru, Tim Desain, kinerja per orang).
+> **Belum:** struktur Divisi › Tim › Anggota (6 divisi, satu SPV per divisi, board untuk tim baru) — butuh tabel divisi/tim dan mesin board umum.
 
 ## Peran dan akses
 
@@ -113,10 +122,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
 | `/tim/dashboard` | BOD, admin | Ringkasan semua divisi: angka dasar desain + Prodev per kondisi dan > 14 hari di satu tahap (lengkap di MD-4) |
-| `/tim/pengembangan` | Prodev, BOD, admin | Pengembangan: ringkasan kondisi, daftar produk + detail produk pertama (desktop) |
-| `/tim/pengembangan/:id` | Prodev, BOD, admin | Detail produk (deep link; di HP daftar dan detail bergantian) |
-| `/tim/katalog` | Prodev, BOD, admin | Katalog produk: daftar produk induk (cari, kategori, belum lengkap, 10 per halaman) + detail produk pertama. `?tampilan=tabel`: semua produk dalam tabel (SKU · isi, 13 bagian terisi/belum, cuplikan deskripsi; 50 per halaman) untuk memeriksa tanpa membuka satu per satu |
-| `/tim/katalog/:id` | Prodev, BOD, admin | Detail produk katalog: SKU (langsung di bawah nama), bagian terisi sebagai kartu cuplikan (Selengkapnya, Salin, Ubah), bagian kosong sebagai daftar ringkas "Belum diisi" (klik untuk mengisi), riwayat |
+| `/tim/pengembangan` | Prodev, BOD, admin | Kanban Prodev "Semua produk": tab kondisi, cari, PIC, urutkan, baris tahapan per produk, 8 per halaman |
+| `/tim/pengembangan/:id` | Prodev, BOD, admin | Kanban "Per produk": pilih produk (dikelompokkan per kondisi), Ubah kondisi, banner kondisi, kolom = tahapan, Perjalanan produk |
+| `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/pengembangan` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
 
@@ -279,9 +287,6 @@ src/data/
   prodevModel.js           Pengembangan: kondisi, saran tahap/kategori, normalize, parseStages, urutan, teks perjalanan
   prodevStore.js           Pengembangan: Supabase (prodev_projects + prodev_updates, Realtime) atau localStorage infarm_prodev_v1 (meniru trigger)
   useProdev.js             hook React: daftar produk yang ikut berubah otomatis
-  catalogModel.js          Katalog: 13 bagian, status, normalize, kelengkapan, salin bernomor, parseSkuLines, teks riwayat
-  catalogStore.js          Katalog: Supabase (catalog_products + catalog_skus + catalog_history, RPC, Realtime) atau localStorage infarm_catalog_v1
-  useCatalog.js            hook React: produk katalog + SKU yang masih di Pengembangan
 src/lib/
   worktime.js              jam kerja Sen–Jum 08–17 WIB (padanan work_minutes() di SQL), stageMinutes (per kolom + total), fmtDuration
   dates.js                 tanggal, overdue, tepat waktu
@@ -298,9 +303,7 @@ src/pages/
   RequestPage.js           "/" form request + "Request sudah masuk"
   team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
   team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
-  prodev/DevelopmentPage.js "/tim/pengembangan(/:id)": ringkasan kondisi, daftar (cari, Pegangan saya/Semua), detail (stepper, kotak "SKU produk ini" + Terbitkan ke katalog, Tambah update, Perjalanan produk), dialog Produk baru/Ubah/Hapus
-  prodev/CatalogPage.js    "/tim/katalog(/:id)": daftar katalog, detail (13 bagian: Salin, Isi/Ubah), SKU, riwayat, dialog Tambah produk & SKU (tempel baris kode, nama, isi)
-  prodev/SkuDialog.js      tambah/ubah/hapus satu SKU (Katalog dan kotak "SKU produk ini" di Pengembangan)
+  prodev/DevelopmentPage.js "/tim/pengembangan(/:id)": Kanban Prodev (Semua produk / Per produk), dialog Produk baru/Atur tahapan/Update Prodev
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
   team/MoveDialog.js       "Pindah ke…": PIC (dari Request), alasan Delay, link hasil Finish

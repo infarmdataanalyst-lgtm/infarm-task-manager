@@ -1,26 +1,54 @@
-// /tim/pengembangan (+ /:id) — Tim Prodev: produk yang sedang dikembangkan (tahap MD-2).
-// Acuan tampilan: mockup https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G (artboard "Tim Prodev: Pengembangan").
+// /tim/pengembangan (+ /:id) — Kanban Prodev (8 Des 2026).
+// Acuan tampilan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Prodev: kanban mengikuti tahapan tiap produk").
+// - "Semua produk" (/tim/pengembangan): satu baris per produk, kotak = tahapan produk itu (jumlahnya bisa beda),
+//   tab per kondisi, cari, filter PIC, urutkan, 8 produk per halaman.
+// - "Per produk" (/tim/pengembangan/:id): kanban dengan kolom = tahapan produk yang dipilih; kartu = update di tahap itu.
 // Prodev dan admin mengubah; BOD hanya melihat (ditegakkan database).
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
-import { ArrowLeft, BookOpen, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { Avatar, Modal, useAction } from "../../components/ui";
+import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Avatar, Modal, Pager, useAction, useNow } from "../../components/ui";
 import { canEditProdev } from "../../lib/roles";
-import { daysBetween, fmtDateTime, fmtDay } from "../../lib/dates";
+import { daysBetween, fmtDate, fmtDateTime, fmtDay } from "../../lib/dates";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { useProdev } from "../../data/useProdev";
-import { useCatalog } from "../../data/useCatalog";
-import { publishProject } from "../../data/catalogStore";
-import SkuDialog from "./SkuDialog";
 import { addUpdate, archiveProject, createProject, editProject } from "../../data/prodevStore";
 import {
-  byConditionThenTarget, CATEGORY_SUGGESTIONS, CONDITION_ORDER, CONDITIONS, describeUpdate, matchesProject,
-  parseStages, progressPct, REQUESTER_SUGGESTIONS, stageIndex, STAGE_SUGGESTIONS,
+  CATEGORY_SUGGESTIONS, CONDITION_ORDER, CONDITIONS, conditionInfo, describeUpdate, isStopped, matchesProject,
+  needsReason, parseStages, REQUESTER_SUGGESTIONS, stageIndex, stageTimeline, STAGE_SUGGESTIONS,
 } from "../../data/prodevModel";
+
+const PAGE_SIZE = 8;
+const TABS = [...CONDITION_ORDER, "semua"];
 
 function ConditionBadge({ condition }) {
   return <span className={`cond-badge cond-${condition}`}>{CONDITIONS[condition]?.label || condition}</span>;
+}
+
+const daysIn = (p, now) => (p.stageSince ? Math.max(0, daysBetween(p.stageSince, now)) : 0);
+
+// Keterangan singkat di bawah nama produk.
+function metaText(p, now) {
+  const idx = stageIndex(p);
+  if (p.condition === "selesai") {
+    const last = stageTimeline(p).at(-1);
+    return `Launching ${last?.date ? fmtDate(last.date) : "-"}`;
+  }
+  if (p.condition === "batal") return `Berhenti di tahap ${idx + 1}`;
+  if (p.condition === "gagal") return `Gagal di tahap ${idx + 1}`;
+  return `Tahap ${idx + 1} dari ${p.stages.length} · ${daysIn(p, now)} hari`;
+}
+
+function Clock() {
+  const now = useNow(30000);
+  return (
+    <p className="pd-clock">
+      <CalendarDays size={15} aria-hidden="true" />
+      <strong>Hari ini: {now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</strong>
+      <span className="mono">{now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })} WIB</span>
+    </p>
+  );
 }
 
 function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }) {
@@ -35,9 +63,10 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
   }));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const stages = parseStages(f.stagesText);
   const submit = async (e) => {
     e.preventDefault();
-    const fields = { name: f.name, category: f.category, requestedBy: f.requestedBy, targetDate: f.targetDate || null, pic: f.pic || null, stages: parseStages(f.stagesText) };
+    const fields = { name: f.name, category: f.category, requestedBy: f.requestedBy, targetDate: f.targetDate || null, pic: f.pic || null, stages };
     const saved = await run(() => (editing ? editProject(project, fields) : createProject(fields)), editing ? "Produk diperbarui." : "Produk ditambahkan.");
     if (saved) onSaved(saved);
   };
@@ -47,7 +76,7 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
         <h2 id="pf-title" className="h-section">{editing ? "Ubah produk" : "Produk baru"}</h2>
         <div className="field">
           <label className="label" htmlFor="pf-name">Nama produk</label>
-          <input id="pf-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Pupuk organik cair 1 L, kemasan baru" />
+          <input id="pf-name" className="input" required value={f.name} onChange={set("name")} placeholder="Contoh: Pupuk organik cair 1 L" />
         </div>
         <div className="pf-grid">
           <div className="field">
@@ -76,8 +105,16 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
         <div className="field">
           <label className="label" htmlFor="pf-stages">Rencana tahapan (satu per baris, urut)</label>
           <textarea id="pf-stages" className="textarea" rows={7} value={f.stagesText} onChange={set("stagesText")} />
-          <span className="hint">Tahapan bebas, menyesuaikan produk. {editing ? `Tahap aktif sekarang: "${project.currentStage}" (harus tetap ada).` : "Tahap pertama jadi tahap aktif."}</span>
+          <span className="hint">
+            Tahapan bebas per produk; inilah kolom kanban produk ini. {editing ? `Tahap aktif sekarang: "${project.currentStage}" (harus tetap ada).` : "Tahap pertama jadi tahap aktif."}
+          </span>
         </div>
+        {stages.length > 0 && (
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="small" style={{ fontWeight: 600 }}>Pratinjau kanban: {stages.length} kolom</span>
+            <ol className="pd-preview">{stages.map((s, i) => <li key={s}>{i + 1} | {s}</li>)}</ol>
+          </div>
+        )}
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
           {editing ? (
             <button type="button" className="btn btn-text" style={{ color: "var(--rose-700)" }} onClick={() => setConfirmDelete(true)}>
@@ -107,49 +144,53 @@ function ProjectForm({ project, prodevMembers, me, run, busy, onClose, onSaved }
   );
 }
 
-function UpdateForm({ project, run, busy }) {
-  const blank = () => ({ stage: project.currentStage, condition: project.condition, note: "", link: "", internal: false });
-  const [f, setF] = useState(blank);
-  useEffect(() => setF(blank()), [project.id, project.currentStage, project.condition]); // eslint-disable-line react-hooks/exhaustive-deps
+// Update Prodev: pindah tahap, ubah kondisi (alasan wajib untuk Tertahan/Dihentikan/Gagal), catatan, link.
+function UpdateDialog({ project, initial, run, busy, onClose }) {
+  const [f, setF] = useState(() => ({ stage: project.currentStage, condition: project.condition, note: "", link: "", internal: false, ...initial }));
+  const reason = f.condition !== project.condition && needsReason(f.condition);
   const submit = async (e) => {
     e.preventDefault();
     const ok = await run(() => addUpdate(project, { ...f, link: f.link ? normalizeUrl(f.link) : "" }), "Update disimpan.");
-    // Tahap & kondisi tidak direset di sini: effect di atas menyamakannya dengan produk yang sudah diperbarui.
-    if (ok) setF((prev) => ({ ...prev, note: "", link: "", internal: false }));
+    if (ok) onClose();
   };
   return (
-    <form className="card card-pad-lg stack" onSubmit={submit} aria-labelledby="upd-title">
-      <h3 id="upd-title" className="h-section">Tambah update</h3>
-      <div className="pf-grid">
-        <div className="field">
-          <label className="label" htmlFor="upd-stage">Tahap</label>
-          <select id="upd-stage" className="select" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>
-            {project.stages.map((s, i) => <option key={s} value={s}>{i + 1} · {s}</option>)}
-          </select>
+    <Modal labelledBy="upd-title" onClose={onClose}>
+      <form className="stack-lg" onSubmit={submit}>
+        <h2 id="upd-title" className="h-section">Update Prodev · {project.name}</h2>
+        <div className="pf-grid">
+          <div className="field">
+            <label className="label" htmlFor="upd-stage">Tahap</label>
+            <select id="upd-stage" className="select" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>
+              {project.stages.map((s, i) => <option key={s} value={s}>{i + 1} | {s}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="upd-cond">Kondisi</label>
+            <select id="upd-cond" className="select" value={f.condition} onChange={(e) => setF({ ...f, condition: e.target.value })}>
+              {CONDITION_ORDER.map((c) => <option key={c} value={c}>{CONDITIONS[c].label}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="upd-link">Link (opsional)</label>
+            <input id="upd-link" className="input" type="text" inputMode="url" placeholder="drive.google.com/…" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
+          </div>
         </div>
         <div className="field">
-          <label className="label" htmlFor="upd-cond">Kondisi</label>
-          <select id="upd-cond" className="select" value={f.condition} onChange={(e) => setF({ ...f, condition: e.target.value })}>
-            {CONDITION_ORDER.map((c) => <option key={c} value={c}>{CONDITIONS[c].label}</option>)}
-          </select>
+          <label className="label" htmlFor="upd-note">{reason ? <>Alasan <span className="required">*</span></> : "Catatan"}</label>
+          <textarea id="upd-note" className="textarea" rows={3} required={reason}
+            placeholder={reason ? `Kenapa ${CONDITIONS[f.condition].label.toLowerCase()}? Contoh: menunggu dokumen izin dari Kementan` : "Apa yang terjadi di tahap ini?"}
+            value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
         </div>
-        <div className="field">
-          <label className="label" htmlFor="upd-link">Link (opsional)</label>
-          <input id="upd-link" className="input" type="text" inputMode="url" placeholder="drive.google.com/…" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
-        </div>
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="upd-note">Catatan</label>
-        <textarea id="upd-note" className="textarea" rows={2} placeholder="Apa yang terjadi di tahap ini?" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-      </div>
-      <div className="row-between">
-        <label className="row" style={{ gap: 8, flex: "1 1 280px", flexWrap: "nowrap" }}>
+        <label className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
           <input type="checkbox" className="checkbox" checked={f.internal} onChange={(e) => setF({ ...f, internal: e.target.checked })} />
           Internal (harga, vendor, MOQ): hanya Prodev dan BOD yang melihat
         </label>
-        <button type="submit" className="btn btn-primary" disabled={busy}>Simpan update</button>
-      </div>
-    </form>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>Simpan update</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
@@ -184,100 +225,234 @@ function Timeline({ project, colorOf }) {
   );
 }
 
-// Kotak "SKU produk ini": muncul di tahap terakhir atau saat Selesai. SKU disiapkan di sini lalu ikut terbit ke katalog.
-function SkuBox({ project, drafts, published, canEdit, run, busy }) {
-  const navigate = useNavigate();
-  const [dialog, setDialog] = useState(null); // { sku } | { sku: null }
-  if (published) {
-    return (
-      <section className="card card-pad-lg sku-box row" style={{ gap: 12 }} aria-label="Katalog">
-        <BookOpen size={20} aria-hidden="true" style={{ color: "var(--brand-primary)" }} />
-        <p className="grow">Sudah terbit di katalog sebagai <strong>{published.name}</strong> dengan {published.skus.length} SKU.</p>
-        <Link className="btn btn-outline btn-sm" to={`/tim/katalog/${published.id}`}>Lihat di katalog</Link>
-      </section>
-    );
-  }
-  const ready = project.condition === "selesai";
-  const publish = async () => {
-    const id = await run(() => publishProject(project), "Produk terbit di katalog.");
-    if (typeof id === "string") navigate(`/tim/katalog/${id}`);
-  };
+function Legend() {
   return (
-    <section className="card card-pad-lg sku-box stack" aria-labelledby="skubox-h">
-      <div className="row-between">
-        <h3 id="skubox-h" className="h-section">SKU produk ini ({drafts.length})</h3>
-        {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDialog({ sku: null })}><Plus size={15} aria-hidden="true" /> Tambah SKU</button>}
-      </div>
-      {drafts.length === 0 ? (
-        <p className="muted small">Belum ada SKU. Isi kode SKU, nama SKU, dan varian/isi; semuanya ikut terbit ke katalog.</p>
-      ) : (
-        <div className="table-scroll">
-          <table className="data-table" style={{ minWidth: 420 }}>
-            <thead><tr><th scope="col">Kode SKU</th><th scope="col">Nama SKU</th><th scope="col">Varian / isi</th>{canEdit && <th scope="col"><span className="sr-only">Aksi</span></th>}</tr></thead>
-            <tbody>
-              {drafts.map((s) => (
-                <tr key={s.id}>
-                  <td className="mono">{s.code}</td>
-                  <td>{s.name || "-"}</td>
-                  <td>{s.size || "-"}</td>
-                  {canEdit && <td><button type="button" className="btn btn-text btn-sm" onClick={() => setDialog({ sku: s })} aria-label={`Ubah SKU ${s.code}`}><Pencil size={14} aria-hidden="true" /> Ubah</button></td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {canEdit && (
-        <div className="row-between">
-          <span className="small muted">{ready ? (drafts.length ? "Siap diterbitkan. Product knowledge diisi di Katalog setelah terbit." : "Tambahkan minimal satu SKU untuk menerbitkan.") : "Ubah kondisi ke Selesai (lewat Tambah update) untuk menerbitkan ke katalog."}</span>
-          <button type="button" className="btn btn-primary" disabled={busy || !ready || !drafts.length} onClick={publish}>
-            <BookOpen size={16} aria-hidden="true" /> Terbitkan ke katalog
+    <div className="pd-legend" aria-label="Keterangan warna">
+      <span><i className="sw done" />Sudah lewat</span>
+      <span><i className="sw cur-berjalan" />Tahap sekarang</span>
+      <span><i className="sw cur-tertahan" />Tertahan</span>
+      <span><i className="sw cur-batal" />Dihentikan</span>
+      <span><i className="sw cur-gagal" />Gagal launching</span>
+      <span><i className="sw todo" />Belum</span>
+    </div>
+  );
+}
+
+function StageCells({ project }) {
+  const stopped = isStopped(project.condition);
+  return (
+    <ol className="pd-cells" aria-label={`Tahapan ${project.name}`}>
+      {stageTimeline(project).map((s, i) => (
+        <li key={s.name} className={`pd-cell ${s.state === "current" ? `cur-${project.condition}` : s.state}${s.state === "todo" && stopped ? " faded" : ""}`}
+          aria-current={s.state === "current" ? "step" : undefined}>
+          <span className="nm">{i + 1} | {s.name}</span>
+          <span className="dt">{s.date ? fmtDate(s.date) : "–"}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ListView({ projects, member, colorOf, onOpen }) {
+  const now = useNow(60000);
+  const [tab, setTab] = useState("berjalan");
+  const [q, setQ] = useState("");
+  const [pic, setPic] = useState("");
+  const [sort, setSort] = useState("lama");
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [tab, q, pic, sort]);
+
+  const counts = Object.fromEntries(CONDITION_ORDER.map((c) => [c, projects.filter((p) => p.condition === c).length]));
+  const pics = [...new Set(projects.map((p) => p.pic).filter(Boolean))].sort();
+  const list = useMemo(() => {
+    const rows = projects.filter((p) => (tab === "semua" || p.condition === tab) && (!pic || p.pic === pic) && matchesProject(p, q));
+    const cmp = {
+      lama: (a, b) => (tab === "selesai" ? daysIn(a, now) - daysIn(b, now) : daysIn(b, now) - daysIn(a, now)),
+      baru: (a, b) => new Date(b.updatedAt) - new Date(a.updatedAt),
+      nama: (a, b) => a.name.localeCompare(b.name, "id"),
+    }[sort];
+    return rows.sort(cmp);
+  }, [projects, tab, q, pic, sort, now]);
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+  const shown = list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  return (
+    <section className="card card-pad-lg stack" aria-label="Semua produk">
+      <div className="pd-tabs" role="tablist" aria-label="Kondisi produk">
+        {TABS.map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {k === "semua" ? "Semua" : CONDITIONS[k].label} <span className="n">{k === "semua" ? projects.length : counts[k]}</span>
           </button>
+        ))}
+      </div>
+      <div className="pd-toolbar">
+        <label className="pd-search">
+          <Search size={16} aria-hidden="true" />
+          <span className="sr-only">Cari produk</span>
+          <input type="search" placeholder="Cari nama, kategori, peminta, PIC, tahap" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <label className="pd-filter">PIC
+          <select className="select" value={pic} onChange={(e) => setPic(e.target.value)}>
+            <option value="">Semua</option>
+            {pics.map((n) => <option key={n} value={n}>{n}{n === member.name ? " (saya)" : ""}</option>)}
+          </select>
+        </label>
+        <label className="pd-filter">Urutkan
+          <select className="select" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="lama">{tab === "selesai" ? "Launching terbaru" : "Paling lama di tahapnya"}</option>
+            <option value="baru">Terakhir diperbarui</option>
+            <option value="nama">Nama A–Z</option>
+          </select>
+        </label>
+      </div>
+      <Legend />
+      <div className="pd-rows-scroll">
+        <div className="pd-rows">
+          {shown.map((p) => (
+            <div key={p.id} className={`pd-row ${isStopped(p.condition) ? "stopped" : ""}`}>
+              <div className="pd-row-head">
+                <button type="button" className="pd-row-name" onClick={() => onOpen(p)}>{p.name}</button>
+                <span className="row small" style={{ gap: 6 }}>
+                  <ConditionBadge condition={p.condition} />
+                  <span className="muted">{metaText(p, now)}</span>
+                </span>
+                <span className="row small muted" style={{ gap: 6 }}>
+                  {p.pic && <Avatar name={p.pic} color={colorOf(p.pic)} size={18} />}
+                  {p.category} · PIC {p.pic || "belum ditentukan"}
+                </span>
+              </div>
+              <StageCells project={p} />
+            </div>
+          ))}
+          {shown.length === 0 && (
+            <p className="empty-box">{projects.length ? "Tidak ada produk yang cocok dengan pencarian atau filter ini." : "Belum ada produk yang dikembangkan."}</p>
+          )}
         </div>
+      </div>
+      {list.length > PAGE_SIZE && (
+        <Pager label="produk" unit="produk" pageSize={PAGE_SIZE} page={page} pages={pages} total={list.length} onPage={setPage} />
       )}
-      {dialog && <SkuDialog owner={{ projectId: project.id }} sku={dialog.sku} full={false} run={run} busy={busy} onClose={() => setDialog(null)} />}
     </section>
   );
 }
 
-function Detail({ project, catalog, canEdit, colorOf, run, busy, onEdit, onBack }) {
-  const idx = stageIndex(project);
-  const drafts = catalog.drafts.filter((s) => s.projectId === project.id);
-  const published = catalog.products.find((p) => p.projectId === project.id);
-  const showSku = published || drafts.length > 0 || project.condition === "selesai" || idx === project.stages.length - 1;
-  const daysHere = project.stageSince ? daysBetween(project.stageSince, new Date()) : 0;
+function Banner({ project, now }) {
+  const info = conditionInfo(project);
+  const cur = project.stages[stageIndex(project)];
+  const reason = info.note || "Alasan belum ditulis.";
+  const text = {
+    berjalan: [`Berjalan.`, `Tahap ${cur} sejak ${fmtDate(project.stageSince)} (${daysIn(project, now)} hari).`],
+    tertahan: [`Tertahan sejak ${fmtDate(info.since)}.`, reason],
+    selesai: [`Sudah launching ${fmtDate(info.since)}.`, "Produk ini ada di tab Sudah launching dan tetap bisa dicari."],
+    batal: [`Dihentikan ${fmtDate(info.since)} di tahap ${cur}.`, reason],
+    gagal: [`Gagal launching ${fmtDate(info.since)}.`, reason],
+  }[project.condition] || ["", ""];
   return (
-    <section className="stack-lg" aria-label="Detail produk" style={{ minWidth: 0 }}>
-      <button type="button" className="btn btn-text show-mobile" style={{ alignSelf: "flex-start" }} onClick={onBack}>
-        <ArrowLeft size={16} aria-hidden="true" /> Semua produk
-      </button>
-      <div className="card card-pad-lg stack-lg">
-        <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+    <div role="status" className={`pd-banner b-${project.condition}`}>
+      <strong>{text[0]}</strong> <span>{text[1]}</span>
+    </div>
+  );
+}
+
+function StageColumns({ project, colorOf }) {
+  const stopped = isStopped(project.condition);
+  const updates = project.updates.filter((u) => u.kind === "update");
+  return (
+    <div className="pd-board-scroll">
+      <div className="pd-board">
+        {stageTimeline(project).map((s, i) => {
+          const items = updates.filter((u) => u.stage === s.name);
+          const badge = s.state === "done" ? "Selesai" : s.state === "current" ? { berjalan: "Sekarang", tertahan: "Tertahan", batal: "Dihentikan", gagal: "Gagal" }[project.condition] : stopped ? "Tidak dilanjutkan" : "Rencana";
+          return (
+            <section key={s.name} className={`pd-col ${s.state === "current" ? `cur-${project.condition}` : s.state}${s.state === "todo" && stopped ? " faded" : ""}`}
+              aria-label={`Tahap ${i + 1} ${s.name}`}>
+              <div className="pd-col-head">
+                <div className="stack" style={{ gap: 2 }}>
+                  <strong>{i + 1} | {s.name}</strong>
+                  <span className="small muted">{s.date ? fmtDate(s.date) : "–"}</span>
+                </div>
+                <span className={`pd-col-badge ${s.state === "current" ? `cur-${project.condition}` : s.state}`}>{badge}</span>
+              </div>
+              {items.slice(0, 5).map((u) => (
+                <article key={u.id} className="pd-note">
+                  {u.note ? <p style={{ whiteSpace: "pre-line" }}>{u.note}</p> : <p className="muted">{u.condition ? `Kondisi: ${CONDITIONS[u.condition]?.label}` : "Pindah ke tahap ini"}</p>}
+                  {u.link && <a className="result-link" href={u.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} aria-hidden="true" /> <span>{displayUrl(u.link)}</span></a>}
+                  <span className="row small muted" style={{ gap: 6 }}>
+                    <Avatar name={u.authorName || "?"} color={colorOf(u.authorName)} size={18} />
+                    <span className="grow">{u.authorName || "sistem"}</span>
+                    {u.internal && <span className="internal-tag">Internal</span>}
+                    <span>{fmtDate(u.createdAt)}</span>
+                  </span>
+                </article>
+              ))}
+              {items.length > 5 && <p className="small muted">+{items.length - 5} catatan lain di Perjalanan produk</p>}
+              {items.length === 0 && <p className="small muted pd-empty">{s.state === "todo" ? "Belum dimulai" : "Belum ada catatan"}</p>}
+            </section>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DetailView({ project, projects, canEdit, colorOf, onPick, onEdit, onUpdate }) {
+  const now = useNow(60000);
+  const flat = CONDITION_ORDER.flatMap((c) => projects.filter((p) => p.condition === c).sort((a, b) => a.name.localeCompare(b.name, "id")));
+  const pos = flat.findIndex((p) => p.id === project.id);
+  const go = (d) => flat.length && onPick(flat[(pos + d + flat.length) % flat.length]);
+  return (
+    <section className="stack-lg" aria-label="Kanban per produk">
+      <div className="pd-picker">
+        <label className="row" style={{ gap: 8, fontWeight: 600 }}>Produk
+          <select className="select" value={project.id} onChange={(e) => onPick(projects.find((p) => p.id === e.target.value))}>
+            {CONDITION_ORDER.map((c) => {
+              const items = flat.filter((p) => p.condition === c);
+              return items.length ? (
+                <optgroup key={c} label={`${CONDITIONS[c].label} (${items.length})`}>
+                  {items.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </optgroup>
+              ) : null;
+            })}
+          </select>
+        </label>
+        <button type="button" className="btn btn-secondary" onClick={() => go(-1)}><ChevronLeft size={16} aria-hidden="true" /> Sebelumnya</button>
+        <button type="button" className="btn btn-secondary" onClick={() => go(1)}>Berikutnya <ChevronRight size={16} aria-hidden="true" /></button>
+        <span className="small muted">Produk {pos + 1} dari {flat.length} · dikelompokkan per kondisi</span>
+      </div>
+
+      <div className="card card-pad-lg stack">
+        <div className="row" style={{ alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div className="grow">
-            <p className="small muted">
-              {project.category}{project.requestedBy && ` · diminta ${project.requestedBy}`}{project.targetDate && ` · target ${fmtDay(project.targetDate)}`} · PIC{" "}
-              <strong style={{ color: "var(--text)" }}>{project.pic || "belum ditentukan"}</strong>
+            <h2 className="h-page" style={{ margin: 0 }}>{project.name}</h2>
+            <p className="small muted row" style={{ gap: 6, marginTop: 4 }}>
+              <ConditionBadge condition={project.condition} />
+              {project.category}{project.requestedBy && ` · diminta ${project.requestedBy}`} · PIC {project.pic || "belum ditentukan"}
+              {project.targetDate && ` · target ${fmtDay(project.targetDate)}`} · {metaText(project, now)}
             </p>
-            <h2 className="h-page" style={{ marginTop: 2 }}>{project.name}</h2>
           </div>
-          <ConditionBadge condition={project.condition} />
           {canEdit && (
-            <button type="button" className="btn btn-secondary" onClick={onEdit}><Pencil size={15} aria-hidden="true" /> Ubah</button>
+            <span className="row" style={{ gap: 8 }}>
+              <button type="button" className="btn btn-secondary" onClick={onEdit}><Pencil size={15} aria-hidden="true" /> Atur tahapan</button>
+              <button type="button" className="btn btn-primary" onClick={() => onUpdate({})}><Plus size={16} aria-hidden="true" /> Update Prodev</button>
+            </span>
           )}
         </div>
-        <ol className="stepper" aria-label="Tahap">
-          {project.stages.map((s, i) => (
-            <li key={s} className={i < idx || project.condition === "selesai" ? "done" : i === idx ? "current" : ""} aria-current={i === idx ? "step" : undefined}>
-              <span className="no">{i + 1}</span>{s}
-            </li>
-          ))}
-        </ol>
-        <p className="small muted">Di tahap "{project.currentStage}" sejak {fmtDateTime(project.stageSince)}{daysHere > 0 ? ` (${daysHere} hari)` : ""}.</p>
+        {canEdit && (
+          <div className="pd-cond-row">
+            <span className="small" style={{ fontWeight: 600 }}>Ubah kondisi:</span>
+            {CONDITION_ORDER.map((c) => (
+              <button key={c} type="button" className={`pd-cond-btn ${c === project.condition ? `on cur-${c}` : ""}`} aria-pressed={c === project.condition}
+                disabled={c === project.condition} onClick={() => onUpdate({ condition: c })}>
+                {CONDITIONS[c].label}
+              </button>
+            ))}
+            <span className="small muted">Selain Berjalan dan Sudah launching, alasan wajib diisi.</span>
+          </div>
+        )}
       </div>
-      {showSku && (canEdit || published || drafts.length > 0) && (
-        <SkuBox project={project} drafts={drafts} published={published} canEdit={canEdit} run={run} busy={busy} />
-      )}
-      {canEdit && <UpdateForm project={project} run={run} busy={busy} />}
+
+      <Banner project={project} now={now} />
+      <StageColumns project={project} colorOf={colorOf} />
       <Timeline project={project} colorOf={colorOf} />
     </section>
   );
@@ -286,23 +461,16 @@ function Detail({ project, catalog, canEdit, colorOf, run, busy, onEdit, onBack 
 export default function DevelopmentPage() {
   const { member, members, colorOf, showToast } = useOutletContext();
   const { projects, loading, error, retry } = useProdev();
-  const catalog = useCatalog();
   const { id } = useParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
-  const [q, setQ] = useState("");
-  const [mine, setMine] = useState(false);
   const [form, setForm] = useState(null); // { project } | { project: null }
+  const [update, setUpdate] = useState(null); // { initial }
   const canEdit = canEditProdev(member);
   const prodevMembers = members.filter((m) => m.role === "prodev");
-
-  const counts = Object.fromEntries(CONDITION_ORDER.map((c) => [c, projects.filter((p) => p.condition === c).length]));
-  const list = useMemo(
-    () => projects.filter((p) => matchesProject(p, q) && (!mine || p.pic === member.name)).sort(byConditionThenTarget),
-    [projects, q, mine, member.name]
-  );
-  const selected = projects.find((p) => p.id === id) || (!id ? list[0] : null);
-  const open = (p) => navigate(`/tim/pengembangan/${p.id}`);
+  const selected = id ? projects.find((p) => p.id === id) : null;
+  const first = CONDITION_ORDER.map((c) => projects.find((p) => p.condition === c)).find(Boolean);
+  const open = (p) => p && navigate(`/tim/pengembangan/${p.id}`);
 
   return (
     <>
@@ -312,64 +480,33 @@ export default function DevelopmentPage() {
           <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
         </div>
       )}
-      <section aria-label="Ringkasan" className="chips">
-        {CONDITION_ORDER.map((c) => (
-          <div key={c} className="chip">
-            <span className="dot" style={{ background: CONDITIONS[c].dot }} />
-            <span className="label">{CONDITIONS[c].label}</span>
-            <strong>{counts[c]}</strong>
+      <div className="pd-title-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="eyebrow">Pengembangan produk</span>
+          <h1 className="h-page" style={{ margin: 0 }}>Kanban Prodev</h1>
+          <Clock />
+        </div>
+        <div className="row" style={{ gap: 10 }}>
+          <div className="segmented" role="group" aria-label="Tampilan">
+            <button type="button" aria-pressed={!id} onClick={() => navigate("/tim/pengembangan")}>Semua produk</button>
+            <button type="button" aria-pressed={!!id} disabled={!projects.length} onClick={() => open(selected || first)}>Per produk</button>
           </div>
-        ))}
-      </section>
-
-      <div className={`pd-layout ${id ? "has-detail" : ""}`}>
-        <section className="pd-list stack" aria-label="Daftar produk">
           {canEdit && (
             <button type="button" className="btn btn-primary btn-cta" onClick={() => setForm({ project: null })}>
               <Plus size={18} aria-hidden="true" /> Produk baru
             </button>
           )}
-          <label className="pd-search">
-            <Search size={16} aria-hidden="true" />
-            <span className="sr-only">Cari produk</span>
-            <input type="search" placeholder="Cari nama, kategori, peminta, PIC, tahap" value={q} onChange={(e) => setQ(e.target.value)} />
-          </label>
-          {member.role === "prodev" && (
-            <div className="segmented" role="group" aria-label="Tampilkan" style={{ alignSelf: "flex-start" }}>
-              <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Pegangan saya</button>
-              <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
-            </div>
-          )}
-          {loading && <p className="muted">Memuat…</p>}
-          {!loading && list.length === 0 && (
-            <p className="empty-box">{projects.length ? "Tidak ada produk yang cocok." : canEdit ? "Belum ada produk. Klik Produk baru untuk mulai." : "Belum ada produk yang dikembangkan."}</p>
-          )}
-          {list.map((p) => (
-            <button key={p.id} type="button" className={`pd-card ${selected?.id === p.id ? "selected" : ""}`} onClick={() => open(p)} aria-current={selected?.id === p.id ? "true" : undefined}>
-              <span className="row-between" style={{ gap: 8 }}>
-                <ConditionBadge condition={p.condition} />
-                <span className="small muted">{p.targetDate ? `Target ${fmtDay(p.targetDate)}` : "Tanpa target"}</span>
-              </span>
-              <strong className="pd-name">{p.name}</strong>
-              <span className="small muted">{p.category}{p.requestedBy && ` · diminta ${p.requestedBy}`}</span>
-              <span className="row small" style={{ gap: 8 }}>
-                {p.pic ? <><Avatar name={p.pic} color={colorOf(p.pic)} size={22} /><span className="grow">{p.pic}</span></> : <span className="grow muted">PIC belum ditentukan</span>}
-                <span style={{ color: "#14532d", fontWeight: 600 }}>Tahap {stageIndex(p) + 1}/{p.stages.length} {p.currentStage}</span>
-              </span>
-              <span className="progress" aria-hidden="true"><span style={{ width: `${progressPct(p)}%` }} /></span>
-            </button>
-          ))}
-        </section>
-
-        <div className="pd-detail">
-          {selected ? (
-            <Detail project={selected} catalog={catalog} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy}
-              onEdit={() => setForm({ project: selected })} onBack={() => navigate("/tim/pengembangan")} />
-          ) : (
-            !loading && id && <p className="empty-box">Produk tidak ditemukan atau sudah dihapus. <Link to="/tim/pengembangan">Kembali ke daftar</Link></p>
-          )}
         </div>
       </div>
+
+      {loading && <p className="muted">Memuat…</p>}
+      {!loading && !id && <ListView projects={projects} member={member} colorOf={colorOf} onOpen={open} />}
+      {!loading && id && (selected ? (
+        <DetailView project={selected} projects={projects} canEdit={canEdit} colorOf={colorOf} onPick={open}
+          onEdit={() => setForm({ project: selected })} onUpdate={(initial) => setUpdate({ initial })} />
+      ) : (
+        <p className="empty-box">Produk tidak ditemukan atau sudah dihapus. <Link to="/tim/pengembangan">Kembali ke daftar</Link></p>
+      ))}
 
       {form && (
         <ProjectForm project={form.project} prodevMembers={prodevMembers} me={member} run={run} busy={busy}
@@ -378,6 +515,9 @@ export default function DevelopmentPage() {
             setForm(null);
             navigate(p ? `/tim/pengembangan/${p.id}` : "/tim/pengembangan");
           }} />
+      )}
+      {update && selected && (
+        <UpdateDialog key={selected.id} project={selected} initial={update.initial} run={run} busy={busy} onClose={() => setUpdate(null)} />
       )}
     </>
   );

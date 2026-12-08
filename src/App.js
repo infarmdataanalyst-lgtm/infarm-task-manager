@@ -9,7 +9,6 @@ import AnalyticsPage from "./pages/team/AnalyticsPage";
 import AuditPage from "./pages/team/AuditPage";
 import MembersPage from "./pages/team/MembersPage";
 import DashboardPage from "./pages/team/DashboardPage";
-import CatalogPage from "./pages/prodev/CatalogPage";
 import DevelopmentPage from "./pages/prodev/DevelopmentPage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
@@ -39,8 +38,8 @@ export default function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="pengembangan" element={<DevelopmentPage />} />
           <Route path="pengembangan/:id" element={<DevelopmentPage />} />
-          <Route path="katalog" element={<CatalogPage />} />
-          <Route path="katalog/:id" element={<CatalogPage />} />
+          {/* Katalog produk dihapus (8 Des 2026); link lama dialihkan ke Pengembangan. */}
+          <Route path="katalog/*" element={<Navigate to="/tim/pengembangan" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
