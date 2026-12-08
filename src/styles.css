@@ -1223,3 +1223,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tip-diff.warn { color: #fcd34d; }
 .tip-hint { padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.18); color: #c7d2cc; font-size: 11px; }
 @media (hover: none) { .tip-hint { display: none; } }
+
+/* Cari di halaman (kotak cari header, semua halaman) */
+::highlight(cari) { background-color: #fef08a; color: inherit; }
+::highlight(cari-aktif) { background-color: #f59e0b; color: #111827; }
+.find-nav { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.find-count { font-size: 12px; font-weight: 600; color: var(--text-muted); padding: 0 6px; white-space: nowrap; }
+.find-count.none { color: #be123c; }
+.find-nav button { all: unset; cursor: pointer; width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; color: var(--text); }
+.find-nav button:hover:not(:disabled) { background: var(--zinc-100); }
+.find-nav button:disabled { color: var(--zinc-300, #d4d4d8); cursor: default; }
+.find-nav button:focus-visible { outline: 2px solid var(--brand-primary); }

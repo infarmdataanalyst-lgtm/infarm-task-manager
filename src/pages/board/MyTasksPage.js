@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
+import { textHas } from "../../components/PageFind";
 import { Avatar, useAction } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
@@ -30,7 +31,7 @@ function bucket(due) {
 const BUCKETS = [["telat", "Terlambat"], ["hari", "Hari ini"], ["minggu", "7 hari ke depan"], ["nanti", "Nanti"], ["tanpa", "Tanpa deadline"]];
 
 export default function MyTasksPage() {
-  const { member, tasks, colorOf, showToast } = useOutletContext();
+  const { member, tasks, colorOf, showToast, query } = useOutletContext();
   const { boards, cards, loading } = useBoards();
   const [run, busy] = useAction(showToast);
   const [filter, setFilter] = useState("semua");
@@ -57,7 +58,7 @@ export default function MyTasksPage() {
       }));
     });
     tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
-      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, start: t.status !== "request" && t.startedAt ? ymd(new Date(t.startedAt)) : null, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
+      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, text: [t.description, t.category], column: STATUS[t.status]?.label, due: t.dueDate, start: t.status !== "request" && t.startedAt ? ymd(new Date(t.startedAt)) : null, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
     }));
     return out.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
   }, [cards, boards, tasks, member, me]);
@@ -85,7 +86,8 @@ export default function MyTasksPage() {
   }, [member, items, boards]);
   const multiTeam = teamList.length > 1;
   const teamOf = (slug) => teamList.find((t) => t.slug === slug);
-  const inTeamFilter = (it) => team === "semua" || it.slug === team;
+  // Kotak cari header: judul, kartu/tim asal, kolom, jenis, dan brief task desain.
+  const inTeamFilter = (it) => (team === "semua" || it.slug === team) && textHas(query, it.title, it.crumb, it.column, it.kind, it.board, it.card?.title, it.text);
   const shown = items.filter(inTeamFilter).filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
   const groups = groupBy === "deadline"
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))

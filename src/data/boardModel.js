@@ -139,10 +139,15 @@ export function columnSegments(card) {
   return segs;
 }
 
-export const matchesCard = (card, q) => {
-  const s = q.trim().toLowerCase();
-  return !s || [card.title, card.category, card.pic, card.description].some((v) => (v || "").toLowerCase().includes(s))
-    || card.subtasks.some((t) => t.title.toLowerCase().includes(s));
+// Pencarian kartu (kotak cari header): judul, kategori, PIC, peminta, deskripsi, alasan tertahan/ditutup, kolom,
+// subtask (nama + PIC), dan komentar (isi + penulis). Tidak peka huruf besar/kecil, cocok sebagian.
+export const matchesCard = (card, q, board = null) => {
+  const s = (q || "").trim().toLowerCase();
+  if (!s) return true;
+  const has = (v) => (v || "").toLowerCase().includes(s);
+  return [card.title, card.category, card.pic, card.requestedBy, card.description, card.holdReason, card.closedReason, board ? columnOf(board, card)?.name : ""].some(has)
+    || card.subtasks.some((t) => has(t.title) || has(t.pic))
+    || (card.comments || []).some((m) => has(m.body) || has(m.authorName));
 };
 
 const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target", stage_plan: "rencana tahap", guests: "tamu kartu" };
