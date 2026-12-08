@@ -199,7 +199,6 @@ const cardRow = (f) => ({
   title: f.title?.trim(),
   description: (f.description || "").trim(),
   category: (f.category || "").trim(),
-  requested_by: (f.requestedBy || "").trim(),
   pic: f.pic || null,
   target_date: f.targetDate || null,
 });

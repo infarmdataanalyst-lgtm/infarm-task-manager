@@ -116,7 +116,6 @@ export default function CardDetail({ board, boards, card, access, people, colorO
 
         <div className="bd-info">
           <div><span>Kategori</span><strong>{card.category || "-"}</strong></div>
-          <div><span>Diminta oleh</span><strong>{card.requestedBy || "-"}</strong></div>
           <div><span>PIC</span><strong>{card.pic || "Belum ditentukan"}</strong></div>
           <div><span>Target</span><strong>{card.targetDate ? fmtDay(card.targetDate) : "-"}</strong></div>
           <div><span>Di kolom ini</span><strong>{card.columnSince ? `${Math.max(0, daysBetween(card.columnSince, new Date()))} hari` : "-"}</strong></div>
