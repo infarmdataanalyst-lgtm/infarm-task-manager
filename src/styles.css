@@ -1097,9 +1097,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tl-grid { position: relative; }
 .tl-row { display: flex; border-top: 1px solid var(--zinc-100); }
 .tl-header { border-top: 0; background: var(--zinc-50, #fafafa); }
-.tl-label { position: sticky; left: 0; z-index: 3; width: 240px; flex: none; box-sizing: border-box; padding: 6px 12px; background: #fff; border-right: 1px solid var(--zinc-200); display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.tl-label { position: sticky; left: 0; z-index: 3; width: 260px; flex: none; box-sizing: border-box; padding: 6px 12px; background: #fff; border-right: 1px solid var(--zinc-200); display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
 .tl-label-head { background: var(--zinc-50, #fafafa); font-size: 12px; font-weight: 700; color: var(--text-muted); }
-.tl-subrow .tl-label { padding-left: 30px; }
+.tl-subrow .tl-label { padding-left: 28px; background: #fcfcfc; }
+.tl-subrow .tl-area { background: rgba(250, 250, 250, 0.6); }
 .tl-group .tl-label { background: var(--brand-surface); font-weight: 700; }
 .tl-group .tl-area { background: var(--brand-surface); }
 .tl-area { position: relative; flex: none; }
@@ -1191,3 +1192,25 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .container.page:has(.guide) { zoom: 0.85; }
   .guide-section .h-section { break-after: avoid; }
 }
+
+/* Timeline (diubah 8 Des 2026 sore): toolbar sebaris, periode kalender penuh, baris bisa diklik, halaman */
+.tl-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tl-period { margin-left: auto; flex-wrap: wrap; }
+.tl-nav { display: inline-flex; align-items: center; gap: 4px; }
+.tl-period-label { min-width: 150px; text-align: center; font-size: 14px; }
+.tl-tick.full { text-align: center; border-left: 0; padding: 0; }
+.tl-tick.wk { color: var(--zinc-400, #a1a1aa); }
+.tl-tick.today { color: #e11d48; font-weight: 700; }
+.tl-monthline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--zinc-200); }
+.tl-label-click { padding: 0; }
+.tl-label-btn { all: unset; box-sizing: border-box; flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; padding: 6px 12px; cursor: pointer; }
+.tl-label-btn:hover, .tl-label-btn:focus-visible { background: var(--brand-surface); }
+.tl-label-btn:hover strong, .tl-label-btn:focus-visible strong { color: var(--brand-primary); }
+.tl-label-btn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; }
+.tl-row.open > .tl-label { background: var(--brand-surface); box-shadow: inset 3px 0 0 var(--brand-primary); }
+.tl-open-link { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin-right: 8px; border-radius: 8px; color: var(--brand-primary); flex: none; }
+.tl-open-link:hover { background: #fff; }
+.tl-bar.summary { opacity: 0.85; height: 18px; margin-top: 2px; border-radius: 9px; }
+.tl-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tl-footer .pager { margin: 0; }
+@media (max-width: 720px) { .tl-period { margin-left: 0; } .tl-period-label { min-width: 0; } }
