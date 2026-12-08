@@ -375,5 +375,5 @@ function DesignSchedule({ view, tasks, designers, colorOf }) {
   const none = items.filter((it) => !it.pic || !designers.some((d) => d.name === it.pic));
   if (none.length) rows.push({ key: "none", label: <span className="tl-rowlabel"><strong>Belum ada PIC</strong><span className="small muted">di kolom Request</span></span>, items: none });
   const unscheduled = tasks.filter((t) => !t.dueDate && t.status !== "finish").map((t) => ({ id: t.id, title: t.title, sub: `${t.requesterName} (${t.division})`, href: `/tim/task/${t.id}` }));
-  return <Timeline rows={rows} labelTitle="Desainer" unscheduled={unscheduled} />;
+  return <Timeline rows={rows} labelTitle="Desainer" unit="desainer" unscheduled={unscheduled} />;
 }

@@ -1,23 +1,43 @@
-// Timeline dan Kalender (8 Des 2026) untuk semua tim. Item: { id, title, sub, start, end, color, late, done, plan, href }.
+// Timeline dan Kalender (8 Des 2026) untuk semua tim. Item: { id, title, sub, start, end, color, late, done, plan, summary, href }.
 // start kosong = hanya deadline (titik). Acuan: mockup Page 2 nomor 15–20 dan 24–26.
+// Timeline (diubah 8 Des 2026 sore): periode kalender penuh (Minggu = Sen–Min, Bulan = satu bulan, Kuartal = tiga bulan), kontrol periode
+// di kanan sebaris dengan pilihan kelompok (prop toolbar), 10 baris per halaman, baris kosong di periode itu bisa disembunyikan,
+// dan baris yang bisa dibuka (row.onToggle) diklik di mana saja pada labelnya untuk menampilkan subtask.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { addDays, dayDiff, itemSpan, parseYmd, startOfWeek, todayYmd, ymd } from "../lib/schedule";
+import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { Pager } from "./ui";
+import { addDays, dayDiff, inRange, itemSpan, parseYmd, startOfWeek, todayYmd, ymd } from "../lib/schedule";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const MONTHS_LONG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const DAYS_SHORT = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const fmtShort = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
-const SCALES = {
-  minggu: { label: "Minggu", days: 14, dw: 52, back: 0 },
-  bulan: { label: "Bulan", days: 42, dw: 22, back: 7 },
-  kuartal: { label: "Kuartal", days: 91, dw: 10, back: 14 },
-};
+const SCALES = { minggu: { label: "Minggu", dw: 90 }, bulan: { label: "Bulan", dw: 26 }, kuartal: { label: "Kuartal", dw: 10 } };
+const LABEL_W = 260;
 const LANE = 28;
+const PAGE_SIZE = 10;
 const textW = (t) => Math.round((t || "").length * 6.4) + 10;
+
+// Periode kalender penuh untuk skala + geser (0 = periode yang memuat hari ini).
+function periodOf(scale, shift) {
+  const now = new Date();
+  if (scale === "minggu") {
+    const from = addDays(startOfWeek(now), shift * 7);
+    const to = addDays(from, 6);
+    return { from, to, label: `${fmtShort(from)} – ${fmtShort(to)} ${to.getFullYear()}` };
+  }
+  if (scale === "bulan") {
+    const from = new Date(now.getFullYear(), now.getMonth() + shift, 1);
+    const to = new Date(from.getFullYear(), from.getMonth() + 1, 0);
+    return { from, to, label: `${MONTHS_LONG[from.getMonth()]} ${from.getFullYear()}` };
+  }
+  const from = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3 + shift * 3, 1);
+  const to = new Date(from.getFullYear(), from.getMonth() + 3, 0);
+  return { from, to, label: `Kuartal ${Math.floor(from.getMonth() / 3) + 1} ${from.getFullYear()} (${MONTHS[from.getMonth()]}–${MONTHS[to.getMonth()]})` };
+}
 
 // Susun item satu baris ke lajur supaya bar dan labelnya tidak bertumpuk.
 function pack(items, x0, dw, width) {
@@ -34,22 +54,27 @@ function pack(items, x0, dw, width) {
     .map((p) => {
       const barW = Math.max(p.point ? 12 : 8, p.R - p.L);
       const inside = !p.point && barW >= textW(p.it.title);
-      const end = p.L + (p.point ? 14 : barW) + (inside ? 0 : textW(p.it.title) + 6);
-      let lane = lanes.findIndex((e) => e + 6 <= p.L);
+      // Label di luar bar: ke kiri bila tidak muat di kanan periode.
+      const outW = inside ? 0 : textW(p.it.title) + 6;
+      const left = !inside && p.L + (p.point ? 16 : barW) + outW > width && p.L - outW > 0;
+      const end = left ? p.L + (p.point ? 14 : barW) : p.L + (p.point ? 14 : barW) + outW;
+      const start = left ? p.L - outW : p.L;
+      let lane = lanes.findIndex((e) => e + 6 <= start);
       if (lane < 0) {
         lanes.push(end);
         lane = lanes.length - 1;
       } else lanes[lane] = end;
-      return { ...p, barW, inside, lane };
+      return { ...p, barW, inside, left, lane };
     })
     .map((p, _i, all) => ({ ...p, lanes: Math.max(1, ...all.map((x) => x.lane + 1)) }));
 }
 
 function Bar({ p, top }) {
   const { it } = p;
-  const cls = `tl-bar ${it.late ? "late" : ""} ${it.done ? "done" : ""}`;
+  const cls = `tl-bar ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.summary ? "summary" : ""}`;
   const title = `${it.title}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
-  const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.L + (p.point ? 16 : p.barW) + 6, top: top + 4 }}>{it.title}</span>;
+  const outStyle = p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + (p.point ? 16 : p.barW) + 6, top: top + 4 };
+  const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}>{it.title}</span>;
   if (p.point) {
     return (
       <Link to={it.href || "#"} title={title} className="tl-link">
@@ -68,10 +93,15 @@ function Bar({ p, top }) {
   );
 }
 
-// rows: [{ key, label, items, head }] — head = baris judul kelompok (tanpa item).
-export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal." }) {
+// rows: [{ key, label, items, head?, sub?, onToggle?, open?, href?, scan? }]
+// head = judul kelompok (tanpa item); sub = baris anak dari baris sebelumnya; onToggle = baris bisa dibuka (klik label);
+// href = link "buka" saat terbuka; scan = item untuk menilai "ada jadwal di periode ini" (default: items).
+// toolbar = kontrol di kiri baris atas (mis. Kelompokkan); kontrol periode selalu di kanan.
+export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal.", toolbar = null, unit = "baris" }) {
   const [scale, setScale] = useState(defaultScale);
   const [shift, setShift] = useState(0);
+  const [hideEmpty, setHideEmpty] = useState(true);
+  const [page, setPage] = useState(0);
   // Lebar hari menyesuaikan lebar kartu (minimal sesuai skala) supaya timeline mengisi ruang.
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(0);
@@ -82,81 +112,133 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const base = SCALES[scale];
-  const cfg = { ...base, dw: Math.max(base.dw, Math.floor((boxW - 242) / base.days) || base.dw) };
-  const x0 = addDays(startOfWeek(new Date()), -cfg.back + shift);
-  const width = cfg.days * cfg.dw;
-  const days = Array.from({ length: cfg.days }, (_, i) => addDays(x0, i));
-  const today = todayYmd();
-  const todayX = dayDiff(x0, parseYmd(today)) * cfg.dw;
-  const step = scale === "minggu" ? 7 : scale === "bulan" ? 14 : 28;
-  const last = days[days.length - 1];
-  const rangeLabel = `${fmtShort(x0)} – ${fmtShort(last)} ${last.getFullYear()}`;
 
-  const months = [];
-  days.forEach((d, i) => {
-    // Label bulan pertama hanya bila cukup ruang sebelum awal bulan berikutnya.
-    const roomy = i > 0 || (new Date(d.getFullYear(), d.getMonth() + 1, 1) - d) / 86400000 * cfg.dw > 130;
-    if ((i === 0 && roomy) || d.getDate() === 1) months.push({ i, label: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` });
+  const period = periodOf(scale, shift);
+  const x0 = period.from;
+  const nDays = dayDiff(period.from, period.to) + 1;
+  const dw = Math.max(SCALES[scale].dw, (boxW - LABEL_W - 2) / nDays || SCALES[scale].dw);
+  const width = nDays * dw;
+  const days = Array.from({ length: nDays }, (_, i) => addDays(x0, i));
+  const today = todayYmd();
+  const todayX = dayDiff(x0, parseYmd(today)) * dw;
+  const fromY = ymd(period.from);
+  const toY = ymd(period.to);
+
+  // Satuan halaman: satu baris utama beserta baris anaknya; judul kelompok ikut tampil di atas satuan pertamanya di halaman itu.
+  const units = useMemo(() => {
+    const out = [];
+    let head = null;
+    rows.forEach((r) => {
+      if (r.head) head = r;
+      else if (r.sub && out.length) out[out.length - 1].rows.push(r);
+      else out.push({ head, rows: [r] });
+    });
+    return out;
+  }, [rows]);
+  const hasDates = (u) => u.rows.some((r) => (r.scan || r.items).some((it) => inRange(it, fromY, toY)));
+  const visible = hideEmpty ? units.filter(hasDates) : units;
+  const hidden = units.length - visible.length;
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const pageNow = Math.min(page, pages - 1);
+  useEffect(() => setPage(0), [scale, shift, hideEmpty, units.length]);
+  const pageRows = [];
+  let lastHead = null;
+  visible.slice(pageNow * PAGE_SIZE, (pageNow + 1) * PAGE_SIZE).forEach((u) => {
+    if (u.head && u.head !== lastHead) pageRows.push(u.head);
+    lastHead = u.head;
+    pageRows.push(...u.rows);
   });
 
-  const rendered = rows.map((r) => {
+  const months = scale === "kuartal" ? days.map((d, i) => (d.getDate() === 1 ? { i, label: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` } : null)).filter(Boolean) : [];
+  const headH = scale === "kuartal" ? 46 : 32;
+
+  const rendered = pageRows.map((r) => {
     if (r.head) return { r, h: 34 };
     const plan = r.items.filter((it) => it.plan);
     const work = r.items.filter((it) => !it.plan);
-    const pPlan = pack(plan, x0, cfg.dw, width);
-    const pWork = pack(work, x0, cfg.dw, width);
+    const pPlan = pack(plan, x0, dw, width);
+    const pWork = pack(work, x0, dw, width);
     const planH = pPlan.length ? 12 : 0;
     const lanes = pWork.length ? pWork[0].lanes : 0;
-    return { r, pPlan, pWork, planH, h: Math.max(38, 10 + planH + lanes * LANE) };
+    return { r, pPlan, pWork, planH, h: Math.max(44, 10 + planH + lanes * LANE) };
   });
-  const anyItems = rows.some((r) => !r.head && r.items.length);
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <span className="segmented" role="group" aria-label="Skala">
-          {Object.entries(SCALES).map(([k, s]) => <button key={k} type="button" aria-pressed={scale === k} onClick={() => { setScale(k); setShift(0); }}>{s.label}</button>)}
-        </span>
-        <span className="row" style={{ gap: 4 }}>
-          <button type="button" className="btn btn-neutral btn-sm" aria-label="Sebelumnya" onClick={() => setShift(shift - step)}><ChevronLeft size={16} aria-hidden="true" /></button>
-          <button type="button" className="btn btn-neutral btn-sm" onClick={() => setShift(0)}>Hari ini</button>
-          <button type="button" className="btn btn-neutral btn-sm" aria-label="Berikutnya" onClick={() => setShift(shift + step)}><ChevronRight size={16} aria-hidden="true" /></button>
-        </span>
-        <span className="small muted">{rangeLabel}</span>
+      <div className="tl-toolbar">
+        <div className="row" style={{ gap: 8 }}>{toolbar}</div>
+        <div className="row tl-period" style={{ gap: 6 }}>
+          <span className="segmented" role="group" aria-label="Skala">
+            {Object.entries(SCALES).map(([k, s]) => <button key={k} type="button" aria-pressed={scale === k} onClick={() => { setScale(k); setShift(0); }}>{s.label}</button>)}
+          </span>
+          <span className="tl-nav">
+            <button type="button" className="btn btn-neutral btn-sm" aria-label={`${SCALES[scale].label} sebelumnya`} onClick={() => setShift(shift - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
+            <strong className="tl-period-label" aria-live="polite">{period.label}</strong>
+            <button type="button" className="btn btn-neutral btn-sm" aria-label={`${SCALES[scale].label} berikutnya`} onClick={() => setShift(shift + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
+          </span>
+          <button type="button" className="btn btn-neutral btn-sm" disabled={shift === 0} onClick={() => setShift(0)}>Hari ini</button>
+        </div>
       </div>
       <div className={unscheduled.length ? "tl-layout" : ""}>
-        <div className="card tl-card" ref={boxRef}>
-          <div className="tl-scroll">
-            <div className="tl-grid" style={{ width: 240 + width }}>
-              <div className="tl-row tl-header">
-                <div className="tl-label tl-label-head">{labelTitle}</div>
-                <div className="tl-area" style={{ width, height: 46 }}>
-                  {months.map((m) => <span key={m.i} className="tl-month" style={{ left: m.i * cfg.dw }}>{m.label}</span>)}
-                  {days.map((d, i) => ((scale === "minggu" || d.getDay() === 1) ? (
-                    <span key={i} className="tl-tick" style={{ left: i * cfg.dw, width: scale === "minggu" ? cfg.dw : undefined }}>{scale === "minggu" ? `${DAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}` : d.getDate()}</span>
-                  ) : null))}
-                </div>
-              </div>
-              <div className="tl-body">
-                <div className="tl-overlay" style={{ left: 240, width }} aria-hidden="true">
-                  {days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6 ? <span key={i} className="tl-weekend" style={{ left: i * cfg.dw, width: cfg.dw }} /> : null))}
-                  {todayX >= 0 && todayX < width && <span className="tl-today" style={{ left: todayX + cfg.dw / 2 }}><span>Hari ini</span></span>}
-                </div>
-                {rendered.map(({ r, pPlan, pWork, planH, h }) => (r.head ? (
-                  <div key={r.key} className="tl-row tl-group"><div className="tl-label">{r.label}</div><div className="tl-area" style={{ width, height: h }} /></div>
-                ) : (
-                  <div key={r.key} className={`tl-row ${r.sub ? "tl-subrow" : ""}`}>
-                    <div className="tl-label" style={{ minHeight: h }}>{r.label}</div>
-                    <div className="tl-area" style={{ width, height: h }}>
-                      {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} title={`Rencana ${p.it.title}`} className="tl-link"><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: p.it.color }}>{p.barW > textW(p.it.title) ? p.it.title : ""}</span></Link>)}
-                      {pWork.map((p) => <Bar key={p.it.id} p={p} top={6 + planH + p.lane * LANE} />)}
-                    </div>
+        <div className="stack" style={{ gap: 10, minWidth: 0 }}>
+          <div className="card tl-card" ref={boxRef}>
+            <div className="tl-scroll">
+              <div className="tl-grid" style={{ width: LABEL_W + width }}>
+                <div className="tl-row tl-header">
+                  <div className="tl-label tl-label-head">{labelTitle}</div>
+                  <div className="tl-area" style={{ width, height: headH }}>
+                    {months.map((m) => <span key={m.i} className="tl-month" style={{ left: m.i * dw }}>{m.label}</span>)}
+                    {days.map((d, i) => {
+                      const mon = d.getDay() === 1;
+                      if (scale === "kuartal" && !mon) return null;
+                      const wk = d.getDay() === 0 || d.getDay() === 6;
+                      const text = scale === "minggu" ? `${DAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}` : d.getDate();
+                      return (
+                        <span key={i} className={`tl-tick ${scale !== "kuartal" ? "full" : ""} ${wk ? "wk" : ""} ${ymd(d) === today ? "today" : ""}`}
+                          style={{ left: i * dw, width: scale === "kuartal" ? undefined : dw, top: scale === "kuartal" ? 26 : 8 }}>{text}</span>
+                      );
+                    })}
                   </div>
-                )))}
-                {!anyItems && <p className="muted small" style={{ padding: 16, margin: 0 }}>{emptyText}</p>}
+                </div>
+                <div className="tl-body">
+                  <div className="tl-overlay" style={{ left: LABEL_W, width }} aria-hidden="true">
+                    {days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6 ? <span key={i} className="tl-weekend" style={{ left: i * dw, width: dw }} /> : null))}
+                    {months.slice(1).map((m) => <span key={m.i} className="tl-monthline" style={{ left: m.i * dw }} />)}
+                    {todayX >= 0 && todayX < width && <span className="tl-today" style={{ left: todayX + dw / 2 }} />}
+                  </div>
+                  {rendered.map(({ r, pPlan, pWork, planH, h }) => (r.head ? (
+                    <div key={r.key} className="tl-row tl-group"><div className="tl-label">{r.label}</div><div className="tl-area" style={{ width, height: h }} /></div>
+                  ) : (
+                    <div key={r.key} className={`tl-row ${r.sub ? "tl-subrow" : ""} ${r.open ? "open" : ""}`}>
+                      {r.onToggle ? (
+                        <div className="tl-label tl-label-click" style={{ minHeight: h }}>
+                          <button type="button" className="tl-label-btn" aria-expanded={!!r.open} onClick={r.onToggle} title={r.open ? "Klik untuk menutup subtask" : "Klik untuk melihat subtask"}>{r.label}</button>
+                          {r.open && r.href && <Link to={r.href} className="tl-open-link" aria-label="Buka detail" title="Buka detail"><ExternalLink size={14} aria-hidden="true" /></Link>}
+                        </div>
+                      ) : (
+                        <div className="tl-label" style={{ minHeight: h }}>{r.label}</div>
+                      )}
+                      <div className="tl-area" style={{ width, height: h }}>
+                        {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} title={`Rencana ${p.it.title}`} className="tl-link"><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: p.it.color }} /></Link>)}
+                        {pWork.map((p) => <Bar key={p.it.id} p={p} top={6 + planH + p.lane * LANE} />)}
+                      </div>
+                    </div>
+                  )))}
+                  {!visible.length && (
+                    <p className="muted small" style={{ padding: 16, margin: 0 }}>
+                      {units.length ? `Tidak ada pekerjaan berjadwal di ${period.label}.` : emptyText}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
+          </div>
+          <div className="tl-footer">
+            <label className="row small" style={{ gap: 6, cursor: "pointer" }}>
+              <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
+              Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
+            </label>
+            {visible.length > PAGE_SIZE && <Pager label="timeline" unit={unit} pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={visible.length} onPage={setPage} />}
           </div>
         </div>
         {unscheduled.length > 0 && (
@@ -177,6 +259,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
         <span><i className="lg-point" /> Hanya deadline</span>
         <span><i className="lg-plan" /> Rencana tahap</span>
         <span><i className="lg-late" /> Lewat deadline</span>
+        {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask</span>}
       </div>
     </div>
   );

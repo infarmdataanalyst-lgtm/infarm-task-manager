@@ -60,6 +60,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `desain-uji` "Desain (uji coba)" (task → kartu, status → kolom, checklist → subtask sekali, deadline → target; `cards.source_task`; tidak mengalir balik).
 > (5) **Panduan penggunaan** `/tim/panduan` (menu akun › Panduan penggunaan; `GuidePage.js`): lengkap, disaring per peran, bisa dicetak A4 tegak. **Wajib selesai sebelum live ke `main`**;
 > perbarui teksnya setiap alur berubah.
+> **Timeline (8 Des 2026 sore, masukan pemilik proyek):** periode kalender penuh (Minggu Sen–Min, Bulan satu bulan, Kuartal tiga bulan; ‹ › per periode),
+> kontrol periode di kanan sebaris dengan "Kelompokkan" (prop `toolbar`), 10 baris per halaman + centang "Sembunyikan … tanpa jadwal di periode ini" (aktif bawaan),
+> baris kartu tertutup = rencana tahap + ringkasan "3/7 subtask" + target, klik nama (bukan panah) membuka subtask (`row.onToggle`), ikon membuka detail kartu.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
