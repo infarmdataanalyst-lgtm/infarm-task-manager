@@ -2,11 +2,12 @@
 // dan aksi (tandai tertahan, tutup kartu, pindah). Tampilan sama dengan pop-up detail task Desain.
 
 import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { CalendarDays, Hand, MessageSquare, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort } from "../../lib/dates";
 import { CLOSED, columnOf, describeHistory, GROUPS, HELP_STATUS, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
-import { addComment, addSubtask, deleteSubtask, helpStatus, moveCard, reopenCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
+import { addComment, addSubtask, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { CloseDialog, HelpDialog, MoveDialog } from "./CardDialogs";
 
 // Rentang tanggal singkat, mis. "2–6 Des" atau "28 Nov – 3 Des".
@@ -160,7 +161,41 @@ function AddSubtask({ board, card, people, run, busy }) {
   );
 }
 
-export default function CardDetail({ board, boards, card, access, people, colorOf, run, busy, onClose, onEdit }) {
+// Tamu kartu: tamu board hanya melihat kartu yang terkait; di sini anggota mengundang tamu ke kartu ini.
+function GuestPanel({ card, guestPeople, canEdit, colorOf, run, busy }) {
+  const [pick, setPick] = useState("");
+  const invited = guestPeople.filter((m) => card.guests.includes(m.email));
+  const others = card.guests.filter((e) => !guestPeople.some((m) => m.email === e));
+  const candidates = guestPeople.filter((m) => !card.guests.includes(m.email));
+  if (!guestPeople.length && !card.guests.length) return null;
+  return (
+    <section className="stack" aria-labelledby="cd-guests" style={{ border: "1px solid var(--zinc-100)", borderRadius: 14, padding: 14, gap: 8 }}>
+      <h3 id="cd-guests" className="h-section" style={{ margin: 0 }}>Tamu kartu ini</h3>
+      <span className="small muted">Tamu board hanya melihat kartu yang diundang, kartu tempat dia PIC, atau yang pernah dia komentari.</span>
+      {invited.map((m) => (
+        <span key={m.email} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+          <Avatar name={m.name} color={colorOf(m.name)} size={22} /><span className="grow small">{m.name}</span>
+          {canEdit && <button type="button" className="icon-btn icon-btn-plain" aria-label={`Keluarkan ${m.name} dari kartu ini`} disabled={busy}
+            onClick={() => run(() => setCardGuests(card, card.guests.filter((e) => e !== m.email)), `${m.name} tidak lagi melihat kartu ini.`)}><X size={14} aria-hidden="true" /></button>}
+        </span>
+      ))}
+      {others.map((e) => <span key={e} className="small muted">{e}</span>)}
+      {!invited.length && !others.length && <span className="small muted">Belum ada tamu yang diundang.</span>}
+      {canEdit && candidates.length > 0 && (
+        <form className="row" style={{ gap: 6, flexWrap: "nowrap" }} onSubmit={async (e) => { e.preventDefault(); if (pick && await run(() => setCardGuests(card, [...card.guests, pick]), "Tamu diundang ke kartu ini.")) setPick(""); }}>
+          <label className="sr-only" htmlFor="cd-guest-pick">Undang tamu</label>
+          <select id="cd-guest-pick" className="select grow" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <option value="">Undang tamu board…</option>
+            {candidates.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+          </select>
+          <button type="submit" className="btn btn-secondary btn-sm" disabled={!pick || busy}>Undang</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+export default function CardDetail({ board, boards, card, access, people, guestPeople = [], colorOf, run, busy, onClose, onEdit }) {
   const canEdit = access === "edit" && !card.closed;
   const canComment = access === "edit" || access === "comment";
   const col = columnOf(board, card);
@@ -203,6 +238,7 @@ export default function CardDetail({ board, boards, card, access, people, colorO
               {isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
             </span>
             <h2 id="cd-title" className="h-page" style={{ margin: 0, fontSize: 20 }}>{card.title}</h2>
+            {card.sourceTask && <span className="small muted">Salinan uji coba dari board Desain. <Link to={`/tim/task/${card.sourceTask}`}>Buka task aslinya</Link></span>}
           </div>
           <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
             {canEdit && <button type="button" className="icon-btn icon-btn-edit" aria-label="Ubah kartu" onClick={onEdit}><Pencil size={16} aria-hidden="true" /></button>}
@@ -258,6 +294,7 @@ export default function CardDetail({ board, boards, card, access, people, colorO
           </section>
 
           <aside className="stack" style={{ minWidth: 0 }}>
+            <GuestPanel card={card} guestPeople={guestPeople} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy} />
             {(board.features?.bantuan || help.length > 0) && (
               <section className="bd-help stack" aria-labelledby="cd-help">
                 <h3 id="cd-help" className="h-section row" style={{ gap: 6, color: "var(--brand-soil)" }}><Hand size={16} aria-hidden="true" /> Bantuan tim lain</h3>

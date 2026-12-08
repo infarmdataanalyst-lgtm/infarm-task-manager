@@ -1,11 +1,12 @@
-// /tim/analitik-prodev — Analitik Tim Prodev (Prodev, BOD, admin). 8 Des 2026.
+// /tim/analitik-tim/:slug — Analitik satu tim board umum (8 Des 2026; dulu khusus Prodev di /tim/analitik-prodev).
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Analitik per tim").
-// Semua angka dari board umum "prodev" (cards, subtasks, card_history): kolom kelompok selesai = launching, kartu tertutup = dihentikan/gagal.
+// Semua angka dari board umum (cards, subtasks, card_history): kolom kelompok "selesai" = selesai (Prodev: launching), kartu tertutup = dihentikan/gagal.
+// Kata yang tampil mengikuti board (WORDS): Prodev memakai "produk" dan "launching", tim lain sebutan kartunya dan "selesai".
 // Periode sama dengan analitik Desain: Minggu ini / Bulan ini (+ Tahun ini), dibanding periode penuh tepat sebelumnya.
 
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useParams } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
 import { comparePeriods, rangeLabel } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
@@ -13,6 +14,13 @@ import { useBoards } from "../../data/useBoards";
 import { columnSegments, groupOf } from "../../data/boardModel";
 
 const DAY = 86400000;
+
+// Kata per board: Prodev = produk/launching; tim lain = sebutan kartu/selesai.
+function wordsFor(board) {
+  if (!board || board.slug === "prodev") return { item: "produk", Item: "Produk", done: "launching", Done: "Launching", doneAdj: "sudah launching", lead: "Lama pengembangan" };
+  const item = (board.cardLabel || "kartu").toLowerCase();
+  return { item, Item: item.charAt(0).toUpperCase() + item.slice(1), done: "selesai", Done: "Selesai", doneAdj: "selesai", lead: "Lama pengerjaan" };
+}
 const PERIOD_OPTS = [
   { key: "this_week", label: "Minggu ini" },
   { key: "this_month", label: "Bulan ini" },
@@ -46,7 +54,7 @@ function measure(board, cards, r, picName) {
     launchedNames: launched.map((x) => x.c.title),
     leadTime: round(avg(launched.map((x) => daysOf(x.c.createdAt, x.at)))),
     onTargetPct: withTarget.length ? Math.round((onTarget.length / withTarget.length) * 100) : null,
-    onTargetText: `${onTarget.length} dari ${withTarget.length} produk bertarget`,
+    onTargetText: `${onTarget.length} dari ${withTarget.length} bertarget`,
     created: cards.filter((c) => inR(c.createdAt, r)).length,
     stageDays: Object.fromEntries(Object.entries(byStage).map(([k, v]) => [k, avg(v)])),
     perStage: round(avg(segs.map((s) => daysOf(s.start, s.end)))),
@@ -64,10 +72,13 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
   return <span className={`ap-delta ${better ? "good" : "bad"}`}>{d > 0 ? "+" : "−"}{Math.abs(d)}{unit} dari {prevLabel}</span>;
 }
 
-export default function ProdevAnalyticsPage() {
+export default function TeamAnalyticsPage() {
+  const { slug = "prodev" } = useParams();
   const { colorOf, navSlot } = useOutletContext();
-  const { boards, cards: allCards, loading } = useBoards();
-  const board = boards.find((b) => b.slug === "prodev");
+  const { boards, cards: allCards, divisions, loading } = useBoards();
+  const board = boards.find((b) => b.slug === slug && b.kind !== "desain");
+  const W = wordsFor(board);
+  const divName = divisions.find((d) => d.id === board?.divisionId)?.name || "";
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const now = useNow(60000);
   const [periodKey, setPeriodKey] = useState("this_month");
@@ -124,7 +135,7 @@ export default function ProdevAnalyticsPage() {
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page div-team" style={{ margin: 0 }}>Product Development <span className="sep" aria-hidden="true">|</span> Prodev</h1>
+          <h1 className="h-page div-team" style={{ margin: 0 }}>{divName} <span className="sep" aria-hidden="true">|</span> {board ? board.name.replace(/^Tim /, "") : "Tim"}</h1>
           <p className="small muted" style={{ margin: 0 }}>{rangeLabel(cmp.current)} dibanding {pl} ({rangeLabel(cmp.previous)}). Hijau = membaik, merah = memburuk.</p>
         </div>
         {(() => {
@@ -137,17 +148,18 @@ export default function ProdevAnalyticsPage() {
         })()}
       </div>
       {loading && <p className="muted">Memuat…</p>}
+      {!loading && !board && <p className="empty-box">Tim ini tidak ditemukan atau tidak tersedia untuk akunmu.</p>}
 
       <section className="ap-kpis" aria-label="Ringkasan">
         <div className="card ap-kpi">
-          <span className="small">Produk launching</span><strong>{cur.launched}</strong>
+          <span className="small">{W.Item} {W.done}</span><strong>{cur.launched}</strong>
           <Delta cur={cur.launched} prev={prev.launched} prevLabel={pl} />
           <span className="small muted">{cur.launchedNames.slice(0, 2).join(", ") || "belum ada"}{cur.launchedNames.length > 2 ? ", …" : ""}</span>
         </div>
         <div className="card ap-kpi">
-          <span className="small">Lama pengembangan</span><strong>{cur.leadTime === null ? "–" : `${cur.leadTime} hari`}</strong>
+          <span className="small">{W.lead}</span><strong>{cur.leadTime === null ? "–" : `${cur.leadTime} hari`}</strong>
           <Delta cur={cur.leadTime} prev={prev.leadTime} unit=" hari" lowerIsBetter prevLabel={pl} />
-          <span className="small muted">rata-rata dari dibuat sampai launching</span>
+          <span className="small muted">rata-rata dari dibuat sampai {W.done}</span>
         </div>
         <div className="card ap-kpi">
           <span className="small">Tepat target</span><strong>{cur.onTargetPct === null ? "–" : `${cur.onTargetPct}%`}</strong>
@@ -157,10 +169,10 @@ export default function ProdevAnalyticsPage() {
         <div className="card ap-kpi">
           <span className="small">Tertahan sekarang</span><strong style={{ color: data.held ? "#c2410c" : undefined }}>{data.held}</strong>
           <span className="ap-delta flat">{data.heldDays === null ? "tidak ada yang tertahan" : `rata-rata ${data.heldDays} hari tertahan`}</span>
-          <Link to="/tim/board/prodev" className="small">Lihat di board Prodev</Link>
+          {board && <Link to={`/tim/board/${board.slug}`} className="small">Lihat di board {board.name.replace(/^Tim /, "")}</Link>}
         </div>
         <div className="card ap-kpi">
-          <span className="small">Produk baru masuk</span><strong>{cur.created}</strong>
+          <span className="small">{W.Item} baru masuk</span><strong>{cur.created}</strong>
           <Delta cur={cur.created} prev={prev.created} prevLabel={pl} />
           <span className="small muted">dibuat di periode ini</span>
         </div>
@@ -185,7 +197,7 @@ export default function ProdevAnalyticsPage() {
         </section>
 
         <section className="card card-pad-lg stack" aria-labelledby="ap-month">
-          <h2 id="ap-month" className="h-section">Launching per bulan</h2>
+          <h2 id="ap-month" className="h-section">{W.Done} per bulan</h2>
           <p className="small muted" style={{ margin: 0 }}>6 bulan terakhir. Keterangan abu-abu = dihentikan atau gagal di bulan itu.</p>
           <div className="row" style={{ alignItems: "flex-end", gap: 14, height: 170, borderBottom: "1px solid var(--zinc-200)", flexWrap: "nowrap", padding: "0 6px" }}>
             {data.months.map((m) => (
@@ -204,7 +216,7 @@ export default function ProdevAnalyticsPage() {
 
       <section className="stack" aria-labelledby="ap-pic">
         <h2 id="ap-pic" className="h-section">Kinerja tiap PIC</h2>
-        {data.pics.length === 0 && <p className="muted">Belum ada produk dengan PIC.</p>}
+        {data.pics.length === 0 && <p className="muted">Belum ada {W.item} dengan PIC.</p>}
         <div className="db-grid">
           {data.pics.map((p) => (
             <div key={p.name} className="card card-pad-lg stack">
@@ -214,7 +226,7 @@ export default function ProdevAnalyticsPage() {
                 <span className="small muted">{p.running} berjalan · {p.held} tertahan</span>
               </span>
               <div className="ap-stats">
-                <div><span className="small">Launching</span><strong>{p.cur.launched}</strong><Delta cur={p.cur.launched} prev={p.prev.launched} prevLabel={pl} /></div>
+                <div><span className="small">{W.Done}</span><strong>{p.cur.launched}</strong><Delta cur={p.cur.launched} prev={p.prev.launched} prevLabel={pl} /></div>
                 <div><span className="small">Hari per kolom</span><strong>{p.cur.perStage ?? "–"}</strong><Delta cur={p.cur.perStage} prev={p.prev.perStage} lowerIsBetter prevLabel={pl} /></div>
                 <div><span className="small">Tepat target</span><strong>{p.cur.onTargetPct === null ? "–" : `${p.cur.onTargetPct}%`}</strong><Delta cur={p.cur.onTargetPct} prev={p.prev.onTargetPct} unit=" poin" prevLabel={pl} /></div>
                 <div><span className="small">Subtask selesai</span><strong>{p.cur.updates}</strong><Delta cur={p.cur.updates} prev={p.prev.updates} prevLabel={pl} /><span className="small muted">{p.cur.subsOnTimePct === null ? "" : `${p.cur.subsOnTimePct}% tepat deadline`}</span></div>
@@ -228,12 +240,12 @@ export default function ProdevAnalyticsPage() {
         <h2 id="ap-cat" className="h-section">Per kategori (semua waktu)</h2>
         <div className="table-scroll">
           <table className="data-table" style={{ minWidth: 640 }}>
-            <thead><tr><th scope="col">Kategori</th><th scope="col">Berjalan</th><th scope="col">Tertahan</th><th scope="col">Sudah launching</th><th scope="col">Rata-rata lama pengembangan</th></tr></thead>
+            <thead><tr><th scope="col">Kategori</th><th scope="col">Berjalan</th><th scope="col">Tertahan</th><th scope="col">{W.doneAdj.charAt(0).toUpperCase() + W.doneAdj.slice(1)}</th><th scope="col">Rata-rata {W.lead.toLowerCase()}</th></tr></thead>
             <tbody>
               {data.cats.map((c) => (
                 <tr key={c.name}><td><strong>{c.name}</strong></td><td>{c.running}</td><td>{c.held}</td><td>{c.launched}</td><td>{c.lead === null ? "–" : `${c.lead} hari`}</td></tr>
               ))}
-              {data.cats.length === 0 && <tr><td colSpan={5} className="muted">Belum ada produk.</td></tr>}
+              {data.cats.length === 0 && <tr><td colSpan={5} className="muted">Belum ada {W.item}.</td></tr>}
             </tbody>
           </table>
         </div>

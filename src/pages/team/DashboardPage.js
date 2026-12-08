@@ -1,12 +1,14 @@
-// /tim/dashboard — Dashboard Direksi (BOD, admin): ringkasan semua tim, lihat saja.
+// /tim/dashboard — Dashboard: Direksi dan Admin (semua divisi), SPV (divisinya). Lihat saja.
+// Bagian "Semua tim" berlaku untuk tim mana pun (board umum + Desain); bagian Prodev dan Desain hanya bila tim itu terlihat.
 // Acuan tampilan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Dashboard Direksi").
 
 import React, { useMemo } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
-import { fmtDate, finishedOnTime } from "../../lib/dates";
+import { fmtDate, finishedOnTime, isOverdue } from "../../lib/dates";
+import { canSeeDesign } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
-import { columnOf, daysInColumn, groupOf, isSubtaskLate } from "../../data/boardModel";
+import { boardAccess, columnOf, daysInColumn, groupOf, isCardLate, isSubtaskLate } from "../../data/boardModel";
 
 // Produk dianggap perlu perhatian bila tertahan, atau berjalan lebih dari sekian hari di satu tahap.
 const STUCK_DAYS = 21;
@@ -25,8 +27,12 @@ function Kpi({ team, label, value, note, tone }) {
 const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 
 export default function DashboardPage() {
-  const { tasks, colorOf, designers: teamDesigners } = useOutletContext();
-  const { boards, cards } = useBoards();
+  const { tasks, colorOf, designers: teamDesigners, member } = useOutletContext();
+  const { boards, cards, divisions } = useBoards();
+  const showDesign = canSeeDesign(member);
+  const prodevBoard = boards.find((b) => b.slug === "prodev");
+  const showProdev = !!prodevBoard && ["edit", "view"].includes(boardAccess(prodevBoard, member));
+  const scope = member.role === "spv" && member.spvDivisions?.length ? divisions.filter((d) => member.spvDivisions.includes(d.id)).map((d) => d.name).join(", ") : "Semua divisi";
   const now = useNow(60000);
   const monthStart = startOfMonth(now);
   const monthName = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
@@ -101,14 +107,39 @@ export default function DashboardPage() {
 
   const maxStage = Math.max(1, ...prodev.stages.map((s) => s[1]));
   const maxWeek = Math.max(1, ...design.weeks.map((w) => w.n));
-  const people = [...prodev.people, ...design.designers];
+  const people = [...(showProdev ? prodev.people : []), ...(showDesign ? design.designers : [])];
+
+  // Semua tim yang terlihat: satu baris per tim (Desain + board umum), dikelompokkan per divisi.
+  const teamRows = (() => {
+    const rows = [];
+    if (showDesign) {
+      const d = boards.find((b) => b.slug === "desain");
+      rows.push({
+        key: "desain", division: d?.divisionId || "marketing", name: "Desain", href: "/tim", analytics: "/tim/analitik",
+        active: tasks.filter((t) => t.status !== "finish").length, held: tasks.filter((t) => t.status === "delay").length,
+        late: tasks.filter(isOverdue).length, done: design.month,
+      });
+    }
+    boards.filter((b) => b.kind !== "desain" && ["edit", "view"].includes(boardAccess(b, member))).forEach((b) => {
+      const mine = cards.filter((c) => c.boardId === b.id && !c.closed);
+      const grp = (c) => groupOf(b, c);
+      rows.push({
+        key: b.slug, division: b.divisionId, name: b.name.replace(/^Tim /, ""), href: `/tim/board/${b.slug}`, analytics: `/tim/analitik-tim/${b.slug}`,
+        active: mine.filter((c) => ["belum", "berjalan"].includes(grp(c))).length, held: mine.filter((c) => grp(c) === "tertahan").length,
+        late: mine.filter((c) => grp(c) !== "selesai" && (c.subtasks.some(isSubtaskLate) || isCardLate(b, c))).length,
+        done: mine.filter((c) => grp(c) === "selesai" && c.columnSince && new Date(c.columnSince) >= monthStart).length,
+      });
+    });
+    const order = divisions.map((d) => d.id);
+    return rows.sort((a, b) => order.indexOf(a.division) - order.indexOf(b.division));
+  })();
+  const divName = (id) => divisions.find((d) => d.id === id)?.name || "";
 
   return (
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <span className="eyebrow">Dashboard direksi</span>
-          <h1 className="h-page" style={{ margin: 0 }}>Ringkasan semua tim</h1>
+          <h1 className="h-page div-team" style={{ margin: 0 }}>{scope} <span className="sep" aria-hidden="true">|</span> Dashboard</h1>
           <p className="small muted" style={{ margin: 0 }}>
             Hari ini: {now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} · data diperbarui otomatis dari board tiap tim
           </p>
@@ -116,16 +147,49 @@ export default function DashboardPage() {
         <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Mode lihat saja</span>
       </div>
 
+      <section className="card" aria-labelledby="db-teams" style={{ overflow: "hidden" }}>
+        <div className="row-between" style={{ padding: "14px 16px 8px" }}>
+          <h2 id="db-teams" className="h-section" style={{ margin: 0 }}>Semua tim</h2>
+          <span className="small muted">{teamRows.length} tim · selesai = {monthName}</span>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table db-teams">
+            <colgroup><col style={{ width: "30%" }} /><col /><col /><col /><col /><col style={{ width: "22%" }} /></colgroup>
+            <thead><tr><th scope="col">Divisi | Tim</th><th scope="col">Aktif</th><th scope="col">Tertahan / Delay</th><th scope="col">Terlambat</th><th scope="col">Selesai bulan ini</th><th scope="col"><span className="sr-only">Buka</span></th></tr></thead>
+            <tbody>
+              {teamRows.map((r) => (
+                <tr key={r.key}>
+                  <td><strong>{divName(r.division)}</strong> <span className="muted">|</span> {r.name}</td>
+                  <td>{r.active}</td>
+                  <td style={{ color: r.held ? "#c2410c" : undefined }}>{r.held}</td>
+                  <td>{r.late ? <span className="badge badge-late">{r.late}</span> : 0}</td>
+                  <td>{r.done}</td>
+                  <td><span className="row" style={{ gap: 10 }}><Link to={r.href} className="small">Board</Link><Link to={r.analytics} className="small">Analitik</Link></span></td>
+                </tr>
+              ))}
+              {!teamRows.length && <tr><td colSpan={6} className="muted">Belum ada tim di divisi ini.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {(showProdev || showDesign) && (
       <section className="db-kpis" aria-label="Angka utama">
+        {showProdev && <>
         <Kpi team="Prodev" label="Sedang dikembangkan" value={prodev.running} note="produk berjalan" />
         <Kpi team="Prodev" label="Tertahan" value={prodev.held} note="butuh keputusan" tone={prodev.held ? "warn" : ""} />
         <Kpi team="Prodev" label={`Launching ${year}`} value={prodev.launchedYear} note={`${prodev.launchedMonth} di ${monthName}`} />
         <Kpi team="Prodev" label="Dihentikan / gagal" value={prodev.stopped} note="semua waktu" tone="mute" />
+        </>}
+        {showDesign && <>
         <Kpi team="Desain" label="Task selesai" value={design.month} note={monthName} />
         <Kpi team="Desain" label="Tepat waktu" value={design.pct === null ? "–" : `${design.pct}%`} note={`${design.onTime} dari ${design.month} task`} />
+        </>}
       </section>
+      )}
 
       <div className="db-grid">
+        {showProdev && <>
         <section className="card card-pad-lg stack" aria-labelledby="db-stage">
           <div className="row-between"><h2 id="db-stage" className="h-section">Prodev: produk berjalan per tahap</h2><span className="small muted">{prodev.running} produk</span></div>
           {prodev.stages.length === 0 && <p className="muted">Belum ada produk berjalan.</p>}
@@ -163,7 +227,9 @@ export default function DashboardPage() {
             </div>
           ))}
         </section>
+        </>}
 
+        {showDesign && (
         <section className="card card-pad-lg stack" aria-labelledby="db-design">
           <div className="row-between"><h2 id="db-design" className="h-section">Tim Desain · {monthName}</h2><Link to="/tim/analitik" className="small" style={{ fontWeight: 600 }}>Analitik lengkap</Link></div>
           <div className="db-status">
@@ -185,8 +251,10 @@ export default function DashboardPage() {
             {design.weeks.map((w) => <span key={w.label} className="small muted" style={{ flex: 1, textAlign: "center" }}>{w.label}</span>)}
           </div>
         </section>
+        )}
       </div>
 
+      {people.length > 0 && (
       <section className="card card-pad-lg stack" aria-labelledby="db-people">
         <h2 id="db-people" className="h-section">Kinerja per orang</h2>
         <div className="table-scroll">
@@ -204,12 +272,12 @@ export default function DashboardPage() {
                   <td>{r.team}</td><td>{r.a}</td><td>{r.b}</td><td>{r.c}</td><td>{r.d}</td><td>{r.e}</td>
                 </tr>
               ))}
-              {people.length === 0 && <tr><td colSpan={7} className="muted">Belum ada data.</td></tr>}
-            </tbody>
+                          </tbody>
           </table>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>Prodev: rata-rata hari di tahap sekarang (produk berjalan dan tertahan). Desain: persen tepat waktu bulan ini.</p>
+        <p className="small muted" style={{ margin: 0 }}>{[showProdev && "Prodev: rata-rata hari di tahap sekarang (produk berjalan dan tertahan).", showDesign && "Desain: persen tepat waktu bulan ini."].filter(Boolean).join(" ")}</p>
       </section>
+      )}
     </>
   );
 }

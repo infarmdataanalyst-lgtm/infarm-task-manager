@@ -11,11 +11,11 @@ import MembersPage from "./pages/team/MembersPage";
 import DivisionsPage from "./pages/admin/DivisionsPage";
 import BoardSettingsPage from "./pages/admin/BoardSettingsPage";
 import DashboardPage from "./pages/team/DashboardPage";
-import DevelopmentPage from "./pages/prodev/DevelopmentPage";
-import ProdevAnalyticsPage from "./pages/prodev/ProdevAnalyticsPage";
+import TeamAnalyticsPage from "./pages/board/TeamAnalyticsPage";
 import AllTeamsPage from "./pages/team/AllTeamsPage";
 import BoardPage2 from "./pages/board/BoardPage";
 import MyTasksPage from "./pages/board/MyTasksPage";
+import GuidePage from "./pages/team/GuidePage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
 function LegacyHashRedirect() {
@@ -47,13 +47,15 @@ export default function App() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="kanban-semua" element={<AllTeamsPage />} />
           <Route path="tugas" element={<MyTasksPage />} />
+          <Route path="panduan" element={<GuidePage />} />
           <Route path="board/:slug" element={<BoardPage2 />} />
           <Route path="board/:slug/kartu/:cardId" element={<BoardPage2 />} />
-          <Route path="analitik-prodev" element={<ProdevAnalyticsPage />} />
-          <Route path="pengembangan" element={<DevelopmentPage />} />
-          <Route path="pengembangan/:id" element={<DevelopmentPage />} />
+          <Route path="analitik-tim/:slug" element={<TeamAnalyticsPage />} />
+          <Route path="analitik-prodev" element={<Navigate to="/tim/analitik-tim/prodev" replace />} />
+          {/* Kanban Prodev lama (tabel prodev_*) dihapus 8 Des 2026: board Prodev memakai board umum. */}
+          <Route path="pengembangan/*" element={<Navigate to="/tim/board/prodev" replace />} />
           {/* Katalog produk dihapus (8 Des 2026); link lama dialihkan ke Pengembangan. */}
-          <Route path="katalog/*" element={<Navigate to="/tim/pengembangan" replace />} />
+          <Route path="katalog/*" element={<Navigate to="/tim/board/prodev" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -49,7 +49,8 @@ export const isDesignLead = (m) => leadsTeam(m, "desain");
 // Data Prodev (analitik + tampilan lama).
 export const canSeeProdev = (m) => isDireksi(m) || leadsTeam(m, "prodev") || inTeam(m, "prodev");
 export const canEditProdev = (m) => leadsTeam(m, "prodev") || inTeam(m, "prodev");
-export const canSeeDashboard = (m) => is(m, "bod", "admin");
+// Dashboard: Direksi, Admin (semua divisi), SPV (divisinya; bagian per tim dibatasi aksesnya).
+export const canSeeDashboard = (m) => is(m, "bod", "admin") || isSpv(m);
 // Kanban semua tim: Direksi, Admin (semua divisi), SPV (divisinya).
 export const canSeeAllTeams = (m) => is(m, "bod", "admin") || isSpv(m);
 export const canAudit = isDesignLead;
@@ -61,7 +62,7 @@ export const canSeeMyTasks = (m) => !!m && m.role !== "bod";
 
 // Halaman pertama setelah login.
 export function homePath(m) {
-  if (canSeeDashboard(m)) return "/tim/dashboard";
+  if (is(m, "bod", "admin")) return "/tim/dashboard";
   if (isSpv(m)) return "/tim/kanban-semua";
   return "/tim/tugas";
 }

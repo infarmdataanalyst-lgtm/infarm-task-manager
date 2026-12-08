@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { GROUPS } from "../../data/boardModel";
-import { deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
+import { copyDesignToTrial, deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
 import { isAdmin, roleLabel } from "../../lib/roles";
 
 const GROUP_KEYS = ["belum", "berjalan", "tertahan", "selesai"];
@@ -314,6 +314,7 @@ export default function BoardSettingsPage() {
 
       {board.kind === "desain" ? (
         <div className="ab-layout">
+          <div className="stack-lg" style={{ minWidth: 0 }}>
           <section className="card card-pad-lg stack" aria-labelledby="ab-legacy">
             <h2 id="ab-legacy" className="h-section" style={{ margin: 0 }}>Board Tim Desain</h2>
             <p className="small muted" style={{ margin: 0 }}>
@@ -322,6 +323,8 @@ export default function BoardSettingsPage() {
             </p>
             <Link to="/tim" className="btn btn-secondary" style={{ alignSelf: "flex-start" }}>Buka board Desain</Link>
           </section>
+          <TrialSection boards={boards} cards={cards} run={run} busy={busy} />
+          </div>
           <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
         </div>
       ) : (
@@ -357,5 +360,32 @@ export default function BoardSettingsPage() {
         </Modal>
       )}
     </>
+  );
+}
+
+// Uji coba: salinan task Desain di mesin board umum (board "Desain (uji coba)"). Board Desain tidak berubah.
+function TrialSection({ boards, cards, run, busy }) {
+  const navigate = useNavigate();
+  const trial = boards.find((b) => b.slug === "desain-uji");
+  const count = trial ? cards.filter((c) => c.boardId === trial.id).length : 0;
+  const copy = () => run(async () => {
+    const res = await copyDesignToTrial();
+    navigate(`/tim/board/${res.slug}`);
+  }, trial ? "Salinan uji coba disegarkan" : "Board uji coba dibuat");
+  return (
+    <section className="card card-pad-lg stack" aria-labelledby="ab-trial">
+      <h2 id="ab-trial" className="h-section" style={{ margin: 0 }}>Uji coba di sistem board baru</h2>
+      <p className="small muted" style={{ margin: 0 }}>
+        Menyalin task Desain ke board terpisah "Desain (uji coba)" dengan kolom Request → On Progress → Delay → Finish. Checklist menjadi subtask, deadline menjadi target.
+        Board Desain yang sekarang, form request, waktu kerja, dan lampiran tidak berubah. Perubahan di board uji coba tidak mengalir balik.
+      </p>
+      <p className="small muted" style={{ margin: 0 }}>
+        {trial ? `Board uji coba berisi ${count} kartu. Segarkan untuk menyalin task baru dan mengikuti kolom, PIC, judul, dan deadline terbaru (subtask hanya disalin sekali).` : "Board uji coba belum dibuat."}
+      </p>
+      <span className="row" style={{ gap: 8 }}>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={copy}>{trial ? "Segarkan salinan" : "Buat board uji coba"}</button>
+        {trial && <Link to={`/tim/board/${trial.slug}`} className="btn btn-secondary">Buka board uji coba</Link>}
+      </span>
+    </section>
   );
 }

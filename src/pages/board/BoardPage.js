@@ -257,7 +257,7 @@ export default function BoardPage() {
         </div>
         <span className="row" style={{ gap: 8 }}>
           {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
-          {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }}>Tamu: lihat dan komentar</span>}
+          {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait, lihat dan komentar</span>}
           {canEdit && <button type="button" className="btn btn-primary btn-cta" onClick={() => setForm({ card: null })}><Plus size={18} aria-hidden="true" /> {board.firstLabel}</button>}
         </span>
       </div>
@@ -337,6 +337,7 @@ export default function BoardPage() {
 
       {selected && (
         <CardDetail board={board} boards={boards} card={selected} access={access} people={people} colorOf={colorOf} run={run} busy={busy}
+          guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
           onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
       )}
       {cardId && !selected && !loading && (

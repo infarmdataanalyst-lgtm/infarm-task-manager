@@ -40,7 +40,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`minta_bantuan()`): ke Tim Desain = request baru di `tasks` (brief diawali "[Bantuan untuk …]"), status lewat `status_bantuan()`. Board pertama: **Tim Prodev**
 > (`/tim/board/prodev`, 7 kolom Usulan → Riset → Vendor & sampling → Uji & izin → Persiapan launching → Tertahan → Launching). Halaman **Tugas saya** (`/tim/tugas`,
 > halaman pertama Prodev). Data dummy: `supabase/board-prodev-dummy.sql` (dibuat `supabase/tools/gen-dummy-prodev.py`; mode uji coba memakai `boardDummy.js`).
-> Kanban Prodev per produk (`/tim/pengembangan`, tabel `prodev_*`) masih ada sebagai "tampilan lama" di luar menu. Board Desain belum dipindah (diputuskan nanti).
+> Tampilan lama Kanban Prodev per produk (`/tim/pengembangan`) **dihapus** (8 Des 2026 malam); link lama dialihkan ke `/tim/board/prodev`, tabel `prodev_*` dibiarkan di database.
 > **Admin divisi & board (8 Des 2026 sore):** `/tim/divisi` (Divisi & tim: tambah/ganti nama divisi, **SPV divisi** = `divisions.spv_email`, tim per divisi,
 > "Tim baru" lewat `buat_board()` dengan kolom bawaan Antrean → Dikerjakan → Tertahan → Selesai atau salinan board lain, daftar orang + timnya) dan
 > `/tim/atur-board/:slug` (info board, kolom lewat `atur_kolom()` (urutan, kelompok status, alasan wajib; kolom berisi kartu tidak bisa dihapus; ganti nama ikut
@@ -52,7 +52,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`src/components/Schedule.js`, item dari `src/lib/schedule.js`): board umum `?tampilan=timeline|kalender` (kelompok per kartu dengan subtask bisa dibuka,
 > atau per PIC; panel Belum dijadwalkan), board Desain (Board · Timeline · Kalender, task = mulai dikerjakan s.d. deadline, Request = titik deadline),
 > Tugas saya (Daftar · Kalender, warna tim), Kanban Semua tim (Ringkas · Timeline · Kalender; Tim › PIC atau Tim). Contoh data: `supabase/board-prodev-jadwal-dummy.sql`.
-> **Belum:** pemindahan board Desain ke mesin board umum (diputuskan nanti); tamu hanya melihat kartu terkait; Dashboard/Analitik versi SPV.
+> **8 Des 2026 malam ("Belum dibangun"):** (1) **Tamu** board hanya melihat kartu terkait: diundang di kartu (`cards.guests`, panel "Tamu kartu ini"), PIC kartu/subtask,
+> pembuat, atau pernah berkomentar (`card_access()` di SQL = `cardVisibleTo()` di JS). (2) **Dashboard** untuk Direksi/Admin (semua divisi) dan **SPV** (divisinya):
+> tabel "Semua tim" (aktif, tertahan/delay, terlambat, selesai bulan ini, link board + analitik) untuk setiap tim; bagian Prodev/Desain hanya bila tim itu terlihat.
+> (3) **Analitik tim** generik `/tim/analitik-tim/:slug` (dulu khusus Prodev; `/tim/analitik-prodev` dialihkan), kata-kata mengikuti board. (4) **Uji coba board Desain**
+> di mesin board umum tanpa mengubah board Desain: `salin_desain_ke_uji()` (admin/SPV divisi Desain, tombol di Atur board › Desain) membuat/menyegarkan board
+> `desain-uji` "Desain (uji coba)" (task → kartu, status → kolom, checklist → subtask sekali, deadline → target; `cards.source_task`; tidak mengalir balik).
+> (5) **Panduan penggunaan** `/tim/panduan` (menu akun › Panduan penggunaan; `GuidePage.js`): lengkap, disaring per peran, bisa dicetak A4 tegak. **Wajib selesai sebelum live ke `main`**;
+> perbarui teksnya setiap alur berubah.
+> **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
 
@@ -157,16 +165,17 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
 | `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
-| `/tim/dashboard` | BOD, admin | Ringkasan semua divisi: angka dasar desain + Prodev per kondisi dan > 14 hari di satu tahap (lengkap di MD-4) |
-| `/tim/pengembangan` | Prodev, BOD, admin | Kanban Prodev "Semua produk": tab kondisi, cari, PIC, urutkan, baris tahapan per produk, 8 per halaman |
-| `/tim/pengembangan/:id` | Prodev, BOD, admin | Kanban "Per produk": pilih produk (dikelompokkan per kondisi), Ubah kondisi, banner kondisi, kolom = tahapan, Perjalanan produk |
+| `/tim/dashboard` | BOD, admin (semua divisi), SPV (divisinya) | Semua tim (per divisi | tim) + angka Prodev/Desain bila terlihat, Perlu perhatian, Launching terbaru, Kinerja per orang |
+| `/tim/panduan` | semua anggota | Panduan penggunaan lengkap, disaring per peran ("Semua peran" untuk semuanya), cetak / simpan PDF |
+| `/tim/analitik-tim/:slug` | anggota board, SPV divisinya, BOD, admin | Analitik tim board umum (Prodev: launching; tim lain: selesai) |
+| `/tim/pengembangan(/*)` | - | Dihapus 8 Des 2026 malam, dialihkan ke `/tim/board/prodev` |
 | `/tim/kanban-semua` | BOD, admin | Kanban semua tim dalam satu halaman: ringkas Desain (4 kolom, 2 kartu teratas) + Prodev (jumlah per kondisi, 4 produk paling lama di tahapnya), "Hanya yang perlu perhatian" |
-| `/tim/analitik-prodev` | Prodev, BOD, admin | Analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
+| `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
 | `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
-| `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/pengembangan` |
+| `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/board/prodev` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
 
@@ -326,9 +335,6 @@ src/data/
   taskActions.js           aksi alur kerja (submitRequest, takeTask, moveTask, changePic, editTask, deleteTask, checklist, ...)
   useTasks.js              hook React: daftar task yang ikut berubah otomatis
   useReads.js              hook React: penanda "sudah dilihat" per akun → isNew(task), markRead(id)
-  prodevModel.js           Pengembangan: kondisi, saran tahap/kategori, normalize, parseStages, urutan, teks perjalanan
-  prodevStore.js           Pengembangan: Supabase (prodev_projects + prodev_updates, Realtime) atau localStorage infarm_prodev_v1 (meniru trigger)
-  useProdev.js             hook React: daftar produk yang ikut berubah otomatis
   boardModel.js            board umum: kelompok status, normalize, boardAccess, subtask terlambat, columnSegments, teks riwayat
   boardStore.js            board umum: Supabase (tabel board + RPC minta_bantuan/status_bantuan, Realtime) atau localStorage infarm_boards_v1 (dummy)
   useBoards.js             hook React: divisi, board, kartu
@@ -350,12 +356,12 @@ src/pages/
   team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
   team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
   team/AllTeamsPage.js     "/tim/kanban-semua" (BOD, admin): semua kanban dalam satu halaman
-  prodev/ProdevAnalyticsPage.js "/tim/analitik-prodev": analitik Tim Prodev (dari prodev_updates)
+  board/TeamAnalyticsPage.js "/tim/analitik-tim/:slug": analitik tim board umum (Prodev = launching)
+  team/GuidePage.js        "/tim/panduan": panduan penggunaan lengkap per peran (teks di file ini; cetak A4 tegak)
   board/BoardPage.js       "/tim/board/:slug(/kartu/:id)": board umum (Board/List, geser kartu, arsip)
   board/CardDetail.js      pop-up kartu: subtask per kelompok kolom, bantuan, komentar, riwayat, aksi
   board/CardDialogs.js     kartu baru/ubah (template subtask), pindah (alasan Tertahan), tutup kartu, minta bantuan
   board/MyTasksPage.js     "/tim/tugas"
-  prodev/DevelopmentPage.js "/tim/pengembangan(/:id)" (tampilan lama): Kanban Prodev (Semua produk / Per produk), dialog Produk baru/Atur tahapan/Update Prodev
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
   team/MoveDialog.js       "Pindah ke…": PIC (dari Request), alasan Delay, link hasil Finish
