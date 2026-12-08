@@ -1923,6 +1923,9 @@ update public.divisions d set spv_email = (select email from public.team_members
 update public.team_members set role = 'anggota' where role in ('designer', 'prodev');
 update public.team_members set role = 'spv' where role = 'spv_desain';
 update public.boards set role_default = null where role_default is not null;   -- digantikan board_members
+-- Supabase SQL Editor menjalankan semua dalam satu transaksi: jalankan dulu pemeriksaan admin terakhir yang tertunda
+-- (constraint trigger deferred dari update di atas), supaya ALTER TABLE team_members di bawah tidak ditolak (55006).
+set constraints all immediate;
 
 alter table public.team_members alter column role set default 'anggota';
 alter table public.team_members drop constraint if exists team_members_role_check;
