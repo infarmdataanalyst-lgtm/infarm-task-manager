@@ -29,10 +29,23 @@ function unscheduledOf(board, cards, suffix) {
   return out;
 }
 
+// Ringkasan kartu saat baris tertutup: satu bar dari jadwal subtask paling awal sampai deadline/target paling akhir.
+function summaryItem(board, card, subs, target, color, suffix) {
+  const dates = [...subs.flatMap((it) => [it.start, it.end]), target?.end].filter(Boolean).sort();
+  if (!dates.length) return null;
+  const done = card.subtasks.filter((s) => s.done).length;
+  const a = dates[0];
+  const b = dates[dates.length - 1];
+  return {
+    id: `sum-${card.id}`, title: card.subtasks.length ? `${done}/${card.subtasks.length} subtask` : card.title, sub: card.title,
+    start: a !== b ? a : null, end: b, color, summary: true, late: subs.some((it) => it.late), href: `/tim/board/${board.slug}/kartu/${card.id}${suffix}`,
+  };
+}
+const firstDate = (items) => items.flatMap((it) => [it.start, it.end]).filter(Boolean).sort()[0] || "9999";
+
 export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
   const [groupBy, setGroupBy] = useState("kartu");
   const [open, setOpen] = useState({});
-  const open_ = (id) => !!open[id];
   const rows = useMemo(() => {
     const live = cards.filter((c) => !c.closed);
     if (groupBy === "pic") {
@@ -47,38 +60,57 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
       if (none.length) rowsOut.push({ key: "pic-none", label: <span className="muted">Tanpa PIC</span>, items: none });
       return rowsOut;
     }
-    return live.flatMap((c) => {
-      const plans = withView(planItems(board, c), suffix);
-      const target = cardTargetItem(board, c, colorOf(c.pic));
-      const subs = withView(c.subtasks.filter((s) => s.dueDate || s.startDate).map((s) => subtaskItem(board, c, s, colorOf(s.pic))), suffix);
-      const isOpen = open_(c.id);
-      const head = {
-        key: c.id,
-        label: (
-          <span className="row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }}>
-            <button type="button" className="tl-toggle" aria-expanded={isOpen} aria-label={`${isOpen ? "Tutup" : "Buka"} subtask ${c.title}`} onClick={() => setOpen({ ...open, [c.id]: !isOpen })}>{isOpen ? "▾" : "▸"}</button>
-            <span className="tl-rowlabel"><strong>{c.title}</strong><span className="small muted">{columnOf(board, c)?.name}{c.pic ? ` · ${c.pic}` : ""}</span></span>
-          </span>
-        ),
-        items: [...plans, ...(target ? withView([target], suffix) : []), ...(isOpen ? [] : subs)],
-      };
-      if (!isOpen) return [head];
-      return [head, ...subs.map((it) => ({ key: it.id, sub: true, label: <span className="tl-rowlabel"><span className={`small ${it.done ? "muted" : ""}`} style={it.done ? { textDecoration: "line-through" } : undefined}>{it.title}</span><span className="small muted">{it.pic || "Tanpa PIC"}</span></span>, items: [it] }))];
-    });
-  }, [board, cards, people, colorOf, suffix, groupBy, open]); // eslint-disable-line react-hooks/exhaustive-deps
+    return live
+      .map((c) => {
+        const plans = withView(planItems(board, c), suffix);
+        const targetRaw = cardTargetItem(board, c, colorOf(c.pic));
+        const target = targetRaw ? withView([targetRaw], suffix)[0] : null;
+        const subs = withView(c.subtasks.filter((s) => s.dueDate || s.startDate).map((s) => subtaskItem(board, c, s, colorOf(s.pic))), suffix);
+        const summary = summaryItem(board, c, subs, target, colorOf(c.pic), suffix);
+        return { c, plans, target, subs, summary, sort: firstDate([...plans, ...subs, ...(target ? [target] : [])]) };
+      })
+      .sort((a, b) => a.sort.localeCompare(b.sort))
+      .flatMap(({ c, plans, target, subs, summary }) => {
+        const isOpen = !!open[c.id];
+        const scan = [...plans, ...subs, ...(target ? [target] : [])];
+        const head = {
+          key: c.id,
+          open: isOpen,
+          onToggle: () => setOpen((o) => ({ ...o, [c.id]: !o[c.id] })),
+          href: `/tim/board/${board.slug}/kartu/${c.id}${suffix}`,
+          scan,
+          label: (
+            <span className="tl-rowlabel">
+              <strong>{c.title}</strong>
+              <span className="small muted">{columnOf(board, c)?.name}{c.pic ? ` · ${c.pic}` : ""}{c.subtasks.length ? ` · ${c.subtasks.length} subtask` : ""}</span>
+            </span>
+          ),
+          // Tertutup: rencana tahap + ringkasan + target. Terbuka: rencana + target, subtask di baris sendiri.
+          items: [...plans, ...(target ? [target] : []), ...(!isOpen && summary && summary.start ? [summary] : [])],
+        };
+        if (!isOpen) return [head];
+        const subRows = subs.map((it) => ({
+          key: it.id, sub: true,
+          label: <span className="tl-rowlabel"><span className={`small ${it.done ? "muted" : ""}`} style={it.done ? { textDecoration: "line-through" } : undefined}>{it.title}</span><span className="small muted">{it.pic || "Tanpa PIC"}</span></span>,
+          items: [{ ...it, sub: c.title }],
+        }));
+        if (!subRows.length) subRows.push({ key: `${c.id}-empty`, sub: true, label: <span className="small muted">Belum ada subtask berjadwal</span>, items: [] });
+        return [head, ...subRows];
+      });
+  }, [board, cards, people, colorOf, suffix, groupBy, open]);
 
+  const toolbar = (
+    <>
+      <span className="subnav-label">Kelompokkan:</span>
+      <span className="segmented" role="group" aria-label="Kelompokkan timeline">
+        <button type="button" aria-pressed={groupBy === "kartu"} onClick={() => setGroupBy("kartu")}>{board.cardLabel}</button>
+        <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>PIC</button>
+      </span>
+    </>
+  );
   return (
-    <div className="stack" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <span className="subnav-label">Kelompokkan:</span>
-        <span className="segmented" role="group" aria-label="Kelompokkan timeline">
-          <button type="button" aria-pressed={groupBy === "kartu"} onClick={() => setGroupBy("kartu")}>{board.cardLabel}</button>
-          <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>PIC</button>
-        </span>
-        <span className="small muted">{groupBy === "kartu" ? "Bar tipis = rencana tahap. Buka ▸ untuk melihat subtask per baris." : "Bar bertumpuk = pekerjaan bersamaan."}</span>
-      </div>
-      <Timeline rows={rows} labelTitle={groupBy === "pic" ? "PIC" : board.cardLabel} unscheduled={unscheduledOf(board, cards, suffix)} />
-    </div>
+    <Timeline rows={rows} toolbar={toolbar} unit={groupBy === "pic" ? "PIC" : board.cardLabel.toLowerCase()}
+      labelTitle={groupBy === "pic" ? "PIC" : board.cardLabel} unscheduled={unscheduledOf(board, cards, suffix)} />
   );
 }
 

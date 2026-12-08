@@ -177,16 +177,14 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
     if (none.length) people.push({ key: `${t.key}-none`, label: <span className="muted small">Tanpa PIC</span>, items: none });
     return [head, ...people];
   });
-  return (
-    <div className="stack" style={{ gap: 10 }}>
-      <div className="row" style={{ gap: 8 }}>
-        <span className="subnav-label">Kelompokkan:</span>
-        <span className="segmented" role="group" aria-label="Kelompokkan">
-          <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
-          <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>
-        </span>
-      </div>
-      <Timeline rows={rows} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="kuartal" />
-    </div>
+  const toolbar = (
+    <>
+      <span className="subnav-label">Kelompokkan:</span>
+      <span className="segmented" role="group" aria-label="Kelompokkan">
+        <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
+        <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>
+      </span>
+    </>
   );
+  return <Timeline rows={rows} toolbar={toolbar} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;
 }
