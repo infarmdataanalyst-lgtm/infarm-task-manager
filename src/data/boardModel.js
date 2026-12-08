@@ -58,6 +58,8 @@ export function normalizeCard(c) {
     columnSince: c.columnSince ?? c.column_since ?? null,
     // Rencana tahap (opsional): { [columnId]: { start, end } }.
     stagePlan: c.stagePlan ?? c.stage_plan ?? {},
+    guests: arr(c.guests), // email tamu yang diundang ke kartu ini
+    sourceTask: c.sourceTask ?? c.source_task ?? null, // board Desain (uji coba): id task asal
     holdReason: c.holdReason ?? c.hold_reason ?? null,
     closed: c.closed || null,
     closedReason: c.closedReason ?? c.closed_reason ?? null,
@@ -88,6 +90,14 @@ export function boardAccess(board, member) {
   if (m?.access === "tamu") return "comment";
   if (member.role === "bod") return "view";
   return null;
+}
+
+// Tamu board hanya melihat kartu yang terkait (padanan card_access() di SQL): diundang, PIC kartu/subtask, pernah berkomentar.
+export function cardVisibleTo(board, card, member) {
+  const a = boardAccess(board, member);
+  if (a !== "comment") return !!a;
+  return card.guests.includes(member.email) || card.createdBy === member.email || card.pic === member.name
+    || card.subtasks.some((s) => s.pic === member.name) || card.comments.some((m) => m.authorEmail === member.email);
 }
 
 export const columnOf = (board, card) => board.columns.find((c) => c.id === card.columnId);
@@ -135,7 +145,7 @@ export const matchesCard = (card, q) => {
     || card.subtasks.some((t) => t.title.toLowerCase().includes(s));
 };
 
-const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target", stage_plan: "rencana tahap" };
+const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target", stage_plan: "rencana tahap", guests: "tamu kartu" };
 // Ringkasan perubahan subtask untuk riwayat, mis. " (deadline 12 Des → 15 Des, PIC Prodev 1 → Prodev 2)".
 function subtaskChange(d) {
   const b = d.before;

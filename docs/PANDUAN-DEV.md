@@ -117,13 +117,25 @@ on conflict (email) do update
 3. Uji: buka kartu Prodev → ikon pensil di subtask (ubah PIC, mulai, deadline) → Rencana tahap → board Prodev tampilan Timeline (Produk / PIC) dan Kalender;
    Tugas saya → Kalender; board Desain → Timeline; Kanban Semua tim (SPV/Direksi) → Timeline/Kalender.
 
+## 8 Des 2026 (malam): tamu, Dashboard SPV, analitik semua tim, uji coba board Desain, panduan
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run (menambah `cards.guests`, `cards.source_task`, `card_access()` baru, `salin_desain_ke_uji()`).
+2. Uji tamu: jadikan satu akun tamu di board Prodev (Atur board › Anggota) → masuk dengan akun itu → board Prodev hanya menampilkan kartu yang terkait.
+   Undang akun itu di satu kartu (detail kartu › Tamu kartu ini) → kartu itu muncul.
+3. Uji Dashboard SPV: masuk sebagai SPV → Dashboard hanya berisi tim di divisinya.
+4. Uji coba board Desain: Admin › Atur board › Desain → **Buat board uji coba** → board "Desain (uji coba)" berisi salinan task. Board Desain asli tidak berubah.
+   **Segarkan salinan** menyalin task baru dan menyamakan kolom/PIC/judul/deadline.
+5. Panduan: menu akun (avatar) → **Panduan penggunaan**. Periksa isinya untuk setiap peran (tombol "Semua peran") dan Cetak / simpan PDF.
+   Panduan ini wajib sudah benar sebelum `develop` di-merge ke `main`.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:
 1. Pastikan akun developer terdaftar sebagai `admin` aktif di production.
 2. Jalankan `schema.sql` dari `develop` di Supabase **production** (aman; aplikasi lama tetap jalan karena `admin` tidak berubah).
 3. Ubah SPV: `update public.team_members set role = 'spv' where email = '<gmail SPV>';` lalu pilih SPV Marketing di Divisi & tim; tambahkan akun Prodev (Anggota + Tim Prodev) dan Direksi.
-4. Merge `develop` → `main`.
+4. Periksa Panduan penggunaan (`/tim/panduan`) sudah sesuai alur terbaru.
+5. Merge `develop` → `main`.
 
 ## Tahap MD-2: Pengembangan (setelah PR "tahap 2 pengembangan" di-merge ke `develop`)
 

@@ -1,0 +1,413 @@
+// /tim/panduan — Panduan penggunaan lengkap (semua peran). Dibuka dari menu akun (avatar → Panduan penggunaan).
+// Bagian disaring sesuai peran akun ("Untuk peranku"); "Semua peran" menampilkan semuanya. Bisa dicetak / disimpan PDF.
+// Teks panduan ditulis di sini supaya selalu ikut versi aplikasi. Bila alur berubah, perbarui bagian yang terkait.
+
+import React, { useMemo, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
+import { Printer } from "lucide-react";
+import { homePath, inTeam, roleLabel } from "../../lib/roles";
+
+// Peran: anggota, spv, bod, admin. "desain" = anggota Tim Desain (board lama). null = semua peran.
+const ALL = null;
+const TEAM = ["anggota", "spv", "admin"]; // yang mengerjakan / mengatur pekerjaan
+const SEE_ALL = ["spv", "bod", "admin"];
+
+function Steps({ items }) {
+  return <ol className="guide-steps">{items.map((t, i) => <li key={i}>{t}</li>)}</ol>;
+}
+function Points({ items }) {
+  return <ul className="guide-points">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>;
+}
+function Note({ children }) {
+  return <p className="guide-note">{children}</p>;
+}
+function Table({ head, rows }) {
+  return (
+    <div className="table-scroll">
+      <table className="data-table guide-table">
+        <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+const SECTIONS = [
+  {
+    id: "mengenal", title: "Mengenal aplikasi", roles: ALL,
+    body: (
+      <>
+        <p>
+          Infarm Task Manager adalah satu tempat untuk mencatat dan memantau pekerjaan semua tim di INFARM.ID. Setiap pekerjaan berada di
+          board milik timnya, dan Direksi bisa memantau semuanya tanpa mengubah apa pun.
+        </p>
+        <p>Susunan datanya dari yang paling besar:</p>
+        <Table
+          head={["Bagian", "Artinya", "Contoh"]}
+          rows={[
+            ["Divisi", "Kelompok besar di perusahaan, dipimpin satu SPV.", "Marketing, Product Development"],
+            ["Tim (board)", "Papan kerja satu tim. Satu divisi bisa punya beberapa tim.", "Tim Desain, Tim Prodev, Content Creator"],
+            ["Kolom", "Tahap pekerjaan di board, dari kiri ke kanan.", "Usulan → Riset → … → Launching"],
+            ["Kartu", "Satu pekerjaan atau satu produk yang sedang dikerjakan.", "Pupuk organik cair 1 L"],
+            ["Subtask", "Langkah kecil di dalam kartu, masing-masing punya PIC dan deadline.", "Cari 3 vendor botol"],
+          ]}
+        />
+        <p>Bagian tampilan yang selalu ada:</p>
+        <Points
+          items={[
+            "Header hijau: logo, nama aplikasi dengan peran atau tim kamu, tanggal dan jam berjalan (layar lebar), dan avatar akun di kanan.",
+            "Menu utama di bawah header: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu.",
+            "Menu Kanban dan Analitik punya baris pilihan tim di bawahnya bila kamu bisa melihat lebih dari satu tim. Tim terakhir yang kamu buka diingat.",
+            "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "peran", title: "Peran dan hak akses", roles: ALL,
+    body: (
+      <>
+        <p>Peran menentukan apa yang bisa kamu lakukan. Tim menentukan board mana yang kamu kerjakan. Satu orang bisa menjadi anggota lebih dari satu tim.</p>
+        <Table
+          head={["Peran", "Siapa", "Yang bisa dilakukan"]}
+          rows={[
+            ["Peminta", "Divisi lain, tanpa login", "Mengisi form request desain saja."],
+            ["Anggota", "Anggota tim (mis. desainer, Prodev, Content Creator)", "Melihat dan mengerjakan board tim tempat dia menjadi anggota, plus Tugas saya. Di board tim lain yang mengundangnya sebagai tamu: melihat kartu terkait dan berkomentar."],
+            ["SPV", "Satu orang per divisi", "Semua yang bisa dilakukan Admin, tetapi hanya di divisinya: board, kolom, template, anggota tim, akun Anggota baru, Dashboard divisi, dan Audit bila Tim Desain ada di divisinya. Tidak melihat divisi lain."],
+            ["Direksi", "Akun direksi", "Melihat semua divisi, tim, dashboard, dan analitik. Tidak bisa mengubah apa pun."],
+            ["Admin", "Pengelola aplikasi", "Semua, termasuk membuat divisi, menunjuk SPV, dan mengelola akun SPV, Direksi, dan Admin."],
+          ]}
+        />
+        <p>Halaman pertama setelah masuk: Direksi dan Admin membuka Dashboard, SPV membuka Kanban semua tim, Anggota membuka Tugas saya.</p>
+        <Note>Aturan akses dikunci di database. Tombol yang tidak tampil bukan sekadar disembunyikan: perubahan dari akun yang tidak berhak juga ditolak server.</Note>
+      </>
+    ),
+  },
+  {
+    id: "masuk", title: "Masuk, keluar, dan menu akun", roles: ALL,
+    body: (
+      <>
+        <Steps
+          items={[
+            "Buka alamat aplikasi lalu tambahkan /tim di belakangnya (halaman tim).",
+            "Klik Masuk dengan Google dan pilih Gmail yang sudah didaftarkan Admin atau SPV.",
+            "Bila muncul pesan bahwa akunmu belum terdaftar, minta Admin atau SPV divisimu menambahkan Gmail tersebut.",
+          ]}
+        />
+        <p>Klik avatar di kanan atas untuk membuka menu akun: nama dan peran, Panduan penggunaan (halaman ini), dan Keluar. Di halaman Tim Desain, menu akun di HP juga berisi Salin &amp; buka form request dan Export CSV.</p>
+        <Note>Akun yang dinonaktifkan langsung tidak bisa masuk lagi. Datanya tetap tersimpan.</Note>
+      </>
+    ),
+  },
+  {
+    id: "form", title: "Form request desain (untuk divisi lain)", roles: ALL,
+    body: (
+      <>
+        <p>Divisi mana pun bisa meminta pekerjaan desain lewat form publik di halaman utama aplikasi, tanpa login. Tim Desain bisa membagikan link-nya dengan tombol Salin &amp; buka form di header board Desain.</p>
+        <Steps
+          items={[
+            "Isi nama, divisi, judul, kategori, dan deadline.",
+            "Tulis brief: apa yang dibutuhkan, ukuran, isi teks, dan tujuan pemakaian.",
+            "Tambahkan link referensi bila ada (boleh tanpa https://).",
+            "Lampirkan maksimal 5 file: foto JPG, PNG, atau WEBP (dikompres otomatis), atau PDF maksimal 5 MB per file.",
+            "Klik Kirim. Halaman Request sudah masuk menampilkan ringkasan isian dan lampiranmu.",
+          ]}
+        />
+        <Note>Peminta tidak bisa melihat progres atau mengubah request setelah dikirim. Untuk perubahan, hubungi Tim Desain langsung.</Note>
+      </>
+    ),
+  },
+  {
+    id: "tugas", title: "Tugas saya", roles: TEAM,
+    body: (
+      <>
+        <p>Halaman Tugas saya mengumpulkan semua pekerjaan dengan PIC kamu dari semua tim: kartu, subtask, dan task desain.</p>
+        <Points
+          items={[
+            "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline.",
+            "Saring dengan Semua, Hari ini, Minggu ini, atau Terlambat. Bila kamu anggota beberapa tim, setiap baris punya label warna tim dan ada pilihan tim (Semua timku atau satu tim).",
+            "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
+            "Centang subtask langsung dari daftar untuk menandainya selesai.",
+            "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "desain", title: "Board Tim Desain", roles: ["anggota", "spv", "bod", "admin"], team: "desain",
+    body: (
+      <>
+        <p>Board Desain memproses request dari form. Kolomnya: Request → On Progress → Delay → Finish.</p>
+        <Table
+          head={["Kolom", "Artinya"]}
+          rows={[
+            ["Request", "Request baru masuk. PIC ditentukan di sini; kartu tetap di Request sampai PIC memulai."],
+            ["On Progress", "Sedang dikerjakan. Waktu kerja berjalan."],
+            ["Delay", "Ditunda karena menunggu sesuatu (mis. bahan dari peminta). Waktu kerja berhenti."],
+            ["Finish", "Selesai. Link hasil boleh diisi (opsional)."],
+          ]}
+        />
+        <p>Alur kerja harian:</p>
+        <Steps
+          items={[
+            "Banner hijau di atas board memberi tahu request baru. Klik Lihat untuk membuka kolom Request. Kartu yang belum pernah kamu buka diberi tanda Baru.",
+            "Tentukan PIC dengan tombol nama desainer di kartu. PIC bisa diganti selama kartu masih di Request.",
+            "PIC klik Mulai kerjakan untuk memindah kartu ke On Progress. Hanya PIC sendiri atau SPV/Admin yang bisa memulai task milik orang lain.",
+            "Pindahkan kartu dengan menggeser (desktop) atau tombol Pindah ke… (desktop dan HP). Saat ke Delay, alasan boleh ditulis. Saat ke Finish, isi link hasil bila ada.",
+            "Revisi: pindahkan kartu dari Finish ke On Progress atau Delay. Waktu kerja melanjutkan total sebelumnya.",
+          ]}
+        />
+        <p>Di detail task (klik kartu):</p>
+        <Points
+          items={[
+            "Ikon hijau untuk mengubah isi request, merah untuk menghapus (masuk arsip, bisa dipulihkan SPV/Admin), abu-abu untuk menutup.",
+            "Checklist bisa dibagi ke beberapa orang. Setiap item punya pengerja, jadi satu task bisa dikerjakan bersama walau PIC tetap satu.",
+            "Waktu kerja dirinci: di Request, di On Progress, di Delay, dan total. Hanya jam kerja Senin–Jumat 08.00–17.00 WIB yang dihitung (1 hari = 9 jam kerja).",
+            "Lampiran bisa ditambah atau dihapus (maksimal 5). 30 hari setelah Finish, lampiran dipindah otomatis ke Google Drive dan link foldernya muncul di Link referensi.",
+            "Riwayat mencatat semua perubahan beserta akun pelakunya.",
+          ]}
+        />
+        <p>Lainnya: cari judul, brief, peminta, atau divisi di kolom cari header; saring Tugas saya/Semua, PIC, dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti filter yang aktif; tampilan Board · Timeline · Kalender.</p>
+        <Note>Kartu merah bertanda Terlambat berarti sudah lewat deadline dan belum Finish. Terlambat bukan kolom.</Note>
+      </>
+    ),
+  },
+  {
+    id: "board", title: "Board tim (Prodev, Content Creator, dan tim lain)", roles: ["anggota", "spv", "bod", "admin"],
+    body: (
+      <>
+        <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
+        <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori, cari) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
+        <p>Membuat dan mengerjakan kartu:</p>
+        <Steps
+          items={[
+            "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
+            "Buka kartu untuk menambah subtask. Setiap subtask punya nama, PIC, tahap (kolom), tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
+            "Pindahkan kartu dengan menggeser atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
+            "Centang subtask yang selesai. Progres subtask tampil di kartu.",
+            "Bila pekerjaan berhenti, pilih Tutup kartu…, lalu Dihentikan atau Gagal, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
+          ]}
+        />
+        <p>Fitur di detail kartu:</p>
+        <Points
+          items={[
+            "Rencana tahap (opsional): perkiraan mulai dan selesai per tahap. Rencana tidak mengikat; bila terlewati, kartu diberi tanda Lewat rencana, bukan Terlambat.",
+            "Komentar untuk diskusi dan feedback, terlihat oleh anggota dan tamu kartu.",
+            "Minta bantuan tim lain: permintaan ke Tim Desain masuk sebagai request baru di board Desain; ke tim lain masuk sebagai kartu di kolom pertama board tim itu. Statusnya terlihat di kartu asal dan di Tugas saya.",
+            "Undang tamu: orang dari tim lain yang sudah menjadi tamu board bisa diundang ke kartu tertentu.",
+            "Riwayat: semua perubahan (termasuk sebelum → sesudah pada subtask) beserta pelakunya, tidak bisa diubah.",
+          ]}
+        />
+        <Note>Tamu hanya melihat kartu yang terkait dengannya: diundang ke kartu, menjadi PIC kartu atau subtask, membuat kartu, atau pernah berkomentar. Tamu bisa berkomentar, tetapi tidak bisa mengubah kartu.</Note>
+      </>
+    ),
+  },
+  {
+    id: "jadwal", title: "Timeline dan Kalender", roles: ["anggota", "spv", "bod", "admin"],
+    body: (
+      <>
+        <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Kanban semua tim.</p>
+        <Points
+          items={[
+            "Timeline: batang dari tanggal mulai sampai deadline. Pilih skala Minggu, Bulan, atau Kuartal. Garis tegak menandai hari ini.",
+            "Di board tim, Timeline bisa dikelompokkan per kartu (subtask bisa dibuka) atau per PIC.",
+            "Subtask tanpa tanggal mulai tampil sebagai titik di deadline. Yang belum punya tanggal sama sekali ada di panel Belum dijadwalkan.",
+            "Kalender: tampilan Bulan atau Minggu. Klik tanggal untuk melihat daftar pekerjaan hari itu.",
+            "Di board Desain, task tampil dari mulai dikerjakan sampai deadline; task yang masih di Request tampil sebagai titik deadline.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "semua-tim", title: "Kanban semua tim", roles: SEE_ALL,
+    body: (
+      <>
+        <p>Menu Kanban → Semua tim menampilkan ringkasan semua board yang bisa kamu lihat dalam satu halaman. Direksi dan Admin melihat semua divisi; SPV melihat divisinya.</p>
+        <Points
+          items={[
+            "Ringkas: setiap tim dengan jumlah kartu per kolom dan kartu yang paling perlu dilihat.",
+            "Hanya yang perlu perhatian: menyembunyikan yang berjalan normal, menampilkan yang terlambat dan tertahan.",
+            "Timeline dan Kalender: semua pekerjaan lintas tim, dikelompokkan Tim › PIC atau Tim.",
+            "Klik Buka board untuk masuk ke board tim tersebut.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "dashboard", title: "Dashboard", roles: SEE_ALL,
+    body: (
+      <>
+        <p>Dashboard memberi gambaran cepat. Direksi dan Admin melihat semua divisi; SPV melihat divisinya.</p>
+        <Points
+          items={[
+            "Semua tim: satu baris per tim dengan jumlah aktif, tertahan/delay, terlambat, dan selesai bulan ini, plus link ke board dan analitiknya.",
+            "Angka utama Prodev (sedang dikembangkan, tertahan, launching tahun ini, dihentikan/gagal) dan Desain (task selesai, tepat waktu), bila tim itu terlihat olehmu.",
+            "Prodev per tahap, Perlu perhatian (tertahan, terlambat, atau lebih dari 21 hari di satu tahap), dan Launching terbaru.",
+            "Tim Desain bulan ini dan Kinerja per orang.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "analitik", title: "Analitik", roles: ["anggota", "spv", "bod", "admin"],
+    body: (
+      <>
+        <p>Menu Analitik berisi satu halaman per tim yang bisa kamu lihat.</p>
+        <p><strong>Analitik Desain</strong></p>
+        <Points
+          items={[
+            "Periode: Minggu ini, Bulan ini, atau Pilih tanggal (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri).",
+            "Angka selalu dibandingkan dengan periode sama panjang tepat sebelumnya. Hijau berarti membaik, merah memburuk.",
+            "Kinerja tiap desainer: task selesai, persen tepat waktu, rata-rata waktu pengerjaan, rata-rata menunggu dikerjakan, dan jumlah masuk Delay.",
+            "Perbandingan antar desainer, per kategori, dan per divisi. Arahkan kursor (atau ketuk di HP) ke grafik dan ikon (i) untuk penjelasan.",
+            "Cetak / simpan PDF menghasilkan laporan A4 lanskap lengkap dengan daftar task selesai. Link dengan rentang tanggal bisa dibagikan.",
+          ]}
+        />
+        <p><strong>Analitik tim lain (mis. Prodev)</strong></p>
+        <Points
+          items={[
+            "Periode Minggu, Bulan, atau Tahun ini dibanding periode sebelumnya.",
+            "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, tertahan, dan kartu baru; hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "admin-divisi", title: "Admin divisi: Divisi & tim", roles: ["spv", "admin"],
+    body: (
+      <>
+        <p>Menu Admin → Divisi &amp; tim (SPV: Admin divisi). SPV hanya melihat dan mengatur divisinya.</p>
+        <Steps
+          items={[
+            "Divisi baru dan SPV divisi: hanya Admin. Pilih SPV di baris divisi.",
+            "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan template dari board lain.",
+            "Anggota baru: isi Gmail, nama, dan warna, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
+            "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang.",
+            "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "atur-board", title: "Admin divisi: Atur board", roles: ["spv", "admin"],
+    body: (
+      <>
+        <p>Menu Admin → Atur board, lalu pilih board. Perubahan langsung berlaku untuk semua orang di board itu.</p>
+        <Points
+          items={[
+            "Info board: nama, deskripsi, divisi, sebutan kartu (mis. Produk), dan nama tombol tambah (mis. Usulan produk).",
+            "Kolom: tambah, ganti nama, ubah urutan, pilih kelompok status, dan centang alasan wajib. Kolom yang masih berisi kartu (termasuk arsip) tidak bisa dihapus. Ganti nama kolom ikut mengubah template.",
+            "Template subtask: daftar subtask per kategori yang otomatis dibuat saat kartu baru memakai template itu.",
+            "Fitur: subtask, tamu, dan minta bantuan bisa dinyalakan atau dimatikan per board.",
+            "Anggota dan tamu: anggota mengerjakan board; tamu hanya melihat kartu terkait dan berkomentar. PIC hanya bisa dipilih dari anggota board.",
+            "Hapus board: hanya board yang belum pernah berisi kartu.",
+          ]}
+        />
+        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Bagian <strong>Uji coba di sistem board baru</strong> menyalin task Desain ke board terpisah "Desain (uji coba)" untuk mencoba board Desain di sistem baru:</p>
+        <Steps
+          items={[
+            "Klik Buat board uji coba. Semua task disalin: status menjadi kolom, checklist menjadi subtask, deadline menjadi target.",
+            "Coba kerjakan di board uji coba. Board Desain yang asli, form request, waktu kerja, dan lampiran tidak berubah, dan perubahan di board uji coba tidak mengalir balik.",
+            "Klik Segarkan salinan untuk menyalin task baru dan menyamakan kolom, PIC, judul, dan deadline dengan board asli.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin"],
+    body: (
+      <>
+        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama, peran, dan warna; ubah peran atau warna; nonaktifkan; hapus hanya untuk akun nonaktif. Nama tidak bisa diubah karena dipakai sebagai PIC. Database selalu menyisakan minimal satu Admin aktif.</p>
+        <p><strong>Audit</strong> (Admin dan SPV divisi Tim Desain): semua perubahan task desain dengan filter judul, pelaku, aksi, dan rentang tanggal; perubahan yang tidak biasa diberi tanda. Tab Task terhapus untuk memulihkan task yang dihapus.</p>
+        <Note>Lebih aman menonaktifkan akun daripada menghapusnya: task dan kartu menyimpan nama PIC, jadi nama lama tetap tampil walau akunnya dihapus.</Note>
+      </>
+    ),
+  },
+  {
+    id: "direksi", title: "Untuk Direksi", roles: ["bod", "admin"],
+    body: (
+      <Points
+        items={[
+          "Mulai dari Dashboard untuk gambaran semua divisi, lalu Kanban → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
+          "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
+          "Laporan Desain bisa dicetak dari Analitik → Desain → Cetak / simpan PDF.",
+        ]}
+      />
+    ),
+  },
+  {
+    id: "masalah", title: "Pertanyaan umum dan masalah", roles: ALL,
+    body: (
+      <Table
+        head={["Yang terjadi", "Penyebab dan solusi"]}
+        rows={[
+          ["Tidak bisa masuk / akun belum terdaftar", "Gmail belum didaftarkan atau sudah dinonaktifkan. Hubungi Admin atau SPV divisimu."],
+          ["Halaman tidak tersedia untuk peranmu", "Halaman itu khusus peran atau tim lain. Pakai menu yang tampil untukmu."],
+          ["Board atau kartu tidak terlihat", "Kamu belum menjadi anggota tim itu, atau sebagai tamu kartu itu tidak terkait denganmu. Minta SPV menambahkanmu atau mengundangmu ke kartu."],
+          ["Tidak bisa memulai task desain", "Hanya PIC task itu, SPV, atau Admin yang bisa memulai. Minta PIC diganti bila perlu."],
+          ["Diminta menulis alasan", "Kolom tujuan mewajibkan alasan (mis. Tertahan), atau kartu ditutup sebagai Dihentikan/Gagal."],
+          ["Waktu kerja tidak bertambah", "Hanya jam kerja Senin–Jumat 08.00–17.00 WIB yang dihitung, dan waktu berhenti di Delay dan Finish. Hari libur nasional belum dikecualikan."],
+          ["Data gagal dimuat", "Biasanya koneksi terputus. Klik Coba lagi. Bila terus muncul, hubungi Admin."],
+          ["Lampiran task lama tidak ada", "30 hari setelah Finish lampiran dipindah ke Google Drive. Buka link folder di Link referensi."],
+        ]}
+      />
+    ),
+  },
+];
+
+const fits = (section, member) => {
+  if (!section.roles || member.role === "admin") return true;
+  if (!section.roles.includes(member.role)) return false;
+  if (section.team === "desain" && member.role === "anggota") return inTeam(member, "desain");
+  return true;
+};
+
+export default function GuidePage() {
+  const { member } = useOutletContext();
+  const [all, setAll] = useState(member.role === "admin");
+  const shown = useMemo(() => SECTIONS.filter((s) => all || fits(s, member)), [all, member]);
+
+  return (
+    <div className="guide">
+      {/* Panduan dicetak tegak (halaman lain, mis. laporan analitik, memakai A4 lanskap). Hanya berlaku selama halaman ini terbuka. */}
+      <style>{"@media print { @page { size: A4 portrait; margin: 14mm; } }"}</style>
+      <div className="pd-title-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <h1 className="h-page" style={{ margin: 0 }}>Panduan penggunaan</h1>
+          <p className="small muted" style={{ margin: 0 }}>Infarm Task Manager · {all ? "semua peran" : `untuk peran ${roleLabel(member.role)}`}</p>
+        </div>
+        <span className="row no-print" style={{ gap: 8 }}>
+          <span className="segmented" role="group" aria-label="Bagian yang ditampilkan">
+            <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Untuk peranku</button>
+            <button type="button" aria-pressed={all} onClick={() => setAll(true)}>Semua peran</button>
+          </span>
+          <button type="button" className="btn btn-secondary" onClick={() => window.print()}><Printer size={15} aria-hidden="true" /> Cetak / simpan PDF</button>
+        </span>
+      </div>
+
+      <div className="guide-layout">
+        <nav className="card guide-toc no-print" aria-label="Daftar isi">
+          <strong className="small">Daftar isi</strong>
+          <ol>{shown.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}</ol>
+        </nav>
+        <div className="stack-lg" style={{ minWidth: 0 }}>
+          {shown.map((s, i) => (
+            <section key={s.id} id={s.id} className="card card-pad-lg guide-section" aria-labelledby={`${s.id}-h`}>
+              <h2 id={`${s.id}-h`} className="h-section">{i + 1}. {s.title}</h2>
+              {s.body}
+            </section>
+          ))}
+          <p className="small muted">Ada yang belum jelas atau alur di aplikasi berbeda dengan panduan ini? Hubungi Admin. <Link to={homePath(member)}>Kembali ke halaman utama</Link>.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

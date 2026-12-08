@@ -8,10 +8,11 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, normalizeBoard, normalizeCard } from "./boardModel";
+import { boardAccess, cardVisibleTo, normalizeBoard, normalizeCard } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
+import { listTasks as listLocalTasks } from "./localStore";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_boards_v1";
@@ -29,6 +30,7 @@ function friendly(error) {
   if (msg.includes("kolom_minimal")) return new Error("Board butuh minimal 2 kolom.");
   if (msg.includes("kolom_kembar") || msg.includes("board_columns_board_id_name_key")) return new Error("Nama kolom tidak boleh sama.");
   if (msg.includes("nama_wajib")) return new Error("Isi nama dulu.");
+  if (msg.includes("board_desain_tidak_ada")) return new Error("Board Tim Desain belum ada. Jalankan ulang supabase/schema.sql.");
   if (msg.includes("board_desain")) return new Error("Board Tim Desain tidak bisa dihapus.");
   if (msg.includes("tim_wajib")) return new Error("Pilih minimal satu tim.");
   if (msg.includes("email_tidak_valid")) return new Error("Isi Gmail yang benar, contoh nama@gmail.com.");
@@ -188,7 +190,13 @@ function shape(divisions, boards, cards) {
     cards: cards.map(normalizeCard),
   };
 }
-const toCache = (raw) => shape(raw.divisions, raw.boards, raw.cards.filter((c) => !c.deleted_at));
+// Mode uji coba meniru RLS: tamu hanya mendapat kartu yang terkait dengannya.
+const toCache = (raw) => {
+  const c = shape(raw.divisions, raw.boards, raw.cards.filter((x) => !x.deleted_at));
+  const m = localMember();
+  if (!m) return c;
+  return { ...c, cards: c.cards.filter((k) => cardVisibleTo(c.boards.find((b) => b.id === k.boardId), k, m)) };
+};
 function writeLocal(raw) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(raw));
   cache = toCache(raw);
@@ -312,6 +320,20 @@ export async function updateCard(card, fields) {
     });
   }
   must(await db().from("cards").update(cardRow(fields)).eq("id", card.id).select("id").single());
+  await reload();
+}
+
+// Tamu yang diundang ke kartu (email tamu board). Hanya yang bisa mengubah kartu.
+export async function setCardGuests(card, emails) {
+  const list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  if (!remote) {
+    return localEdit(card.id, (c, b, log) => {
+      const before = c.guests || [];
+      c.guests = list;
+      log("diubah", { changes: [{ field: "guests", before, after: list }] });
+    });
+  }
+  must(await db().from("cards").update({ guests: list }).eq("id", card.id).select("id").single());
   await reload();
 }
 
@@ -669,4 +691,66 @@ export async function setMemberActive(email, active) {
     return localAdmin(() => setLocalActive(email, active), divs.length ? divs : null);
   }
   must(await db().rpc("atur_aktif_anggota", { p_email: email, p_active: active }));
+}
+
+// ─── Uji coba board Desain di mesin board umum (8 Des 2026) ─────
+// Membuat/menyegarkan board "Desain (uji coba)" (slug desain-uji) dari task Desain. Board Desain sendiri tidak berubah.
+// Database: salin_desain_ke_uji() (admin / SPV divisi Tim Desain). Mengembalikan { slug, baru, diperbarui }.
+const UJI_COLUMNS = [["Request", "belum", "request"], ["On Progress", "berjalan", "on_progress"], ["Delay", "tertahan", "delay"], ["Finish", "selesai", "finish"]];
+export async function copyDesignToTrial() {
+  if (remote) {
+    const res = must(await db().rpc("salin_desain_ke_uji"));
+    await reload();
+    return res;
+  }
+  const tasks = await listLocalTasks();
+  const raw0 = readLocalRaw();
+  const dz = raw0.boards.find((b) => b.slug === "desain");
+  if (!dz) throw new Error("Board Tim Desain belum ada.");
+  return localAdmin((raw) => {
+    let b = raw.boards.find((x) => x.slug === "desain-uji");
+    if (!b) {
+      const id = newId();
+      b = {
+        id, slug: "desain-uji", kind: "umum", division_id: dz.division_id, name: "Desain (uji coba)", role_default: null,
+        description: "Salinan board Desain untuk uji coba di sistem board baru. Perubahan di sini tidak mengubah board Desain.",
+        card_label: "Task", first_label: "Request baru", features: { subtask: true, tamu: true, bantuan: false },
+        position: Math.max(0, ...raw.boards.map((x) => x.position || 0)) + 1,
+        columns: UJI_COLUMNS.map(([n, g], i) => ({ id: newId(), board_id: id, name: n, position: i + 1, status_group: g, reason_required: false })),
+        templates: [], members: [],
+      };
+      raw.boards.push(b);
+    }
+    (raw.boards.find((x) => x.id === dz.id).members || []).forEach((m) => {
+      if (!b.members.some((x) => x.email === m.email)) b.members.push({ ...m });
+    });
+    const colFor = (status) => {
+      const [name, group] = UJI_COLUMNS.find((u) => u[2] === status) || [];
+      return b.columns.find((c) => c.name === name) || b.columns.find((c) => c.status_group === group);
+    };
+    const progress = colFor("on_progress");
+    let baru = 0;
+    let diperbarui = 0;
+    tasks.filter((t) => !t.deletedAt).forEach((t) => {
+      const col = colFor(t.status);
+      if (!col) return;
+      const since = (t.status === "finish" ? t.finishedAt : t.status === "request" ? t.createdAt : t.startedAt || t.createdAt) || new Date().toISOString();
+      const k = raw.cards.find((c) => c.board_id === b.id && c.source_task === t.id);
+      const fields = { title: t.title, description: t.description || "", pic: t.pic || null, target_date: t.dueDate || null };
+      if (!k) {
+        raw.cards.push({
+          id: newId(), board_id: b.id, column_id: col.id, ...fields, category: t.category || "", requested_by: `${t.requesterName || ""} (${t.division || ""})`.trim(),
+          position: new Date(t.createdAt).getTime(), column_since: since, created_at: t.createdAt, updated_at: new Date().toISOString(), created_by: null,
+          hold_reason: t.delayReason || null, source_task: t.id, guests: [], stage_plan: {},
+          subtasks: (t.checklist || []).map((c, i) => ({ id: newId(), column_id: progress?.id || null, title: c.text, pic: c.assignee || null, done: !!c.done, position: i + 1 })),
+          comments: [], history: [{ id: newId(), action: "dibuat", actor_name: localMember()?.name || "", detail: { column: col.name }, created_at: new Date().toISOString() }],
+        });
+        baru += 1;
+      } else if (k.column_id !== col.id || k.title !== fields.title || k.description !== fields.description || (k.pic || null) !== fields.pic || (k.target_date || null) !== fields.target_date) {
+        Object.assign(k, fields, { column_id: col.id, column_since: since, hold_reason: t.delayReason || null, updated_at: new Date().toISOString() });
+        diperbarui += 1;
+      }
+    });
+    return { slug: "desain-uji", baru, diperbarui };
+  }, [dz.division_id]);
 }

@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -12,7 +12,7 @@ import { useReads } from "../../data/useReads";
 import { useBoards } from "../../data/useBoards";
 import { boardAccess } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
-import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, canSeeProdev, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
+import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
 import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
@@ -99,6 +99,7 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
           {auth.canExport && <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>}
         </>
       )}
+      <Link to="/tim/panduan" className="menu-item" onClick={() => onClose?.()}><BookOpen size={16} aria-hidden="true" /> Panduan penggunaan</Link>
       <button type="button" className="menu-item" style={{ color: "var(--rose-700)" }} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Keluar</button>
     </>
   );
@@ -153,13 +154,12 @@ const PAGES = {
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
   semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeAllTeams },
   kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
-  pengembangan: { to: "/tim/pengembangan", label: "Prodev (tampilan lama)", allowed: canSeeProdev },
   analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
-  analitikProdev: { to: "/tim/analitik-prodev", label: "Prodev", allowed: canSeeProdev },
   divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageDivision },
   aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageDivision },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
   anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
+  panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
 };
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
 const DESIGN_PAGES = ["kanban", "analitik", "audit"];
@@ -170,7 +170,7 @@ const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
   { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
-  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analitikProdev"] },
+  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analytics"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
@@ -178,6 +178,12 @@ const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pa
 const withAdminLabel = (g, member) => (g.key === "admin" && !isAdmin(member) ? { ...g, label: "Admin divisi" } : g);
 
 // Halaman board umum yang boleh dibuka akun ini (anggota, tamu, BOD, admin).
+// Analitik tim board umum: anggota, SPV divisinya, Direksi, admin (tamu tidak).
+function analyticsPagesFor(boards, member) {
+  return Object.fromEntries(boards.filter((b) => b.kind !== "desain" && ["edit", "view"].includes(boardAccess(b, member)))
+    .map((b) => [`analytics:${b.slug}`, { to: `/tim/analitik-tim/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
+}
+
 function boardPagesFor(boards, member) {
   return Object.fromEntries(boards.filter((b) => b.kind !== "desain" && boardAccess(b, member)).map((b) => [`board:${b.slug}`, { to: `/tim/board/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
 }
@@ -186,7 +192,7 @@ function boardPagesFor(boards, member) {
 function sectionOf(pathname, pages) {
   const hit = Object.keys(pages).find((k) => pages[k].to !== "/tim" && (pathname === pages[k].to || pathname.startsWith(`${pages[k].to}/`)));
   if (hit) return hit;
-  return pathname.startsWith("/tim/board/") ? "board:?" : "kanban";
+  return pathname.startsWith("/tim/board/") || pathname.startsWith("/tim/analitik-tim/") ? "board:?" : "kanban";
 }
 
 // Tanggal dan jam di header (detik berjalan), mis. "Sel, 8 Des 2026 · 10.06.16 WIB".
@@ -227,14 +233,14 @@ function TeamApp({ auth }) {
   const { boards, divisions, loading: boardsLoading } = useBoards();
   const member = useMemo(() => withAccess(auth.member, boards, divisions), [auth.member, boards, divisions]);
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
-  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
+  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), ...analyticsPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
   const section = sectionOf(pathname, ALL);
   const pages = Object.keys(ALL).filter((k) => ALL[k].allowed(member) && k !== "board:?");
   const allowedHere = ALL[section].allowed(member);
   const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
   const readOnly = !canEditDesign(member);
   const groups = GROUPS
-    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : [k])).filter((k) => pages.includes(k)) }))
+    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : k === "analytics" ? pages.filter((p) => p.startsWith("analytics:")) : [k])).filter((k) => pages.includes(k)) }))
     .filter((g) => g.pages.length)
     .map((g) => withAdminLabel(g, member));
   const group = groups.find((g) => g.pages.includes(section));
@@ -362,7 +368,7 @@ function TeamApp({ auth }) {
             <span className="name">{auth.member.name}</span>
             <ChevronDown size={14} className="chev" aria-hidden="true" />
           </button>
-          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} />}
+          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setMenuOpen(false)} />}
         </div>
       </AppHeader>
       <main className="container page">

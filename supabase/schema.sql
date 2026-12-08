@@ -1409,6 +1409,8 @@ alter table public.subtasks drop constraint if exists subtasks_mulai_check;
 alter table public.subtasks add constraint subtasks_mulai_check check (start_date is null or due_date is null or start_date <= due_date);
 -- Rencana tahap per kartu (opsional, tidak mengikat): {"<column_id>": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}}.
 alter table public.cards add column if not exists stage_plan jsonb not null default '{}'::jsonb;
+-- Tamu kartu (8 Des 2026): tamu board hanya melihat kartu yang terkait dengannya (diundang di kartu, PIC kartu/subtask, pernah berkomentar).
+alter table public.cards add column if not exists guests text[] not null default '{}';
 
 create table if not exists public.card_comments (
   id bigint generated always as identity primary key,
@@ -1467,14 +1469,32 @@ as $$
   end;
 $$;
 
+-- Akses satu kartu: sama dengan board-nya, kecuali tamu (comment) hanya untuk kartu yang terkait dengannya.
 create or replace function public.card_access(p_card uuid)
 returns text
-language sql
+language plpgsql
 stable
 security definer
 set search_path = public
 as $$
-  select public.board_access(board_id) from public.cards where id = p_card;
+declare
+  k public.cards;
+  a text;
+  me text := public.current_email();
+  nm text;
+begin
+  select * into k from public.cards where id = p_card;
+  if k.id is null then return null; end if;
+  a := public.board_access(k.board_id);
+  if a is distinct from 'comment' then return a; end if;
+  select name into nm from public.team_members where email = me;
+  if me = any (k.guests) or k.created_by = me or (nm is not null and k.pic = nm)
+     or exists (select 1 from public.subtasks s where s.card_id = k.id and nm is not null and s.pic = nm)
+     or exists (select 1 from public.card_comments m where m.card_id = k.id and m.author_email = me) then
+    return 'comment';
+  end if;
+  return null;
+end;
 $$;
 
 -- ─── Trigger kartu ──────────────────────────────────────────────
@@ -1575,7 +1595,8 @@ begin
     ('requested_by', to_jsonb(old.requested_by), to_jsonb(new.requested_by)),
     ('pic', to_jsonb(old.pic), to_jsonb(new.pic)),
     ('target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
-    ('stage_plan', old.stage_plan, new.stage_plan)
+    ('stage_plan', old.stage_plan, new.stage_plan),
+    ('guests', to_jsonb(old.guests), to_jsonb(new.guests))
   ) as x(f, b, a)
   where b is distinct from a;
   if jsonb_array_length(v_changes) > 0 then
@@ -1850,7 +1871,7 @@ end;
 $$;
 
 drop policy if exists "Melihat kartu" on public.cards;
-create policy "Melihat kartu" on public.cards for select to authenticated using (public.board_access(board_id) is not null);
+create policy "Melihat kartu" on public.cards for select to authenticated using (public.card_access(id) is not null);
 drop policy if exists "Menambah kartu" on public.cards;
 create policy "Menambah kartu" on public.cards for insert to authenticated with check (public.board_access(board_id) = 'edit');
 drop policy if exists "Mengubah kartu" on public.cards;
@@ -2040,3 +2061,84 @@ begin
   end loop;
 end;
 $$;
+
+-- ─── Uji coba board Desain di mesin board umum (8 Des 2026) ─────
+-- Board Desain yang sekarang (tabel tasks) TIDAK diubah. salin_desain_ke_uji() membuat/menyegarkan board
+-- "Desain (uji coba)" (slug desain-uji, divisi yang sama) berisi salinan task: status → kolom, checklist → subtask,
+-- deadline → target. Jalankan lagi untuk menyegarkan: task baru disalin, salinan lama mengikuti judul/PIC/kolom/deadline
+-- terbaru (subtask hanya disalin sekali). Perubahan di board uji coba tidak pernah mengalir balik ke tasks.
+alter table public.cards add column if not exists source_task uuid;
+create unique index if not exists cards_source_task_idx on public.cards (board_id, source_task) where source_task is not null;
+
+create or replace function public.salin_desain_ke_uji()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  dz public.boards;
+  b public.boards;
+  t public.tasks;
+  k public.cards;
+  cols jsonb;
+  v_col uuid;
+  v_since timestamptz;
+  n_new int := 0;
+  n_upd int := 0;
+begin
+  if not public.is_design_lead() then raise exception 'tidak_boleh'; end if;
+  select * into dz from public.boards where slug = 'desain';
+  if dz.id is null then raise exception 'board_desain_tidak_ada'; end if;
+
+  select * into b from public.boards where slug = 'desain-uji';
+  if b.id is null then
+    insert into public.boards (slug, division_id, name, description, card_label, first_label, features, position)
+    values ('desain-uji', dz.division_id, 'Desain (uji coba)',
+            'Salinan board Desain untuk uji coba di sistem board baru. Perubahan di sini tidak mengubah board Desain.',
+            'Task', 'Request baru', '{"subtask": true, "tamu": true, "bantuan": false}'::jsonb,
+            (select coalesce(max(position), 0) + 1 from public.boards))
+    returning * into b;
+    insert into public.board_columns (board_id, name, position, status_group, reason_required) values
+      (b.id, 'Request', 1, 'belum', false), (b.id, 'On Progress', 2, 'berjalan', false),
+      (b.id, 'Delay', 3, 'tertahan', false), (b.id, 'Finish', 4, 'selesai', false);
+  end if;
+  insert into public.board_members (board_id, email, access)
+    select b.id, m.email, m.access from public.board_members m where m.board_id = dz.id
+    on conflict (board_id, email) do nothing;
+
+  -- Kolom tujuan per status (nama kolom bawaan; bila diganti nama, pakai kelompok status).
+  select jsonb_build_object(
+    'request', coalesce((select id from public.board_columns where board_id = b.id and name = 'Request'), (select id from public.board_columns where board_id = b.id and status_group = 'belum' order by position limit 1)),
+    'on_progress', coalesce((select id from public.board_columns where board_id = b.id and name = 'On Progress'), (select id from public.board_columns where board_id = b.id and status_group = 'berjalan' order by position limit 1)),
+    'delay', coalesce((select id from public.board_columns where board_id = b.id and name = 'Delay'), (select id from public.board_columns where board_id = b.id and status_group = 'tertahan' order by position limit 1)),
+    'finish', coalesce((select id from public.board_columns where board_id = b.id and name = 'Finish'), (select id from public.board_columns where board_id = b.id and status_group = 'selesai' order by position limit 1))
+  ) into cols;
+
+  for t in select * from public.tasks where deleted_at is null order by created_at loop
+    v_col := (cols ->> t.status)::uuid;
+    if v_col is null then continue; end if;
+    v_since := case t.status when 'finish' then t.finished_at when 'request' then t.created_at else coalesce(t.started_at, t.created_at) end;
+    select * into k from public.cards where board_id = b.id and source_task = t.id;
+    if k.id is null then
+      insert into public.cards (board_id, column_id, title, description, category, requested_by, pic, target_date, position, hold_reason, source_task)
+      values (b.id, v_col, t.title, t.description, t.category, trim(t.requester_name || ' (' || t.division || ')'), t.pic, t.due_date,
+              extract(epoch from t.created_at), t.delay_reason, t.id)
+      returning * into k;
+      update public.cards set column_since = coalesce(v_since, now()), created_at = t.created_at where id = k.id;
+      insert into public.subtasks (card_id, column_id, title, pic, done, position)
+        select k.id, (cols ->> 'on_progress')::uuid, c.text, c.assignee, c.done, c.position
+        from public.task_checklist c where c.task_id = t.id and length(trim(c.text)) > 0;
+      n_new := n_new + 1;
+    elsif (k.column_id, k.title, k.description, k.pic, k.target_date) is distinct from (v_col, t.title, t.description, t.pic, t.due_date) then
+      update public.cards set column_id = v_col, title = t.title, description = t.description, pic = t.pic, target_date = t.due_date,
+             hold_reason = t.delay_reason where id = k.id;
+      update public.cards set column_since = coalesce(v_since, column_since) where id = k.id;
+      n_upd := n_upd + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('slug', b.slug, 'baru', n_new, 'diperbarui', n_upd);
+end;
+$$;
+revoke all on function public.salin_desain_ke_uji() from public, anon;
+grant execute on function public.salin_desain_ke_uji() to authenticated;
