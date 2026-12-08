@@ -113,6 +113,23 @@ export function stageTimeline(p) {
   });
 }
 
+// Potongan waktu per tahap: [{ stage, start, end }] (end null = masih di tahap ini). Untuk analitik "hari per tahap".
+export function stageSegments(p) {
+  const asc = [...p.updates].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id);
+  const out = [];
+  let cur = null;
+  for (const u of asc) {
+    if (!u.stage || u.stage === cur?.stage) continue;
+    if (cur) cur.end = u.createdAt;
+    cur = { stage: u.stage, start: u.createdAt, end: null };
+    out.push(cur);
+  }
+  if (cur && p.condition !== "berjalan" && p.condition !== "tertahan") {
+    cur.end = conditionInfo(p).since;
+  }
+  return out;
+}
+
 // Sejak kapan kondisi sekarang berlaku dan alasannya (catatan pada update yang mengubah kondisi).
 export function conditionInfo(p) {
   const asc = [...p.updates].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.id - b.id);

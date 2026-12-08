@@ -10,6 +10,8 @@ import AuditPage from "./pages/team/AuditPage";
 import MembersPage from "./pages/team/MembersPage";
 import DashboardPage from "./pages/team/DashboardPage";
 import DevelopmentPage from "./pages/prodev/DevelopmentPage";
+import ProdevAnalyticsPage from "./pages/prodev/ProdevAnalyticsPage";
+import AllTeamsPage from "./pages/team/AllTeamsPage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
 function LegacyHashRedirect() {
@@ -36,6 +38,8 @@ export default function App() {
           <Route path="audit" element={<AuditPage />} />
           <Route path="anggota" element={<MembersPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="kanban-semua" element={<AllTeamsPage />} />
+          <Route path="analitik-prodev" element={<ProdevAnalyticsPage />} />
           <Route path="pengembangan" element={<DevelopmentPage />} />
           <Route path="pengembangan/:id" element={<DevelopmentPage />} />
           {/* Katalog produk dihapus (8 Des 2026); link lama dialihkan ke Pengembangan. */}
