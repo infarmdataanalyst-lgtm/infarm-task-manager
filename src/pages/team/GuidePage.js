@@ -213,6 +213,7 @@ const SECTIONS = [
           items={[
             "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah.",
             "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan ringkasan (mis. 3/7 subtask) dan rencana tahap. Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu.",
+            "Arahkan kursor ke bar atau titik untuk melihat rinciannya: jadwal, lama, PIC, dan status (mis. 12 hari lagi atau lewat deadline). Klik untuk membuka detail.",
             "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Baris tanpa jadwal di periode yang dipilih bisa disembunyikan dengan centang di bawah timeline.",
             "Subtask tanpa tanggal mulai tampil sebagai titik di deadline. Yang belum punya tanggal sama sekali ada di panel Belum dijadwalkan.",
             "Kalender: tampilan Bulan atau Minggu. Klik tanggal untuk melihat daftar pekerjaan hari itu.",

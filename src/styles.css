@@ -1214,3 +1214,12 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tl-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tl-footer .pager { margin: 0; }
 @media (max-width: 720px) { .tl-period { margin-left: 0; } .tl-period-label { min-width: 0; } }
+
+/* Tooltip Timeline / Kalender (gaya tooltip Analitik) */
+.chart-tip.tl-tip { position: fixed; bottom: auto; z-index: 60; }
+.tl-tip-grid { grid-template-columns: 10px auto 1fr; }
+.tl-tip-grid b { text-align: right; font-weight: 600; }
+.tip-diff.late { color: #f5a3b8; }
+.tip-diff.warn { color: #fcd34d; }
+.tip-hint { padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.18); color: #c7d2cc; font-size: 11px; }
+@media (hover: none) { .tip-hint { display: none; } }

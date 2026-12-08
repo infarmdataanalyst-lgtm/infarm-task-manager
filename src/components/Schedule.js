@@ -69,15 +69,90 @@ function pack(items, x0, dw, width) {
     .map((p, _i, all) => ({ ...p, lanes: Math.max(1, ...all.map((x) => x.lane + 1)) }));
 }
 
-function Bar({ p, top }) {
+// Tooltip jadwal (gaya sama dengan tooltip Analitik): kotak gelap, judul, warna, rentang, PIC, status.
+// Posisi fixed supaya tidak terpotong area timeline yang bisa digulir; muncul di atas item (di bawah bila mepet atas).
+const fmtDate = (s) => {
+  const d = parseYmd(s);
+  return d ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : "";
+};
+const DAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+function tipRows(it) {
+  const [a, b] = itemSpan(it);
+  const range = it.start && it.end && it.start !== it.end;
+  const rows = [];
+  if (range) rows.push(["Jadwal", `${fmtDate(a)} – ${fmtDate(b)}`], ["Lama", `${dayDiff(parseYmd(a), parseYmd(b)) + 1} hari`]);
+  else if (b) rows.push([it.plan ? "Rencana" : it.target ? "Target" : "Deadline", `${DAY_NAMES[parseYmd(b).getDay()]}, ${fmtDate(b)}`]);
+  if (it.plan && range) rows[0][0] = "Rencana";
+  if (it.pic) rows.push(["PIC", it.pic]);
+  return rows;
+}
+function tipStatus(it) {
+  if (it.plan) return { text: "Rencana tahap (tidak mengikat)", cls: "" };
+  if (it.done) return { text: it.summary ? "Semua subtask selesai" : "Selesai", cls: "" };
+  if (it.late) return { text: it.summary ? "Ada subtask lewat deadline" : "Lewat deadline", cls: "late" };
+  const end = itemSpan(it)[1];
+  if (end) {
+    const left = dayDiff(new Date(), parseYmd(end));
+    if (left === 0) return { text: "Deadline hari ini", cls: "warn" };
+    if (left > 0) return { text: `${left} hari lagi`, cls: "" };
+  }
+  return null;
+}
+function useTip() {
+  const [tip, setTip] = useState(null);
+  // Patokan: bagian yang ditunjuk (bar/titik/chip), mengikuti kursor ke samping; dengan keyboard memakai elemen pertama di link.
+  const show = (it) => (e) => {
+    const el = e.type === "focus" ? e.currentTarget.firstElementChild || e.currentTarget : e.target;
+    const r = el.getBoundingClientRect();
+    const x = e.clientX ? e.clientX : r.left + Math.min(r.width, 40) / 2;
+    setTip({ it, x, top: r.top, bottom: r.bottom });
+  };
+  const hide = () => setTip(null);
+  // Tooltip memakai posisi layar: tutup saat halaman atau timeline digulir.
+  useEffect(() => {
+    if (!tip) return undefined;
+    window.addEventListener("scroll", hide, true);
+    return () => window.removeEventListener("scroll", hide, true);
+  }, [tip]);
+  const handlers = (it) => ({ onMouseEnter: show(it), onMouseMove: show(it), onMouseLeave: hide, onFocus: show(it), onBlur: hide });
+  let node = null;
+  if (tip) {
+    const { it } = tip;
+    const W = 270;
+    const left = Math.max(8, Math.min(tip.x - 20, (typeof window !== "undefined" ? window.innerWidth : 1200) - W - 8));
+    const above = tip.top > 170;
+    const st = tipStatus(it);
+    node = (
+      <span role="tooltip" className="chart-tip tl-tip" style={{ left, width: W, ...(above ? { top: tip.top - 8, transform: "translateY(-100%)" } : { top: tip.bottom + 8 }) }}>
+        <strong>{it.summary ? it.sub : it.title}</strong>
+        {(it.summary || it.sub) && <span className="muted-light">{it.summary ? it.title : it.sub}</span>}
+        <span className="tip-grid tl-tip-grid">
+          {tipRows(it).map(([k, v], i) => (
+            <React.Fragment key={k}>
+              <i style={{ background: i === 0 ? (it.late && !it.plan ? "#e11d48" : it.color) : "transparent" }} />
+              <span className="muted-light">{k}</span>
+              <b>{v}</b>
+            </React.Fragment>
+          ))}
+        </span>
+        {st && <span className={`tip-diff ${st.cls}`}>{st.text}</span>}
+        <span className="tip-hint">Klik untuk membuka detail</span>
+      </span>
+    );
+  }
+  return [node, handlers];
+}
+
+function Bar({ p, top, tip }) {
   const { it } = p;
   const cls = `tl-bar ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.summary ? "summary" : ""}`;
   const title = `${it.title}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
+  const h = tip(it);
   const outStyle = p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + (p.point ? 16 : p.barW) + 6, top: top + 4 };
   const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}>{it.title}</span>;
   if (p.point) {
     return (
-      <Link to={it.href || "#"} title={title} className="tl-link">
+      <Link to={it.href || "#"} className="tl-link" {...h}>
         <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.L + 1, top: top + 7, background: it.late ? undefined : it.color }} aria-hidden="true" />
         {label}
         <span className="sr-only">{title}</span>
@@ -85,7 +160,7 @@ function Bar({ p, top }) {
     );
   }
   return (
-    <Link to={it.href || "#"} title={title} className="tl-link">
+    <Link to={it.href || "#"} className="tl-link" {...h}>
       <span className={cls} style={{ left: p.L, width: p.barW, top, background: it.late ? undefined : it.color }}>{p.inside ? it.title : ""}</span>
       {!p.inside && label}
       <span className="sr-only">{title}</span>
@@ -102,6 +177,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   const [shift, setShift] = useState(0);
   const [hideEmpty, setHideEmpty] = useState(true);
   const [page, setPage] = useState(0);
+  const [tipNode, tip] = useTip();
   // Lebar hari menyesuaikan lebar kartu (minimal sesuai skala) supaya timeline mengisi ruang.
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(0);
@@ -219,8 +295,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                         <div className="tl-label" style={{ minHeight: h }}>{r.label}</div>
                       )}
                       <div className="tl-area" style={{ width, height: h }}>
-                        {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} title={`Rencana ${p.it.title}`} className="tl-link"><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: p.it.color }} /></Link>)}
-                        {pWork.map((p) => <Bar key={p.it.id} p={p} top={6 + planH + p.lane * LANE} />)}
+                        {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} className="tl-link" {...tip(p.it)}><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: p.it.color }} /></Link>)}
+                        {pWork.map((p) => <Bar key={p.it.id} p={p} tip={tip} top={6 + planH + p.lane * LANE} />)}
                       </div>
                     </div>
                   )))}
@@ -254,6 +330,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
           </aside>
         )}
       </div>
+      {tipNode}
       <div className="tl-legend small muted">
         <span><i className="lg-bar" /> Rentang (mulai sampai deadline)</span>
         <span><i className="lg-point" /> Hanya deadline</span>
@@ -271,6 +348,7 @@ export function CalendarView({ items, sidebar = null }) {
   const [shift, setShift] = useState(0);
   const now = new Date();
   const [selected, setSelected] = useState(todayYmd());
+  const [tipNode, tip] = useTip();
   const weeks = useMemo(() => {
     if (view === "minggu") return [addDays(startOfWeek(now), shift * 7)];
     const first = new Date(now.getFullYear(), now.getMonth() + shift, 1);
@@ -331,7 +409,7 @@ export function CalendarView({ items, sidebar = null }) {
                   );
                 })}
                 {spans.filter((sp) => sp.lane < shownLanes).map((sp) => (
-                  <Link key={sp.it.id} to={sp.it.href || "#"} title={`${sp.it.title} · ${sp.it.sub || ""}`} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""}`}
+                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""}`}
                     style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, background: sp.it.late ? undefined : sp.it.color }}>{sp.it.title}</Link>
                 ))}
                 {wDays.map((d, i) => {
@@ -340,7 +418,7 @@ export function CalendarView({ items, sidebar = null }) {
                   return (
                     <div key={d} className="cal-cell" style={{ gridColumn: i + 1, gridRow: shownLanes + 2 }}>
                       {list.slice(0, chipCap).map((it) => (
-                        <Link key={it.id} to={it.href || "#"} title={`${it.title} · ${it.sub || ""}`} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ borderLeftColor: it.late ? undefined : it.color }}>{it.title}</Link>
+                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ borderLeftColor: it.late ? undefined : it.color }}>{it.title}</Link>
                       ))}
                       {list.length + hidden > chipCap && <button type="button" className="cal-more" onClick={() => setSelected(d)}>+{list.length - Math.min(list.length, chipCap) + hidden} lainnya</button>}
                     </div>
@@ -350,7 +428,7 @@ export function CalendarView({ items, sidebar = null }) {
             );
           })}
         </div>
-        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Klik untuk membuka kartunya.</span>
+        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Klik untuk membuka detailnya.</span>
       </div>
       {sidebar !== false && (
         <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>
@@ -365,6 +443,7 @@ export function CalendarView({ items, sidebar = null }) {
           {sidebar}
         </aside>
       )}
+      {tipNode}
     </div>
   );
 }
