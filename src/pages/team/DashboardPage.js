@@ -4,9 +4,9 @@
 import React, { useMemo } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
-import { daysBetween, fmtDate, finishedOnTime } from "../../lib/dates";
-import { useProdev } from "../../data/useProdev";
-import { CONDITIONS, conditionInfo, stageIndex } from "../../data/prodevModel";
+import { fmtDate, finishedOnTime } from "../../lib/dates";
+import { useBoards } from "../../data/useBoards";
+import { columnOf, daysInColumn, groupOf, isSubtaskLate } from "../../data/boardModel";
 
 // Produk dianggap perlu perhatian bila tertahan, atau berjalan lebih dari sekian hari di satu tahap.
 const STUCK_DAYS = 21;
@@ -26,47 +26,50 @@ const startOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1);
 
 export default function DashboardPage() {
   const { tasks, members, colorOf } = useOutletContext();
-  const { projects } = useProdev();
+  const { boards, cards } = useBoards();
   const now = useNow(60000);
   const monthStart = startOfMonth(now);
   const monthName = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   const year = now.getFullYear();
 
+  // Board Prodev (board umum). Kolom "selesai" = launching, kartu tertutup = dihentikan/gagal.
   const prodev = useMemo(() => {
-    const info = new Map(projects.map((p) => [p.id, conditionInfo(p)]));
-    const days = (p) => (p.stageSince ? Math.max(0, daysBetween(p.stageSince, now)) : 0);
-    const by = (c) => projects.filter((p) => p.condition === c);
-    const running = by("berjalan");
+    const board = boards.find((b) => b.slug === "prodev");
+    const mine = board ? cards.filter((c) => c.boardId === board.id) : [];
+    const open = mine.filter((c) => !c.closed);
+    const grp = (c) => groupOf(board, c);
+    const days = (c) => daysInColumn(c, now);
+    const running = open.filter((c) => grp(c) === "berjalan" || grp(c) === "belum");
     const stageCount = {};
-    running.forEach((p) => { const s = p.stages[stageIndex(p)]; stageCount[s] = (stageCount[s] || 0) + 1; });
-    const stages = Object.entries(stageCount).sort((a, b) => b[1] - a[1]).slice(0, 8);
-    const launched = by("selesai").map((p) => ({ p, at: info.get(p.id).since })).sort((a, b) => new Date(b.at) - new Date(a.at));
-    const alerts = projects
-      .filter((p) => p.condition === "tertahan" || (p.condition === "berjalan" && days(p) > STUCK_DAYS))
-      .map((p) => ({ p, days: days(p), note: info.get(p.id).note }))
-      .sort((a, b) => b.days - a.days)
+    open.filter((c) => grp(c) === "berjalan").forEach((c) => { const n = columnOf(board, c)?.name; stageCount[n] = (stageCount[n] || 0) + 1; });
+    const stages = board ? board.columns.filter((c) => stageCount[c.name]).map((c) => [c.name, stageCount[c.name]]) : [];
+    const launched = open.filter((c) => grp(c) === "selesai").map((c) => ({ p: c, at: c.columnSince })).sort((a, b) => new Date(b.at) - new Date(a.at));
+    const alerts = open
+      .filter((c) => grp(c) === "tertahan" || (grp(c) === "berjalan" && (days(c) > STUCK_DAYS || c.subtasks.some(isSubtaskLate))))
+      .map((c) => ({ p: c, days: days(c), held: grp(c) === "tertahan", late: c.subtasks.filter(isSubtaskLate).length, col: columnOf(board, c)?.name }))
+      .sort((a, b) => Number(b.held) - Number(a.held) || b.days - a.days)
       .slice(0, 6);
-    const people = [...new Set(projects.map((p) => p.pic).filter(Boolean))].sort().map((name) => {
-      const mine = projects.filter((p) => p.pic === name);
-      const active = mine.filter((p) => p.condition === "berjalan" || p.condition === "tertahan");
+    const people = [...new Set(mine.map((c) => c.pic).filter(Boolean))].sort().map((name) => {
+      const own = mine.filter((c) => c.pic === name);
+      const active = own.filter((c) => !c.closed && ["berjalan", "tertahan"].includes(grp(c)));
       return {
         name, team: "Prodev",
-        a: `${mine.filter((p) => p.condition === "berjalan").length} produk`,
-        b: mine.filter((p) => p.condition === "tertahan").length,
-        c: mine.filter((p) => p.condition === "selesai").length,
-        d: mine.filter((p) => p.condition === "batal" || p.condition === "gagal").length,
-        e: active.length ? `${Math.round(active.reduce((s, p) => s + days(p), 0) / active.length)} hari di tahap` : "–",
+        a: `${own.filter((c) => !c.closed && grp(c) === "berjalan").length} produk`,
+        b: own.filter((c) => !c.closed && grp(c) === "tertahan").length,
+        c: own.filter((c) => !c.closed && grp(c) === "selesai").length,
+        d: own.filter((c) => c.closed).length,
+        e: active.length ? `${Math.round(active.reduce((s, c) => s + days(c), 0) / active.length)} hari di kolom` : "–",
       };
     });
     return {
       running: running.length,
-      held: by("tertahan").length,
+      held: open.filter((c) => grp(c) === "tertahan").length,
       launchedYear: launched.filter((x) => new Date(x.at).getFullYear() === year).length,
       launchedMonth: launched.filter((x) => new Date(x.at) >= monthStart).length,
-      stopped: by("batal").length + by("gagal").length,
+      stopped: mine.filter((c) => c.closed).length,
       stages, launched: launched.slice(0, 6), alerts, people,
     };
-  }, [projects, now, year, monthStart]);
+  }, [boards, cards, now, year, monthStart]);
 
   const design = useMemo(() => {
     const finished = tasks.filter((t) => t.status === "finish" && t.finishedAt);
@@ -136,14 +139,14 @@ export default function DashboardPage() {
         </section>
 
         <section className="card card-pad-lg stack" aria-labelledby="db-alert">
-          <div className="row-between"><h2 id="db-alert" className="h-section">Perlu perhatian</h2><Link to="/tim/pengembangan" className="small" style={{ fontWeight: 600 }}>Buka Prodev</Link></div>
+          <div className="row-between"><h2 id="db-alert" className="h-section">Perlu perhatian</h2><Link to="/tim/board/prodev" className="small" style={{ fontWeight: 600 }}>Buka board Prodev</Link></div>
           {prodev.alerts.length === 0 && <p className="muted">Tidak ada produk yang tertahan atau lebih dari {STUCK_DAYS} hari di satu tahap.</p>}
-          {prodev.alerts.map(({ p, days, note }) => (
-            <Link key={p.id} to={`/tim/pengembangan/${p.id}`} className="db-alert">
-              <span className={`cond-badge cond-${p.condition}`}>{CONDITIONS[p.condition].label}</span>
+          {prodev.alerts.map(({ p, days, held, late, col }) => (
+            <Link key={p.id} to={`/tim/board/prodev/kartu/${p.id}`} className="db-alert">
+              <span className={`cond-badge cond-${held ? "tertahan" : late ? "gagal" : "berjalan"}`}>{held ? "Tertahan" : late ? "Terlambat" : "Lama"}</span>
               <span className="grow stack" style={{ gap: 2 }}>
-                <strong>{p.name}</strong>
-                <span className="small muted">Tahap {p.currentStage}{p.condition === "tertahan" ? ` · ${note || "alasan belum ditulis"}` : ` · lebih lama dari ${STUCK_DAYS} hari`}</span>
+                <strong>{p.title}</strong>
+                <span className="small muted">{col}{held ? ` · ${p.holdReason || "alasan belum ditulis"}` : late ? ` · ${late} subtask lewat deadline` : ` · lebih lama dari ${STUCK_DAYS} hari`}</span>
               </span>
               <strong className="small" style={{ whiteSpace: "nowrap" }}>{days} hari</strong>
             </Link>
@@ -155,7 +158,7 @@ export default function DashboardPage() {
           {prodev.launched.length === 0 && <p className="muted">Belum ada produk yang launching.</p>}
           {prodev.launched.map(({ p, at }) => (
             <div key={p.id} className="db-list-row">
-              <Link to={`/tim/pengembangan/${p.id}`} style={{ fontWeight: 500 }}>{p.name}</Link>
+              <Link to={`/tim/board/prodev/kartu/${p.id}`} style={{ fontWeight: 500 }}>{p.title}</Link>
               <span className="small muted" style={{ whiteSpace: "nowrap" }}>{fmtDate(at)} · {p.pic || "-"}</span>
             </div>
           ))}

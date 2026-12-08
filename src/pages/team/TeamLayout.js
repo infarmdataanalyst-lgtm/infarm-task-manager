@@ -3,12 +3,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, ChevronDown, Copy, Download, Inbox, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BarChart3, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
 import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
+import { useBoards } from "../../data/useBoards";
+import { boardAccess } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageMembers, canSeeDashboard, canSeeDesign, canSeeProdev, homePath, roleLabel } from "../../lib/roles";
 import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
@@ -145,11 +147,13 @@ function NewRequestBanner({ items, onSee }) {
 }
 
 // Semua halaman di /tim beserta siapa yang boleh membukanya.
+// Board umum (/tim/board/:slug) ditambahkan saat jalan dari daftar board yang boleh dilihat (lihat boardPagesFor).
 const PAGES = {
+  tugas: { to: "/tim/tugas", label: "Tugas saya", allowed: (m) => !!m },
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
   semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeDashboard },
   kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
-  pengembangan: { to: "/tim/pengembangan", label: "Prodev", allowed: canSeeProdev },
+  pengembangan: { to: "/tim/pengembangan", label: "Prodev (tampilan lama)", allowed: canSeeProdev },
   analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
   analitikProdev: { to: "/tim/analitik-prodev", label: "Prodev", allowed: canSeeProdev },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
@@ -161,17 +165,24 @@ const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
 // mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
 const GROUPS = [
+  { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
-  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "pengembangan"] },
+  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
   { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analitikProdev"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["audit", "anggota"] },
 ];
-const groupLabel = (g) => (g.key === "admin" && g.pages.length === 1 ? PAGES[g.pages[0]].label : g.label);
+const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
 
-// Halaman aktif dari path: cocok persis atau sub-path (/tim/pengembangan/:id); selain itu board desain (/tim, /tim/task/:id).
-function sectionOf(pathname) {
-  const hit = Object.keys(PAGES).find((k) => PAGES[k].to !== "/tim" && (pathname === PAGES[k].to || pathname.startsWith(`${PAGES[k].to}/`)));
-  return hit || "kanban";
+// Halaman board umum yang boleh dibuka akun ini (anggota, tamu, BOD, admin).
+function boardPagesFor(boards, member) {
+  return Object.fromEntries(boards.filter((b) => boardAccess(b, member)).map((b) => [`board:${b.slug}`, { to: `/tim/board/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
+}
+
+// Halaman aktif dari path: cocok persis atau sub-path (/tim/board/prodev/kartu/:id); selain itu board desain (/tim, /tim/task/:id).
+function sectionOf(pathname, pages) {
+  const hit = Object.keys(pages).find((k) => pages[k].to !== "/tim" && (pathname === pages[k].to || pathname.startsWith(`${pages[k].to}/`)));
+  if (hit) return hit;
+  return pathname.startsWith("/tim/board/") ? "board:?" : "kanban";
 }
 
 // Tanggal dan jam di header (detik berjalan), mis. "Sel, 8 Des 2026 · 10.06.16 WIB".
@@ -205,13 +216,15 @@ function TeamApp({ auth }) {
   const menuRef = useRef(null);
   const member = auth.member;
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
-  const section = sectionOf(pathname);
-  const pages = Object.keys(PAGES).filter((k) => PAGES[k].allowed(member));
-  const allowedHere = PAGES[section].allowed(member);
+  const { boards } = useBoards();
+  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
+  const section = sectionOf(pathname, ALL);
+  const pages = Object.keys(ALL).filter((k) => ALL[k].allowed(member) && k !== "board:?");
+  const allowedHere = ALL[section].allowed(member);
   const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
   const readOnly = !canEditDesign(member);
   const groups = GROUPS
-    .map((g) => ({ ...g, pages: g.pages.filter((k) => pages.includes(k)) }))
+    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : [k])).filter((k) => pages.includes(k)) }))
     .filter((g) => g.pages.length);
   const group = groups.find((g) => g.pages.includes(section));
   const header = headerFor(member);
@@ -335,7 +348,7 @@ function TeamApp({ auth }) {
           <nav className="tabs hide-mobile" aria-label="Menu">
             {groups.map((g) => {
               const on = g.pages.includes(section);
-              return <Link key={g.key} to={PAGES[g.pages[0]].to} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g)}</Link>;
+              return <Link key={g.key} to={ALL[g.pages[0]].to} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
             })}
           </nav>
         )}
@@ -343,7 +356,7 @@ function TeamApp({ auth }) {
           <nav className="segmented subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
             <span className="subnav-label">{group.label}:</span>
             {group.pages.map((k) => (
-              <Link key={k} to={PAGES[k].to} className={section === k ? "on" : ""} aria-current={section === k ? "page" : undefined}>{PAGES[k].label}</Link>
+              <Link key={k} to={ALL[k].to} className={section === k ? "on" : ""} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
             ))}
           </nav>
         )}
@@ -359,7 +372,7 @@ function TeamApp({ auth }) {
         {groups.map((g) => {
           const Icon = g.icon;
           const on = g.pages.includes(section);
-          return <Link key={g.key} to={PAGES[g.pages[0]].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{groupLabel(g)}</Link>;
+          return <Link key={g.key} to={ALL[g.pages[0]].to} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{groupLabel(g, ALL)}</Link>;
         })}
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>

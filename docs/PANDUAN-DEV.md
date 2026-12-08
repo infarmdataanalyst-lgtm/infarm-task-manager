@@ -81,6 +81,16 @@ on conflict (email) do update
 2. Tanpa langkah 1, halaman tetap terbuka, tetapi mengubah kondisi ke **Gagal launching** ditolak dengan pesan "jalankan ulang supabase/schema.sql".
 3. Uji di preview `develop` (login sebagai Prodev): Semua produk (tab, cari, PIC, urutkan, halaman), Per produk (Sebelumnya/Berikutnya, Ubah kondisi → alasan wajib, banner), Dashboard (login BOD/admin). Menu Katalog sudah tidak ada.
 
+## 8 Des 2026 (siang): board umum + Tim Prodev + data dummy
+
+1. Supabase **dev** → SQL Editor → tempel seluruh `supabase/schema.sql` terbaru → Run. Membuat tabel board, 6 divisi, board **Tim Prodev** (7 kolom) dan template subtask. Aman dijalankan ulang.
+2. Data dummy (17 produk, subtask, komentar, 1 permintaan bantuan ke Tim Desain): tempel `supabase/board-prodev-dummy.sql` → Run, **sekali saja**.
+   PIC dummy bernama **Prodev 1** dan **Prodev 2**: samakan nama anggota Prodev di halaman Anggota (atau ganti teks di file sebelum dijalankan) supaya muncul di Tugas saya.
+   Cara menghapus dummy ada di bagian bawah file itu.
+3. Akses: akun berperan `prodev` otomatis anggota board Prodev; BOD melihat saja; admin semua. Tamu (lihat + komentar, mis. Sales) ditambah lewat SQL sementara halaman Atur board belum ada:
+   `insert into public.board_members (board_id, email, access) select id, 'gmail-sales@gmail.com', 'tamu' from public.boards where slug = 'prodev';`
+4. Uji (login Prodev): Tugas saya → Kanban (board Prodev) → buka kartu → tambah/centang subtask → Minta bantuan (muncul di board Desain sebagai request) → Tandai tertahan (alasan wajib) → Tutup kartu → Arsip → Buka lagi → tampilan List. Login BOD/admin: Kanban Semua tim, Dashboard, Analitik Prodev.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:

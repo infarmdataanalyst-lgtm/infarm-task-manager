@@ -1,6 +1,6 @@
 // /tim/analitik-prodev — Analitik Tim Prodev (Prodev, BOD, admin). 8 Des 2026.
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Analitik per tim").
-// Semua angka diturunkan dari prodev_projects + perjalanan produk (prodev_updates); tidak ada tabel tambahan.
+// Semua angka dari board umum "prodev" (cards, subtasks, card_history): kolom kelompok selesai = launching, kartu tertutup = dihentikan/gagal.
 // Periode sama dengan analitik Desain: Minggu ini / Bulan ini (+ Tahun ini), dibanding periode penuh tepat sebelumnya.
 
 import React, { useMemo, useState } from "react";
@@ -8,8 +8,8 @@ import { Link, useOutletContext } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
 import { comparePeriods, rangeLabel } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
-import { useProdev } from "../../data/useProdev";
-import { conditionInfo, stageSegments } from "../../data/prodevModel";
+import { useBoards } from "../../data/useBoards";
+import { columnSegments, groupOf } from "../../data/boardModel";
 
 const DAY = 86400000;
 const PERIOD_OPTS = [
@@ -29,27 +29,28 @@ const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : nul
 const daysOf = (a, b) => Math.max(0, (new Date(b) - new Date(a)) / DAY);
 const round = (x) => (x === null ? null : Math.round(x));
 
-// Ukuran satu periode untuk sekumpulan produk.
-function measure(projects, r, authorName) {
-  const launched = projects
-    .filter((p) => p.condition === "selesai")
-    .map((p) => ({ p, at: conditionInfo(p).since }))
-    .filter((x) => inR(x.at, r));
-  const withTarget = launched.filter((x) => x.p.targetDate);
-  const onTarget = withTarget.filter((x) => new Date(x.at) <= new Date(parseDay(x.p.targetDate).getTime() + DAY - 1));
-  const segs = projects.flatMap((p) => stageSegments(p).filter((s) => s.end && inR(s.end, r)));
+// Ukuran satu periode untuk sekumpulan kartu board Prodev. Kolom kelompok "selesai" = launching.
+function measure(board, cards, r, picName) {
+  const launched = cards.filter((c) => !c.closed && groupOf(board, c) === "selesai").map((c) => ({ c, at: c.columnSince })).filter((x) => inR(x.at, r));
+  const withTarget = launched.filter((x) => x.c.targetDate);
+  const onTarget = withTarget.filter((x) => new Date(x.at) <= new Date(parseDay(x.c.targetDate).getTime() + DAY - 1));
+  const doneCols = new Set(board.columns.filter((c) => c.group === "selesai").map((c) => c.id));
+  const segs = cards.flatMap((c) => columnSegments(c).filter((s) => s.end && inR(s.end, r) && !doneCols.has(s.columnId)));
   const byStage = {};
-  segs.forEach((s) => { (byStage[s.stage] = byStage[s.stage] || []).push(daysOf(s.start, s.end)); });
+  segs.forEach((s) => { (byStage[s.name] = byStage[s.name] || []).push(daysOf(s.start, s.end)); });
+  const subs = cards.flatMap((c) => c.subtasks).filter((s) => s.done && inR(s.doneAt, r) && (!picName || s.pic === picName));
+  const subsOnTime = subs.filter((s) => !s.dueDate || new Date(s.doneAt) <= new Date(parseDay(s.dueDate).getTime() + DAY - 1));
   return {
     launched: launched.length,
-    launchedNames: launched.map((x) => x.p.name),
-    leadTime: round(avg(launched.map((x) => daysOf(x.p.createdAt, x.at)))),
+    launchedNames: launched.map((x) => x.c.title),
+    leadTime: round(avg(launched.map((x) => daysOf(x.c.createdAt, x.at)))),
     onTargetPct: withTarget.length ? Math.round((onTarget.length / withTarget.length) * 100) : null,
     onTargetText: `${onTarget.length} dari ${withTarget.length} produk bertarget`,
-    created: projects.filter((p) => inR(p.createdAt, r)).length,
+    created: cards.filter((c) => inR(c.createdAt, r)).length,
     stageDays: Object.fromEntries(Object.entries(byStage).map(([k, v]) => [k, avg(v)])),
     perStage: round(avg(segs.map((s) => daysOf(s.start, s.end)))),
-    updates: authorName ? projects.flatMap((p) => p.updates).filter((u) => u.kind === "update" && u.authorName === authorName && inR(u.createdAt, r)).length : null,
+    updates: subs.length,
+    subsOnTimePct: subs.length ? Math.round((subsOnTime.length / subs.length) * 100) : null,
   };
 }
 
@@ -64,47 +65,54 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
 
 export default function ProdevAnalyticsPage() {
   const { colorOf } = useOutletContext();
-  const { projects, loading } = useProdev();
+  const { boards, cards: allCards, loading } = useBoards();
+  const board = boards.find((b) => b.slug === "prodev");
+  const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const now = useNow(60000);
   const [periodKey, setPeriodKey] = useState("this_month");
   const cmp = useMemo(() => periodsFor(periodKey, now), [periodKey, now]);
 
   const data = useMemo(() => {
-    const cur = measure(projects, cmp.current);
-    const prev = measure(projects, cmp.previous);
-    const held = projects.filter((p) => p.condition === "tertahan");
-    const heldDays = round(avg(held.map((p) => daysOf(conditionInfo(p).since, now))));
-    const stages = Object.keys(cur.stageDays).map((k) => ({ name: k, days: cur.stageDays[k], prev: prev.stageDays[k] ?? null })).sort((a, b) => b.days - a.days);
-    const worst = stages.length > 1 && Math.round(stages[0].days) > Math.round(stages[1].days) ? stages[0].name : null;
+    const empty = { cur: measure({ columns: [] }, [], cmp.current), prev: measure({ columns: [] }, [], cmp.previous), held: 0, heldDays: null, stages: [], worst: null, months: [], pics: [], cats: [] };
+    if (!board) return empty;
+    const cur = measure(board, projects, cmp.current);
+    const prev = measure(board, projects, cmp.previous);
+    const open = projects.filter((c) => !c.closed);
+    const held = open.filter((c) => groupOf(board, c) === "tertahan");
+    const heldDays = round(avg(held.map((c) => daysOf(c.columnSince, now))));
+    const order = board.columns.map((c) => c.name);
+    const stages = Object.keys(cur.stageDays).map((k) => ({ name: k, days: cur.stageDays[k], prev: prev.stageDays[k] ?? null })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    const ranked = [...stages].sort((a, b) => b.days - a.days);
+    const worst = ranked.length > 1 && Math.round(ranked[0].days) > Math.round(ranked[1].days) ? ranked[0].name : null;
     const months = [5, 4, 3, 2, 1, 0].map((back) => {
       const from = new Date(now.getFullYear(), now.getMonth() - back, 1);
       const r = { from, to: new Date(from.getFullYear(), from.getMonth() + 1, 1) };
-      const at = (c) => projects.filter((p) => p.condition === c && inR(conditionInfo(p).since, r)).length;
-      return { label: from.toLocaleDateString("id-ID", { month: "short" }), launched: at("selesai"), stopped: at("batal") + at("gagal") };
+      return { label: from.toLocaleDateString("id-ID", { month: "short" }), launched: open.filter((c) => groupOf(board, c) === "selesai" && inR(c.columnSince, r)).length, stopped: projects.filter((c) => c.closed && inR(c.closedAt, r)).length };
     });
-    const pics = [...new Set(projects.map((p) => p.pic).filter(Boolean))].sort().map((name) => {
-      const mine = projects.filter((p) => p.pic === name);
+    const names = [...new Set(projects.flatMap((c) => [c.pic, ...c.subtasks.map((s) => s.pic)]).filter(Boolean))].sort();
+    const pics = names.map((name) => {
+      const mine = projects.filter((c) => c.pic === name);
       return {
         name,
-        running: mine.filter((p) => p.condition === "berjalan").length,
-        held: mine.filter((p) => p.condition === "tertahan").length,
-        cur: measure(mine, cmp.current, name),
-        prev: measure(mine, cmp.previous, name),
+        running: mine.filter((c) => !c.closed && groupOf(board, c) === "berjalan").length,
+        held: mine.filter((c) => !c.closed && groupOf(board, c) === "tertahan").length,
+        cur: { ...measure(board, mine, cmp.current), ...{ updates: measure(board, projects, cmp.current, name).updates, subsOnTimePct: measure(board, projects, cmp.current, name).subsOnTimePct } },
+        prev: { ...measure(board, mine, cmp.previous), ...{ updates: measure(board, projects, cmp.previous, name).updates, subsOnTimePct: measure(board, projects, cmp.previous, name).subsOnTimePct } },
       };
     });
-    const cats = [...new Set(projects.map((p) => p.category))].sort().map((c) => {
-      const mine = projects.filter((p) => p.category === c);
-      const launched = mine.filter((p) => p.condition === "selesai");
+    const cats = [...new Set(projects.map((c) => c.category || "Tanpa kategori"))].sort().map((cat) => {
+      const mine = projects.filter((c) => (c.category || "Tanpa kategori") === cat);
+      const launched = mine.filter((c) => !c.closed && groupOf(board, c) === "selesai");
       return {
-        name: c,
-        running: mine.filter((p) => p.condition === "berjalan").length,
-        held: mine.filter((p) => p.condition === "tertahan").length,
+        name: cat,
+        running: mine.filter((c) => !c.closed && groupOf(board, c) === "berjalan").length,
+        held: mine.filter((c) => !c.closed && groupOf(board, c) === "tertahan").length,
         launched: launched.length,
-        lead: round(avg(launched.map((p) => daysOf(p.createdAt, conditionInfo(p).since)))),
+        lead: round(avg(launched.map((c) => daysOf(c.createdAt, c.columnSince)))),
       };
     });
     return { cur, prev, held: held.length, heldDays, stages, worst, months, pics, cats };
-  }, [projects, cmp, now]);
+  }, [board, projects, cmp, now]);
 
   const { cur, prev } = data;
   const maxStage = Math.max(1, ...data.stages.map((s) => s.days));
@@ -144,7 +152,7 @@ export default function ProdevAnalyticsPage() {
         <div className="card ap-kpi">
           <span className="small">Tertahan sekarang</span><strong style={{ color: data.held ? "#c2410c" : undefined }}>{data.held}</strong>
           <span className="ap-delta flat">{data.heldDays === null ? "tidak ada yang tertahan" : `rata-rata ${data.heldDays} hari tertahan`}</span>
-          <Link to="/tim/pengembangan" className="small">Lihat di Kanban Prodev</Link>
+          <Link to="/tim/board/prodev" className="small">Lihat di board Prodev</Link>
         </div>
         <div className="card ap-kpi">
           <span className="small">Produk baru masuk</span><strong>{cur.created}</strong>
@@ -155,9 +163,9 @@ export default function ProdevAnalyticsPage() {
 
       <div className="db-grid">
         <section className="card card-pad-lg stack" aria-labelledby="ap-stage">
-          <h2 id="ap-stage" className="h-section">Rata-rata hari di tiap tahap</h2>
-          <p className="small muted" style={{ margin: 0 }}>Dari tahap yang diselesaikan di periode ini. Oranye = paling lama (hambatan utama).</p>
-          {data.stages.length === 0 && <p className="muted">Belum ada tahap yang selesai di periode ini.</p>}
+          <h2 id="ap-stage" className="h-section">Rata-rata hari di tiap kolom</h2>
+          <p className="small muted" style={{ margin: 0 }}>Dari kartu yang keluar dari kolom itu di periode ini. Oranye = paling lama (hambatan utama).</p>
+          {data.stages.length === 0 && <p className="muted">Belum ada kartu yang pindah kolom di periode ini.</p>}
           {data.stages.map((s) => (
             <div key={s.name} className="ap-bar">
               <span>{s.name}</span>
@@ -202,9 +210,9 @@ export default function ProdevAnalyticsPage() {
               </span>
               <div className="ap-stats">
                 <div><span className="small">Launching</span><strong>{p.cur.launched}</strong><Delta cur={p.cur.launched} prev={p.prev.launched} prevLabel={pl} /></div>
-                <div><span className="small">Hari per tahap</span><strong>{p.cur.perStage ?? "–"}</strong><Delta cur={p.cur.perStage} prev={p.prev.perStage} lowerIsBetter prevLabel={pl} /></div>
+                <div><span className="small">Hari per kolom</span><strong>{p.cur.perStage ?? "–"}</strong><Delta cur={p.cur.perStage} prev={p.prev.perStage} lowerIsBetter prevLabel={pl} /></div>
                 <div><span className="small">Tepat target</span><strong>{p.cur.onTargetPct === null ? "–" : `${p.cur.onTargetPct}%`}</strong><Delta cur={p.cur.onTargetPct} prev={p.prev.onTargetPct} unit=" poin" prevLabel={pl} /></div>
-                <div><span className="small">Update ditulis</span><strong>{p.cur.updates}</strong><Delta cur={p.cur.updates} prev={p.prev.updates} prevLabel={pl} /></div>
+                <div><span className="small">Subtask selesai</span><strong>{p.cur.updates}</strong><Delta cur={p.cur.updates} prev={p.prev.updates} prevLabel={pl} /><span className="small muted">{p.cur.subsOnTimePct === null ? "" : `${p.cur.subsOnTimePct}% tepat deadline`}</span></div>
               </div>
             </div>
           ))}
