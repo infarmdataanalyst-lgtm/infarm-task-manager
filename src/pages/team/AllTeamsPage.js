@@ -5,11 +5,14 @@
 
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
-import { useNow } from "../../components/ui";
+import { Avatar, useNow } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, daysLate, fmtDayShort, fmtShort, isOverdue } from "../../lib/dates";
 import { canSeeDesign, isSpv } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
+import { CalendarView, Timeline } from "../../components/Schedule";
+import { taskItem } from "../../lib/schedule";
+import { scheduleItems } from "../board/BoardSchedule";
 import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate } from "../../data/boardModel";
 
 const STUCK_DAYS = 21;
@@ -22,7 +25,8 @@ const COLS = [
 ];
 
 export default function AllTeamsPage() {
-  const { tasks, member } = useOutletContext();
+  const { tasks, member, allMembers = [], colorOf } = useOutletContext();
+  const [mode, setMode] = useState("ringkas"); // ringkas | timeline | kalender
   const { boards, cards, divisions } = useBoards();
   // SPV: hanya divisinya (database juga hanya memberi data divisinya). Direksi/Admin: semua divisi.
   const showDesign = canSeeDesign(member);
@@ -54,11 +58,23 @@ export default function AllTeamsPage() {
           <h1 className="h-page div-team" style={{ margin: 0 }}>{scope} <span className="sep" aria-hidden="true">|</span> Semua tim</h1>
           <p className="small muted" style={{ margin: 0 }}>Ringkas per tim. Klik kartu atau "Buka board" untuk kanban lengkap.</p>
         </div>
-        <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
-          style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
-          Hanya yang perlu perhatian
-        </button>
+        <span className="row" style={{ gap: 8 }}>
+          {mode === "ringkas" && (
+            <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
+              style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
+              Hanya yang perlu perhatian
+            </button>
+          )}
+          <span className="segmented" role="group" aria-label="Tampilan">
+            {[["ringkas", "Ringkas"], ["timeline", "Timeline"], ["kalender", "Kalender"]].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
+          </span>
+        </span>
       </div>
+      {mode !== "ringkas" ? (
+        <TeamsSchedule mode={mode} boards={boards.filter((b) => b.kind !== "desain" && boardAccess(b, member))} cards={cards} tasks={showDesign ? tasks : []}
+          designBoard={showDesign ? boards.find((b) => b.slug === "desain") : null} divisions={divisions} allMembers={allMembers} colorOf={colorOf} />
+      ) : (
+      <>
 
       {showDesign && (
       <section className="card card-pad-lg ks-section" aria-labelledby="ks-desain">
@@ -129,7 +145,48 @@ export default function AllTeamsPage() {
         );
       })}
 
-      <p className="small muted" style={{ margin: 0 }}>Tim lain (mis. Content Creator, Sales) akan muncul di halaman ini setelah struktur divisi dan tim dibuat.</p>
+      </>
+      )}
     </>
+  );
+}
+
+// Timeline / Kalender semua tim yang boleh dilihat (SPV: divisinya; Direksi/Admin: semua). Mockup Page 2 nomor 24 dan 26.
+const TEAM_COLORS = ["#00843b", "#0e7490", "#b45309", "#7c3aed", "#be185d", "#4d7c0f"];
+function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, allMembers, colorOf }) {
+  const [groupBy, setGroupBy] = useState("pic");
+  const teams = [
+    ...(designBoard ? [{ key: "desain", name: "Desain", division: designBoard.divisionId, members: designBoard.members, items: tasks.filter((t) => t.dueDate && t.status !== "finish").map((t) => taskItem(t, colorOf(t.pic))) }] : []),
+    ...boards.map((b) => ({ key: b.slug, name: b.name.replace(/^Tim /, ""), division: b.divisionId, members: b.members, items: scheduleItems(b, cards.filter((c) => c.boardId === b.id), colorOf).filter((it) => !it.done) })),
+  ].map((t, i) => ({ ...t, color: TEAM_COLORS[i % TEAM_COLORS.length] }));
+  const divName = (id) => divisions.find((d) => d.id === id)?.name || "";
+  if (mode === "kalender") {
+    return <CalendarView items={teams.flatMap((t) => t.items.map((it) => ({ ...it, color: t.color, sub: `${t.name} · ${it.sub || ""}` })))} />;
+  }
+  const rows = teams.flatMap((t) => {
+    const head = { key: `h-${t.key}`, head: true, label: <span><span className="dot" style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: t.color, marginRight: 6 }} />{divName(t.division)} | {t.name}</span> };
+    if (groupBy === "tim") return [{ key: t.key, label: <span className="tl-rowlabel"><strong>{divName(t.division)} | {t.name}</strong><span className="small muted">{t.items.length} pekerjaan berjadwal</span></span>, items: t.items.map((it) => ({ ...it, color: t.color })) }];
+    const names = allMembers.filter((m) => t.members.some((x) => x.email === m.email && x.access === "anggota")).map((m) => m.name);
+    const extra = [...new Set(t.items.map((it) => it.pic).filter((n) => n && !names.includes(n)))];
+    const people = [...names, ...extra].map((n) => ({
+      key: `${t.key}-${n}`,
+      label: <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={n} color={colorOf(n)} size={22} /><span className="tl-rowlabel"><strong>{n}</strong><span className="small muted">{t.name}</span></span></span>,
+      items: t.items.filter((it) => it.pic === n),
+    }));
+    const none = t.items.filter((it) => !it.pic);
+    if (none.length) people.push({ key: `${t.key}-none`, label: <span className="muted small">Tanpa PIC</span>, items: none });
+    return [head, ...people];
+  });
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      <div className="row" style={{ gap: 8 }}>
+        <span className="subnav-label">Kelompokkan:</span>
+        <span className="segmented" role="group" aria-label="Kelompokkan">
+          <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
+          <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>
+        </span>
+      </div>
+      <Timeline rows={rows} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="kuartal" />
+    </div>
   );
 }

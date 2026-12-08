@@ -56,6 +56,8 @@ export function normalizeCard(c) {
     targetDate: c.targetDate ?? c.target_date ?? null,
     position: c.position ?? 0,
     columnSince: c.columnSince ?? c.column_since ?? null,
+    // Rencana tahap (opsional): { [columnId]: { start, end } }.
+    stagePlan: c.stagePlan ?? c.stage_plan ?? {},
     holdReason: c.holdReason ?? c.hold_reason ?? null,
     closed: c.closed || null,
     closedReason: c.closedReason ?? c.closed_reason ?? null,
@@ -67,7 +69,7 @@ export function normalizeCard(c) {
     deletedAt: c.deletedAt ?? c.deleted_at ?? null,
     subtasks: arr(c.subtasks).map((s) => ({
       id: s.id, cardId: s.cardId ?? s.card_id ?? c.id, columnId: s.columnId ?? s.column_id ?? null, title: s.title, pic: s.pic || null,
-      dueDate: s.dueDate ?? s.due_date ?? null, done: !!s.done, doneAt: s.doneAt ?? s.done_at ?? null, position: s.position ?? 0,
+      startDate: s.startDate ?? s.start_date ?? null, dueDate: s.dueDate ?? s.due_date ?? null, done: !!s.done, doneAt: s.doneAt ?? s.done_at ?? null, position: s.position ?? 0,
     })).sort(byPos),
     comments: arr(c.comments).map((m) => ({ id: m.id, authorEmail: m.authorEmail ?? m.author_email, authorName: m.authorName ?? m.author_name ?? "", body: m.body, createdAt: m.createdAt ?? m.created_at }))
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
@@ -133,7 +135,27 @@ export const matchesCard = (card, q) => {
     || card.subtasks.some((t) => t.title.toLowerCase().includes(s));
 };
 
-const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target" };
+const FIELD = { title: "judul", description: "deskripsi", category: "kategori", requested_by: "peminta", pic: "PIC", target_date: "target", stage_plan: "rencana tahap" };
+// Ringkasan perubahan subtask untuk riwayat, mis. " (deadline 12 Des → 15 Des, PIC Prodev 1 → Prodev 2)".
+function subtaskChange(d) {
+  const b = d.before;
+  if (!b) return "";
+  const day = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "kosong");
+  const parts = [];
+  if (b.title !== d.title) parts.push(`nama dari "${b.title}"`);
+  if (b.pic !== d.pic) parts.push(`PIC ${b.pic || "kosong"} → ${d.pic || "kosong"}`);
+  if (b.start !== d.start) parts.push(`mulai ${day(b.start)} → ${day(d.start)}`);
+  if (b.due !== d.due) parts.push(`deadline ${day(b.due)} → ${day(d.due)}`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
+
+// Rencana tahap: rentang kolom ini (bila diisi) dan apakah kartu sudah lewat rencananya (tidak mengikat, bukan "terlambat").
+export const planOf = (card, columnId) => card.stagePlan?.[columnId] || null;
+export function isPastPlan(card, todayYmd = new Date().toISOString().slice(0, 10)) {
+  const p = planOf(card, card.columnId);
+  return !!(p?.end && !card.closed && p.end < todayYmd);
+}
+
 // Teks satu baris riwayat kartu.
 export function describeHistory(h) {
   const d = h.detail || {};
@@ -148,7 +170,7 @@ export function describeHistory(h) {
     case "subtask_selesai": return `menyelesaikan subtask "${d.title}"`;
     case "subtask_dibuka": return `membuka lagi subtask "${d.title}"`;
     case "subtask_dihapus": return `menghapus subtask "${d.title}"`;
-    case "subtask_diubah": return `mengubah subtask "${d.title}"`;
+    case "subtask_diubah": return `mengubah subtask "${d.title}"${subtaskChange(d)}`;
     case "bantuan_diminta": return `meminta bantuan ${d.target === "desain" ? "Tim Desain" : d.target}: ${d.title}`;
     case "diubah": return "mengubah " + (d.changes || []).map((c) => FIELD[c.field] || c.field).join(", ");
     default: return h.action;

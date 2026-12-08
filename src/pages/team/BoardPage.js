@@ -9,6 +9,9 @@ import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
+import { CalendarDays, Columns3, GanttChart } from "lucide-react";
+import { CalendarView, Timeline } from "../../components/Schedule";
+import { taskItem } from "../../lib/schedule";
 import TaskDetail from "./TaskDetail";
 import MoveDialog from "./MoveDialog";
 
@@ -36,6 +39,9 @@ export default function BoardPage() {
   const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly } = useOutletContext();
   const location = useLocation();
   const kanbanRef = useRef(null);
+  // Tampilan Board / Timeline / Kalender (8 Des 2026), diingat per akun.
+  const [view, setViewState] = useState(() => { try { return localStorage.getItem(`infarm_view_desain_${member.email}`) || "board"; } catch { return "board"; } });
+  const setView = (v) => { setViewState(v); try { localStorage.setItem(`infarm_view_desain_${member.email}`, v); } catch {} };
   const { id } = useParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
@@ -239,8 +245,17 @@ export default function BoardPage() {
             Reset filter
           </button>
         )}
+        <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
+          <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><Columns3 size={15} aria-hidden="true" /> Board</button>
+          <button type="button" aria-pressed={view === "timeline"} onClick={() => setView("timeline")}><GanttChart size={15} aria-hidden="true" /> Timeline</button>
+          <button type="button" aria-pressed={view === "kalender"} onClick={() => setView("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
+        </span>
       </div>
 
+      {view !== "board" ? (
+        <DesignSchedule view={view} tasks={filtered} designers={designers} colorOf={colorOf} />
+      ) : (
+      <>
       <nav className="col-tabs" aria-label="Kolom">
         {columns.map((c) => (
           <button key={c.status} type="button" className="pill" aria-pressed={activeCol === c.status} onClick={() => setActiveCol(c.status)}>
@@ -304,6 +319,8 @@ export default function BoardPage() {
           </div>
         ))}
       </section>
+      </>
+      )}
 
       {notFound && (
         <div className="modal-wrap">
@@ -348,4 +365,15 @@ export default function BoardPage() {
       )}
     </>
   );
+}
+
+// Timeline (per desainer) dan Kalender task Desain: mulai dikerjakan sampai deadline; Request = hanya deadline.
+function DesignSchedule({ view, tasks, designers, colorOf }) {
+  const items = tasks.filter((t) => t.dueDate && (t.status !== "finish" || daysBetween(t.finishedAt || t.dueDate, new Date()) <= 30)).map((t) => taskItem(t, colorOf(t.pic)));
+  if (view === "kalender") return <CalendarView items={items} />;
+  const rows = [...designers.map((d) => ({ key: d.email, label: <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={d.name} color={colorOf(d.name)} size={24} /><span className="tl-rowlabel"><strong>{d.name}</strong><span className="small muted">{items.filter((it) => it.pic === d.name && !it.done).length} task aktif</span></span></span>, items: items.filter((it) => it.pic === d.name) }))];
+  const none = items.filter((it) => !it.pic || !designers.some((d) => d.name === it.pic));
+  if (none.length) rows.push({ key: "none", label: <span className="tl-rowlabel"><strong>Belum ada PIC</strong><span className="small muted">di kolom Request</span></span>, items: none });
+  const unscheduled = tasks.filter((t) => !t.dueDate && t.status !== "finish").map((t) => ({ id: t.id, title: t.title, sub: `${t.requesterName} (${t.division})`, href: `/tim/task/${t.id}` }));
+  return <Timeline rows={rows} labelTitle="Desainer" unscheduled={unscheduled} />;
 }
