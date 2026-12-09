@@ -55,9 +55,9 @@ const SECTIONS = [
         <p>Bagian tampilan yang selalu ada:</p>
         <Points
           items={[
-            "Header hijau: logo, nama aplikasi dengan peran atau tim kamu, tanggal dan jam berjalan (layar lebar), dan avatar akun di kanan.",
-            "Menu utama di bawah header: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu.",
-            "Menu Kanban dan Analitik punya baris pilihan tim di bawahnya bila kamu bisa melihat lebih dari satu tim. Tim terakhir yang kamu buka diingat.",
+            "Header hijau: logo, nama aplikasi dengan peran atau tim kamu (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
+            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu.",
+            "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Analitik dan Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
             "Di halaman board (Desain dan board tim), kotak cari ada di tengah header (di HP: ikon kaca pembesar). Lihat bagian Mencari task dan kartu.",
           ]}
@@ -213,7 +213,7 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
-        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; arahkan kursor ke ikon (i) untuk membaca deskripsi board. Board menampilkan paling banyak 4 kolom sekaligus, selebar kolom board Desain; board dengan lebih dari 4 kolom digeser ke samping lewat penunjuk kolom ‹ › di atas board.</p>
+        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, geser board dengan jari.</p>
         <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
@@ -221,7 +221,7 @@ const SECTIONS = [
             "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
             "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. Subtask juga punya PIC, tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
             "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
-            "Centang subtask yang selesai. Progres subtask tampil di kartu.",
+            "Centang subtask yang selesai. Progres subtask tampil di kartu (mis. 2/5 dengan persentase di bawahnya), bersama subtask yang sedang berjalan (Sekarang) atau alasan bila kartu tertahan. Di desktop, Pindah ke… ada di ikon panah kecil di kanan baris PIC; di HP tetap berupa tombol di bawah kartu.",
             "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
           ]}
         />
