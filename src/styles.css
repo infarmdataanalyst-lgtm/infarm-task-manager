@@ -1277,6 +1277,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .ctl-link { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand-primary); padding: 4px 6px; border-radius: 6px; }
 .ctl-link.muted { color: var(--text-muted); }
 .ctl-link:disabled { color: var(--zinc-300, #d4d4d8); cursor: default; }
-/* Tombol tambah kartu/task: warna soil, beda dari hijau pilihan filter yang aktif. */
-.btn-add { background: var(--brand-soil); color: #fff; border-color: var(--brand-soil); }
-.btn-add:hover { background: #5a4033; color: #fff; }
+/* Tombol tambah kartu/task: kuning-oranye (amber), beda dari hijau pilihan filter yang aktif. Teks gelap supaya kontras cukup. */
+.btn-add { background: #f5a524; color: #3b2307; border-color: #e0901a; font-weight: 600; }
+.btn-add:hover { background: #e8941a; color: #3b2307; border-color: #d4830f; }
+.btn-add:focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }

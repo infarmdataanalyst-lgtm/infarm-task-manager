@@ -71,7 +71,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Lebar kolom board tim: ≤5 kolom membagi rata lebar halaman (`.bd-board.fit`); >5 kolom = 5 kolom terlihat selebar itu, sisanya digeser (`.bd-board.wide`, penunjuk ‹ ›); HP 272px.
 > **Kontrol sendiri (9 Des 2026):** semua `<select>` dan `<input type="date">` diganti `Select` dan `DateInput` (`src/components/Controls.js`; dipakai seperti
 > elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
-> divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board Desain dan board tim = dropdown "Semua PIC". Tombol tambah kartu warna soil (`.btn-add`).
+> divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board Desain dan board tim = dropdown "Semua PIC". Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
