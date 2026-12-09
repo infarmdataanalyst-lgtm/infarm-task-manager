@@ -2,7 +2,7 @@
 // chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
@@ -91,7 +91,8 @@ function ColumnNav({ scrollRef, columns, counts }) {
     el.dataset.end = String(next.end);
     setView((v) => (v.first === next.first && v.last === next.last && v.start === next.start && v.end === next.end ? v : next));
   }, [scrollRef, columns.length]);
-  useEffect(() => {
+  // useLayoutEffect: ukur sebelum layar digambar, supaya baris penunjuk ini tidak muncul belakangan dan mendorong board turun.
+  useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return undefined;
     let frame = 0;

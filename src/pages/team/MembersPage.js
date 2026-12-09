@@ -7,12 +7,41 @@ import { Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
 import { Avatar, Modal, useAction } from "../../components/ui";
-import { ROLE_ORDER, roleLabel, roleTeam } from "../../lib/roles";
+import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
+import { useBoards } from "../../data/useBoards";
 import { Select } from "../../components/Controls";
 
-// Dipanggil sebagai fungsi (bukan {roleOptions()}): Select membaca <option> langsung dari children-nya.
+// Dipanggil sebagai fungsi (bukan komponen <RoleOptions />): Select membaca <option> langsung dari children-nya.
 function roleOptions() {
   return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
+}
+
+// Keterangan peran + tim di bawah email (9 Des 2026): siapa dia dan masuk tim mana, bukan sekadar "Sesuai tim".
+function MemberScope({ m, boards, divisions }) {
+  const a = withAccess(m, boards, divisions);
+  const divName = (id) => divisions.find((d) => d.id === id)?.name || id;
+  const teamName = (t) => `${divName(t.divisionId)} › ${t.name.replace(/^Tim /, "")}`;
+  const teams = a.teams.filter((t) => t.access === "anggota");
+  const guest = a.teams.filter((t) => t.access === "tamu");
+  let main;
+  if (m.role === "admin") main = <span>Mengatur semua divisi, tim, dan akun</span>;
+  else if (m.role === "bod") main = <span>Melihat semua divisi tanpa mengubah apa pun</span>;
+  else if (m.role === "spv") {
+    main = a.spvDivisions.length
+      ? <span>SPV divisi {a.spvDivisions.map((id) => <span key={id} className="tag member-team">{divName(id)}</span>)}</span>
+      : <span className="member-warn">Belum menjadi SPV divisi mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
+  } else {
+    main = teams.length
+      ? <span>Anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>
+      : <span className="member-warn">Belum masuk tim mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
+  }
+  return (
+    <span className="member-scope small">
+      {main}
+      {m.role !== "anggota" && teams.length > 0 && <span>Juga anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>}
+      {guest.length > 0 && <span className="muted">Tamu di {guest.map((t) => teamName(t)).join(", ")}</span>}
+    </span>
+  );
 }
 
 function ColorPicker({ value, onChange, label }) {
@@ -28,6 +57,7 @@ function ColorPicker({ value, onChange, label }) {
 export default function MembersPage() {
   const { allMembers, member: me, tasks, showToast } = useOutletContext();
   const [run, busy] = useAction(showToast);
+  const { boards, divisions } = useBoards();
   const [form, setForm] = useState({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
   const [confirmRemove, setConfirmRemove] = useState(null);
 
@@ -64,7 +94,8 @@ export default function MembersPage() {
               <Avatar name={m.name} color={m.color} size={36} />
               <span className="grow member-who">
                 <strong>{m.name}{self ? " (kamu)" : ""}</strong>
-                <span className="small muted">{m.email} · {roleTeam(m.role)}</span>
+                <span className="small muted">{m.email}</span>
+                <MemberScope m={m} boards={boards} divisions={divisions} />
                 {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
               <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
