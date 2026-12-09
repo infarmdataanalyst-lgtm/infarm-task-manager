@@ -162,6 +162,7 @@ const SECTIONS = [
             "Isinya dari kartu yang kamu ikuti (kamu PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindah atau ditutup, kamu dijadikan PIC kartu atau subtask, dan bantuan yang kamu minta sudah selesai (beserta jumlah link hasil).",
             "Pilih Belum dibaca, Semua, Komentar, atau Bantuan. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca menghapus angka merah.",
             "Di board, kartu dengan komentar yang belum kamu baca diberi garis biru dan label N komentar baru. Di detail kartu, komentar itu disorot biru di bawah pemisah Belum dibaca.",
+            "Bagian Komentar dan feedback di detail kartu menampilkan 3 komentar terbaru (ditambah semua yang belum kamu baca). Klik Tampilkan N komentar sebelumnya untuk melihat semuanya.",
             "Status dibaca dicatat per akun: kamu membuka kartu tidak menghilangkan tanda untuk orang lain. Kartu dianggap dibaca saat detailnya dibuka.",
             "Banner request baru di board Desain tetap ada seperti sebelumnya.",
           ]}
@@ -221,7 +222,7 @@ const SECTIONS = [
             "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
             "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. Subtask juga punya PIC, tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
             "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
-            "Centang subtask yang selesai. Progres subtask tampil di kartu (mis. 2/5 dengan persentase di bawahnya), bersama subtask yang sedang berjalan (Sekarang) atau alasan bila kartu tertahan. Di desktop, Pindah ke… ada di ikon panah kecil di kanan baris PIC; di HP tetap berupa tombol di bawah kartu.",
+            "Centang subtask yang selesai. Subtask hanya bisa dicentang saat kartu berada di tahap subtask itu (bila kartu Tertahan: tahap tempat kartu berhenti); contohnya, kartu di Usulan harus dipindah ke Riset dulu sebelum subtask Riset bisa dicentang. Centang tahap lain tampil pudar dengan keterangan, dan subtask yang sudah dicentang tetap bisa dibuka lagi. Subtask tanpa tahap selalu bisa dicentang. Progres subtask tampil di kartu (mis. 2/5 dengan persentase di bawahnya), bersama subtask yang sedang berjalan (Sekarang) atau alasan bila kartu tertahan. Di desktop, Pindah ke… ada di ikon panah kecil di kanan baris PIC; di HP tetap berupa tombol di bawah kartu.",
             "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
           ]}
         />

@@ -142,6 +142,24 @@ export function columnSegments(card) {
   return segs;
 }
 
+// Tahap aktif kartu (9 Des 2026 sore): kolom kartu sekarang; bila kartu di kolom kelompok Tertahan = kolom tempat kartu berhenti
+// (asal pindahan terakhir ke kolom itu). Padanan SQL: card_active_stage(). null = tidak diketahui (tidak membatasi).
+export function activeStageId(board, card) {
+  const col = columnOf(board, card);
+  if (col?.group !== "tertahan") return card.columnId;
+  const mv = card.history.filter((h) => h.action === "dipindah" && h.detail?.to_id === card.columnId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+  return mv?.detail?.from_id || null;
+}
+
+// Subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (9 Des 2026 sore). Membuka lagi subtask selalu boleh;
+// subtask tanpa tahap tidak dibatasi. Padanan SQL: subtasks_before (pesan tahap_belum).
+export function canCheckSubtask(board, card, sub) {
+  if (sub.done || !sub.columnId || !board.columns.some((c) => c.id === sub.columnId)) return true;
+  const stage = activeStageId(board, card);
+  return !stage || stage === sub.columnId;
+}
+
 // Asal bantuan dari teks brief/deskripsi yang ditulis minta_bantuan(): "[Bantuan untuk <tim> · <kartu>] …".
 // Dipakai untuk label "Bantuan untuk Prodev › Polybag Premium 40x40" di task Desain dan kartu board tim penolong.
 export function helpOrigin(text) {

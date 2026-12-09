@@ -8,7 +8,7 @@ import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Li
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { CLOSED, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
+import { activeStageId, canCheckSubtask, CLOSED, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -62,9 +62,14 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
       </li>
     );
   }
+  const stageOk = canCheckSubtask(board, card, s);
+  const stageName = board.columns.find((c) => c.id === s.columnId)?.name || "";
   return (
-    <li className="bd-sub">
-      <input type="checkbox" className="checkbox" checked={s.done} disabled={!canEdit || busy} aria-label={`Selesai: ${s.title}`}
+    <li className={`bd-sub ${stageOk ? "" : "locked"}`}>
+      {/* Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore); membuka lagi selalu boleh. */}
+      <input type="checkbox" className="checkbox" checked={s.done} disabled={!canEdit || busy || !stageOk}
+        aria-label={stageOk ? `Selesai: ${s.title}` : `${s.title}: kartu belum di tahap ${stageName}`}
+        title={stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindah ke tahap ${stageName}.`}
         onChange={(e) => run(() => updateSubtask(card, s, { done: e.target.checked }))} />
       <span className={`grow ${s.done ? "done" : ""}`}>{s.title}</span>
       <span className="row small" style={{ gap: 6, flexWrap: "nowrap", minWidth: 110 }}>
@@ -296,6 +301,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
   const [openGroups, setOpenGroups] = useState({});
   const [planOpen, setPlanOpen] = useState(false);
   const [allHistory, setAllHistory] = useState(false);
+  const [allComments, setAllComments] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -307,6 +313,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
     ...(card.subtasks.some((s) => !s.columnId || !board.columns.some((c) => c.id === s.columnId)) ? [{ id: null, name: "Tanpa tahap" }] : [])];
   const subsOf = (g) => card.subtasks.filter((s) => (g.id ? s.columnId === g.id : !s.columnId || !board.columns.some((c) => c.id === s.columnId)));
   const isOpen = (g) => openGroups[g.id] ?? (g.id === card.columnId || subsOf(g).some((s) => !s.done && (isSubtaskLate(s) || g.id === card.columnId)));
+  const stageNow = activeStageId(board, card);
   const doneN = card.subtasks.filter((s) => s.done).length;
   const lateN = card.subtasks.filter(isSubtaskLate).length;
   const order = board.columns.filter((c) => c.group !== "tertahan");
@@ -320,6 +327,11 @@ export default function CardDetail({ board, boards, card, access, people, guestP
   const plan = planOf(card, card.columnId);
   const targetLate = !!card.targetDate && !card.closed && col?.group !== "selesai" && parseDay(card.targetDate) < today();
   const history = allHistory ? card.history : card.history.slice(0, 12);
+  // Komentar (9 Des 2026 sore): tampil 3 terbaru (ditambah semua yang belum dibaca); komentar lama lewat tombol.
+  const COMMENT_PREVIEW = 3;
+  const commentLimit = Math.max(COMMENT_PREVIEW, newComments.length);
+  const shownComments = allComments ? card.comments : card.comments.slice(-commentLimit);
+  const hiddenComments = card.comments.length - shownComments.length;
   const sendComment = async (e) => {
     e.preventDefault();
     if (await run(() => addComment(card, comment), "Komentar terkirim.")) setComment("");
@@ -406,7 +418,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
                     <strong>{open ? "▾" : "▸"} {g.name}</strong>
                     {g.id && planOf(card, g.id) && <span className="bd-plan-chip"><CalendarDays size={12} aria-hidden="true" /> {fmtRange(planOf(card, g.id).start, planOf(card, g.id).end)}</span>}
                   </span>
-                  <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{g.id === card.columnId ? " · kolom sekarang" : ""}</span>
+                  <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{g.id === card.columnId ? " · kolom sekarang" : g.id && g.id === stageNow ? " · tahap sebelum tertahan" : g.id && stageNow && subs.some((x) => !x.done) ? " · bisa dicentang setelah kartu pindah ke tahap ini" : ""}</span>
                 </button>
                 {open && <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} board={board} card={card} s={s} canEdit={canEdit} people={people} colorOf={colorOf} run={run} busy={busy} />)}</ul>}
               </div>
@@ -451,7 +463,12 @@ export default function CardDetail({ board, boards, card, access, people, guestP
             {newComments.length > 0 && <span className="cond-badge" style={{ background: "#2563eb", color: "#fff" }}>{newComments.length} baru</span>}
           </div>
           {card.comments.length === 0 && !canComment && <p className="small muted" style={{ margin: 0 }}>Belum ada komentar.</p>}
-          {card.comments.map((m) => (
+          {hiddenComments > 0 && (
+            <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllComments(true)}>
+              Tampilkan {hiddenComments} komentar sebelumnya
+            </button>
+          )}
+          {shownComments.map((m) => (
             <React.Fragment key={m.id}>
             {m.id === newComments[0]?.id && <div className="cd-unread-sep" ref={firstNewRef}>Belum dibaca</div>}
             <div className={`row ${isNewComment(m) ? "cd-comment-new" : ""}`} style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
@@ -463,6 +480,11 @@ export default function CardDetail({ board, boards, card, access, people, guestP
             </div>
             </React.Fragment>
           ))}
+          {allComments && card.comments.length > commentLimit && (
+            <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllComments(false)}>
+              Tampilkan {commentLimit} terbaru saja
+            </button>
+          )}
           {canComment && (
             <form className="stack" style={{ gap: 6 }} onSubmit={sendComment}>
               <label className="sr-only" htmlFor="cd-com-in">Tulis komentar</label>
