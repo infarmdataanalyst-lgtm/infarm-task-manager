@@ -10,6 +10,7 @@ import { displayUrl, normalizeUrl } from "../lib/links";
 import { fmtBytes, newId } from "../lib/images";
 import ReferenceEditor from "../components/ReferenceEditor";
 import { AppHeader, Lightbox, LocalModeBanner, useAction, useToast } from "../components/ui";
+import { Select, DateInput } from "../components/Controls";
 
 const EMPTY = { requesterName: "", division: DIVISIONS[0], title: "", category: CATEGORIES[0], dueDate: "", description: "" };
 
@@ -138,9 +139,9 @@ export default function RequestPage() {
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="f-division">Divisi <span className="required">*</span></label>
-                  <select id="f-division" className="select" value={form.division} onChange={set("division")}>
+                  <Select id="f-division" className="select" value={form.division} onChange={set("division")}>
                     {DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="field">
@@ -150,13 +151,13 @@ export default function RequestPage() {
               <div className="grid-2 keep">
                 <div className="field">
                   <label className="label" htmlFor="f-category">Kategori <span className="required">*</span></label>
-                  <select id="f-category" className="select" value={form.category} onChange={set("category")}>
+                  <Select id="f-category" className="select" value={form.category} onChange={set("category")}>
                     {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="field">
                   <label className="label" htmlFor="f-due">Deadline <span className="required">*</span></label>
-                  <input id="f-due" type="date" className="input" required min={toYMD(new Date())} value={form.dueDate} onChange={set("dueDate")} />
+                  <DateInput id="f-due" className="input" required min={toYMD(new Date())} value={form.dueDate} onChange={set("dueDate")} />
                 </div>
               </div>
               <div className="field">

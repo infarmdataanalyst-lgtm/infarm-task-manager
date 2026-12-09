@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Modal } from "../../components/ui";
 import { CLOSED } from "../../data/boardModel";
 import { archiveCard, closeCard, createCard, moveCard, requestHelp, updateCard } from "../../data/boardStore";
+import { Select, DateInput } from "../../components/Controls";
 
 export function CardFormDialog({ board, card, people, me, run, busy, onClose, onSaved }) {
   const editing = !!card;
@@ -42,15 +43,15 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
           </div>
           <div className="field">
             <label className="label" htmlFor="cf-pic">PIC</label>
-            <select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
+            <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
               <option value="">Belum ditentukan</option>
               {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
               {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
-            </select>
+            </Select>
           </div>
           <div className="field">
             <label className="label" htmlFor="cf-target">Target</label>
-            <input id="cf-target" className="input" type="date" value={f.targetDate} onChange={set("targetDate")} />
+            <DateInput id="cf-target" className="input" value={f.targetDate} onChange={set("targetDate")} />
           </div>
         </div>
         <div className="field">
@@ -60,10 +61,10 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
         {!editing && board.templates.length > 0 && (
           <div className="field">
             <label className="label" htmlFor="cf-tpl">Subtask dari template</label>
-            <select id="cf-tpl" className="select" value={f.template === "" ? template || "-" : f.template} onChange={set("template")}>
+            <Select id="cf-tpl" className="select" value={f.template === "" ? template || "-" : f.template} onChange={set("template")}>
               <option value="-">Tanpa template</option>
               {board.templates.map((t) => <option key={t.id} value={t.name}>{t.name} ({t.items.length} subtask)</option>)}
-            </select>
+            </Select>
             <span className="hint">{tpl ? `${tpl.items.length} subtask dibuat dengan PIC ${f.pic || "kosong"}; deadline diisi nanti di detail kartu.` : "Subtask bisa ditambah nanti di detail kartu."}</span>
           </div>
         )}
@@ -104,9 +105,9 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         {!presetColumnId && (
           <div className="field">
             <label className="label" htmlFor="mv-col">Kolom</label>
-            <select id="mv-col" className="select" value={colId} onChange={(e) => setColId(e.target.value)}>
+            <Select id="mv-col" className="select" value={colId} onChange={(e) => setColId(e.target.value)}>
               {board.columns.map((c, i) => <option key={c.id} value={c.id} disabled={c.id === card.columnId}>{i + 1} | {c.name}{c.id === card.columnId ? " (sekarang)" : ""}</option>)}
-            </select>
+            </Select>
           </div>
         )}
         {col?.reasonRequired && (
@@ -176,9 +177,9 @@ export function HelpDialog({ board, boards, card, run, busy, onClose }) {
         <h2 id="hp-title" className="h-section">Minta bantuan tim lain</h2>
         <div className="field">
           <label className="label" htmlFor="hp-target">Ke tim</label>
-          <select id="hp-target" className="select" value={f.target} onChange={set("target")}>
+          <Select id="hp-target" className="select" value={f.target} onChange={set("target")}>
             {targets.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label className="label" htmlFor="hp-title-in">Butuh apa</label>
@@ -190,7 +191,7 @@ export function HelpDialog({ board, boards, card, run, busy, onClose }) {
         </div>
         <div className="field">
           <label className="label" htmlFor="hp-due">Deadline</label>
-          <input id="hp-due" className="input" type="date" value={f.dueDate} onChange={set("dueDate")} />
+          <DateInput id="hp-due" className="input" value={f.dueDate} onChange={set("dueDate")} />
         </div>
         <p className="small muted" style={{ margin: 0 }}>
           {f.target === "desain" ? "Masuk ke kolom Request di board Tim Desain sebagai request dari kamu, dengan keterangan kartu ini." : "Masuk ke kolom pertama board tim itu."} Statusnya terlihat di kartu ini.
