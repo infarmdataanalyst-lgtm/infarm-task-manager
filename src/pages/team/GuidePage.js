@@ -291,7 +291,7 @@ const SECTIONS = [
         <p><strong>Analitik tim lain (mis. Prodev)</strong></p>
         <Points
           items={[
-            "Periode Minggu, Bulan, atau Tahun ini dibanding periode sebelumnya.",
+            "Periode Minggu ini, Bulan ini, atau Pilih tanggal (rentang sendiri, mis. untuk laporan), dibanding periode sebelumnya. Rentang tersimpan di alamat halaman sehingga link-nya bisa dibagikan.",
             "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, tertahan, dan kartu baru; hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
           ]}
         />

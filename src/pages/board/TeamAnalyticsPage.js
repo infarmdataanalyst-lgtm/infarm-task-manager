@@ -2,13 +2,16 @@
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Analitik per tim").
 // Semua angka dari board umum (cards, subtasks, card_history): kolom kelompok "selesai" = selesai (Prodev: launching), kartu tertutup = dihentikan/gagal.
 // Kata yang tampil mengikuti board (WORDS): Prodev memakai "produk" dan "launching", tim lain sebutan kartunya dan "selesai".
-// Periode sama dengan analitik Desain: Minggu ini / Bulan ini (+ Tahun ini), dibanding periode penuh tepat sebelumnya.
+// Periode sama dengan analitik Desain: Minggu ini / Bulan ini / Pilih tanggal (9 Des 2026: Tahun ini dihapus), dibanding periode tepat sebelumnya.
+// Disimpan di URL: ?periode=minggu, atau ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD; tanpa parameter = Bulan ini.
 
 import React, { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useOutletContext, useParams } from "react-router-dom";
+import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { CalendarDays } from "lucide-react";
+import { RangePanel } from "../../components/RangePanel";
 import { Avatar, useNow } from "../../components/ui";
-import { comparePeriods, rangeLabel } from "../../lib/periods";
+import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import { columnSegments, groupOf } from "../../data/boardModel";
@@ -24,14 +27,7 @@ function wordsFor(board) {
 const PERIOD_OPTS = [
   { key: "this_week", label: "Minggu ini" },
   { key: "this_month", label: "Bulan ini" },
-  { key: "this_year", label: "Tahun ini" },
 ];
-
-function periodsFor(key, now) {
-  if (key !== "this_year") return comparePeriods(key, now);
-  const y = now.getFullYear();
-  return { current: { from: new Date(y, 0, 1), to: new Date(y + 1, 0, 1) }, previous: { from: new Date(y - 1, 0, 1), to: new Date(y, 0, 1) }, prevLabel: "tahun lalu" };
-}
 
 const inR = (iso, r) => !!iso && new Date(iso) >= r.from && new Date(iso) < r.to;
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -81,8 +77,14 @@ export default function TeamAnalyticsPage() {
   const divName = divisions.find((d) => d.id === board?.divisionId)?.name || "";
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const now = useNow(60000);
-  const [periodKey, setPeriodKey] = useState("this_month");
-  const cmp = useMemo(() => periodsFor(periodKey, now), [periodKey, now]);
+  const [params, setParams] = useSearchParams();
+  const dari = params.get("dari");
+  const sampai = params.get("sampai");
+  const isCustom = !!dari && !!sampai && !rangeError(dari, sampai);
+  const periodKey = isCustom ? "custom" : params.get("periode") === "minggu" ? "this_week" : "this_month";
+  const [panelOpen, setPanelOpen] = useState(false);
+  const cmp = useMemo(() => (isCustom ? customPeriods(dari, sampai, now) : comparePeriods(periodKey, now)), [isCustom, dari, sampai, periodKey, now]);
+  const choose = (key) => setParams(key === "this_week" ? { periode: "minggu" } : {});
 
   const data = useMemo(() => {
     const empty = { cur: measure({ columns: [] }, [], cmp.current), prev: measure({ columns: [] }, [], cmp.previous), held: 0, heldDays: null, stages: [], worst: null, months: [], pics: [], cats: [] };
@@ -141,12 +143,22 @@ export default function TeamAnalyticsPage() {
         {(() => {
           const periodCtl = (
             <div className="segmented" role="group" aria-label="Periode">
-              {PERIOD_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={periodKey === o.key} onClick={() => setPeriodKey(o.key)}>{o.label}</button>)}
+              {PERIOD_OPTS.map((o) => <button key={o.key} type="button" aria-pressed={periodKey === o.key} onClick={() => choose(o.key)}>{o.label}</button>)}
+              <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
+                <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
+              </button>
             </div>
           );
           return navSlot ? createPortal(periodCtl, navSlot) : periodCtl;
         })()}
       </div>
+      {panelOpen && (
+        <RangePanel
+          initial={isCustom ? { from: dari, to: sampai } : rangePresets()[0]}
+          onApply={(from, to) => { setParams({ dari: from, sampai: to }); setPanelOpen(false); }}
+          onClose={() => setPanelOpen(false)}
+        />
+      )}
       {loading && <p className="muted">Memuat…</p>}
       {!loading && !board && <p className="empty-box">Tim ini tidak ditemukan atau tidak tersedia untuk akunmu.</p>}
 
