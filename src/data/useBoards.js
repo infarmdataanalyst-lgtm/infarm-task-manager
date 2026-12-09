@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadBoards, subscribeBoards } from "./boardStore";
+import { loadBoards, peekBoards, subscribeBoards } from "./boardStore";
 
 // Board umum + kartu + pembaruan otomatis (Realtime / tab lain). Pola sama dengan useProdev().
 export function useBoards() {
-  const [data, setData] = useState(null);
+  // Mulai dari cache bila sudah ada: tanpa ini setiap halaman tampil kosong satu kali lalu melompat (9 Des 2026).
+  const [data, setData] = useState(() => peekBoards());
   const [error, setError] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {

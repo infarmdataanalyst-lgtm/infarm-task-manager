@@ -230,6 +230,8 @@ async function fetchAll() {
   cache = shape(divisions, boards, cards);
   return cache;
 }
+// Data terakhir yang sudah dimuat (atau null): halaman baru langsung tampil penuh tanpa kedip "memuat".
+export const peekBoards = () => cache;
 // Satu permintaan berjalan sekaligus: halaman yang membuka bersamaan memakai hasil yang sama (tidak memuat dobel).
 let inflight = null;
 export const loadBoards = () => {

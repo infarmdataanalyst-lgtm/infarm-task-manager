@@ -58,6 +58,8 @@ p { margin: 0; }
 a { color: var(--brand-primary); }
 a:hover { color: var(--brand-dark); }
 img { max-width: 100%; }
+/* Ruang scrollbar selalu disediakan: tata letak tidak bergeser 7–8px saat pindah antara halaman pendek dan panjang (Windows). */
+html { scrollbar-gutter: stable; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.55; }
@@ -385,6 +387,10 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .member-row.inactive .member-who strong { color: var(--text-muted); }
 .member-who { display: flex; flex-direction: column; flex: 1 1 200px; overflow-wrap: anywhere; }
 .member-role { width: auto; }
+.member-scope { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; color: var(--text); }
+.member-scope > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.member-team { background: var(--brand-surface); color: var(--brand-dark); border: 1px solid var(--brand-light); }
+.member-warn { color: #b45309; }
 .member-active { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; min-height: 36px; }
 .member-form { display: grid; grid-template-columns: 2fr 1.4fr 1fr auto; gap: 10px; align-items: end; }
 .color-picker { display: flex; gap: 4px; align-items: center; min-height: 36px; }

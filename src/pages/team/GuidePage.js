@@ -345,7 +345,7 @@ const SECTIONS = [
     id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin"],
     body: (
       <>
-        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama, peran, dan warna; ubah peran atau warna; nonaktifkan; hapus hanya untuk akun nonaktif. Nama tidak bisa diubah karena dipakai sebagai PIC. Database selalu menyisakan minimal satu Admin aktif.</p>
+        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama, peran, dan warna; ubah peran atau warna; nonaktifkan; hapus hanya untuk akun nonaktif. Di bawah email setiap akun tertulis perannya dan tim tempat dia berada (mis. "Anggota tim Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama tidak bisa diubah karena dipakai sebagai PIC. Database selalu menyisakan minimal satu Admin aktif.</p>
         <p><strong>Audit</strong> (Admin dan SPV divisi Tim Desain): semua perubahan task desain dengan filter judul, pelaku, aksi, dan rentang tanggal; perubahan yang tidak biasa diberi tanda. Tab Task terhapus untuk memulihkan task yang dihapus.</p>
         <Note>Lebih aman menonaktifkan akun daripada menghapusnya: task dan kartu menyimpan nama PIC, jadi nama lama tetap tampil walau akunnya dihapus.</Note>
       </>

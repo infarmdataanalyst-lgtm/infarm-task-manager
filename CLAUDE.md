@@ -73,6 +73,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
 > divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board Desain dan board tim = dropdown "Semua PIC". Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
 > `Select` hanya membaca `<option>`/`<optgroup>` langsung di children (atau hasil map/fungsi), **bukan komponen seperti `<RoleOptions />`**; aturan CSS untuk dropdown memakai `.ctl-btn`, bukan `select`. Daftar hanya tertutup saat digulir bila tombolnya ikut bergeser.
+> **9 Des 2026 siang:** halaman Anggota menampilkan di bawah email peran + timnya ("Anggota tim Marketing › Desain", "SPV divisi Product Development", tamu di …;
+> peringatan bila Anggota belum masuk tim / SPV belum punya divisi; `MemberScope` memakai `withAccess`). Tata letak stabil: `html { scrollbar-gutter: stable }`
+> (logo/menu tidak bergeser saat scrollbar Windows muncul/hilang), `useBoards()` mulai dari cache (`peekBoards()`) supaya halaman tidak tampil kosong satu kali,
+> penunjuk kolom board diukur di `useLayoutEffect` (tidak mendorong board turun setelah tampil).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
