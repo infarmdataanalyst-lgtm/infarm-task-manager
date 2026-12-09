@@ -1871,7 +1871,11 @@ end;
 $$;
 
 drop policy if exists "Melihat kartu" on public.cards;
-create policy "Melihat kartu" on public.cards for select to authenticated using (public.card_access(id) is not null);
+-- Baca kartu: edit/lihat ditentukan dari kolom baris itu sendiri (board_access), baru card_access() untuk tamu.
+-- Jangan hanya card_access(id): fungsi itu mencari kartu lewat id, dan kartu yang baru ditambah belum terlihat olehnya,
+-- sehingga INSERT ... RETURNING (tambah kartu) ditolak RLS untuk semua orang (9 Des 2026).
+create policy "Melihat kartu" on public.cards for select to authenticated
+  using (public.board_access(board_id) in ('edit', 'view') or public.card_access(id) is not null);
 drop policy if exists "Menambah kartu" on public.cards;
 create policy "Menambah kartu" on public.cards for insert to authenticated with check (public.board_access(board_id) = 'edit');
 drop policy if exists "Mengubah kartu" on public.cards;
