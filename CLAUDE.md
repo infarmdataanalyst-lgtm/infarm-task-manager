@@ -100,6 +100,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Dibaca per akun = tabel **`card_reads`** (RLS baris sendiri; `useCardReads`, mode uji coba `infarm_card_reads_<email>`); awal pemakaian = 3 hari ke belakang
 > (`infarm_notif_since_<email>`). Kartu ditandai dibaca saat pop-up dibuka/ditutup; kartu dengan komentar belum dibaca bergaris biru + "N komentar baru"; komentar baru disorot di pop-up
 > (dari notifikasi: langsung digulir ke komentar baru). Banner request baru Desain tetap. Notifikasi task Desain (selain bantuan) dan email belum ada.
+> **9 Des 2026 malam:** panel notifikasi dan menu akun tidak lagi tertutup baris penunjuk kolom board (`.bd-colnav`, sticky z-index 5): `.app-header` kini z-index 20
+> (di bawah bottom-nav 40, modal 60, toast 80). Halaman Audit hanya berisi riwayat task Desain (`task_history`); riwayat kartu board tim (`card_history`) tampil di pop-up kartu saja.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
