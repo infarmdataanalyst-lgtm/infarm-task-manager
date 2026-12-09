@@ -359,8 +359,10 @@ export async function updateStagePlan(card, plan) {
   await reload();
 }
 
-export async function moveCard(card, column, holdReason) {
+// result: { links: [{id, url}], note } untuk kartu bantuan yang masuk kolom selesai (link + catatan dikirim ke peminta).
+export async function moveCard(card, column, holdReason, result = null) {
   if (column.reasonRequired && !holdReason?.trim()) throw new Error("Tulis alasannya dulu untuk kolom ini.");
+  const extra = result ? { result_links: result.links || [], result_note: result.note?.trim() || null } : {};
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
       const from = b.columns.find((x) => x.id === c.column_id);
@@ -368,9 +370,10 @@ export async function moveCard(card, column, holdReason) {
       c.column_id = column.id;
       c.column_since = new Date().toISOString();
       c.hold_reason = column.reasonRequired ? holdReason.trim() : null;
+      Object.assign(c, extra);
     });
   }
-  must(await db().from("cards").update({ column_id: column.id, hold_reason: column.reasonRequired ? holdReason.trim() : null }).eq("id", card.id).select("id").single());
+  must(await db().from("cards").update({ column_id: column.id, hold_reason: column.reasonRequired ? holdReason.trim() : null, ...extra }).eq("id", card.id).select("id").single());
   await reload();
 }
 
@@ -494,7 +497,9 @@ export async function requestHelp(card, { target, title, detail, dueDate }) {
 // Status bantuan untuk beberapa kartu sekaligus: [{ id, cardId, target, title, dueDate, createdByName, createdAt, status, group, pic }].
 export async function helpStatus(cardIds) {
   if (!cardIds.length) return [];
-  const map = (h) => ({ id: h.id, cardId: h.card_id, target: h.target, title: h.title, dueDate: h.due_date, createdByName: h.created_by_name, createdAt: h.created_at, status: h.status, group: h.status_group, pic: h.pic });
+  const map = (h) => ({ id: h.id, cardId: h.card_id, target: h.target, title: h.title, dueDate: h.due_date, createdByName: h.created_by_name, createdAt: h.created_at, status: h.status, group: h.status_group, pic: h.pic,
+    targetName: h.target_name || (h.target === "desain" ? "Tim Desain" : h.target), targetTask: h.target_task || null, targetCard: h.target_card || null,
+    resultLinks: Array.isArray(h.result_links) ? h.result_links : [], resultNote: h.result_note || null, finishedAt: h.finished_at || null });
   if (!remote) return readLocalRaw().help.filter((h) => cardIds.includes(h.card_id)).map(map);
   return must(await db().rpc("status_bantuan", { p_cards: cardIds })).map(map);
 }
@@ -755,4 +760,29 @@ export async function copyDesignToTrial() {
     });
     return { slug: "desain-uji", baru, diperbarui };
   }, [dz.division_id]);
+}
+
+
+// ─── Notifikasi: kartu yang sudah dibuka per akun (9 Des 2026) ──
+// Tabel card_reads (RLS: hanya baris akun sendiri). Mode uji coba: localStorage infarm_card_reads_<email>.
+const readsKey = (email) => `infarm_card_reads_${email}`;
+export async function listCardReads(email) {
+  if (!email) return [];
+  if (!remote) {
+    try { return Object.entries(JSON.parse(localStorage.getItem(readsKey(email)) || "{}")).map(([cardId, readAt]) => ({ cardId, readAt })); } catch { return []; }
+  }
+  return must(await db().from("card_reads").select("card_id, read_at").eq("member_email", email)).map((r) => ({ cardId: r.card_id, readAt: r.read_at }));
+}
+export async function markCardsRead(cardIds, email) {
+  const ids = [...new Set(cardIds)].filter(Boolean);
+  if (!ids.length || !email) return;
+  const now = new Date().toISOString();
+  if (!remote) {
+    let map = {};
+    try { map = JSON.parse(localStorage.getItem(readsKey(email)) || "{}"); } catch { map = {}; }
+    ids.forEach((id) => { map[id] = now; });
+    localStorage.setItem(readsKey(email), JSON.stringify(map));
+    return;
+  }
+  must(await db().from("card_reads").upsert(ids.map((id) => ({ card_id: id, member_email: email, read_at: now })), { onConflict: "card_id,member_email" }));
 }

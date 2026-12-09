@@ -3,7 +3,8 @@
 // Isi: info, brief, lampiran & link, checklist per orang, link hasil, riwayat. Bawah: Pindah ke… + aksi utama.
 
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeftRight, Check, Paperclip, Pencil, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, Check, Hand, Paperclip, Pencil, Play, RotateCcw, Trash2, X } from "lucide-react";
+import { helpOrigin } from "../../data/boardModel";
 import { ATTACHMENT_RETENTION_DAYS, CATEGORIES, DIVISIONS, MAX_ATTACHMENTS, STATUS } from "../../config";
 import * as actions from "../../data/taskActions";
 import { attachmentsDeleteDate, canLeaveRequest, helpers, notPicMessage } from "../../data/taskModel";
@@ -267,6 +268,12 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
         </div>
 
         <div className="detail-body">
+          {helpOrigin(task.description) && (
+            <p className="callout-cream" role="note" style={{ margin: 0 }}>
+              <Hand size={14} aria-hidden="true" />
+              <span><strong>Bantuan untuk {helpOrigin(task.description).team} › {helpOrigin(task.description).card}.</strong> Link hasil dan catatan saat Selesai dikirim ke peminta.</span>
+            </p>
+          )}
           {editing ? (
             <EditForm task={task} run={run} busy={busy} onDone={() => setEditing(false)} />
           ) : (
@@ -344,6 +351,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             ) : (
               <LinkList links={task.resultLinks} emptyText="Belum ada link hasil (opsional)." />
             )}
+            {task.resultNote && <p className="small" style={{ margin: 0, whiteSpace: "pre-line" }}><strong>Catatan untuk peminta:</strong> {task.resultNote}</p>}
           </section>
 
           <History task={task} />

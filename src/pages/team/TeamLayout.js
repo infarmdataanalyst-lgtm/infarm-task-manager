@@ -10,6 +10,10 @@ import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth
 import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
 import { useBoards } from "../../data/useBoards";
+import { useCardReads } from "../../data/useCardReads";
+import { useHelpStatus } from "../../data/useHelpStatus";
+import { buildNotifications } from "../../lib/notifications";
+import NotificationBell from "../../components/NotificationBell";
 import { boardAccess } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
@@ -208,15 +212,15 @@ function HeaderClock() {
   );
 }
 
-// Subjudul header: peran + divisi (SPV) atau tim (Anggota), mis. "infarm.id · SPV Marketing", "infarm.id · Desain + Content Creator".
+// Subjudul header: peran + divisi (SPV) atau tim (Anggota), mis. "SPV Marketing", "Desain + Content Creator" (9 Des 2026: tanpa "infarm.id ·").
 function headerFor(member, divisions) {
   const title = "Infarm Task Manager";
-  if (member.role === "bod") return { title, subtitle: "infarm.id · Direksi" };
-  if (member.role === "admin") return { title, subtitle: "infarm.id · Admin" };
+  if (member.role === "bod") return { title, subtitle: "Direksi" };
+  if (member.role === "admin") return { title, subtitle: "Admin" };
   const spv = divisions.filter((d) => member.spvDivisions?.includes(d.id)).map((d) => d.name);
-  if (spv.length) return { title, subtitle: `infarm.id · SPV ${spv.join(", ")}` };
+  if (spv.length) return { title, subtitle: `SPV ${spv.join(", ")}` };
   const teams = myTeams(member).map((t) => t.name.replace(/^Tim /, ""));
-  return { title, subtitle: `infarm.id · ${teams.length ? teams.join(" + ") : "Anggota"}` };
+  return { title, subtitle: `${teams.length ? teams.join(" + ") : "Anggota"}` };
 }
 
 function TeamApp({ auth }) {
@@ -233,8 +237,15 @@ function TeamApp({ auth }) {
   const [navSlot, setNavSlot] = useState(null);
   const menuRef = useRef(null);
   // Akun + tim + divisi SPV-nya (peran v9: menu dan tombol bergantung pada keanggotaan tim).
-  const { boards, divisions, loading: boardsLoading } = useBoards();
+  const { boards, divisions, cards: boardCards, loading: boardsLoading } = useBoards();
   const member = useMemo(() => withAccess(auth.member, boards, divisions), [auth.member, boards, divisions]);
+  // Notifikasi (9 Des 2026): dari kartu yang terlihat akun ini + status bantuan; dibaca per akun (card_reads).
+  const cardReads = useCardReads(auth.member?.email);
+  const help = useHelpStatus(boardCards);
+  const notifications = useMemo(
+    () => (cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list }) : []),
+    [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list]
+  );
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
   const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), ...analyticsPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
   const section = sectionOf(pathname, ALL);
@@ -372,6 +383,9 @@ function TeamApp({ auth }) {
           </>
         )}
         <HeaderClock />
+        <NotificationBell items={notifications}
+          onOpen={(n) => n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } })}
+          onMarkAll={(list) => cardReads.mark(list.map((n) => n.card.id))} />
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -422,7 +436,7 @@ function TeamApp({ auth }) {
         {boardsLoading ? (
           <p className="muted">Memuat…</p>
         ) : allowedHere ? (
-          <Outlet context={{ navSlot, tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly }} />
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
           <p className="empty-box">
             Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>

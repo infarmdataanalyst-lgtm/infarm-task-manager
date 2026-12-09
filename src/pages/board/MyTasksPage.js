@@ -184,10 +184,10 @@ export default function MyTasksPage() {
               return (
                 <div key={h.id} className="bd-help-item">
                   <strong className="small">{h.title}</strong>
-                  <span className="small muted">ke {h.target === "desain" ? "Tim Desain" : h.target} · untuk {card ? <Link to={`/tim/board/${b?.slug}/kartu/${card.id}`}>{card.title}</Link> : "kartu"}</span>
+                  <span className="small muted">ke {h.targetName || (h.target === "desain" ? "Tim Desain" : h.target)} · untuk {card ? <Link to={`/tim/board/${b?.slug}/kartu/${card.id}`}>{card.title}</Link> : "kartu"}</span>
                   <span className="small row" style={{ gap: 6 }}>
                     <span className="cond-badge" style={{ background: h.group === "selesai" ? "var(--brand-primary)" : "var(--brand-surface)", color: h.group === "selesai" ? "#fff" : "var(--brand-primary)" }}>{HELP_STATUS[h.status] || h.status}</span>
-                    {h.pic ? <>PIC {h.pic}</> : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}
+                    {h.pic ? <>PIC {h.pic}</> : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}{h.resultLinks?.length ? ` · ${h.resultLinks.length} link hasil` : ""}
                   </span>
                 </div>
               );

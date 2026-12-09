@@ -2,7 +2,8 @@
 // - Dari Request ke kolom lain: hanya PIC atau admin. Admin bisa memilih/mengganti PIC; desainer tanpa PIC
 //   otomatis menjadi PIC. Database menolak selain itu ('bukan_pic').
 // - Ke Delay: alasan (opsional), tampil di kartu.
-// - Ke Finish: link hasil (opsional). Total waktu berhenti.
+// - Ke Finish: link hasil (opsional). Total waktu berhenti. Task bantuan (9 Des 2026): + catatan untuk peminta;
+//   link hasil dan catatan dikirim ke kartu peminta lewat status_bantuan().
 // Waktu per kolom tercatat otomatis (lihat stageMinutes di lib/worktime.js).
 // - Ke Request: PIC tetap; waktu yang sudah tercatat tetap disimpan.
 
@@ -16,6 +17,7 @@ import { normalizeUrl } from "../../lib/links";
 import { isDesignLead } from "../../lib/roles";
 import { fmtDuration, stageMinutes } from "../../lib/worktime";
 import { Modal } from "../../components/ui";
+import { helpOrigin } from "../../data/boardModel";
 
 const NOTES = {
   request: "PIC tetap; waktu yang sudah tercatat tetap disimpan",
@@ -31,6 +33,8 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
   const [links, setLinks] = useState(() =>
     task.resultLinks.length ? task.resultLinks.map((l) => ({ id: l.id, value: l.url })) : [{ id: newId(), value: "" }]
   );
+  const [note, setNote] = useState(task.resultNote || "");
+  const origin = helpOrigin(task.description); // task bantuan dari board tim lain (9 Des 2026)
   const [error, setError] = useState("");
   const isAdmin = isDesignLead(member); // SPV Tim Desain atau admin: memilih PIC dan memulai task orang lain
   const leaving = task.status === "request" && target !== "request";
@@ -55,6 +59,7 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
       const filled = links.filter((l) => l.value.trim()).map((l) => ({ id: l.id, url: normalizeUrl(l.value) }));
       if (filled.some((l) => !l.url)) return setError("Ada link yang tidak valid. Contoh: https://drive.google.com/…");
       extra.resultLinks = filled;
+      if (origin) extra.resultNote = note.trim() || null;
     }
     const ok = await run(() => moveTask(task.id, target, extra), `Dipindah ke ${STATUS[target].label}.`);
     if (ok) onDone(target);
@@ -111,6 +116,9 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
           </div>
         )}
 
+        {target === "finish" && origin && (
+          <p className="callout-cream" role="note">Link hasil dan catatan ini dikirim ke peminta ({origin.team} › {origin.card}).</p>
+        )}
         {target === "finish" && (
           <div className="stack">
             <label className="label" htmlFor={`hasil-${links[0].id}`}>Link hasil desain <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></label>
@@ -138,6 +146,13 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
               const t = stageMinutes(task);
               return `Total waktu berhenti di ${fmtDuration(t.total)} (Request ${fmtDuration(t.request)} · On Progress ${fmtDuration(t.on_progress)} · Delay ${fmtDuration(t.delay)}).`;
             })()}</p>
+          </div>
+        )}
+
+        {target === "finish" && origin && (
+          <div className="field">
+            <label className="label" htmlFor="catatan-hasil">Catatan untuk peminta <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></label>
+            <textarea id="catatan-hasil" className="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: versi latar kebun menyusul minggu depan" />
           </div>
         )}
 

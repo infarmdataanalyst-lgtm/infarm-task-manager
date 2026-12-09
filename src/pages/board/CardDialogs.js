@@ -2,7 +2,9 @@
 
 import React, { useState } from "react";
 import { Modal } from "../../components/ui";
-import { CLOSED, GROUPS } from "../../data/boardModel";
+import { CLOSED, GROUPS, helpOrigin, isHelpCard } from "../../data/boardModel";
+import { normalizeUrl } from "../../lib/links";
+import { newId } from "../../lib/images";
 import { archiveCard, closeCard, createCard, moveCard, requestHelp, updateCard } from "../../data/boardStore";
 import { Select, DateInput } from "../../components/Controls";
 
@@ -101,11 +103,24 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
   const kind = closing ? pick.slice(6) : null;
   const col = closing ? null : board.columns.find((c) => c.id === pick);
   const needReason = closing || !!col?.reasonRequired;
+  // Kartu bantuan masuk kolom selesai: link hasil + catatan (opsional) dikirim ke kartu peminta (9 Des 2026).
+  const origin = helpOrigin(card.description);
+  const askResult = !closing && col?.group === "selesai" && isHelpCard(card);
+  const [links, setLinks] = useState(() => (card.resultLinks.length ? card.resultLinks.map((l) => ({ id: l.id || newId(), value: l.url })) : [{ id: newId(), value: "" }]));
+  const [note, setNote] = useState(card.resultNote || "");
+  const [error, setError] = useState("");
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
+    let result = null;
+    if (askResult) {
+      const filled = links.filter((l) => l.value.trim()).map((l) => ({ id: l.id, url: normalizeUrl(l.value) }));
+      if (filled.some((l) => !l.url)) return setError("Ada link yang tidak valid. Contoh: https://drive.google.com/…");
+      result = { links: filled, note };
+    }
     const ok = closing
       ? await run(() => closeCard(card, kind, reason), `Kartu ditutup: ${CLOSED[kind].label}.`)
-      : await run(() => moveCard(card, col, reason), `Dipindah ke ${col.name}.`);
+      : await run(() => moveCard(card, col, reason, result), `Dipindah ke ${col.name}.`);
     if (ok) onClose();
   };
   const option = (value, label, dot, note, disabled = false) => (
@@ -120,7 +135,7 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
     <Modal labelledBy="mv-title" onClose={onClose}>
       <form className="stack-lg" onSubmit={submit}>
         <div>
-          <h2 id="mv-title" className="h-section">{presetColumnId && col?.reasonRequired ? `Tandai ${col.name.toLowerCase()}` : "Pindah ke…"}</h2>
+          <h2 id="mv-title" className="h-section">{presetColumnId && col?.reasonRequired ? `Tandai ${col.name.toLowerCase()}` : presetColumnId && askResult ? `Pindah ke ${col.name}` : "Pindah ke…"}</h2>
           <p className="small muted" style={{ margin: "4px 0 0" }}>{card.title} · sekarang di {board.columns.find((c) => c.id === card.columnId)?.name}</p>
         </div>
         {!presetColumnId && (
@@ -141,6 +156,24 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
             <span className="small muted">{closing ? `${CLOSED[kind].note}. Kartu keluar dari board dan tersimpan di Arsip; bisa dibuka lagi.` : `Kartu pindah ke ${col.name} dan hitungan harinya dimulai.`}</span>
           </div>
         )}
+        {askResult && (
+          <div className="stack" style={{ gap: 8 }}>
+            <p className="callout-cream" role="note" style={{ margin: 0 }}>Link hasil dan catatan ini dikirim ke peminta{origin ? ` (${origin.team} › ${origin.card})` : ""}.</p>
+            <span className="label">Link hasil <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
+            {links.map((l, i) => (
+              <div key={l.id} className="row" style={{ flexWrap: "nowrap", gap: 6 }}>
+                <label className="sr-only" htmlFor={`mv-link-${l.id}`}>Link hasil {i + 1}</label>
+                <input id={`mv-link-${l.id}`} className="input grow" type="text" inputMode="url" placeholder="Contoh: drive.google.com/…" value={l.value}
+                  onChange={(e) => setLinks(links.map((x) => (x.id === l.id ? { ...x, value: e.target.value } : x)))} />
+                {links.length > 1 && <button type="button" className="icon-btn icon-btn-plain" aria-label={`Hapus link ${i + 1}`} onClick={() => setLinks(links.filter((x) => x.id !== l.id))}>×</button>}
+              </div>
+            ))}
+            <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setLinks([...links, { id: newId(), value: "" }])}>+ Tambah link</button>
+            <label className="label" htmlFor="mv-note">Catatan untuk peminta <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></label>
+            <textarea id="mv-note" className="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: versi latar kebun menyusul minggu depan" />
+          </div>
+        )}
+        {error && <p role="alert" className="small" style={{ margin: 0, color: "var(--red-700, #be123c)" }}>{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
           <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing)}>

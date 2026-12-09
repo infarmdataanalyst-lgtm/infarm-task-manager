@@ -153,6 +153,23 @@ const SECTIONS = [
     ),
   },
   {
+    id: "notifikasi", title: "Notifikasi", roles: TEAM,
+    body: (
+      <>
+        <p>Lonceng di header (di sebelah nama akun) menampilkan notifikasi yang menyangkut kamu. Angka merah = jumlah yang belum dibaca.</p>
+        <Points
+          items={[
+            "Isinya dari kartu yang kamu ikuti (kamu PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindah atau ditutup, kamu dijadikan PIC kartu atau subtask, dan bantuan yang kamu minta sudah selesai (beserta jumlah link hasil).",
+            "Pilih Belum dibaca, Semua, Komentar, atau Bantuan. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca menghapus angka merah.",
+            "Di board, kartu dengan komentar yang belum kamu baca diberi garis biru dan label N komentar baru. Di detail kartu, komentar itu disorot biru di bawah pemisah Belum dibaca.",
+            "Status dibaca dicatat per akun: kamu membuka kartu tidak menghilangkan tanda untuk orang lain. Kartu dianggap dibaca saat detailnya dibuka.",
+            "Banner request baru di board Desain tetap ada seperti sebelumnya.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
     id: "desain", title: "Board Tim Desain", roles: ["anggota", "spv", "bod", "admin"], team: "desain",
     body: (
       <>
@@ -196,13 +213,13 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
-        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; arahkan kursor ke ikon (i) untuk membaca deskripsi board. Board sampai 5 kolom tampil penuh selebar halaman; board dengan lebih dari 5 kolom menampilkan 5 kolom sekaligus, sisanya digeser ke samping lewat penunjuk kolom ‹ › di atas board.</p>
+        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; arahkan kursor ke ikon (i) untuk membaca deskripsi board. Board menampilkan paling banyak 4 kolom sekaligus, selebar kolom board Desain; board dengan lebih dari 4 kolom digeser ke samping lewat penunjuk kolom ‹ › di atas board.</p>
         <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
           items={[
             "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
-            "Buka kartu untuk menambah subtask. Setiap subtask punya nama, PIC, tahap (kolom), tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
+            "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. Subtask juga punya PIC, tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
             "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
             "Centang subtask yang selesai. Progres subtask tampil di kartu.",
             "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
@@ -214,7 +231,8 @@ const SECTIONS = [
           items={[
             "Rencana tahap (opsional): perkiraan mulai dan selesai per tahap. Rencana tidak mengikat; bila terlewati, kartu diberi tanda Lewat rencana, bukan Terlambat.",
             "Komentar untuk diskusi dan feedback, terlihat oleh anggota dan tamu kartu.",
-            "Minta bantuan tim lain: permintaan ke Tim Desain masuk sebagai request baru di board Desain; ke tim lain masuk sebagai kartu di kolom pertama board tim itu. Statusnya terlihat di kartu asal dan di Tugas saya.",
+            "Minta bantuan tim lain: permintaan ke Tim Desain masuk sebagai request baru di board Desain; ke tim lain masuk sebagai kartu di kolom pertama board tim itu. Kartu yang meminta bantuan diberi baris Bantuan beserta statusnya (Belum diambil, Dikerjakan, Selesai · N link hasil), jadi tidak perlu diingat-ingat. Di detail kartu, bagian Bantuan tim lain menampilkan PIC penolong, deadline, dan hasilnya: link (Drive, Canva, dan lain-lain) yang bisa dibuka beserta catatan penolong.",
+            "Bila kamu yang menolong: task atau kartunya berlabel Bantuan untuk <tim> › <kartu>. Saat dipindah ke Finish (Desain) atau ke kolom selesai (board tim), isi link hasil dan catatan untuk peminta; keduanya langsung terlihat di kartu peminta.",
             "Undang tamu: orang dari tim lain yang sudah menjadi tamu board bisa diundang ke kartu tertentu.",
             "Riwayat: semua perubahan (termasuk sebelum → sesudah pada subtask) beserta pelakunya, tidak bisa diubah.",
           ]}

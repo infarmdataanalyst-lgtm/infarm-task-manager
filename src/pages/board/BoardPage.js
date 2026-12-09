@@ -2,7 +2,7 @@
 // chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
 
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
@@ -10,16 +10,29 @@ import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
-  boardAccess, CLOSED, columnOf, isPastPlan, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, isCardLate, isSubtaskLate, matchesCard,
+  boardAccess, CLOSED, columnOf, isPastPlan, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard,
 } from "../../data/boardModel";
 import { moveCard, reopenCard } from "../../data/boardStore";
+import { unreadComments } from "../../lib/notifications";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
 
 const NEW_DAYS = 3;
 
-function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd }) {
+// Baris bantuan di kartu (9 Des 2026): peminta melihat status bantuan yang dimintanya; penolong melihat untuk siapa kartunya.
+function HelpRow({ help }) {
+  const sum = helpSummary(help);
+  if (!sum) return null;
+  return (
+    <span className={`help-row ${sum.done ? "done" : ""}`}>
+      <Hand size={13} aria-hidden="true" /><strong>{sum.label}</strong><span className="help-row-status">{sum.status}</span>
+    </span>
+  );
+}
+
+function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd, help, unread = 0 }) {
+  const origin = isHelpCard(card) ? helpOrigin(card.description) : null;
   const col = columnOf(board, card);
   const done = card.subtasks.filter((s) => s.done).length;
   const total = card.subtasks.length;
@@ -29,7 +42,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
   const lateCard = isCardLate(board, card);
   return (
-    <article className={`task-card ${dragging ? "dragging" : ""}`} draggable={canEdit} onClick={onOpen}
+    <article className={`task-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""}`} draggable={canEdit} onClick={onOpen}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
       <div className="card-top">
         {isNew && <span className="badge badge-new">Baru</span>}
@@ -41,6 +54,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
         {card.category && <span className="tag tag-category">{card.category}</span>}
         {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />target {fmtDayShort(card.targetDate)}</span>}
       </div>
+      {origin && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {origin.team} › {origin.card}</span>}
       <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
       {total > 0 && (
         <div className="stack" style={{ gap: 4 }}>
@@ -52,11 +66,12 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
       {cur && col?.group !== "selesai" && col?.group !== "tertahan" && (
         <span className="bd-now"><span className="muted">Sekarang:</span> {cur.title}{cur.pic ? ` · ${cur.pic}` : ""}{cur.dueDate ? ` · ${fmtDayShort(cur.dueDate)}` : ""}</span>
       )}
+      {unread > 0 && <span className="unread-tag"><MessageSquare size={12} aria-hidden="true" /> {unread} komentar baru</span>}
+      <HelpRow help={help} />
       <div className="task-meta">
         {card.pic ? <span className="pic"><Avatar name={card.pic} color={colorOf(card.pic)} size={20} />{card.pic}</span> : <span className="muted">PIC belum ditentukan</span>}
         <span className="time" style={{ fontWeight: 500, color: "var(--text-muted)" }}>
           {card.comments.length > 0 && <span className="row" style={{ gap: 3 }}><MessageSquare size={13} aria-hidden="true" />{card.comments.length}</span>}
-          {card.history.some((h) => h.action === "bantuan_diminta") && <span className="row" style={{ gap: 3, color: "var(--brand-soil)" }}><Hand size={13} aria-hidden="true" />{card.history.filter((h) => h.action === "bantuan_diminta").length}</span>}
           <span>{days} hari</span>
         </span>
       </div>
@@ -71,14 +86,17 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   );
 }
 
-// Lebar kolom (8 Des 2026): sampai 5 kolom membagi rata lebar halaman; lebih dari 5 kolom = 5 kolom terlihat dengan
-// lebar yang sama, sisanya digeser ke samping (penunjuk kolom ‹ ›). HP: kolom 272px, digeser.
-const MAX_FIT = 5;
+// Lebar kolom (9 Des 2026): sampai 4 kolom membagi rata lebar halaman (selebar kolom board Desain); lebih dari 4 kolom
+// = 4 kolom terlihat dengan lebar yang sama, sisanya digeser ke samping (penunjuk kolom ‹ ›). HP: kolom 272px, digeser.
+const MAX_FIT = 4;
 const GAP = 12;
 // Lebar satu langkah geser = lebar kolom + jarak, dihitung dari board yang tampil.
 const colStep = (el, n) => (n ? (el.scrollWidth + GAP) / n : 272 + GAP);
 // Penunjuk kolom (pengganti scrollbar samping): ‹ › + chip tiap kolom; chip kolom yang sedang terlihat disorot.
-function ColumnNav({ scrollRef, columns, counts }) {
+// scrollEl = elemen board yang digeser (state dari ref callback): baris ini ada di atas board, jadi saat efeknya
+// pertama jalan elemen board belum terpasang; dengan state, efek diulang begitu elemen ada (masih sebelum layar digambar).
+function ColumnNav({ scrollEl, columns, counts }) {
+  const scrollRef = { current: scrollEl };
   const [view, setView] = useState({ first: 0, last: 0, start: true, end: true });
   const update = useCallback(() => {
     const el = scrollRef.current;
@@ -90,7 +108,7 @@ function ColumnNav({ scrollRef, columns, counts }) {
     el.dataset.start = String(next.start);
     el.dataset.end = String(next.end);
     setView((v) => (v.first === next.first && v.last === next.last && v.start === next.start && v.end === next.end ? v : next));
-  }, [scrollRef, columns.length]);
+  }, [scrollEl, columns.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // useLayoutEffect: ukur sebelum layar digambar, supaya baris penunjuk ini tidak muncul belakangan dan mendorong board turun.
   useLayoutEffect(() => {
     const el = scrollRef.current;
@@ -100,8 +118,11 @@ function ColumnNav({ scrollRef, columns, counts }) {
     update();
     el.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    return () => { cancelAnimationFrame(frame); el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
-  }, [scrollRef, update]);
+    // Ukur ulang bila lebar board berubah setelah tampil (data datang belakangan, kolom ditambah, font selesai dimuat).
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onScroll) : null;
+    if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
+    return () => { cancelAnimationFrame(frame); el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); ro?.disconnect(); };
+  }, [scrollEl, update]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (i) => {
     const el = scrollRef.current;
     if (el) el.scrollTo({ left: Math.max(0, i) * colStep(el, columns.length), behavior: "smooth" });
@@ -204,7 +225,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 }
 
 export default function BoardPage() {
-  const { member, members, colorOf, showToast, query: q } = useOutletContext();
+  const { member, members, colorOf, showToast, query: q, helpByCard = {}, cardReads } = useOutletContext();
   const { boards, cards: allCards, loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
@@ -221,7 +242,7 @@ export default function BoardPage() {
   const [archive, setArchive] = useState(false);
   const [dragId, setDragId] = useState(null);
   const [dropCol, setDropCol] = useState(null);
-  const scrollRef = useRef(null);
+  const [scrollEl, setScrollEl] = useState(null);
 
   const board = boards.find((b) => b.slug === slug);
   const access = board ? boardAccess(board, member) : null;
@@ -254,7 +275,7 @@ export default function BoardPage() {
     setDragId(null);
     setDropCol(null);
     if (!card || card.columnId === col.id) return;
-    if (col.reasonRequired) setMove({ card, columnId: col.id });
+    if (col.reasonRequired || (col.group === "selesai" && isHelpCard(card))) setMove({ card, columnId: col.id });
     else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
   };
 
@@ -299,8 +320,8 @@ export default function BoardPage() {
 
       {view === "board" ? (
         <>
-        <ColumnNav scrollRef={scrollRef} columns={board.columns} counts={Object.fromEntries(board.columns.map((c) => [c.id, shown.filter((x) => x.columnId === c.id).length]))} />
-        <div className="bd-board-scroll" ref={scrollRef}>
+        <ColumnNav scrollEl={scrollEl} columns={board.columns} counts={Object.fromEntries(board.columns.map((c) => [c.id, shown.filter((x) => x.columnId === c.id).length]))} />
+        <div className="bd-board-scroll" ref={setScrollEl}>
           <div className={`bd-board ${board.columns.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": board.columns.length }}>
             {board.columns.map((col, i) => {
               const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
@@ -311,6 +332,7 @@ export default function BoardPage() {
                   <div className="column-body">
                     {items.map((c) => (
                       <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={canEdit} now={now} dragging={dragId === c.id}
+                        help={helpByCard[c.id]} unread={cardReads?.ready ? unreadComments(c, member, cardReads.readAt(c.id)).length : 0}
                         onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
                     ))}
                     {!items.length && <div className="column-empty">{col.reasonRequired ? "Tidak ada yang tertahan" : "Kosong"}</div>}
@@ -335,7 +357,7 @@ export default function BoardPage() {
       </div>
 
       {selected && (
-        <CardDetail board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy}
+        <CardDetail key={selected.id} board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
           guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
           onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
       )}
