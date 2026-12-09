@@ -917,7 +917,8 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .nav-sep, .subnav ~ .nav-slot:not(:empty)::before { color: var(--zinc-300, #d4d4d8); font-size: 22px; font-weight: 300; line-height: 1; padding: 0 2px; }
 .subnav ~ .nav-slot:not(:empty)::before { content: "|"; }
 /* Baris kosong (halaman kanban, Tugas saya, Dashboard) tidak memakan tempat (9 Des 2026 sore). */
-.navrow:not(:has(.subnav)):has(> .nav-slot:empty) { display: none; }
+.navrow:not(:has(nav)):has(> .nav-slot:empty) { display: none; }
+@media (max-width: 720px) { .navrow:not(:has(.subnav)):has(> .nav-slot:empty) { display: none; } }
 .nav-slot { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .nav-slot:empty { display: none; }
 .subnav { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--zinc-200); border-radius: 12px; padding: 4px; }
@@ -1309,7 +1310,9 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .hnav-tab:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Isi header dibatasi lebar konten (1400px) berapa pun lebar layarnya, jadi bentuk ringkas berlaku di semua ukuran
    (dulu hanya ≤ 1480px; di layar lebih lebar header meluap dan logo tertimpa judul, 9 Des 2026). Nama akun ada di menu akun. */
-.app-header .account-btn .name, .app-header .header-actions .btn-label, .clock-year { display: none; }
+.app-header:not(.classic) .account-btn .name, .app-header:not(.classic) .header-actions .btn-label, .app-header:not(.classic) .clock-year { display: none; }
+/* Header board Desain (seperti production): label dan jam lengkap tampil; di layar sempit label tombol disembunyikan. */
+@media (max-width: 1360px) { .app-header.classic .header-actions .btn-label, .app-header.classic .clock-year { display: none; } }
 @media (max-width: 1100px) {
   .app-header .container { flex-wrap: wrap; }
   .header-nav { order: 10; width: 100%; overflow-x: auto; }

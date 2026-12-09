@@ -55,9 +55,10 @@ function HeadingSwitcher({ title, heading }) {
   );
 }
 
-export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = false, center, children }) {
+// classic: header board Desain seperti production (nama akun, label tombol, dan jam lengkap tampil).
+export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = false, center, classic = false, children }) {
   return (
-    <header className="app-header">
+    <header className={`app-header ${classic ? "classic" : ""}`}>
       <div className={`container ${narrow ? "container-narrow" : ""}`}>
         <Link to={to} className="brand" aria-label={heading ? "Halaman utama" : undefined}>
           <span className="brand-logo">
