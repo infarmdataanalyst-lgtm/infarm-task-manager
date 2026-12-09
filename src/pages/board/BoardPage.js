@@ -42,7 +42,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
   const lateCard = isCardLate(board, card);
   return (
-    <article className={`task-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""}`} draggable={canEdit} onClick={onOpen}
+    <article className={`task-card bd-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""}`} draggable={canEdit} onClick={onOpen}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
       <div className="card-top">
         {isNew && <span className="badge badge-new">Baru</span>}
@@ -56,15 +56,16 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
       </div>
       {origin && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {origin.team} › {origin.card}</span>}
       <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
+      {/* Kartu ringkas (9 Des 2026 sore, 7.C / 5.4): progres satu baris, 2/5 dengan persen di bawahnya. */}
       {total > 0 && (
-        <div className="stack" style={{ gap: 4 }}>
-          <span className="row-between small muted"><span>Subtask {done}/{total}</span><span>{Math.round((done / total) * 100)}%</span></span>
+        <div className="bd-prog" title={`Subtask ${done} dari ${total} selesai`}>
           <div className="progress"><div style={{ width: `${(done / total) * 100}%` }} /></div>
+          <span className="bd-prog-n"><strong>{done}/{total}</strong><span>{Math.round((done / total) * 100)}%</span></span>
         </div>
       )}
-      {col?.group === "tertahan" && card.holdReason && <span className="delay-note">{card.holdReason}</span>}
+      {col?.group === "tertahan" && card.holdReason && <span className="bd-line bd-hold" title={card.holdReason}><strong>Alasan:</strong> {card.holdReason}</span>}
       {cur && col?.group !== "selesai" && col?.group !== "tertahan" && (
-        <span className="bd-now"><span className="muted">Sekarang:</span> {cur.title}{cur.pic ? ` · ${cur.pic}` : ""}{cur.dueDate ? ` · ${fmtDayShort(cur.dueDate)}` : ""}</span>
+        <span className="bd-line bd-now" title={`${cur.title}${cur.pic ? ` · ${cur.pic}` : ""}${cur.dueDate ? ` · ${fmtDayShort(cur.dueDate)}` : ""}`}><span className="muted">Sekarang:</span> {cur.title}</span>
       )}
       {unread > 0 && <span className="unread-tag"><MessageSquare size={12} aria-hidden="true" /> {unread} komentar baru</span>}
       <HelpRow help={help} />
@@ -74,9 +75,15 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
           {card.comments.length > 0 && <span className="row" style={{ gap: 3 }}><MessageSquare size={13} aria-hidden="true" />{card.comments.length}</span>}
           <span>{days} hari</span>
         </span>
+        {canEdit && (
+          <button type="button" className="bd-move-icon hide-mobile" title="Pindah ke…" aria-label={`Pindah ${card.title} ke…`} onClick={(e) => { e.stopPropagation(); onMove(); }}>
+            <ArrowLeftRight size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
+      {/* HP: tombol Pindah ke… tetap penuh (ukuran sentuh 44px); desktop: ikon di baris PIC. */}
       {canEdit && (
-        <div className="card-actions">
+        <div className="card-actions show-mobile">
           <button type="button" className="btn btn-neutral btn-sm" style={{ width: "100%" }} onClick={(e) => { e.stopPropagation(); onMove(); }}>
             <ArrowLeftRight size={14} aria-hidden="true" /> Pindah ke…
           </button>
@@ -87,15 +94,15 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
 }
 
 // Lebar kolom (9 Des 2026): sampai 4 kolom membagi rata lebar halaman (selebar kolom board Desain); lebih dari 4 kolom
-// = 4 kolom terlihat dengan lebar yang sama, sisanya digeser ke samping (penunjuk kolom ‹ ›). HP: kolom 272px, digeser.
+// = 4 kolom terlihat, kolom kelima mengintip ±60px di tepi kanan, sisanya digeser (ColumnPager). HP: kolom 272px, digeser.
 const MAX_FIT = 4;
 const GAP = 12;
 // Lebar satu langkah geser = lebar kolom + jarak, dihitung dari board yang tampil.
 const colStep = (el, n) => (n ? (el.scrollWidth + GAP) / n : 272 + GAP);
-// Penunjuk kolom (pengganti scrollbar samping): ‹ › + chip tiap kolom; chip kolom yang sedang terlihat disorot.
-// scrollEl = elemen board yang digeser (state dari ref callback): baris ini ada di atas board, jadi saat efeknya
-// pertama jalan elemen board belum terpasang; dengan state, efek diulang begitu elemen ada (masih sebelum layar digambar).
-function ColumnNav({ scrollEl, columns, counts }) {
+// Penunjuk geser kolom (9 Des 2026 sore, mockup Page 7 nomor 7.C; menggantikan baris chip kolom di atas board):
+// kolom kelima mengintip + memudar di tepi, tombol panah hijau "+N kolom" di kanan (‹ di kiri setelah digeser), dan
+// penanda "Kolom 1–4 dari 7" dengan titik per kolom di bawah (sticky). scrollEl = elemen board yang digeser (state dari ref callback).
+function ColumnPager({ scrollEl, columns }) {
   const scrollRef = { current: scrollEl };
   const [view, setView] = useState({ first: 0, last: 0, start: true, end: true });
   const update = useCallback(() => {
@@ -109,7 +116,7 @@ function ColumnNav({ scrollEl, columns, counts }) {
     el.dataset.end = String(next.end);
     setView((v) => (v.first === next.first && v.last === next.last && v.start === next.start && v.end === next.end ? v : next));
   }, [scrollEl, columns.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // useLayoutEffect: ukur sebelum layar digambar, supaya baris penunjuk ini tidak muncul belakangan dan mendorong board turun.
+  // useLayoutEffect: ukur sebelum layar digambar, supaya penunjuk tidak muncul belakangan.
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return undefined;
@@ -125,25 +132,36 @@ function ColumnNav({ scrollEl, columns, counts }) {
   }, [scrollEl, update]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (i) => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ left: Math.max(0, i) * colStep(el, columns.length), behavior: "smooth" });
+    if (el) el.scrollTo({ left: Math.max(0, Math.min(columns.length - 1, i)) * colStep(el, columns.length), behavior: "smooth" });
   };
   if (view.start && view.end) return null; // semua kolom sudah terlihat
-  const step = Math.max(1, view.last - view.first);
+  const step = Math.max(1, view.last - view.first + 1);
+  const more = columns.length - 1 - view.last;
   return (
-    <div className="bd-colnav" aria-label="Geser ke kolom">
-      <button type="button" className="bd-colnav-arrow" onClick={() => go(view.first - step)} disabled={view.start} aria-label="Kolom sebelumnya"><ChevronLeft size={18} aria-hidden="true" /></button>
-      <div className="bd-colnav-track">
-        {columns.map((c, i) => {
-          const on = i >= view.first && i <= view.last;
-          return (
-            <button key={c.id} type="button" className={`bd-colnav-chip ${on ? "on" : ""}`} onClick={() => go(i)} aria-current={on ? "true" : undefined}>
-              <span className="dot" style={{ background: GROUPS[c.group].dot }} aria-hidden="true" />{c.name}<span className="n">{counts[c.id] || 0}</span>
-            </button>
-          );
-        })}
+    <>
+      {!view.start && (
+        <div className="bd-edge left hide-mobile">
+          <button type="button" className="bd-edge-btn prev" onClick={() => go(view.first - step)} aria-label="Kolom sebelumnya"><ChevronLeft size={20} aria-hidden="true" /></button>
+        </div>
+      )}
+      {!view.end && (
+        <div className="bd-edge right hide-mobile">
+          <button type="button" className="bd-edge-btn next" onClick={() => go(view.first + step)} aria-label={`Kolom berikutnya, ${more} kolom lagi`}><ChevronRight size={20} aria-hidden="true" /></button>
+          {more > 0 && <span className="bd-edge-more" aria-hidden="true">+{more} kolom</span>}
+        </div>
+      )}
+      <div className="bd-pos" role="group" aria-label="Geser ke kolom">
+        <button type="button" className="bd-pos-arrow" onClick={() => go(view.first - step)} disabled={view.start} aria-label="Kolom sebelumnya"><ChevronLeft size={16} aria-hidden="true" /></button>
+        <span className="bd-pos-label">Kolom {view.first + 1}–{view.last + 1} dari {columns.length}</span>
+        <span className="bd-pos-dots">
+          {columns.map((c, i) => {
+            const on = i >= view.first && i <= view.last;
+            return <button key={c.id} type="button" className={`bd-pos-dot ${on ? "on" : ""}`} title={c.name} aria-label={c.name} aria-current={on ? "true" : undefined} onClick={() => go(i < view.first ? i : i > view.last ? i - (view.last - view.first) : view.first)} />;
+          })}
+        </span>
+        <button type="button" className="bd-pos-arrow next" onClick={() => go(view.first + step)} disabled={view.end} aria-label="Kolom berikutnya"><ChevronRight size={16} aria-hidden="true" /></button>
       </div>
-      <button type="button" className="bd-colnav-arrow next" onClick={() => go(view.first + step)} disabled={view.end} aria-label="Kolom berikutnya"><ChevronRight size={18} aria-hidden="true" /></button>
-    </div>
+    </>
   );
 }
 
@@ -320,7 +338,7 @@ export default function BoardPage() {
 
       {view === "board" ? (
         <>
-        <ColumnNav scrollEl={scrollEl} columns={board.columns} counts={Object.fromEntries(board.columns.map((c) => [c.id, shown.filter((x) => x.columnId === c.id).length]))} />
+        <div className="bd-board-wrap">
         <div className="bd-board-scroll" ref={setScrollEl}>
           <div className={`bd-board ${board.columns.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": board.columns.length }}>
             {board.columns.map((col, i) => {
@@ -341,6 +359,8 @@ export default function BoardPage() {
               );
             })}
           </div>
+        </div>
+        <ColumnPager scrollEl={scrollEl} columns={board.columns} />
         </div>
         </>
       ) : view === "list" ? (

@@ -207,7 +207,7 @@ function HeaderClock() {
   const now = useNow(1000);
   return (
     <span className="header-clock hide-mobile" aria-label={`Hari ini ${now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`}>
-      {now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })} WIB
+      {now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" })}<span className="clock-year"> {now.getFullYear()}</span> · {now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}<span className="clock-year"> WIB</span>
     </span>
   );
 }
@@ -274,13 +274,25 @@ function TeamApp({ auth }) {
     return ALL[g.pages.includes(last) ? last : g.pages[0]].to;
   };
   const header = headerFor(member, divisions);
-  // Judul halaman board di header hijau (opsi 2, 9 Des 2026): "Divisi › Tim" + deskripsi lewat ikon (i).
+  // Judul halaman kanban di header hijau: "Divisi › Tim". 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) dihapus, klik judul = ganti tim
+  // (pengganti baris "Kanban: Semua tim · Desain · …" di bawah header). Daftar tim dikelompokkan per divisi.
+  const boardOfPage = (k) => (k === "kanban" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
+  const divisionName = (b) => divisions.find((d) => d.id === b?.divisionId)?.name || "";
+  const kanbanGroup = groups.find((g) => g.key === "kanban");
   const heading = (() => {
-    const slug = section === "kanban" ? "desain" : section.startsWith("board:") ? section.slice(6) : null;
-    const b = slug && boards.find((x) => x.slug === slug);
-    if (!b) return null;
-    const desc = b.kind === "desain" ? "Request desain dari semua divisi lewat form publik." : b.description;
-    return { division: divisions.find((d) => d.id === b.divisionId)?.name || "", team: b.name.replace(/^Tim /, ""), description: desc };
+    if (!kanbanGroup?.pages.includes(section) && section !== "kanban" && !section.startsWith("board:")) return null;
+    const b = boardOfPage(section);
+    if (section !== "semua" && !b) return null;
+    const switcher = [];
+    for (const k of kanbanGroup?.pages || []) {
+      const label = k === "semua" ? "Semua divisi" : divisionName(boardOfPage(k)) || "Lainnya";
+      let g = switcher.find((x) => x.label === label);
+      if (!g) switcher.push((g = { label, items: [] }));
+      g.items.push({ to: ALL[k].to, label: ALL[k].label, active: k === section });
+    }
+    return section === "semua"
+      ? { division: "Semua divisi", team: "Semua tim", switcher }
+      : { division: divisionName(b), team: b.name.replace(/^Tim /, ""), switcher };
   })();
   // Pindah halaman: kotak cari dikosongkan (tiap halaman punya isi sendiri).
   useEffect(() => {
@@ -352,6 +364,18 @@ function TeamApp({ auth }) {
     showToast(`${list.length} task diekspor${scope ? ` (${scope.label})` : ""}.`);
   };
 
+  // Menu utama di header hijau (9 Des 2026 sore, 7.C); HP tetap memakai menu bawah.
+  const headerNav = groups.length > 1 ? (
+    <nav className="header-nav hide-mobile" aria-label="Menu">
+      {groups.map((g) => {
+        const on = g.pages.includes(section);
+        return <Link key={g.key} to={groupHref(g)} className={`hnav-tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
+      })}
+    </nav>
+  ) : null;
+  // Pilihan tim di bawah header hanya untuk Analitik dan Admin; Kanban memakai judul di header.
+  const showSubnav = group && group.pages.length > 1 && group.key !== "kanban";
+
   const search = (
     <div className={`header-center ${searchOpen ? "" : "closed"}`}>
       <label className="header-search">
@@ -364,7 +388,7 @@ function TeamApp({ auth }) {
 
   return (
     <>
-      <AppHeader title={header.title} subtitle={header.subtitle} heading={heading} to={homePath(member)} center={searchHere ? search : null}>
+      <AppHeader title={header.title} subtitle={header.subtitle} heading={heading} to={homePath(member)} center={searchHere ? search : null} nav={headerNav}>
         {searchHere && (
           <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di board ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={18} aria-hidden="true" />
@@ -372,11 +396,11 @@ function TeamApp({ auth }) {
         )}
         {designTools && (
           <>
-            <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink}>
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
               <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
             </button>
             {!readOnly && (
-              <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
+              <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
                 <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
               </button>
             )}
@@ -410,26 +434,16 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        {/* Satu baris: menu utama | pilihan tim | alat halaman (mis. periode analitik, diisi halaman lewat navSlot). */}
+        {/* Baris pilihan tim (Analitik, Admin) | alat halaman (mis. periode analitik, diisi halaman lewat navSlot).
+            Menu utama pindah ke header (9 Des 2026 sore); baris ini disembunyikan bila kosong. */}
         <div className="navrow">
-          {groups.length > 1 && (
-            <nav className="tabs hide-mobile" aria-label="Menu">
-              {groups.map((g) => {
-                const on = g.pages.includes(section);
-                return <Link key={g.key} to={groupHref(g)} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
-              })}
+          {showSubnav && (
+            <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
+              <span className="subnav-label">{group.label}:</span>
+              {group.pages.map((k) => (
+                <Link key={k} to={ALL[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
+              ))}
             </nav>
-          )}
-          {group && group.pages.length > 1 && (
-            <>
-              {groups.length > 1 && <span className="nav-sep hide-mobile" aria-hidden="true">|</span>}
-              <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
-                <span className="subnav-label">{group.label}:</span>
-                {group.pages.map((k) => (
-                  <Link key={k} to={ALL[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
-                ))}
-              </nav>
-            </>
           )}
           <span className="nav-slot" ref={setNavSlot} />
         </div>

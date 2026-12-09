@@ -67,7 +67,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`/tim/board/:slug`, `matchesCard`: judul, kategori, PIC, peminta, deskripsi, kolom, alasan, subtask, komentar; arsip ikut disaring; kotak cari lokal board dihapus).
 > Placeholder per board (`searchHint`), dikosongkan saat pindah halaman. Cari di semua halaman + penanda teks (PR #31) dibatalkan; Divisi & tim dan Audit kembali memakai kotak cari lokalnya.
 > **Judul board (9 Des 2026, mockup Page 3 nomor 11, menggantikan opsi B):** judul "Divisi › Tim" di header hijau (`AppHeader` prop `heading`, dihitung di `TeamLayout`
-> untuk board Desain dan board tim): "Infarm Task Manager" kecil di atas, deskripsi board lewat ikon (i); HP hanya nama tim. Kartu angka kembali penuh; peran ada di menu akun.
+> untuk board Desain dan board tim): "Infarm Task Manager" kecil di atas, deskripsi board lewat ikon (i) (dihapus 9 Des 2026 sore, lihat 7.C); HP hanya nama tim. Kartu angka kembali penuh; peran ada di menu akun.
 > Lebar kolom board tim: ≤5 kolom membagi rata lebar halaman (`.bd-board.fit`); >5 kolom = 5 kolom terlihat selebar itu, sisanya digeser (`.bd-board.wide`, penunjuk ‹ ›); HP 272px.
 > **Kontrol sendiri (9 Des 2026):** semua `<select>` dan `<input type="date">` diganti `Select` dan `DateInput` (`src/components/Controls.js`; dipakai seperti
 > elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
@@ -102,6 +102,17 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (dari notifikasi: langsung digulir ke komentar baru). Banner request baru Desain tetap. Notifikasi task Desain (selain bantuan) dan email belum ada.
 > **9 Des 2026 malam:** panel notifikasi dan menu akun tidak lagi tertutup baris penunjuk kolom board (`.bd-colnav`, sticky z-index 5): `.app-header` kini z-index 20
 > (di bawah bottom-nav 40, modal 60, toast 80). Halaman Audit hanya berisi riwayat task Desain (`task_history`); riwayat kartu board tim (`card_history`) tampil di pop-up kartu saja.
+> **9 Des 2026 sore, tata letak ringkas (mockup Page 7 nomor 7.C, gabungan 5.1 + 5.4; kartu angka dan baris filter tetap):**
+> (1) **Menu utama pindah ke header hijau** (`AppHeader` prop `nav`, `.header-nav`/`.hnav-tab`; HP tetap menu bawah). Baris menu di bawah header dihapus; baris
+> pilihan tim (`.subnav`) hanya untuk Analitik dan Admin, baris kosong disembunyikan (`.navrow:not(:has(.subnav))…`). (2) **Ganti tim lewat judul header**:
+> "Divisi › Tim" di halaman kanban (board Desain, board tim, Semua tim = "Semua divisi › Semua tim") jadi tombol dengan daftar tim per divisi (`HeadingSwitcher` di `ui.js`,
+> `heading.switcher` dihitung di `TeamLayout` dari kelompok Kanban); hanya satu tim = tanpa tombol. Baris "Kanban: Semua tim · Desain · …" dihapus. **Ikon (i) deskripsi board
+> dihapus** (deskripsi tetap di Atur board). ≤ 1480px: nama akun, label Salin & buka form / Export CSV, tahun dan "WIB" di jam disembunyikan; ≤ 1100px menu turun ke baris kedua header.
+> (3) **Penunjuk kolom board tim** (`.bd-colnav`) diganti `ColumnPager`: board > 4 kolom = 4 kolom + kolom kelima mengintip ±60px (`.bd-board.wide` = (100% − 108px)/4 per kolom,
+> tepi kanan memudar), tombol panah hijau di tepi kanan + "+N kolom" (‹ putih di kiri setelah digeser; sticky di tengah layar; desktop saja), penanda sticky di bawah
+> "Kolom 1–4 dari 7" + ‹ › + titik per kolom (HP: di atas menu bawah). (4) **Kartu board tim ringkas** (`.bd-card`): progres satu baris (bar + "2/5" dengan persen di bawahnya),
+> "Sekarang: <subtask>" satu baris tanpa kotak (PIC/tanggal subtask di tooltip), alasan Tertahan satu baris, Pindah ke… = ikon di kanan baris PIC (desktop; HP tetap tombol penuh).
+> Info komentar baru, baris bantuan, dan label "Bantuan untuk …" tetap. Board Desain sendiri tidak berubah selain header.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
