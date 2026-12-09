@@ -203,11 +203,12 @@ const SECTIONS = [
           items={[
             "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
             "Buka kartu untuk menambah subtask. Setiap subtask punya nama, PIC, tahap (kolom), tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
-            "Pindahkan kartu dengan menggeser atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
+            "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
             "Centang subtask yang selesai. Progres subtask tampil di kartu.",
-            "Bila pekerjaan berhenti, pilih Tutup kartu…, lalu Dihentikan atau Gagal, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
+            "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
           ]}
         />
+        <p>Detail kartu tersusun seperti detail task Desain: bagian atas (kolom, status, target, judul, kategori · pembuat · tanggal dibuat, ikon Ubah, Hapus, Tutup) dan tombol di bawah (Pindah ke… dan tombol utama) tetap terlihat saat isinya digulir. Kotak hijau berisi PIC (bisa diganti langsung), PIC subtask lain, Target, dan Pada tahap ini (berapa hari kartu di tahap sekarang, plus rencananya). Bagian Waktu di tiap kolom menunjukkan berapa hari kartu berada di setiap kolom dan totalnya, dalam hari kalender: board sampai 4 kolom memakai kotak per kolom, board dengan lebih dari 4 kolom memakai langkah bernomor (hijau = sudah dilalui, lingkaran hijau = tahap sekarang, abu-abu = belum, dengan tanggal rencana bila ada). Hari di Tertahan ditandai oranye di tahap tempat kartu berhenti. Hapus menghilangkan kartu dari board; untuk pekerjaan yang tidak dilanjutkan lebih tepat memakai Tutup kartu.</p>
         <p>Fitur di detail kartu:</p>
         <Points
           items={[

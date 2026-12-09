@@ -1016,6 +1016,30 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .bd-help-item { background: #fff; border: 1px solid var(--zinc-100); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
 .bd-comments { border: 1px solid var(--zinc-100); border-radius: 14px; padding: 14px; }
 .bd-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--zinc-100); padding-top: 14px; }
+/* Pop-up kartu board tim (9 Des 2026): waktu di tiap kolom sebagai langkah berurutan bila board > 4 kolom (model B). */
+.cd-steps { list-style: none; margin: 0; padding: 4px 0 0; display: flex; overflow-x: auto; scrollbar-width: thin; }
+.cd-step { position: relative; flex: 1 0 92px; min-width: 92px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-align: center; padding: 0 2px 4px; }
+.cd-step:not(:last-child)::after { content: ""; position: absolute; top: 13px; left: calc(50% + 16px); right: calc(-50% + 16px); height: 2px; background: var(--zinc-200); }
+.cd-step.done:not(:last-child)::after { background: var(--brand-primary); }
+.cd-step-dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; background: var(--zinc-100); color: var(--zinc-400, #a1a1aa); }
+.cd-step.done .cd-step-dot { background: var(--brand-primary); color: #fff; }
+.cd-step.now .cd-step-dot { background: #fff; color: var(--brand-primary); box-shadow: inset 0 0 0 2.5px var(--brand-primary); }
+.cd-step-name { font-size: 12px; font-weight: 600; line-height: 1.25; }
+.cd-step.next .cd-step-name, .cd-step.next .cd-step-val { color: var(--text-muted); }
+.cd-step-val { font-size: 14px; }
+.cd-step.now .cd-step-val { color: var(--brand-primary); }
+.cd-step-note { font-size: 11px; color: var(--text-muted); }
+.cd-step-hold { background: #fff7ed; color: #c2410c; font-size: 11px; }
+/* Dialog Pindah ke…: pilihan kolom dan tutup kartu. */
+.mv-opt { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--zinc-200); border-radius: 10px; cursor: pointer; }
+.mv-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.mv-opt .dot { width: 9px; height: 9px; border-radius: 9999px; flex: none; }
+.mv-opt .mv-note { margin-left: auto; }
+.mv-opt.on { border: 2px solid var(--brand-primary); padding: 9px 11px; background: var(--brand-surface); }
+.mv-opt.off { cursor: default; opacity: 0.55; }
+.mv-opt:focus-within { outline: 2px solid var(--brand-primary); outline-offset: 1px; }
+.mv-close { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 720px) { .mv-close { grid-template-columns: 1fr; } }
 .bd-radio { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--zinc-200); border-radius: 12px; padding: 12px; cursor: pointer; }
 .bd-radio.on { border: 2px solid #334155; padding: 11px; }
 .bd-mytasks { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }

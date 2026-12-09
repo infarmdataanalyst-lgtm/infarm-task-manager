@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Modal } from "../../components/ui";
-import { CLOSED } from "../../data/boardModel";
+import { CLOSED, GROUPS } from "../../data/boardModel";
 import { archiveCard, closeCard, createCard, moveCard, requestHelp, updateCard } from "../../data/boardStore";
 import { Select, DateInput } from "../../components/Controls";
 
@@ -90,38 +90,62 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   );
 }
 
+// Pindah ke…: semua perpindahan di satu tempat (9 Des 2026, mockup Page 4 nomor 3): kolom biasa, Tertahan (alasan wajib),
+// dan Tutup kartu (Dihentikan / Gagal launching, alasan wajib, kartu masuk Arsip). presetColumnId = langsung ke kolom itu (mis. geser ke Tertahan).
 export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) {
-  const [colId, setColId] = useState(presetColumnId || board.columns.find((c) => c.id !== card.columnId)?.id);
+  const order = board.columns.filter((c) => c.group !== "tertahan");
+  const nextId = order[order.findIndex((c) => c.id === card.columnId) + 1]?.id;
+  const [pick, setPick] = useState(presetColumnId || nextId || board.columns.find((c) => c.id !== card.columnId)?.id);
   const [reason, setReason] = useState("");
-  const col = board.columns.find((c) => c.id === colId);
+  const closing = pick === "close:dihentikan" || pick === "close:gagal";
+  const kind = closing ? pick.slice(6) : null;
+  const col = closing ? null : board.columns.find((c) => c.id === pick);
+  const needReason = closing || !!col?.reasonRequired;
   const submit = async (e) => {
     e.preventDefault();
-    if (await run(() => moveCard(card, col, reason), `Dipindah ke ${col.name}.`)) onClose();
+    const ok = closing
+      ? await run(() => closeCard(card, kind, reason), `Kartu ditutup: ${CLOSED[kind].label}.`)
+      : await run(() => moveCard(card, col, reason), `Dipindah ke ${col.name}.`);
+    if (ok) onClose();
   };
+  const option = (value, label, dot, note, disabled = false) => (
+    <label key={value} className={`mv-opt ${pick === value ? "on" : ""} ${disabled ? "off" : ""}`}>
+      <input type="radio" name="mv-pick" value={value} checked={pick === value} disabled={disabled} onChange={() => setPick(value)} />
+      <span className="dot" style={{ background: dot }} aria-hidden="true" />
+      <strong>{label}</strong>
+      {note && <span className="small muted mv-note">{note}</span>}
+    </label>
+  );
   return (
     <Modal labelledBy="mv-title" onClose={onClose}>
       <form className="stack-lg" onSubmit={submit}>
-        <h2 id="mv-title" className="h-section">{col?.reasonRequired && presetColumnId ? `Tandai ${col.name.toLowerCase()}` : "Pindah ke…"}</h2>
+        <div>
+          <h2 id="mv-title" className="h-section">{presetColumnId && col?.reasonRequired ? `Tandai ${col.name.toLowerCase()}` : "Pindah ke…"}</h2>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>{card.title} · sekarang di {board.columns.find((c) => c.id === card.columnId)?.name}</p>
+        </div>
         {!presetColumnId && (
-          <div className="field">
-            <label className="label" htmlFor="mv-col">Kolom</label>
-            <Select id="mv-col" className="select" value={colId} onChange={(e) => setColId(e.target.value)}>
-              {board.columns.map((c, i) => <option key={c.id} value={c.id} disabled={c.id === card.columnId}>{i + 1} | {c.name}{c.id === card.columnId ? " (sekarang)" : ""}</option>)}
-            </Select>
-          </div>
-        )}
-        {col?.reasonRequired && (
-          <>
-            <p className="muted" style={{ margin: 0 }}>Kartu pindah ke kolom {col.name} dan hitungan harinya dimulai.</p>
-            <div className="field">
-              <label className="label" htmlFor="mv-reason">Alasan <span className="required">*</span></label>
-              <textarea id="mv-reason" className="textarea" rows={3} required value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Contoh: menunggu dokumen izin dari Kementan" />
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 6 }}>
+            <legend className="eyebrow" style={{ marginBottom: 6 }}>Kolom</legend>
+            {board.columns.map((c) => option(c.id, c.name, GROUPS[c.group]?.dot, c.id === card.columnId ? "sekarang" : c.id === nextId ? "berikutnya" : c.reasonRequired ? "alasan wajib" : "", c.id === card.columnId))}
+            <legend className="eyebrow" style={{ margin: "10px 0 6px" }}>Tutup kartu (keluar dari board, masuk Arsip)</legend>
+            <div className="mv-close">
+              {Object.entries(CLOSED).map(([k, v]) => option(`close:${k}`, v.label, k === "gagal" ? "#be123c" : "#334155", "alasan wajib"))}
             </div>
-          </>
+          </fieldset>
+        )}
+        {needReason && (
+          <div className="field">
+            <label className="label" htmlFor="mv-reason">Alasan <span className="required">*</span></label>
+            <textarea id="mv-reason" className="textarea" rows={3} required value={reason} onChange={(e) => setReason(e.target.value)}
+              placeholder={closing ? "Contoh: harga pokok terlalu tinggi dibanding produk di pasar" : "Contoh: menunggu dokumen izin dari Kementan"} />
+            <span className="small muted">{closing ? `${CLOSED[kind].note}. Kartu keluar dari board dan tersimpan di Arsip; bisa dibuka lagi.` : `Kartu pindah ke ${col.name} dan hitungan harinya dimulai.`}</span>
+          </div>
         )}
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !col}>Simpan</button>
+          <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing)}>
+            {closing ? "Tutup kartu" : col ? `Pindah ke ${col.name}` : "Simpan"}
+          </button>
         </div>
       </form>
     </Modal>

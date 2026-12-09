@@ -139,6 +139,42 @@ export function columnSegments(card) {
   return segs;
 }
 
+// Lama kartu di tiap kolom (hari kalender) untuk pop-up detail (9 Des 2026, mockup Page 4).
+// Kolom kelompok "selesai": waktu berhenti saat kartu masuk (seperti Finish di Desain).
+// Waktu di kolom Tertahan juga dicatat ke kolom tempat kartu berhenti (holdMs), untuk tampilan langkah (board > 4 kolom).
+export function columnTimes(board, card, now = new Date()) {
+  const groupOfCol = (id) => board.columns.find((c) => c.id === id)?.group;
+  const ms = {};
+  const holdMs = {};
+  const range = {};
+  let total = 0;
+  let prevCol = null;
+  for (const seg of columnSegments(card)) {
+    const start = new Date(seg.start);
+    const isDone = groupOfCol(seg.columnId) === "selesai";
+    const end = seg.end ? new Date(seg.end) : isDone ? start : now;
+    const d = Math.max(0, end - start);
+    ms[seg.columnId] = (ms[seg.columnId] || 0) + d;
+    total += d;
+    const r = range[seg.columnId] || (range[seg.columnId] = { start: seg.start, end: seg.end });
+    r.end = seg.end;
+    if (groupOfCol(seg.columnId) === "tertahan") {
+      if (prevCol) holdMs[prevCol] = (holdMs[prevCol] || 0) + d;
+    } else {
+      prevCol = seg.columnId;
+    }
+  }
+  return { ms, holdMs, range, total, lastStep: prevCol };
+}
+
+// "3 hari", "5 jam", "kurang dari 1 jam" (hari kalender, untuk board tim).
+export function fmtSpan(ms) {
+  const h = ms / 3600000;
+  if (h < 1) return "kurang dari 1 jam";
+  if (h < 24) return `${Math.floor(h)} jam`;
+  return `${Math.floor(h / 24)} hari`;
+}
+
 // Pencarian kartu (kotak cari header): judul, kategori, PIC, peminta, deskripsi, alasan tertahan/ditutup, kolom,
 // subtask (nama + PIC), dan komentar (isi + penulis). Tidak peka huruf besar/kecil, cocok sebagian.
 export const matchesCard = (card, q, board = null) => {
