@@ -47,7 +47,6 @@ export default function BoardPage() {
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const now = useNow();
-  const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("all");
   const [due, setDue] = useState("all");
   const [activeCol, setActiveCol] = useState("request");
@@ -114,7 +113,6 @@ export default function BoardPage() {
     kanbanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focusAt, goPage]);
   const closeDetail = useCallback(() => navigate("/tim"), [navigate]);
-  const isDesigner = designers.some((d) => d.email === member.email);
 
   // Angka ringkas selalu dari SEMUA task (tidak terpengaruh filter).
   const recentFinished = (t) => t.finishedAt && daysBetween(t.finishedAt, new Date()) < FINISH_WINDOW_DAYS;
@@ -129,12 +127,11 @@ export default function BoardPage() {
   const filtered = useMemo(() => {
     return [...tasks, ...archiveHits].filter(
       (t) =>
-        (!mine || involves(t, member.name)) &&
         (pic === "all" || involves(t, pic)) &&
         matchesDue(t, due) &&
         (!q || matchesQuery(t, q))
     );
-  }, [tasks, archiveHits, q, mine, member.name, pic, due]);
+  }, [tasks, archiveHits, q, pic, due]);
 
   const columns = STATUSES.map((s) => {
     let items = filtered.filter((t) => t.status === s);
@@ -158,7 +155,7 @@ export default function BoardPage() {
   // Cari/filter berubah: semua kolom kembali ke halaman 1.
   useEffect(() => {
     setPages(FIRST_PAGES);
-  }, [q, mine, pic, due, showAllFinished]);
+  }, [q, pic, due, showAllFinished]);
 
   // Setelah memindah kartu: kolom tujuan membuka halaman tempat kartu itu berada.
   useEffect(() => {
@@ -171,7 +168,7 @@ export default function BoardPage() {
     if (Math.floor(index / PAGE_SIZE) !== col.page) goPage(follow.status, Math.floor(index / PAGE_SIZE));
   }, [follow, columns, goPage]);
 
-  const filtersActive = query || mine || pic !== "all" || due !== "all";
+  const filtersActive = query || pic !== "all" || due !== "all";
 
   // Export CSV di header: task yang tampil sesuai filter/pencarian (semua halaman kolom, Finish mengikuti 30 hari / "lihat lainnya").
   const exportList = columns.flatMap((c) => c.items);
@@ -219,17 +216,15 @@ export default function BoardPage() {
       </section>
 
       <div className="filter-bar">
-        {isDesigner && (
-          <div className="segmented" role="group" aria-label="Tampilkan">
-            <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
-            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
-          </div>
-        )}
         <div className="pills scroll-row" role="group" aria-label="Filter PIC">
-          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
-            <option value="all">Semua PIC</option>
-            {designers.map((d) => <option key={d.email} value={d.name}>{d.name} ({tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length})</option>)}
-          </Select>
+          {designers.map((d) => {
+            const count = tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length;
+            return (
+              <button key={d.email} type="button" className="pill pill-avatar" aria-pressed={pic === d.name} onClick={() => setPic(pic === d.name ? "all" : d.name)}>
+                <Avatar name={d.name} color={d.color} size={24} /> {d.name} ({count})
+              </button>
+            );
+          })}
         </div>
         <Select className="select" aria-label="Filter deadline" value={due} onChange={(e) => setDue(e.target.value)}>
           <option value="all">Semua deadline</option>
@@ -238,7 +233,7 @@ export default function BoardPage() {
           <option value="overdue">Terlambat</option>
         </Select>
         {filtersActive && (
-          <button type="button" className="btn btn-text" onClick={() => { setMine(false); setPic("all"); setDue("all"); }}>
+          <button type="button" className="btn btn-text" onClick={() => { setPic("all"); setDue("all"); }}>
             Reset filter
           </button>
         )}
