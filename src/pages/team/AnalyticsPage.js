@@ -17,6 +17,7 @@ import { daysBetween, fmtDayShort, fmtLongDate, parseDay } from "../../lib/dates
 import { helpers } from "../../data/taskModel";
 import { fmtDuration, stageMinutes, WORKDAY_MINUTES } from "../../lib/worktime";
 import { Avatar, Modal } from "../../components/ui";
+import { DateInput } from "../../components/Controls";
 
 const involved = (t, name) => t.pic === name || t.checklist.some((c) => c.assignee === name);
 const avg = (list, fn) => (list.length ? Math.round(list.reduce((s, x) => s + fn(x), 0) / list.length) : null);
@@ -494,11 +495,11 @@ function RangePanel({ initial, onApply, onClose }) {
       <div className="grid-2 keep">
         <div className="field">
           <label className="label" htmlFor="r-dari">Dari tanggal</label>
-          <input id="r-dari" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+          <DateInput id="r-dari" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
         </div>
         <div className="field">
           <label className="label" htmlFor="r-sampai">Sampai tanggal</label>
-          <input id="r-sampai" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+          <DateInput id="r-sampai" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
         </div>
       </div>
       {error ? (

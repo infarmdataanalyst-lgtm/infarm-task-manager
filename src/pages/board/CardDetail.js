@@ -9,6 +9,7 @@ import { daysBetween, fmtDateTime, fmtDay, fmtDayShort } from "../../lib/dates";
 import { CLOSED, columnOf, describeHistory, GROUPS, HELP_STATUS, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
 import { addComment, addSubtask, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { CloseDialog, HelpDialog, MoveDialog } from "./CardDialogs";
+import { DateInput, Select } from "../../components/Controls";
 
 // Rentang tanggal singkat, mis. "2–6 Des" atau "28 Nov – 3 Des".
 export function fmtRange(start, end) {
@@ -34,20 +35,20 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
           <label className="field"><span className="label">Subtask</span>
             <input className="input" required autoFocus value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
           <label className="field"><span className="label">PIC</span>
-            <select className="select" value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
+            <Select className="select" value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
               <option value="">Tanpa PIC</option>
               {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
               {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{edit.pic}</option>}
-            </select></label>
+            </Select></label>
           <label className="field"><span className="label">Tahap</span>
-            <select className="select" value={edit.columnId || ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
+            <Select className="select" value={edit.columnId || ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
               {board.columns.filter((c) => c.group !== "tertahan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               <option value="">Tanpa kelompok</option>
-            </select></label>
+            </Select></label>
           <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
-            <input className="input" type="date" value={edit.startDate || ""} max={edit.dueDate || undefined} onChange={(e) => setEdit({ ...edit, startDate: e.target.value })} /></label>
+            <DateInput className="input" value={edit.startDate || ""} max={edit.dueDate || undefined} onChange={(e) => setEdit({ ...edit, startDate: e.target.value })} /></label>
           <label className="field"><span className="label">Deadline</span>
-            <input className="input" type="date" value={edit.dueDate || ""} min={edit.startDate || undefined} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} /></label>
+            <DateInput className="input" value={edit.dueDate || ""} min={edit.startDate || undefined} onChange={(e) => setEdit({ ...edit, dueDate: e.target.value })} /></label>
           <div className="bd-subform-foot">
             <span className="small muted">Isi Mulai bila ingin tampil sebagai rentang di Timeline dan Kalender. Kosongkan bila cukup deadline saja.</span>
             <span className="row" style={{ gap: 6 }}>
@@ -109,8 +110,8 @@ function StagePlanDialog({ board, card, run, busy, onClose }) {
           {cols.map((c) => (
             <React.Fragment key={c.id}>
               <strong className="small" style={{ alignSelf: "center" }}><span className="dot" style={{ background: GROUPS[c.group]?.dot }} aria-hidden="true" /> {c.name}</strong>
-              <input className="input" type="date" aria-label={`Mulai ${c.name}`} value={plan[c.id].start} max={plan[c.id].end || undefined} onChange={(e) => set(c.id, "start", e.target.value)} />
-              <input className="input" type="date" aria-label={`Selesai ${c.name}`} value={plan[c.id].end} min={plan[c.id].start || undefined} onChange={(e) => set(c.id, "end", e.target.value)} />
+              <DateInput className="input" aria-label={`Mulai ${c.name}`} value={plan[c.id].start} max={plan[c.id].end || undefined} onChange={(e) => set(c.id, "start", e.target.value)} />
+              <DateInput className="input" aria-label={`Selesai ${c.name}`} value={plan[c.id].end} min={plan[c.id].start || undefined} onChange={(e) => set(c.id, "end", e.target.value)} />
             </React.Fragment>
           ))}
         </div>
@@ -140,19 +141,19 @@ function AddSubtask({ board, card, people, run, busy }) {
       <label className="sr-only" htmlFor="as-title">Nama subtask</label>
       <input id="as-title" className="input" required autoFocus placeholder="Nama subtask" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
       <label className="sr-only" htmlFor="as-pic">PIC</label>
-      <select id="as-pic" className="select" value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
+      <Select id="as-pic" className="select" value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
         <option value="">Tanpa PIC</option>
         {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-      </select>
+      </Select>
       <label className="sr-only" htmlFor="as-start">Mulai (opsional)</label>
-      <input id="as-start" className="input" type="date" title="Mulai (opsional)" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+      <DateInput id="as-start" className="input" title="Mulai (opsional)" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
       <label className="sr-only" htmlFor="as-due">Deadline</label>
-      <input id="as-due" className="input" type="date" title="Deadline" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
+      <DateInput id="as-due" className="input" title="Deadline" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
       <label className="sr-only" htmlFor="as-col">Kelompok</label>
-      <select id="as-col" className="select" value={f.columnId || ""} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
+      <Select id="as-col" className="select" value={f.columnId || ""} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
         {board.columns.filter((c) => c.group === "berjalan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         <option value="">Tanpa kelompok</option>
-      </select>
+      </Select>
       <span className="row" style={{ gap: 6 }}>
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Tambah</button>
         <button type="button" className="btn btn-neutral btn-sm" onClick={() => setOpen(false)}>Tutup</button>
@@ -184,10 +185,10 @@ function GuestPanel({ card, guestPeople, canEdit, colorOf, run, busy }) {
       {canEdit && candidates.length > 0 && (
         <form className="row" style={{ gap: 6, flexWrap: "nowrap" }} onSubmit={async (e) => { e.preventDefault(); if (pick && await run(() => setCardGuests(card, [...card.guests, pick]), "Tamu diundang ke kartu ini.")) setPick(""); }}>
           <label className="sr-only" htmlFor="cd-guest-pick">Undang tamu</label>
-          <select id="cd-guest-pick" className="select grow" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <Select id="cd-guest-pick" className="select grow" value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Undang tamu board…</option>
             {candidates.map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-          </select>
+          </Select>
           <button type="submit" className="btn btn-secondary btn-sm" disabled={!pick || busy}>Undang</button>
         </form>
       )}

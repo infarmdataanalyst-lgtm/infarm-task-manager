@@ -12,6 +12,7 @@ import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActiv
 import { refreshAuth } from "../../data/auth";
 import { MEMBER_COLORS } from "../../data/members";
 import { isAdmin, roleLabel } from "../../lib/roles";
+import { Select } from "../../components/Controls";
 
 
 function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
@@ -42,10 +43,10 @@ function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
         </div>
         <div className="field">
           <label className="label" htmlFor="nt-copy">Kolom awal</label>
-          <select id="nt-copy" className="select" value={f.copyFrom} onChange={set("copyFrom")}>
+          <Select id="nt-copy" className="select" value={f.copyFrom} onChange={set("copyFrom")}>
             <option value="">Bawaan: Antrean → Dikerjakan → Tertahan → Selesai</option>
             {boards.map((b) => <option key={b.id} value={b.id}>Salin kolom dan template dari {b.name}</option>)}
-          </select>
+          </Select>
           <span className="small muted">Kolom, template subtask, dan anggota bisa diubah setelahnya di Atur board.</span>
         </div>
         <div className="modal-actions">
@@ -201,11 +202,11 @@ export default function DivisionsPage() {
               {admin ? (
                 <label className="row small" style={{ gap: 8 }}>
                   <strong>SPV divisi</strong>
-                  <select className="select" value={div.spvEmail || ""} disabled={busy}
+                  <Select className="select" value={div.spvEmail || ""} disabled={busy}
                     onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
                     <option value="">Belum ditentukan</option>
                     {people.filter((m) => m.active && m.role === "spv").map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ) : <span className="small muted">SPV: {nameOf(div.spvEmail)}</span>}
             </div>

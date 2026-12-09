@@ -10,6 +10,7 @@ import { useBoards } from "../../data/useBoards";
 import { GROUPS } from "../../data/boardModel";
 import { copyDesignToTrial, deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
 import { isAdmin, roleLabel } from "../../lib/roles";
+import { Select } from "../../components/Controls";
 
 const GROUP_KEYS = ["belum", "berjalan", "tertahan", "selesai"];
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -31,9 +32,9 @@ function InfoSection({ board, divisions, run, busy }) {
           </div>
           <div className="field">
             <label className="label" htmlFor="ab-div">Divisi</label>
-            <select id="ab-div" className="select" value={f.divisionId} onChange={set("divisionId")}>
+            <Select id="ab-div" className="select" value={f.divisionId} onChange={set("divisionId")}>
               {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
+            </Select>
           </div>
           <div className="field">
             <label className="label" htmlFor="ab-card">Sebutan kartu</label>
@@ -92,9 +93,9 @@ function ColumnsSection({ board, cards, run, busy }) {
                 {c.id && <span className="small muted">{n} kartu{i === 0 ? " · kolom kartu baru" : ""}</span>}
                 {!c.id && <span className="small" style={{ color: "var(--brand-primary)" }}>Kolom baru</span>}
               </span>
-              <select className="select" value={c.group} onChange={(e) => patch(i, { group: e.target.value, reasonRequired: e.target.value === "tertahan" ? true : c.reasonRequired })} aria-label={`Kelompok status ${c.name}`}>
+              <Select className="select" value={c.group} onChange={(e) => patch(i, { group: e.target.value, reasonRequired: e.target.value === "tertahan" ? true : c.reasonRequired })} aria-label={`Kelompok status ${c.name}`}>
                 {GROUP_KEYS.map((g) => <option key={g} value={g}>{GROUPS[g].label}</option>)}
-              </select>
+              </Select>
               <label className="row small" style={{ gap: 6, flexWrap: "nowrap" }}>
                 <input type="checkbox" className="checkbox" checked={c.reasonRequired} onChange={(e) => patch(i, { reasonRequired: e.target.checked })} /> Wajib
               </label>
@@ -219,10 +220,10 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
         {listed.map((m) => (
           <li key={m.email}>
             <Avatar name={nameOf(m.email)} color={colorOf(nameOf(m.email))} size={24} /><strong>{nameOf(m.email)}</strong>
-            <select className="select select-sm grow" value={m.access} disabled={busy} aria-label={`Akses ${nameOf(m.email)}`} onChange={(e) => run(() => setBoardMember(board, m.email, e.target.value), "Akses diubah.")}>
+            <Select className="select select-sm grow" value={m.access} disabled={busy} aria-label={`Akses ${nameOf(m.email)}`} onChange={(e) => run(() => setBoardMember(board, m.email, e.target.value), "Akses diubah.")}>
               <option value="anggota">anggota</option>
               <option value="tamu">tamu: lihat dan komentar</option>
-            </select>
+            </Select>
             <button type="button" className="icon-btn icon-btn-plain" disabled={busy} onClick={() => run(() => setBoardMember(board, m.email, null), `${nameOf(m.email)} dikeluarkan dari board.`)} aria-label={`Keluarkan ${nameOf(m.email)}`}><X size={16} aria-hidden="true" /></button>
           </li>
         ))}
@@ -230,15 +231,15 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
       </ul>
       <form className="ab-add" onSubmit={async (e) => { e.preventDefault(); if (await run(() => setBoardMember(board, email, access), `${nameOf(email)} ditambahkan sebagai ${access}.`)) setEmail(""); }}>
         <label className="sr-only" htmlFor="ab-add-who">Orang</label>
-        <select id="ab-add-who" className="select" value={email} onChange={(e) => setEmail(e.target.value)} required>
+        <Select id="ab-add-who" className="select" value={email} onChange={(e) => setEmail(e.target.value)} required>
           <option value="">Pilih orang…</option>
           {candidates.map((m) => <option key={m.email} value={m.email}>{m.name} ({roleLabel(m.role)})</option>)}
-        </select>
+        </Select>
         <label className="sr-only" htmlFor="ab-add-acc">Akses</label>
-        <select id="ab-add-acc" className="select" value={access} onChange={(e) => setAccess(e.target.value)}>
+        <Select id="ab-add-acc" className="select" value={access} onChange={(e) => setAccess(e.target.value)}>
           <option value="anggota">Anggota</option>
           <option value="tamu">Tamu</option>
-        </select>
+        </Select>
         <button type="submit" className="btn btn-secondary" disabled={busy || !email}><Plus size={16} aria-hidden="true" /> Tambah</button>
       </form>
       <p className="small muted" style={{ margin: 0 }}>Orang yang belum terdaftar: tambahkan Gmail-nya di <Link to="/tim/divisi">Divisi &amp; tim</Link> (Anggota baru).</p>
@@ -302,12 +303,12 @@ export default function BoardSettingsPage() {
         </div>
         <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
           <label className="sr-only" htmlFor="ab-pick">Pilih board</label>
-          <select id="ab-pick" className="select" value={board.slug} onChange={(e) => navigate(`/tim/atur-board/${e.target.value}`)}>
+          <Select id="ab-pick" className="select" value={board.slug} onChange={(e) => navigate(`/tim/atur-board/${e.target.value}`)}>
             {divisions.map((d) => {
               const list = boards.filter((b) => b.divisionId === d.id);
               return list.length ? <optgroup key={d.id} label={d.name}>{list.map((b) => <option key={b.id} value={b.slug}>{b.name}</option>)}</optgroup> : null;
             })}
-          </select>
+          </Select>
           <Link to={`/tim/board/${board.slug}`} className="btn btn-secondary">Buka board</Link>
         </span>
       </div>

@@ -13,6 +13,7 @@ import { newId, prepareAttachment } from "../../lib/images";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, stageMinutes } from "../../lib/worktime";
 import { AttachmentList, Avatar, LinkList, Modal, StatusBadge } from "../../components/ui";
+import { Select, DateInput } from "../../components/Controls";
 
 function LinksEditor({ links, onChange, label }) {
   const [value, setValue] = useState("");
@@ -65,11 +66,11 @@ function EditForm({ task, run, busy, onDone }) {
       <div className="grid-2 keep">
         <div className="field">
           <label className="label" htmlFor="e-cat">Kategori</label>
-          <select id="e-cat" className="select" value={f.category} onChange={set("category")}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+          <Select id="e-cat" className="select" value={f.category} onChange={set("category")}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</Select>
         </div>
         <div className="field">
           <label className="label" htmlFor="e-due">Deadline</label>
-          <input id="e-due" type="date" className="input" required value={f.dueDate} onChange={set("dueDate")} />
+          <DateInput id="e-due" className="input" required value={f.dueDate} onChange={set("dueDate")} />
         </div>
         <div className="field">
           <label className="label" htmlFor="e-name">Requester</label>
@@ -77,7 +78,7 @@ function EditForm({ task, run, busy, onDone }) {
         </div>
         <div className="field">
           <label className="label" htmlFor="e-div">Divisi</label>
-          <select id="e-div" className="select" value={f.division} onChange={set("division")}>{DIVISIONS.map((d) => <option key={d}>{d}</option>)}</select>
+          <Select id="e-div" className="select" value={f.division} onChange={set("division")}>{DIVISIONS.map((d) => <option key={d}>{d}</option>)}</Select>
         </div>
       </div>
       <div className="field">
@@ -172,10 +173,10 @@ function Checklist({ task, designers, colorOf, run, readOnly }) {
           <input type="checkbox" className="checkbox" id={`chk-${c.id}`} checked={c.done} disabled={readOnly}
             onChange={(e) => run(() => actions.updateChecklistItem(task.id, c.id, { done: e.target.checked }))} />
           <label className="text" htmlFor={`chk-${c.id}`}>{c.text}</label>
-          <select aria-label={`Dikerjakan oleh (${c.text})`} value={c.assignee || ""} style={{ color: colorOf(c.assignee) }} disabled={readOnly}
+          <Select aria-label={`Dikerjakan oleh (${c.text})`} value={c.assignee || ""} style={{ color: colorOf(c.assignee) }} disabled={readOnly}
             onChange={(e) => run(() => actions.updateChecklistItem(task.id, c.id, { assignee: e.target.value }))}>
             {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
-          </select>
+          </Select>
           {!readOnly && (
             <button type="button" className="icon-btn icon-btn-plain" aria-label={`Hapus "${c.text}"`} onClick={() => run(() => actions.removeChecklistItem(task.id, c.id))}>
               <X size={16} />
@@ -186,9 +187,9 @@ function Checklist({ task, designers, colorOf, run, readOnly }) {
       {!readOnly && (
       <form className="row" style={{ flexWrap: "nowrap" }} onSubmit={add}>
         <input className="input grow" placeholder="Tambah item checklist" aria-label="Item checklist baru" value={text} onChange={(e) => setText(e.target.value)} style={{ background: "var(--brand-surface)" }} />
-        <select className="select" style={{ width: "auto" }} aria-label="Dikerjakan oleh" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
+        <Select className="select" style={{ width: "auto" }} aria-label="Dikerjakan oleh" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
           {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
-        </select>
+        </Select>
         <button type="submit" className="btn btn-neutral">Tambah</button>
       </form>
       )}
@@ -276,12 +277,12 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
                   <dd>
                     {task.pic && <Avatar name={task.pic} color={colorOf(task.pic)} size={22} />}
                     {readOnly ? (task.pic || "-") : (
-                    <select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={task.pic ? "Ganti PIC" : "Tentukan PIC"} value={task.pic || ""}
+                    <Select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={task.pic ? "Ganti PIC" : "Tentukan PIC"} value={task.pic || ""}
                       onChange={(e) => e.target.value && (task.status === "request" ? onAssign(task, e.target.value) : run(() => actions.changePic(task.id, e.target.value), `PIC diganti ke ${e.target.value}.`))}>
                       {!task.pic && <option value="">Belum ada, pilih…</option>}
                       {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
                       {task.pic && !designers.some((d) => d.name === task.pic) && <option value={task.pic}>{task.pic}</option>}
-                    </select>
+                    </Select>
                     )}
                   </dd>
                 </div>

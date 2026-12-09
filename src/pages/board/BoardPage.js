@@ -15,6 +15,7 @@ import {
 import { moveCard, reopenCard } from "../../data/boardStore";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
+import { Select } from "../../components/Controls";
 
 const NEW_DAYS = 3;
 
@@ -272,16 +273,17 @@ export default function BoardPage() {
           <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
         </div>
-        {pics.map((n) => (
-          <button key={n} type="button" className={`pill ${pic === n ? "on" : ""}`} aria-pressed={pic === n} onClick={() => setPic(pic === n ? "" : n)}>
-            <Avatar name={n} color={colorOf(n)} size={20} /> {n} ({open.filter((c) => c.pic === n).length})
-          </button>
-        ))}
+        {pics.length > 0 && (
+          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+            <option value="">Semua PIC</option>
+            {pics.map((n) => <option key={n} value={n}>{n} ({open.filter((c) => c.pic === n).length})</option>)}
+          </Select>
+        )}
         {cats.length > 0 && (
-          <select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
+          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
             <option value="">Semua kategori</option>
             {cats.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
+          </Select>
         )}
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
@@ -291,7 +293,7 @@ export default function BoardPage() {
         </span>
         {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
         {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
-        {canEdit && <button type="button" className="btn btn-primary" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
+        {canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 
       {view === "board" ? (

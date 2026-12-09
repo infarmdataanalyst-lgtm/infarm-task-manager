@@ -8,6 +8,7 @@ import { refreshAuth } from "../../data/auth";
 import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { ROLE_ORDER, roleLabel, roleTeam } from "../../lib/roles";
+import { Select } from "../../components/Controls";
 
 function RoleOptions() {
   return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
@@ -65,11 +66,11 @@ export default function MembersPage() {
                 <span className="small muted">{m.email} · {roleTeam(m.role)}</span>
                 {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
-              <select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
+              <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                 title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
                 onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
                 <RoleOptions />
-              </select>
+              </Select>
               <ColorPicker value={m.color} label={`Warna ${m.name}`} onChange={(color) => change(m, { color })} />
               <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
                 <input type="checkbox" className="checkbox" checked={m.active} disabled={busy || self}
@@ -99,9 +100,9 @@ export default function MembersPage() {
           </div>
           <div className="field">
             <label className="label" htmlFor="m-role">Peran</label>
-            <select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+            <Select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
               <RoleOptions />
-            </select>
+            </Select>
           </div>
           <div className="field">
             <span className="label">Warna</span>

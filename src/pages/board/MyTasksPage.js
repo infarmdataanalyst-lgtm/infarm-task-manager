@@ -13,6 +13,7 @@ import { CalendarView } from "../../components/Schedule";
 import { CalendarDays, List } from "lucide-react";
 import { boardAccess, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
+import { Select } from "../../components/Controls";
 
 const FILTERS = [["semua", "Semua"], ["hari", "Hari ini"], ["minggu", "Minggu ini"], ["telat", "Terlambat"]];
 
@@ -109,7 +110,7 @@ export default function MyTasksPage() {
             {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN ? ` (${lateN})` : ""}</button>)}
           </span>
           <label className="pd-filter">Kelompokkan
-            <select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></select>
+            <Select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></Select>
           </label>
           </>}
         </span>
