@@ -9,7 +9,9 @@ import { fmtBytes } from "../lib/images";
 import { fmtLongDate } from "../lib/dates";
 import { driveLink } from "../data/taskModel";
 
-export function AppHeader({ title, subtitle, to = "/", narrow = false, center, children }) {
+// heading (opsional, 9 Des 2026): judul halaman board { division, team, description } menggantikan subjudul;
+// "Infarm Task Manager" mengecil di atasnya, deskripsi board lewat ikon (i).
+export function AppHeader({ title, subtitle, heading, to = "/", narrow = false, center, children }) {
   return (
     <header className="app-header">
       <div className={`container ${narrow ? "container-narrow" : ""}`}>
@@ -17,10 +19,20 @@ export function AppHeader({ title, subtitle, to = "/", narrow = false, center, c
           <span className="brand-logo">
             <img src="/logo-infarm.png" alt="Logo Infarm" />
           </span>
-          <span style={{ minWidth: 0 }}>
-            <span className="brand-title">{title}</span>
-            {subtitle && <span className="brand-sub">{subtitle}</span>}
-          </span>
+          {heading ? (
+            <span style={{ minWidth: 0 }}>
+              <span className="brand-sub brand-app">{title}</span>
+              <span className="brand-title brand-heading">
+                <span className="brand-heading-text">{heading.division && <span className="brand-div">{heading.division} <span className="brand-sep" aria-hidden="true">›</span> </span>}{heading.team}</span>
+                {heading.description && <span className="brand-info" title={heading.description} aria-label={`Tentang board: ${heading.description}`} role="img">i</span>}
+              </span>
+            </span>
+          ) : (
+            <span style={{ minWidth: 0 }}>
+              <span className="brand-title">{title}</span>
+              {subtitle && <span className="brand-sub">{subtitle}</span>}
+            </span>
+          )}
         </Link>
         {center}
         {children && <div className="header-actions">{children}</div>}
@@ -295,18 +307,5 @@ export function Pager({ label, unit, pageSize, page, pages, total, onPage }) {
         <ChevronRight size={18} aria-hidden="true" />
       </button>
     </nav>
-  );
-}
-
-// Judul board "Divisi | Tim" + deskripsi singkat, sebaris dengan kartu angka (opsi B, 8 Des 2026):
-// tidak menambah baris di atas kanban. Pakai di dalam <div className="chips-row"> sebelum <section className="chips">.
-export function BoardTitle({ division, team, description }) {
-  return (
-    <div className="chips-title">
-      <h1 className="div-team" title={`${division ? `${division} | ` : ""}${team}`}>
-        {division && <>{division} <span className="sep" aria-hidden="true">|</span> </>}{team}
-      </h1>
-      {description && <span className="small muted" title={description}>{description}</span>}
-    </div>
   );
 }

@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { Avatar, BoardTitle, Modal, useAction, useNow } from "../../components/ui";
+import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -203,7 +203,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 
 export default function BoardPage() {
   const { member, members, colorOf, showToast, query: q } = useOutletContext();
-  const { boards, cards: allCards, divisions, loading, error, retry } = useBoards();
+  const { boards, cards: allCards, loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -247,7 +247,6 @@ export default function BoardPage() {
   const done = (c) => groupOf(board, c) === "selesai" && c.columnSince && new Date(c.columnSince).getFullYear() === year;
   const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
   const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
-  const division = divisions.find((d) => d.id === board.divisionId);
   const drop = async (col) => {
     const card = boardCards.find((c) => c.id === dragId);
     setDragId(null);
@@ -260,8 +259,6 @@ export default function BoardPage() {
   return (
     <>
       {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
-      <div className="chips-row">
-      <BoardTitle division={division?.name} team={board.name.replace(/^Tim /, "")} description={board.description} />
       <section className="chips" aria-label="Ringkasan">
         {["belum", "berjalan", "tertahan"].map((g) => (
           <div key={g} className="chip"><span className="dot" style={{ background: GROUPS[g].dot }} /><span className="label">{GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong></div>
@@ -269,7 +266,6 @@ export default function BoardPage() {
         <div className={`chip ${lateSubs ? "late" : ""}`}><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></div>
         <div className="chip"><span className="dot" style={{ background: GROUPS.selesai.dot }} /><span className="label">Selesai {year}</span><strong>{count(done)}</strong></div>
       </section>
-      </div>
 
       <div className="filter-bar">
         <div className="segmented" role="group" aria-label="Tampilkan">

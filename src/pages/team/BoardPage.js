@@ -7,8 +7,7 @@ import { STATUS, STATUSES } from "../../config";
 import * as actions from "../../data/taskActions";
 import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
-import { Avatar, BoardTitle, Pager, useAction, useNow } from "../../components/ui";
-import { useBoards } from "../../data/useBoards";
+import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
 import { CalendarDays, Columns3, GanttChart } from "lucide-react";
 import { CalendarView, Timeline } from "../../components/Schedule";
@@ -38,10 +37,6 @@ const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-w
 
 export default function BoardPage() {
   const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly } = useOutletContext();
-  // Judul "Divisi | Desain": divisi dari board desain (Marketing).
-  const { boards, divisions } = useBoards();
-  const designBoard = boards.find((b) => b.slug === "desain");
-  const designDivision = divisions.find((d) => d.id === designBoard?.divisionId)?.name || "";
   const location = useLocation();
   const kanbanRef = useRef(null);
   // Tampilan Board / Timeline / Kalender (8 Des 2026), diingat per akun.
@@ -212,8 +207,6 @@ export default function BoardPage() {
 
   return (
     <>
-      <div className="chips-row">
-      <BoardTitle division={designDivision} team="Desain" description="Request desain dari semua divisi lewat form publik." />
       <section aria-label="Ringkasan" className="chips">
         {chips.map((c) => (
           <div key={c.key} className={`chip ${c.key === "late" ? "late" : ""}`}>
@@ -223,7 +216,6 @@ export default function BoardPage() {
           </div>
         ))}
       </section>
-      </div>
 
       <div className="filter-bar">
         {isDesigner && (

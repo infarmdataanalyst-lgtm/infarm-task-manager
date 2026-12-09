@@ -263,6 +263,14 @@ function TeamApp({ auth }) {
     return ALL[g.pages.includes(last) ? last : g.pages[0]].to;
   };
   const header = headerFor(member, divisions);
+  // Judul halaman board di header hijau (opsi 2, 9 Des 2026): "Divisi › Tim" + deskripsi lewat ikon (i).
+  const heading = (() => {
+    const slug = section === "kanban" ? "desain" : section.startsWith("board:") ? section.slice(6) : null;
+    const b = slug && boards.find((x) => x.slug === slug);
+    if (!b) return null;
+    const desc = b.kind === "desain" ? "Request desain dari semua divisi lewat form publik." : b.description;
+    return { division: divisions.find((d) => d.id === b.divisionId)?.name || "", team: b.name.replace(/^Tim /, ""), description: desc };
+  })();
   // Pindah halaman: kotak cari dikosongkan (tiap halaman punya isi sendiri).
   useEffect(() => {
     setQuery("");
@@ -345,7 +353,7 @@ function TeamApp({ auth }) {
 
   return (
     <>
-      <AppHeader title={header.title} subtitle={header.subtitle} to={homePath(member)} center={searchHere ? search : null}>
+      <AppHeader title={header.title} subtitle={header.subtitle} heading={heading} to={homePath(member)} center={searchHere ? search : null}>
         {searchHere && (
           <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di board ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={18} aria-hidden="true" />

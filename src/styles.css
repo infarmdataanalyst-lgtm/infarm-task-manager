@@ -1225,17 +1225,13 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (hover: none) { .tip-hint { display: none; } }
 
 
-/* Judul board sebaris dengan kartu angka (opsi B, 8 Des 2026) */
-.chips-row { display: flex; gap: 8px; align-items: stretch; }
-.chips-row .chips { flex: 1 1 auto; min-width: 0; }
-.chips-title { flex: 0 0 320px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; }
-.chips-title h1 { margin: 0; font-family: var(--font-heading); font-size: 17px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chips-title .small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1100px) { .chips-title { flex-basis: 240px; } }
-@media (max-width: 720px) {
-  .chips-row { flex-direction: column; gap: 6px; }
-  .chips-title { flex-basis: auto; padding: 0; }
-}
+/* Judul board di header hijau (opsi 2, 9 Des 2026): "Infarm Task Manager" kecil di atas, "Divisi › Tim" tebal di bawah. */
+.brand-app { font-size: 11.5px; }
+.brand-heading { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand-heading-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-sep { opacity: 0.55; font-weight: 400; }
+@media (max-width: 720px) { .brand-div { display: none; } }
+.brand-info { flex: none; width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.7); font-family: var(--font-body, inherit); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: help; }
 /* Lebar kolom board tim: ≤5 kolom membagi rata; >5 kolom = 5 terlihat, sisanya digeser. HP: 272px, digeser. */
 .bd-board.fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 48px) / 5 * var(--n) + (var(--n) - 1) * 12px); }
