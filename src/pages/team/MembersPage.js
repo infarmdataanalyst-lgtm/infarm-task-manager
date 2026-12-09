@@ -10,7 +10,8 @@ import { Avatar, Modal, useAction } from "../../components/ui";
 import { ROLE_ORDER, roleLabel, roleTeam } from "../../lib/roles";
 import { Select } from "../../components/Controls";
 
-function RoleOptions() {
+// Dipanggil sebagai fungsi (bukan {roleOptions()}): Select membaca <option> langsung dari children-nya.
+function roleOptions() {
   return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
 }
 
@@ -69,7 +70,7 @@ export default function MembersPage() {
               <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                 title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
                 onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
-                <RoleOptions />
+                {roleOptions()}
               </Select>
               <ColorPicker value={m.color} label={`Warna ${m.name}`} onChange={(color) => change(m, { color })} />
               <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
@@ -101,7 +102,7 @@ export default function MembersPage() {
           <div className="field">
             <label className="label" htmlFor="m-role">Peran</label>
             <Select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <RoleOptions />
+              {roleOptions()}
             </Select>
           </div>
           <div className="field">

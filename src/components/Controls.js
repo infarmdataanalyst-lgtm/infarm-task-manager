@@ -17,9 +17,11 @@ const DAYS_LONG = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu
 // ── Popover bersama: posisi tetap di bawah (atau di atas bila tidak muat) tombol pemicunya ──
 function usePopover(open, setOpen, anchorRef, popRef, width) {
   const [pos, setPos] = useState(null);
+  const placedAt = useRef(null);
   useLayoutEffect(() => {
     if (!open || !anchorRef.current) return;
     const r = anchorRef.current.getBoundingClientRect();
+    placedAt.current = { top: r.top, left: r.left };
     const h = popRef.current ? popRef.current.offsetHeight : 300;
     const w = Math.max(width || 0, r.width);
     const below = r.bottom + 6 + h <= window.innerHeight - 8 || r.top < h + 14;
@@ -32,8 +34,13 @@ function usePopover(open, setOpen, anchorRef, popRef, width) {
       if (anchorRef.current?.contains(e.target) || popRef.current?.contains(e.target)) return;
       setOpen(false);
     };
+    // Tutup bila halaman digulir dan tombolnya ikut bergeser. Kejadian gulir yang datang terlambat
+    // (dari guliran sebelum daftar dibuka) tidak menggeser tombol, jadi diabaikan.
     const onScroll = (e) => {
       if (popRef.current?.contains(e.target)) return;
+      const r = anchorRef.current?.getBoundingClientRect();
+      const p = placedAt.current;
+      if (e.type === "scroll" && r && p && Math.abs(r.top - p.top) < 1 && Math.abs(r.left - p.left) < 1) return;
       setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
@@ -95,7 +102,7 @@ export function Select({ value, onChange, children, className = "select", style,
   const pick = (o) => {
     if (!o || o.disabled) return;
     setOpen(false);
-    btnRef.current?.focus();
+    btnRef.current?.focus({ preventScroll: true });
     if (o.value !== String(value ?? "")) onChange?.({ target: { value: o.value, name }, currentTarget: { value: o.value, name } });
   };
   const move = (step) => {
@@ -130,7 +137,12 @@ export function Select({ value, onChange, children, className = "select", style,
     }
   };
   useEffect(() => {
-    if (open && popRef.current) popRef.current.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+    // Gulir hanya di dalam daftar (bukan scrollIntoView): menggulir halaman akan langsung menutup daftar ini.
+    const list = popRef.current;
+    const el = list?.querySelector('[data-active="true"]');
+    if (!open || !el) return;
+    if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight;
   }, [open, active]);
 
   return (
@@ -144,7 +156,7 @@ export function Select({ value, onChange, children, className = "select", style,
       <NativeShadow value={current?.value} required={required} name={name} />
       {open && createPortal(
         <div ref={popRef} id={listId} role="listbox" className="ctl-pop ctl-list" aria-label={ariaLabel}
-          style={pos ? { left: pos.left, top: pos.top, minWidth: pos.minWidth } : { visibility: "hidden" }}>
+          style={pos ? { left: pos.left, top: pos.top, minWidth: pos.minWidth } : { visibility: "hidden", left: 0, top: 0 }}>
           {options.map((o, i) => (o.group ? (
             <div key={`g${i}`} className="ctl-group" role="presentation">{o.group}</div>
           ) : (
@@ -195,11 +207,11 @@ export function DateInput({ value, onChange, min, max, required, id, name, class
   const pick = (s) => {
     if (!allowed(s)) return;
     setOpen(false);
-    btnRef.current?.focus();
+    btnRef.current?.focus({ preventScroll: true });
     if (s !== value) emit(s);
   };
   useEffect(() => {
-    if (open) popRef.current?.querySelector(`[data-day="${focus}"]`)?.focus();
+    if (open) popRef.current?.querySelector(`[data-day="${focus}"]`)?.focus({ preventScroll: true });
   }, [open, focus, view]);
 
   const first = new Date(view.getFullYear(), view.getMonth(), 1);
@@ -221,7 +233,7 @@ export function DateInput({ value, onChange, min, max, required, id, name, class
       e.preventDefault();
       e.stopPropagation();
       setOpen(false);
-      btnRef.current?.focus();
+      btnRef.current?.focus({ preventScroll: true });
     }
   };
 
@@ -236,7 +248,7 @@ export function DateInput({ value, onChange, min, max, required, id, name, class
       </button>
       <NativeShadow value={value} required={required} name={name} />
       {open && createPortal(
-        <div ref={popRef} role="dialog" aria-label="Pilih tanggal" className="ctl-pop ctl-cal" style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden" }} onKeyDown={onGridKey}>
+        <div ref={popRef} role="dialog" aria-label="Pilih tanggal" className="ctl-pop ctl-cal" style={pos ? { left: pos.left, top: pos.top } : { visibility: "hidden", left: 0, top: 0 }} onKeyDown={onGridKey}>
           <div className="ctl-cal-head">
             <button type="button" className="ctl-cal-nav" aria-label="Bulan sebelumnya" onClick={() => shiftMonth(-1)}><ChevronLeft size={16} aria-hidden="true" /></button>
             <strong aria-live="polite">{MONTHS[view.getMonth()]} {view.getFullYear()}</strong>

@@ -72,6 +72,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Kontrol sendiri (9 Des 2026):** semua `<select>` dan `<input type="date">` diganti `Select` dan `DateInput` (`src/components/Controls.js`; dipakai seperti
 > elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
 > divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board Desain dan board tim = dropdown "Semua PIC". Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
+> `Select` hanya membaca `<option>`/`<optgroup>` langsung di children (atau hasil map/fungsi), **bukan komponen seperti `<RoleOptions />`**; aturan CSS untuk dropdown memakai `.ctl-btn`, bukan `select`. Daftar hanya tertutup saat digulir bila tombolnya ikut bergeser.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -182,7 +183,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/analitik-tim/:slug` | anggota board, SPV divisinya, BOD, admin | Analitik tim board umum (Prodev: launching; tim lain: selesai) |
 | `/tim/pengembangan(/*)` | - | Dihapus 8 Des 2026 malam, dialihkan ke `/tim/board/prodev` |
 | `/tim/kanban-semua` | BOD, admin | Kanban semua tim dalam satu halaman: ringkas Desain (4 kolom, 2 kartu teratas) + Prodev (jumlah per kondisi, 4 produk paling lama di tahapnya), "Hanya yang perlu perhatian" |
-| `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu/Bulan/Tahun ini vs sebelumnya; launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
+| `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu ini/Bulan ini/Pilih tanggal vs sebelumnya (sama dengan Desain, `RangePanel`; URL `?periode=minggu` atau `?dari=&sampai=`, bawaan Bulan ini; Tahun ini dihapus 9 Des 2026); launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
