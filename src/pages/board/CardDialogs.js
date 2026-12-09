@@ -219,12 +219,16 @@ export function CloseDialog({ card, run, busy, onClose }) {
   );
 }
 
-export function HelpDialog({ board, boards, card, run, busy, onClose }) {
+// Minta bantuan: tujuan Tim Desain diarahkan ke form request desain lengkap (onDesign, 9 Des 2026);
+// tim lain memakai isian singkat di dialog ini.
+export function HelpDialog({ board, boards, card, run, busy, onClose, onDesign }) {
   const targets = [{ value: "desain", label: "Tim Desain (Marketing)" }, ...boards.filter((b) => b.kind !== "desain" && b.id !== board.id && b.features?.bantuan).map((b) => ({ value: b.slug, label: b.name }))];
   const [f, setF] = useState({ target: targets[0].value, title: "", detail: "", dueDate: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const design = f.target === "desain";
   const submit = async (e) => {
     e.preventDefault();
+    if (design) return onDesign();
     const label = targets.find((t) => t.value === f.target)?.label;
     if (await run(() => requestHelp(card, f), `Permintaan bantuan terkirim ke ${label}.`)) onClose();
   };
@@ -238,24 +242,30 @@ export function HelpDialog({ board, boards, card, run, busy, onClose }) {
             {targets.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </Select>
         </div>
-        <div className="field">
-          <label className="label" htmlFor="hp-title-in">Butuh apa</label>
-          <input id="hp-title-in" className="input" required value={f.title} onChange={set("title")} placeholder="Contoh: Label kemasan 1 L" />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="hp-detail">Detail</label>
-          <textarea id="hp-detail" className="textarea" rows={3} value={f.detail} onChange={set("detail")} placeholder="Ukuran, isi, referensi" />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="hp-due">Deadline</label>
-          <DateInput id="hp-due" className="input" value={f.dueDate} onChange={set("dueDate")} />
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          {f.target === "desain" ? "Masuk ke kolom Request di board Tim Desain sebagai request dari kamu, dengan keterangan kartu ini." : "Masuk ke kolom pertama board tim itu."} Statusnya terlihat di kartu ini.
-        </p>
+        {design ? (
+          <p className="small muted" style={{ margin: 0 }}>
+            Bantuan desain diisi lewat form request desain (kategori, deadline, brief, lampiran, link). Request masuk ke kolom Request board Tim Desain; status dan hasilnya tercatat di kartu ini.
+          </p>
+        ) : (
+          <>
+            <div className="field">
+              <label className="label" htmlFor="hp-title-in">Butuh apa</label>
+              <input id="hp-title-in" className="input" required value={f.title} onChange={set("title")} placeholder="Contoh: Foto produk untuk katalog" />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="hp-detail">Detail</label>
+              <textarea id="hp-detail" className="textarea" rows={3} value={f.detail} onChange={set("detail")} placeholder="Ukuran, isi, referensi" />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="hp-due">Deadline</label>
+              <DateInput id="hp-due" className="input" value={f.dueDate} onChange={set("dueDate")} />
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>Masuk ke kolom pertama board tim itu. Statusnya terlihat di kartu ini.</p>
+          </>
+        )}
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>Kirim permintaan</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{design ? "Isi form request desain" : "Kirim permintaan"}</button>
         </div>
       </form>
     </Modal>

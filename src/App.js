@@ -15,6 +15,7 @@ import TeamAnalyticsPage from "./pages/board/TeamAnalyticsPage";
 import AllTeamsPage from "./pages/team/AllTeamsPage";
 import BoardPage2 from "./pages/board/BoardPage";
 import MyTasksPage from "./pages/board/MyTasksPage";
+import HelpRequestPage from "./pages/board/HelpRequestPage";
 import GuidePage from "./pages/team/GuidePage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
@@ -50,6 +51,7 @@ export default function App() {
           <Route path="panduan" element={<GuidePage />} />
           <Route path="board/:slug" element={<BoardPage2 />} />
           <Route path="board/:slug/kartu/:cardId" element={<BoardPage2 />} />
+          <Route path="board/:slug/kartu/:cardId/minta-desain" element={<HelpRequestPage />} />
           <Route path="analitik-tim/:slug" element={<TeamAnalyticsPage />} />
           <Route path="analitik-prodev" element={<Navigate to="/tim/analitik-tim/prodev" replace />} />
           {/* Kanban Prodev lama (tabel prodev_*) dihapus 8 Des 2026: board Prodev memakai board umum. */}

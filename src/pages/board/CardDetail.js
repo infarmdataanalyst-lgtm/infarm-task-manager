@@ -3,7 +3,7 @@
 // komentar, riwayat), kaki diam dua tombol (Pindah ke… + aksi utama). Tertahan dan Tutup kartu ada di dialog Pindah ke….
 
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
@@ -277,6 +277,10 @@ function TimeSection({ board, card, col }) {
 export default function CardDetail({ board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null }) {
   // Penanda baca (9 Des 2026): batas "belum dibaca" diambil saat pop-up dibuka, lalu kartu ditandai dibaca (juga saat ditutup).
   const location = useLocation();
+  const navigate = useNavigate();
+  // Bantuan ke Tim Desain = form request desain lengkap (9 Des 2026). Tanpa tim tujuan lain: langsung ke form itu.
+  const designHelpPath = `/tim/board/${board.slug}/kartu/${card.id}/minta-desain`;
+  const otherHelpTargets = boards.some((b) => b.kind !== "desain" && b.id !== board.id && b.features?.bantuan);
   const [seenBefore] = useState(() => cardReads?.readAt(card.id) || null);
   const firstNewRef = useRef(null);
   useEffect(() => {
@@ -453,7 +457,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
                 {h.group === "selesai" && !h.resultLinks.length && !h.resultNote && <span className="small muted">Selesai tanpa link hasil. Tanyakan lewat komentar bila perlu.</span>}
               </div>
             ))}
-            {canEdit && board.features?.bantuan && <button type="button" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} onClick={() => setDialog("help")}><Hand size={15} aria-hidden="true" /> Minta bantuan tim lain</button>}
+            {canEdit && board.features?.bantuan && <button type="button" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} onClick={() => (otherHelpTargets ? setDialog("help") : navigate(designHelpPath))}><Hand size={15} aria-hidden="true" /> {otherHelpTargets ? "Minta bantuan tim lain" : "Minta bantuan Tim Desain"}</button>}
           </section>
         )}
 
@@ -539,7 +543,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
     </Modal>
     {planOpen && <StagePlanDialog board={board} card={card} run={run} busy={busy} onClose={() => setPlanOpen(false)} />}
     {dialog === "move" && <MoveDialog board={board} card={card} presetColumnId={movePreset} run={run} busy={busy} onClose={() => setDialog(null)} />}
-    {dialog === "help" && <HelpDialog board={board} boards={boards} card={card} run={run} busy={busy} onClose={() => setDialog(null)} />}
+    {dialog === "help" && <HelpDialog board={board} boards={boards} card={card} run={run} busy={busy} onClose={() => setDialog(null)} onDesign={() => navigate(designHelpPath)} />}
     {dialog === "delete" && (
       <Modal labelledBy="cd-del" onClose={() => setDialog(null)}>
         <h2 id="cd-del" className="h-section">Hapus kartu ini?</h2>

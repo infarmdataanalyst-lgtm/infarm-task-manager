@@ -12,7 +12,8 @@ import { boardAccess, canCheckSubtask, cardVisibleTo, normalizeBoard, normalizeC
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
-import { listTasks as listLocalTasks } from "./localStore";
+import { createTask as createLocalTask, listTasks as listLocalTasks } from "./localStore";
+import { createHelpTask } from "./supabaseStore";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_boards_v1";
@@ -500,13 +501,44 @@ export async function requestHelp(card, { target, title, detail, dueDate }) {
   await reload();
 }
 
+// Bantuan ke Tim Desain lewat form request desain lengkap (9 Des 2026). input = isian RequestForm.
+// Hasil: task di kolom Request board Desain (brief diawali "[Bantuan untuk <tim> · <kartu>]") + catatan bantuan di kartu ini.
+export async function requestDesignHelp(card, input) {
+  if (!input.title?.trim()) throw new Error("Isi judul request.");
+  if (!input.dueDate) throw new Error("Isi deadline request.");
+  if (!remote) {
+    const m = localMember();
+    const raw = readLocalRaw();
+    const c = raw.cards.find((x) => x.id === card.id);
+    const b = raw.boards.find((x) => x.id === c?.board_id);
+    if (!c || boardAccess(normLocalBoard(raw, b), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    const task = await createLocalTask({ ...input, description: `[Bantuan untuk ${b.name} · ${c.title}] ${input.description || ""}`.trim() });
+    localEdit(card.id, (cc, bb, log, mm, r) => {
+      r.help.push({ id: newId(), card_id: cc.id, target: "desain", target_task: task.id, title: task.title, due_date: task.dueDate || null, created_by_name: mm.name, created_at: new Date().toISOString(), status: "request", status_group: "belum", pic: null });
+      log("bantuan_diminta", { target: "desain", title: task.title });
+    });
+    return task;
+  }
+  const task = await createHelpTask(card.id, input);
+  await reload();
+  return task;
+}
+
 // Status bantuan untuk beberapa kartu sekaligus: [{ id, cardId, target, title, dueDate, createdByName, createdAt, status, group, pic }].
 export async function helpStatus(cardIds) {
   if (!cardIds.length) return [];
   const map = (h) => ({ id: h.id, cardId: h.card_id, target: h.target, title: h.title, dueDate: h.due_date, createdByName: h.created_by_name, createdAt: h.created_at, status: h.status, group: h.status_group, pic: h.pic,
     targetName: h.target_name || (h.target === "desain" ? "Tim Desain" : h.target), targetTask: h.target_task || null, targetCard: h.target_card || null,
     resultLinks: Array.isArray(h.result_links) ? h.result_links : [], resultNote: h.result_note || null, finishedAt: h.finished_at || null });
-  if (!remote) return readLocalRaw().help.filter((h) => cardIds.includes(h.card_id)).map(map);
+  if (!remote) {
+    // Mode uji coba: status bantuan desain diambil dari task lokalnya (padanan status_bantuan() di SQL).
+    const tasks = await listLocalTasks();
+    const GROUP = { request: "belum", on_progress: "berjalan", delay: "tertahan", finish: "selesai" };
+    return readLocalRaw().help.filter((h) => cardIds.includes(h.card_id)).map((h) => {
+      const t = h.target_task && tasks.find((x) => x.id === h.target_task);
+      return map(t ? { ...h, status: t.status, status_group: GROUP[t.status], pic: t.pic, result_links: t.resultLinks, result_note: t.resultNote, finished_at: t.finishedAt } : h);
+    });
+  }
   return must(await db().rpc("status_bantuan", { p_cards: cardIds })).map(map);
 }
 
