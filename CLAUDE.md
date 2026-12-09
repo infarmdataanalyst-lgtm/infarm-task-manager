@@ -77,6 +77,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > peringatan bila Anggota belum masuk tim / SPV belum punya divisi; `MemberScope` memakai `withAccess`). Tata letak stabil: `html { scrollbar-gutter: stable }`
 > (logo/menu tidak bergeser saat scrollbar Windows muncul/hilang), `useBoards()` mulai dari cache (`peekBoards()`) supaya halaman tidak tampil kosong satu kali,
 > penunjuk kolom board diukur di `useLayoutEffect` (tidak mendorong board turun setelah tampil).
+> **Pop-up kartu board tim (9 Des 2026, mockup Page 4):** mengikuti pop-up task Desain (`Modal className="detail"`, kepala/isi/kaki diam; board Desain sendiri tidak diubah).
+> Kepala: kolom, kelompok status, target, subtask terlambat, lewat rencana; ikon Ubah · Hapus (`archiveCard`, konfirmasi) · Tutup; "kategori · dibuat <nama> · tanggal".
+> Kotak info: PIC (ganti langsung, `updateCard`), PIC subtask lain, Target, **Pada tahap ini** (hari + rencana). **Waktu di tiap kolom** (`columnTimes`, `fmtSpan`, hari kalender,
+> berhenti di kolom kelompok selesai): board ≤ 4 kolom = kotak per kolom (`.time-grid`), > 4 kolom = langkah bernomor model B (`.cd-steps`; Tertahan bukan langkah,
+> harinya jadi tanda oranye di tahap tempat berhenti). Isi satu kolom: deskripsi, subtask, tamu kartu, bantuan, komentar, riwayat (12 + "Tampilkan semua").
+> Kaki: Pindah ke… + tombol utama (Pindah ke <kolom berikutnya> / Lanjutkan di <kolom sebelum tertahan> / Buka lagi kartu); Direksi dan tamu: teks saja.
+> Dialog **Pindah ke…** (`MoveDialog`) = daftar kolom (sekarang/berikutnya/alasan wajib) + Tutup kartu (Dihentikan / Gagal launching, alasan wajib); tombol "Tandai tertahan" dan "Tutup kartu…" dihapus.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

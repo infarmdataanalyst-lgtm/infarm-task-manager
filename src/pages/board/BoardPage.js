@@ -335,7 +335,7 @@ export default function BoardPage() {
       </div>
 
       {selected && (
-        <CardDetail board={board} boards={boards} card={selected} access={access} people={people} colorOf={colorOf} run={run} busy={busy}
+        <CardDetail board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy}
           guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
           onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
       )}
