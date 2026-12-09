@@ -373,8 +373,12 @@ function TeamApp({ auth }) {
       })}
     </nav>
   ) : null;
-  // Pilihan tim di bawah header hanya untuk Analitik dan Admin; Kanban memakai judul di header.
-  const showSubnav = group && group.pages.length > 1 && group.key !== "kanban";
+  // Board Desain (/tim, /tim/task/:id) tetap seperti production (9 Des 2026 sore, keputusan pemilik proyek): header lama
+  // "Infarm Task Manager" + tombol berlabel, menu utama dan pilihan tim "Kanban: …" di bawah header. Tampilan 7.C (menu di header,
+  // ganti tim lewat judul) hanya untuk board tim baru (Produk Baru, Content Creator, …) dan halaman lain.
+  const classic = section === "kanban";
+  // Pilihan tim di bawah header: Analitik dan Admin; Kanban hanya di board Desain (di board tim memakai judul header).
+  const showSubnav = group && group.pages.length > 1 && (group.key !== "kanban" || classic);
 
   const search = (
     <div className={`header-center ${searchOpen ? "" : "closed"}`}>
@@ -388,7 +392,8 @@ function TeamApp({ auth }) {
 
   return (
     <>
-      <AppHeader title={header.title} subtitle={header.subtitle} heading={heading} to={homePath(member)} center={searchHere ? search : null} nav={headerNav}>
+      <AppHeader title={header.title} subtitle={header.subtitle} heading={classic ? null : heading} to={homePath(member)} center={searchHere ? search : null}
+        nav={classic ? null : headerNav} classic={classic}>
         {searchHere && (
           <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di board ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={18} aria-hidden="true" />
@@ -437,6 +442,15 @@ function TeamApp({ auth }) {
         {/* Baris pilihan tim (Analitik, Admin) | alat halaman (mis. periode analitik, diisi halaman lewat navSlot).
             Menu utama pindah ke header (9 Des 2026 sore); baris ini disembunyikan bila kosong. */}
         <div className="navrow">
+          {classic && groups.length > 1 && (
+            <nav className="tabs hide-mobile" aria-label="Menu">
+              {groups.map((g) => {
+                const on = g.pages.includes(section);
+                return <Link key={g.key} to={groupHref(g)} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
+              })}
+            </nav>
+          )}
+          {classic && groups.length > 1 && showSubnav && <span className="nav-sep hide-mobile" aria-hidden="true">|</span>}
           {showSubnav && (
             <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
               <span className="subnav-label">{group.label}:</span>

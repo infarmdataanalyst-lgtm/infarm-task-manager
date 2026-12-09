@@ -56,7 +56,7 @@ const SECTIONS = [
         <Points
           items={[
             "Header hijau: logo, nama aplikasi dengan peran atau tim kamu (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
-            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu.",
+            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Kanban: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Analitik dan Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
             "Di halaman board (Desain dan board tim), kotak cari ada di tengah header (di HP: ikon kaca pembesar). Lihat bagian Mencari task dan kartu.",

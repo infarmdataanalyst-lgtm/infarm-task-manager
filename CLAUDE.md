@@ -119,6 +119,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > hanya UPDATE belum → selesai supaya `salin_desain_ke_uji()` tetap bisa menyalin checklist selesai) + `card_active_stage(card)`; padanan JS `activeStageId()` / `canCheckSubtask()`
 > di `boardModel.js` (pop-up kartu: centang pudar + tooltip, kepala kelompok "bisa dicentang setelah kartu pindah ke tahap ini"; Tugas saya; mode uji coba meniru trigger di `updateSubtask`).
 > (2) **Komentar dan feedback** di pop-up kartu: 3 terbaru (ditambah semua yang belum dibaca), "Tampilkan N komentar sebelumnya" / "Tampilkan 3 terbaru saja".
+> **9 Des 2026 sore, board Desain tetap seperti production (keputusan pemilik proyek):** tata letak 7.C hanya untuk board tim baru (Produk Baru, Content Creator, …).
+> Di board Desain (`section === "kanban"`: `/tim`, `/tim/task/:id`) `AppHeader` memakai `classic` (`.app-header.classic`): judul "Infarm Task Manager" + peran, tanpa menu di header,
+> tombol Salin & buka form / Export CSV berlabel, nama akun dan jam lengkap (label + tahun disembunyikan ≤ 1360px); menu utama (`.tabs`) dan "Kanban: Semua tim · Desain · …"
+> (`.subnav`) di baris bawah header seperti sebelum 7.C. Lonceng notifikasi tetap. Isi board Desain tidak berubah.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
