@@ -107,7 +107,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > pilihan tim (`.subnav`) hanya untuk Analitik dan Admin, baris kosong disembunyikan (`.navrow:not(:has(.subnav))…`). (2) **Ganti tim lewat judul header**:
 > "Divisi › Tim" di halaman kanban (board Desain, board tim, Semua tim = "Semua divisi › Semua tim") jadi tombol dengan daftar tim per divisi (`HeadingSwitcher` di `ui.js`,
 > `heading.switcher` dihitung di `TeamLayout` dari kelompok Kanban); hanya satu tim = tanpa tombol. Baris "Kanban: Semua tim · Desain · …" dihapus. **Ikon (i) deskripsi board
-> dihapus** (deskripsi tetap di Atur board). ≤ 1480px: nama akun, label Salin & buka form / Export CSV, tahun dan "WIB" di jam disembunyikan; ≤ 1100px menu turun ke baris kedua header.
+> dihapus** (deskripsi tetap di Atur board). Nama akun, label Salin & buka form / Export CSV, tahun dan "WIB" di jam disembunyikan **di semua lebar** (perbaikan 9 Des 2026 sore:
+> isi header dibatasi 1400px berapa pun lebar layarnya, jadi aturan "≤ 1480px" membuat header meluap di layar lebih lebar; logo `.brand` kini `flex: none` supaya tidak tertimpa judul); ≤ 1100px menu turun ke baris kedua header.
 > (3) **Penunjuk kolom board tim** (`.bd-colnav`) diganti `ColumnPager`: board > 4 kolom = 4 kolom + kolom kelima mengintip ±60px (`.bd-board.wide` = (100% − 108px)/4 per kolom,
 > tepi kanan memudar), tombol panah hijau di tepi kanan + "+N kolom" (‹ putih di kiri setelah digeser; sticky di tengah layar; desktop saja), penanda sticky di bawah
 > "Kolom 1–4 dari 7" + ‹ › + titik per kolom (HP: di atas menu bawah). (4) **Kartu board tim ringkas** (`.bd-card`): progres satu baris (bar + "2/5" dengan persen di bawahnya),
