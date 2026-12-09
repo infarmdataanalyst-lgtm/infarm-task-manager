@@ -71,7 +71,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Lebar kolom board tim: ≤5 kolom membagi rata lebar halaman (`.bd-board.fit`); >5 kolom = 5 kolom terlihat selebar itu, sisanya digeser (`.bd-board.wide`, penunjuk ‹ ›); HP 272px.
 > **Kontrol sendiri (9 Des 2026):** semua `<select>` dan `<input type="date">` diganti `Select` dan `DateInput` (`src/components/Controls.js`; dipakai seperti
 > elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
-> divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board Desain dan board tim = dropdown "Semua PIC". Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
+> divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board tim = dropdown "Semua PIC" (board Desain: tombol nama per PIC, lihat 9 Des 2026 sore). Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
 > `Select` hanya membaca `<option>`/`<optgroup>` langsung di children (atau hasil map/fungsi), **bukan komponen seperti `<RoleOptions />`**; aturan CSS untuk dropdown memakai `.ctl-btn`, bukan `select`. Daftar hanya tertutup saat digulir bila tombolnya ikut bergeser.
 > **9 Des 2026 siang:** halaman Anggota menampilkan di bawah email peran + timnya ("Anggota tim Marketing › Desain", "SPV divisi Product Development", tamu di …;
 > peringatan bila Anggota belum masuk tim / SPV belum punya divisi; `MemberScope` memakai `withAccess`). Tata letak stabil: `html { scrollbar-gutter: stable }`
@@ -123,6 +123,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Di board Desain (`section === "kanban"`: `/tim`, `/tim/task/:id`) `AppHeader` memakai `classic` (`.app-header.classic`): judul "Infarm Task Manager" + peran, tanpa menu di header,
 > tombol Salin & buka form / Export CSV berlabel, nama akun dan jam lengkap (label + tahun disembunyikan ≤ 1360px); menu utama (`.tabs`) dan "Kanban: Semua tim · Desain · …"
 > (`.subnav`) di baris bawah header seperti sebelum 7.C. Lonceng notifikasi tetap. Isi board Desain tidak berubah.
+> **9 Des 2026 sore, filter board Desain seperti production:** toggle "Tugas saya | Semua" dihapus (state `mine` dibuang); filter PIC kembali berupa tombol nama + jumlah task aktif
+> (`.pill.pill-avatar`, klik lagi = semua PIC), lalu "Semua deadline". Board tim tetap memakai dropdown "Semua PIC".
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -321,7 +323,7 @@ Trigger database (sumber kebenaran; mode uji coba menirunya di `applyTransition`
    - Form request: hanya logo + judul, tanpa tombol.
 2. **Banner request baru** tepat di bawah header (hanya bila ada yang belum dilihat akun ini).
 3. **Urutan halaman tim:**
-   - Kanban: tab Kanban · Analitik (admin: + Audit · Anggota) → 5 chip angka (Request, On Progress, Delay, Terlambat, Selesai 30 hari) → filter (Tugas saya/Semua, PIC, deadline) → 4 kolom Kanban (HP: satu kolom, dipilih lewat tombol kolom).
+   - Kanban: tab Kanban · Analitik (admin: + Audit · Anggota) → 5 chip angka (Request, On Progress, Delay, Terlambat, Selesai 30 hari) → filter (tombol PIC "Arum (2)" · "Denny (1)", deadline; Board · Timeline · Kalender di kanan) → 4 kolom Kanban (HP: satu kolom, dipilih lewat tombol kolom).
    - HP: tab diganti **menu bawah** (Kanban · Analitik · Akun; admin: Kanban · Analitik · Admin).
    - Analitik: tab → periode → ringkasan tim → Kinerja tiap desainer → Perbandingan antar desainer → per kategori/divisi.
    - Di HP, chip angka jadi satu baris yang bisa digeser.

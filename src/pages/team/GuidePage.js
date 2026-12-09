@@ -204,7 +204,7 @@ const SECTIONS = [
             "Riwayat mencatat semua perubahan beserta akun pelakunya.",
           ]}
         />
-        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring Tugas saya/Semua, PIC, dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti filter yang aktif; tampilan Board · Timeline · Kalender.</p>
+        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring per PIC (klik tombol nama, mis. Arum (2); klik lagi untuk melepas) dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti filter yang aktif; tampilan Board · Timeline · Kalender.</p>
         <Note>Kartu merah bertanda Terlambat berarti sudah lewat deadline dan belum Finish. Terlambat bukan kolom.</Note>
       </>
     ),
