@@ -1620,17 +1620,45 @@ create trigger cards_after after insert or update on public.cards
   for each row execute function public.cards_after();
 
 -- ─── Trigger subtask ────────────────────────────────────────────
+-- Tahap aktif kartu (9 Des 2026 sore): kolom kartu sekarang; bila kartu di kolom kelompok Tertahan = kolom tempat kartu berhenti
+-- (asal pindahan terakhir ke kolom itu). null = tidak diketahui (tidak membatasi). Padanan JS: activeStageId() di boardModel.js.
+create or replace function public.card_active_stage(p_card uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when c.status_group = 'tertahan' then (
+      select nullif(h.detail ->> 'from_id', '')::uuid from public.card_history h
+      where h.card_id = k.id and h.action = 'dipindah' and h.detail ->> 'to_id' = k.column_id::text
+      order by h.created_at desc, h.id desc limit 1)
+    else k.column_id end
+  from public.cards k left join public.board_columns c on c.id = k.column_id
+  where k.id = p_card;
+$$;
+
 create or replace function public.subtasks_before()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_stage uuid;
 begin
   if new.column_id is not null and not exists (
     select 1 from public.board_columns c join public.cards k on k.board_id = c.board_id where c.id = new.column_id and k.id = new.card_id
   ) then
     raise exception 'kolom_salah' using hint = 'Kelompok subtask tidak ada di board ini.';
+  end if;
+  -- 9 Des 2026 sore: subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (padanan JS: canCheckSubtask()).
+  -- Hanya UPDATE belum → selesai: salinan sistem (salin_desain_ke_uji) boleh memasukkan subtask yang sudah selesai; membuka lagi selalu boleh.
+  if tg_op = 'UPDATE' and new.done and not old.done and new.column_id is not null then
+    v_stage := public.card_active_stage(new.card_id);
+    if v_stage is not null and v_stage <> new.column_id then
+      raise exception 'tahap_belum' using hint = 'Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu.';
+    end if;
   end if;
   if new.done and (tg_op = 'INSERT' or not old.done) then
     new.done_at := now();

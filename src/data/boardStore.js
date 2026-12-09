@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, cardVisibleTo, normalizeBoard, normalizeCard } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardVisibleTo, normalizeBoard, normalizeCard } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -24,6 +24,7 @@ function friendly(error) {
   if (msg.includes("alasan_wajib")) return new Error("Tulis alasannya dulu untuk kolom ini.");
   if (msg.includes("cards_tutup_beralasan")) return new Error("Tulis alasan menutup kartu.");
   if (msg.includes("kolom_salah")) return new Error("Kolom itu tidak ada di board ini.");
+  if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
   if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
   if (msg.includes("kolom_berisi")) return new Error("Kolom yang dihapus masih berisi kartu. Pindahkan kartunya dulu (termasuk kartu di Arsip).");
@@ -433,8 +434,13 @@ export async function addSubtask(card, fields) {
 
 export async function updateSubtask(card, sub, fields) {
   if (!remote) {
-    return localEdit(card.id, (c, b, log) => {
+    return localEdit(card.id, (c, b, log, m, raw) => {
       const s = c.subtasks.find((x) => x.id === sub.id);
+      // Meniru trigger subtasks_before: tandai selesai hanya saat kartu di tahap subtask itu.
+      if (fields.done && !s.done) {
+        const nc = normalizeCard(c);
+        if (!canCheckSubtask(normLocalBoard(raw, b), nc, nc.subtasks.find((x) => x.id === s.id))) throw friendly({ message: "tahap_belum" });
+      }
       if ("done" in fields) {
         s.done = fields.done;
         s.done_at = fields.done ? new Date().toISOString() : null;

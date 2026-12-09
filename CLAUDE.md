@@ -114,6 +114,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > "Kolom 1–4 dari 7" + ‹ › + titik per kolom (HP: di atas menu bawah). (4) **Kartu board tim ringkas** (`.bd-card`): progres satu baris (bar + "2/5" dengan persen di bawahnya),
 > "Sekarang: <subtask>" satu baris tanpa kotak (PIC/tanggal subtask di tooltip), alasan Tertahan satu baris, Pindah ke… = ikon di kanan baris PIC (desktop; HP tetap tombol penuh).
 > Info komentar baru, baris bantuan, dan label "Bantuan untuk …" tetap. Board Desain sendiri tidak berubah selain header.
+> **9 Des 2026 sore, subtask per tahap + komentar ringkas:** (1) **Subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu** (kartu di Tertahan =
+> tahap tempat berhenti, asal pindahan terakhir ke Tertahan). Membuka lagi selalu boleh; subtask tanpa tahap tidak dibatasi. Ditegakkan di `subtasks_before` (pesan `tahap_belum`,
+> hanya UPDATE belum → selesai supaya `salin_desain_ke_uji()` tetap bisa menyalin checklist selesai) + `card_active_stage(card)`; padanan JS `activeStageId()` / `canCheckSubtask()`
+> di `boardModel.js` (pop-up kartu: centang pudar + tooltip, kepala kelompok "bisa dicentang setelah kartu pindah ke tahap ini"; Tugas saya; mode uji coba meniru trigger di `updateSubtask`).
+> (2) **Komentar dan feedback** di pop-up kartu: 3 terbaru (ditambah semua yang belum dibaca), "Tampilkan N komentar sebelumnya" / "Tampilkan 3 terbaru saja".
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

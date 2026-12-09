@@ -11,7 +11,7 @@ import { myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
 import { CalendarView } from "../../components/Schedule";
 import { CalendarDays, List } from "lucide-react";
-import { boardAccess, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
+import { boardAccess, canCheckSubtask, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 import { Select } from "../../components/Controls";
 
@@ -55,6 +55,8 @@ export default function MyTasksPage() {
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
         key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${b.name} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
         due: s.dueDate, start: s.startDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
+        // Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore).
+        stageOk: canCheckSubtask(b, c, s), stageName: b.columns.find((x) => x.id === s.columnId)?.name,
       }));
     });
     tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
@@ -147,7 +149,9 @@ export default function MyTasksPage() {
                 return (
                   <div key={it.key} className="bd-mt-row" style={multiTeam ? { boxShadow: `inset 3px 0 0 ${teamOf(it.slug)?.color}` } : undefined}>
                     {it.sub ? (
-                      <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || busy} aria-label={`Tandai selesai: ${it.title}`}
+                      <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || !it.stageOk || busy}
+                        aria-label={it.stageOk ? `Tandai selesai: ${it.title}` : `${it.title}: kartu belum di tahap ${it.stageName}`}
+                        title={it.stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindah ke tahap ${it.stageName}.`}
                         onChange={() => run(() => updateSubtask(it.card, it.sub, { done: true }), "Subtask selesai.")} />
                     ) : <span style={{ width: 18 }} aria-hidden="true" />}
                     <Link to={it.href} className="grow stack bd-mt-title" style={{ gap: 2 }}>
