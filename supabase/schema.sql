@@ -1765,6 +1765,59 @@ begin
 end;
 $$;
 
+-- 9 Des 2026: bantuan ke Tim Desain lewat form request desain lengkap (kategori, deadline, brief, lampiran, link).
+-- Satu langkah: task desain (kolom Request) + catatan bantuan di kartu peminta + riwayat kartu. Lampiran sudah diunggah
+-- aplikasi ke folder <id task>/ di Storage; path di luar folder itu ditolak supaya task tidak menunjuk file task lain.
+create or replace function public.minta_bantuan_desain(p_card uuid, p_task jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  k public.cards;
+  b public.boards;
+  v_id uuid := coalesce(nullif(p_task->>'id', '')::uuid, gen_random_uuid());
+  v_title text := trim(coalesce(p_task->>'title', ''));
+  v_due date := nullif(p_task->>'due_date', '')::date;
+  v_att jsonb := coalesce(p_task->'attachments', '[]'::jsonb);
+  v_links jsonb := coalesce(p_task->'reference_links', '[]'::jsonb);
+  v_help uuid;
+begin
+  select * into k from public.cards where id = p_card and deleted_at is null;
+  if k.id is null or public.board_access(k.board_id) is distinct from 'edit' then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  if length(v_title) = 0 then
+    raise exception 'judul_wajib' using hint = 'Isi judul request.';
+  end if;
+  if v_due is null then
+    raise exception 'deadline_wajib' using hint = 'Isi deadline request.';
+  end if;
+  if jsonb_typeof(v_att) <> 'array' or jsonb_typeof(v_links) <> 'array' then
+    raise exception 'data_tidak_valid' using hint = 'Lampiran atau link tidak valid.';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_att) a
+             where coalesce(a->>'path', '') not like v_id::text || '/%'
+                or (a->>'thumbPath' is not null and a->>'thumbPath' not like v_id::text || '/%')) then
+    raise exception 'data_tidak_valid' using hint = 'Lampiran tidak valid.';
+  end if;
+  select * into b from public.boards where id = k.board_id;
+  insert into public.tasks (id, title, category, division, requester_name, description, due_date, attachments, reference_links)
+  values (v_id, v_title,
+          coalesce(nullif(trim(p_task->>'category'), ''), 'Lainnya'),
+          coalesce(nullif(trim(p_task->>'division'), ''), (select name from public.divisions where id = b.division_id), 'Lainnya'),
+          coalesce(nullif(trim(p_task->>'requester_name'), ''), public.actor_name()),
+          format('[Bantuan untuk %s · %s] %s', b.name, k.title, trim(coalesce(p_task->>'description', ''))),
+          v_due, v_att, v_links);
+  insert into public.card_help (card_id, target, target_task, title, due_date, created_by, created_by_name)
+  values (k.id, 'desain', v_id, v_title, v_due, nullif(public.current_email(), ''), public.actor_name())
+  returning id into v_help;
+  perform public.card_log(k.id, 'bantuan_diminta', jsonb_build_object('target', 'desain', 'title', v_title));
+  return v_id;
+end;
+$$;
+
 -- Status bantuan untuk kartu yang boleh dilihat (task desain tidak bisa dibaca langsung oleh Prodev).
 -- 9 Des 2026: + tujuan (nama tim), id task/kartu tujuan, link + catatan hasil, waktu selesai. Kolom keluaran berubah,
 -- jadi fungsi lama dihapus dulu (create or replace tidak bisa mengubah kolom keluaran).
@@ -1947,10 +2000,10 @@ drop policy if exists "Melihat bantuan" on public.card_help;
 create policy "Melihat bantuan" on public.card_help for select to authenticated using (public.card_access(card_id) is not null);
 
 revoke all on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
-  public.status_bantuan(uuid[]), public.card_log(uuid, text, jsonb), public.buat_board(text, text, text, text, text, uuid),
+  public.minta_bantuan_desain(uuid, jsonb), public.status_bantuan(uuid[]), public.card_log(uuid, text, jsonb), public.buat_board(text, text, text, text, text, uuid),
   public.atur_kolom(uuid, jsonb) from public;
 grant execute on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
-  public.status_bantuan(uuid[]), public.buat_board(text, text, text, text, text, uuid), public.atur_kolom(uuid, jsonb) to authenticated;
+  public.minta_bantuan_desain(uuid, jsonb), public.status_bantuan(uuid[]), public.buat_board(text, text, text, text, text, uuid), public.atur_kolom(uuid, jsonb) to authenticated;
 
 -- ─── Notifikasi: kartu yang sudah dibaca per akun (9 Des 2026) ────
 -- Padanan task_reads di board Desain. Notifikasi (komentar, pindah kolom, jadi PIC, bantuan selesai) disusun aplikasi

@@ -1408,3 +1408,8 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 720px) {
   .notif-panel { position: fixed; left: 8px; right: 8px; top: 64px; width: auto; max-height: calc(100dvh - 80px); }
 }
+
+/* Form bantuan Tim Desain dari kartu board tim (9 Des 2026) */
+.help-intro { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--brand-surface, #f5ffef); border: 1px solid #cfe8d6; color: var(--brand-primary, #00843b); }
+.help-intro strong { color: #0f3d22; }
+.help-intro > svg { flex: none; margin-top: 1px; }

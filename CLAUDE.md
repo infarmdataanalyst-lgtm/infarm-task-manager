@@ -125,6 +125,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`.subnav`) di baris bawah header seperti sebelum 7.C. Lonceng notifikasi tetap. Isi board Desain tidak berubah.
 > **9 Des 2026 sore, filter board Desain seperti production:** toggle "Tugas saya | Semua" dihapus (state `mine` dibuang); filter PIC kembali berupa tombol nama + jumlah task aktif
 > (`.pill.pill-avatar`, klik lagi = semua PIC), lalu "Semua deadline". Board tim tetap memakai dropdown "Semua PIC".
+> **9 Des 2026 sore, bantuan ke Tim Desain lewat form request desain:** "Minta bantuan" dengan tujuan Tim Desain membuka `/tim/board/:slug/kartu/:cardId/minta-desain`
+> (`HelpRequestPage`, tab yang sama; tanpa tim tujuan lain tombolnya langsung ke form, dengan tim lain dialog memberi tombol "Isi form request desain"). Isinya `RequestForm`
+> (dipisah dari `RequestPage.js`, sama dengan form publik) + keterangan "Bantuan untuk <tim> › <kartu>"; nama dan divisi board terisi. Kirim = lampiran diunggah ke `<id task>/`,
+> lalu `minta_bantuan_desain(card, task jsonb)` (security definer, akses edit board; judul + deadline wajib; path lampiran harus di folder task itu) membuat task Request
+> (brief diawali "[Bantuan untuk …]") + `card_help` + riwayat `bantuan_diminta`; kembali ke kartu. Status/hasil tetap lewat `status_bantuan()`. Mode uji coba: task lokal + status dari task itu.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -238,6 +243,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu ini/Bulan ini/Pilih tanggal vs sebelumnya (sama dengan Desain, `RangePanel`; URL `?periode=minggu` atau `?dari=&sampai=`, bawaan Bulan ini; Tahun ini dihapus 9 Des 2026); launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
+| `/tim/board/:slug/kartu/:id/minta-desain` | edit di board itu (fitur bantuan aktif) | Form request desain untuk bantuan dari kartu; kembali ke kartu setelah kirim |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
 | `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/board/prodev` |
