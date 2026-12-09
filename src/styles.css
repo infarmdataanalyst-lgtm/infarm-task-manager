@@ -1010,10 +1010,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .bd-subs { list-style: none; margin: 0; padding: 0; }
 .bd-sub { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
 .bd-sub .done { text-decoration: line-through; color: var(--text-muted); }
+.bd-addsub-card { border: 2px solid var(--brand-primary); background: #fbfffa; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.bd-addsub-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; }
+@media (max-width: 720px) { .bd-addsub-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bd-addsub-grid > :first-child { grid-column: span 2; } }
 .bd-addsub { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; }
 .bd-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 .bd-help { border: 1px solid var(--brand-cream); background: #fffdf8; border-radius: 14px; padding: 14px; }
 .bd-help-item { background: #fff; border: 1px solid var(--zinc-100); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 4px; }
+.bd-help-item.done { border-color: #b7e4c7; background: #fbfffa; }
 .bd-comments { border: 1px solid var(--zinc-100); border-radius: 14px; padding: 14px; }
 .bd-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--zinc-100); padding-top: 14px; }
 /* Pop-up kartu board tim (9 Des 2026): waktu di tiap kolom sebagai langkah berurutan bila board > 4 kolom (model B). */
@@ -1264,7 +1268,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .brand-info { flex: none; width: 18px; height: 18px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.7); font-family: var(--font-body, inherit); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; cursor: help; }
 /* Lebar kolom board tim: ≤5 kolom membagi rata; >5 kolom = 5 terlihat, sisanya digeser. HP: 272px, digeser. */
 .bd-board.fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-.bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 48px) / 5 * var(--n) + (var(--n) - 1) * 12px); }
+.bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 36px) / 4 * var(--n) + (var(--n) - 1) * 12px); }
 @media (max-width: 720px) {
   .bd-board.fit, .bd-board.wide { grid-template-columns: repeat(var(--n), 272px); width: max-content; }
 }
@@ -1311,3 +1315,42 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .btn-add { background: #f5a524; color: #3b2307; border-color: #e0901a; font-weight: 600; }
 .btn-add:hover { background: #e8941a; color: #3b2307; border-color: #d4830f; }
 .btn-add:focus-visible { outline: 2px solid #b45309; outline-offset: 2px; }
+
+/* Notifikasi (9 Des 2026): lonceng di header + panel, penanda komentar baru, baris bantuan di kartu. */
+.notif-wrap { position: relative; }
+.notif-btn { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 0; background: rgba(255, 255, 255, 0.16); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.notif-btn:hover, .notif-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.28); }
+.notif-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.notif-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 9999px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--brand-primary); }
+.notif-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 420px; max-height: min(620px, calc(100vh - 90px)); display: flex; flex-direction: column; background: #fff; color: var(--text); border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); overflow: hidden; z-index: 60; text-align: left; }
+.notif-head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 8px; }
+.notif-head strong { font-size: 16px; margin-right: auto; }
+.notif-tabs { display: flex; gap: 4px; padding: 0 14px 10px; border-bottom: 1px solid var(--zinc-100); }
+.notif-tabs button { border: 0; background: transparent; border-radius: 8px; padding: 5px 10px; font: inherit; font-size: 13px; cursor: pointer; color: var(--text); }
+.notif-tabs button.on { background: var(--brand-primary); color: #fff; font-weight: 600; }
+.notif-list { overflow-y: auto; }
+.notif-group { padding: 8px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.notif-item { width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--zinc-100); background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--text); }
+.notif-item.unread { background: #f5f9ff; }
+.notif-item:hover { background: var(--brand-surface); }
+.notif-icon { width: 30px; height: 30px; border-radius: 9999px; color: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.notif-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.notif-quote { background: var(--zinc-100); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; color: var(--zinc-700); overflow-wrap: anywhere; }
+.notif-time { font-size: 11.5px; color: var(--text-muted); }
+.notif-dot { width: 9px; height: 9px; border-radius: 9999px; background: #2563eb; flex: none; margin-top: 6px; }
+.task-card.has-unread { border: 2px solid #2563eb; }
+.unread-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; font-weight: 600; }
+.help-row { display: flex; align-items: center; gap: 6px; background: #fdf8f1; border: 1px solid var(--brand-cream); color: var(--brand-soil); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.help-row.done { background: var(--brand-surface); border-color: #b7e4c7; color: #00632c; }
+.help-row-status { margin-left: auto; font-weight: 600; background: #fff; border: 1px solid currentColor; border-radius: 6px; padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+.help-row.done .help-row-status { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+.help-tag { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; background: #fdf8f1; border: 1px solid var(--brand-cream); color: var(--brand-soil); border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 700; line-height: 1.3; }
+.cd-comment-new { background: #eff6ff; border-left: 3px solid #2563eb; border-radius: 8px; padding: 6px 8px; }
+.cd-unread-sep { display: flex; align-items: center; gap: 8px; color: #2563eb; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+.cd-unread-sep::before, .cd-unread-sep::after { content: ""; flex: 1; height: 1px; background: #bfdbfe; }
+.help-result { display: flex; align-items: center; gap: 8px; border: 1px solid var(--zinc-200); border-radius: 10px; padding: 8px 10px; background: #fff; color: var(--text); text-decoration: none; }
+.help-result:hover { border-color: var(--brand-primary); }
+.help-result .url { font-size: 11.5px; color: var(--text-muted); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .notif-panel { position: fixed; left: 8px; right: 8px; top: 64px; width: auto; max-height: calc(100dvh - 80px); }
+}

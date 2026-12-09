@@ -318,6 +318,9 @@ $$;
 
 -- ─── Perbandingan isi task untuk riwayat ────────────────────────
 -- Lampiran dan link dicatat sebagai daftar nama/URL. Padanan JS: taskChanges() di src/data/taskModel.js.
+-- Catatan hasil (9 Des 2026): diisi saat Finish, terutama untuk task bantuan; tampil di kartu peminta.
+alter table public.tasks add column if not exists result_note text;
+
 create or replace function public.task_changes(o public.tasks, n public.tasks)
 returns jsonb
 language sql
@@ -342,7 +345,8 @@ as $$
       (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.reference_links) e)),
     (12, 'result_links',
       (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(o.result_links) e),
-      (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.result_links) e))
+      (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.result_links) e)),
+    (13, 'result_note', to_jsonb(o.result_note), to_jsonb(n.result_note))
   ) as v(ord, field, before, after)
   where v.before is distinct from v.after;
 $$;
@@ -1411,6 +1415,9 @@ alter table public.subtasks add constraint subtasks_mulai_check check (start_dat
 alter table public.cards add column if not exists stage_plan jsonb not null default '{}'::jsonb;
 -- Tamu kartu (8 Des 2026): tamu board hanya melihat kartu yang terkait dengannya (diundang di kartu, PIC kartu/subtask, pernah berkomentar).
 alter table public.cards add column if not exists guests text[] not null default '{}';
+-- Hasil bantuan (9 Des 2026): link + catatan dari penolong saat kartu bantuan selesai; dikirim ke kartu peminta lewat status_bantuan().
+alter table public.cards add column if not exists result_links jsonb not null default '[]'::jsonb;
+alter table public.cards add column if not exists result_note text;
 
 create table if not exists public.card_comments (
   id bigint generated always as identity primary key,
@@ -1596,7 +1603,10 @@ begin
     ('pic', to_jsonb(old.pic), to_jsonb(new.pic)),
     ('target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
     ('stage_plan', old.stage_plan, new.stage_plan),
-    ('guests', to_jsonb(old.guests), to_jsonb(new.guests))
+    ('guests', to_jsonb(old.guests), to_jsonb(new.guests)),
+    ('result_links', (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(old.result_links) e),
+                     (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(new.result_links) e)),
+    ('result_note', to_jsonb(old.result_note), to_jsonb(new.result_note))
   ) as x(f, b, a)
   where b is distinct from a;
   if jsonb_array_length(v_changes) > 0 then
@@ -1728,9 +1738,13 @@ end;
 $$;
 
 -- Status bantuan untuk kartu yang boleh dilihat (task desain tidak bisa dibaca langsung oleh Prodev).
+-- 9 Des 2026: + tujuan (nama tim), id task/kartu tujuan, link + catatan hasil, waktu selesai. Kolom keluaran berubah,
+-- jadi fungsi lama dihapus dulu (create or replace tidak bisa mengubah kolom keluaran).
+drop function if exists public.status_bantuan(uuid[]);
 create or replace function public.status_bantuan(p_cards uuid[])
 returns table (id uuid, card_id uuid, target text, title text, due_date date, created_by_name text, created_at timestamptz,
-               status text, status_group text, pic text)
+               status text, status_group text, pic text,
+               target_name text, target_task uuid, target_card uuid, result_links jsonb, result_note text, finished_at timestamptz)
 language sql
 stable
 security definer
@@ -1739,13 +1753,19 @@ as $$
   select h.id, h.card_id, h.target, h.title, h.due_date, h.created_by_name, h.created_at,
     case when h.target = 'desain' then t.status else c.name end,
     case when h.target = 'desain' then case t.status when 'request' then 'belum' when 'delay' then 'tertahan' when 'finish' then 'selesai' else 'berjalan' end
-         else c.status_group end,
-    coalesce(t.pic, k2.pic)
+         else case when k2.closed is not null then 'ditutup' else c.status_group end end,
+    coalesce(t.pic, k2.pic),
+    case when h.target = 'desain' then 'Tim Desain' else coalesce(tb.name, h.target) end,
+    h.target_task, h.target_card,
+    coalesce(t.result_links, k2.result_links, '[]'::jsonb),
+    coalesce(t.result_note, k2.result_note),
+    case when h.target = 'desain' then t.finished_at when c.status_group = 'selesai' then k2.column_since end
   from public.card_help h
   join public.cards k on k.id = h.card_id
   left join public.tasks t on t.id = h.target_task
   left join public.cards k2 on k2.id = h.target_card
   left join public.board_columns c on c.id = k2.column_id
+  left join public.boards tb on tb.id = k2.board_id
   where h.card_id = any (p_cards) and public.board_access(k.board_id) is not null;
 $$;
 
@@ -1903,6 +1923,24 @@ revoke all on function public.board_access(uuid), public.card_access(uuid), publ
   public.atur_kolom(uuid, jsonb) from public;
 grant execute on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
   public.status_bantuan(uuid[]), public.buat_board(text, text, text, text, text, uuid), public.atur_kolom(uuid, jsonb) to authenticated;
+
+-- ─── Notifikasi: kartu yang sudah dibaca per akun (9 Des 2026) ────
+-- Padanan task_reads di board Desain. Notifikasi (komentar, pindah kolom, jadi PIC, bantuan selesai) disusun aplikasi
+-- dari riwayat kartu yang sudah dimuat; baris di sini hanya mencatat kapan akun terakhir membuka kartu, supaya
+-- "belum dibaca" berlaku per akun. Setiap akun hanya membaca dan menulis barisnya sendiri.
+create table if not exists public.card_reads (
+  card_id uuid not null references public.cards (id) on delete cascade,
+  member_email text not null,
+  read_at timestamptz not null default now(),
+  primary key (card_id, member_email)
+);
+alter table public.card_reads enable row level security;
+revoke all on public.card_reads from anon, authenticated;
+grant select, insert, update, delete on public.card_reads to authenticated;
+drop policy if exists "Penanda baca sendiri" on public.card_reads;
+create policy "Penanda baca sendiri" on public.card_reads for all to authenticated
+  using (member_email = public.current_email())
+  with check (member_email = public.current_email() and public.card_access(card_id) is not null);
 
 -- ─── Data awal: 6 divisi + board Tim Prodev ─────────────────────
 insert into public.divisions (id, name, position) values

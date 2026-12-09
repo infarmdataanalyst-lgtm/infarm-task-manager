@@ -6,7 +6,8 @@
 
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Clock, ExternalLink, FolderOpen, Play, Timer } from "lucide-react";
+import { ArrowLeftRight, Clock, ExternalLink, FolderOpen, Hand, Play, Timer } from "lucide-react";
+import { helpOrigin } from "../../data/boardModel";
 import { attachmentsDeleteDate, canLeaveRequest, driveLink, helpers, notPicMessage } from "../../data/taskModel";
 import { ATTACHMENT_RETENTION_DAYS } from "../../config";
 import { daysLate, fmtDayShort, fmtLongDate, fmtShort, isOverdue } from "../../lib/dates";
@@ -52,6 +53,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
           {t.status === "finish" ? `Selesai ${fmtShort(t.finishedAt)}` : fmtDayShort(t.dueDate)}
         </span>
       </div>
+      {helpOrigin(t.description) && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {helpOrigin(t.description).team} › {helpOrigin(t.description).card}</span>}
       <a href={`/tim/task/${t.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}>{t.title}</a>
       <span className="task-sub">{t.requesterName} · {t.division}</span>
       <AttachmentStrip attachments={t.attachments} />

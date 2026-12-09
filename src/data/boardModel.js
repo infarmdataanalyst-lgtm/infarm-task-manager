@@ -65,6 +65,9 @@ export function normalizeCard(c) {
     closedReason: c.closedReason ?? c.closed_reason ?? null,
     closedAt: c.closedAt ?? c.closed_at ?? null,
     helpForCard: c.helpForCard ?? c.help_for_card ?? null,
+    // Hasil bantuan (9 Des 2026): diisi penolong saat kartu bantuan masuk kolom selesai.
+    resultLinks: arr(c.resultLinks ?? c.result_links),
+    resultNote: c.resultNote ?? c.result_note ?? null,
     createdBy: c.createdBy ?? c.created_by ?? null,
     createdAt: c.createdAt ?? c.created_at ?? null,
     updatedAt: c.updatedAt ?? c.updated_at ?? null,
@@ -137,6 +140,28 @@ export function columnSegments(card) {
   }
   segs.push({ columnId: colId, name, start, end: card.closed ? card.closedAt : null });
   return segs;
+}
+
+// Asal bantuan dari teks brief/deskripsi yang ditulis minta_bantuan(): "[Bantuan untuk <tim> · <kartu>] …".
+// Dipakai untuk label "Bantuan untuk Prodev › Polybag Premium 40x40" di task Desain dan kartu board tim penolong.
+export function helpOrigin(text) {
+  const m = /^\[Bantuan untuk (.+?) · (.+?)\]\s*/.exec(text || "");
+  return m ? { team: m[1], card: m[2], rest: (text || "").slice(m[0].length) } : null;
+}
+// Kartu bantuan (penolong): dibuat oleh minta_bantuan() di board tujuan.
+export const isHelpCard = (card) => !!card.helpForCard || !!helpOrigin(card.description);
+
+// Ringkasan bantuan yang diminta sebuah kartu, untuk baris tanda di kartu board.
+export function helpSummary(list) {
+  if (!list?.length) return null;
+  const done = list.filter((h) => h.group === "selesai");
+  const links = done.reduce((n, h) => n + (h.resultLinks?.length || 0), 0);
+  const first = list[0];
+  const label = list.length === 1 ? `Bantuan ${first.targetName || "tim lain"}` : `${list.length} bantuan`;
+  const status = list.length === 1
+    ? (first.group === "selesai" ? `Selesai${links ? ` · ${links} link hasil` : ""}` : HELP_STATUS[first.status] || first.status || "Belum diambil")
+    : `${done.length} selesai${links ? ` · ${links} link hasil` : ""}`;
+  return { label, status, done: done.length === list.length };
 }
 
 // Lama kartu di tiap kolom (hari kalender) untuk pop-up detail (9 Des 2026, mockup Page 4).
@@ -229,4 +254,5 @@ export function describeHistory(h) {
 }
 
 // Label status bantuan (dari status_bantuan()).
-export const HELP_STATUS = { request: "Request", on_progress: "On Progress", delay: "Delay", finish: "Finish" };
+// Status bantuan ke Tim Desain dalam bahasa peminta (9 Des 2026). Bantuan ke board tim memakai nama kolomnya.
+export const HELP_STATUS = { request: "Belum diambil", on_progress: "Dikerjakan", delay: "Ditunda", finish: "Selesai" };

@@ -2,13 +2,13 @@
 // kepala diam (label, judul, Ubah/Hapus/Tutup), isi satu kolom (info, waktu di tiap kolom, deskripsi, subtask, tamu, bantuan,
 // komentar, riwayat), kaki diam dua tombol (Pindah ke… + aksi utama). Tertahan dan Tutup kartu ada di dialog Pindah ke….
 
-import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, CalendarDays, Check, Hand, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { CLOSED, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
+import { CLOSED, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -42,10 +42,10 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
               {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
               {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{edit.pic}</option>}
             </Select></label>
-          <label className="field"><span className="label">Tahap</span>
-            <Select className="select" value={edit.columnId || ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
-              {board.columns.filter((c) => c.group !== "tertahan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              <option value="">Tanpa kelompok</option>
+          <label className="field"><span className="label">Tahap <span className="required">*</span></span>
+            <Select className="select" required value={stageIds(board).includes(edit.columnId) ? edit.columnId : ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
+              <option value="">Pilih tahap…</option>
+              {stageCols(board).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select></label>
           <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
             <DateInput className="input" value={edit.startDate || ""} max={edit.dueDate || undefined} onChange={(e) => setEdit({ ...edit, startDate: e.target.value })} /></label>
@@ -55,7 +55,7 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
             <span className="small muted">Isi Mulai bila ingin tampil sebagai rentang di Timeline dan Kalender. Kosongkan bila cukup deadline saja.</span>
             <span className="row" style={{ gap: 6 }}>
               <button type="button" className="btn btn-neutral btn-sm" onClick={() => setEdit(null)}>Batal</button>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Simpan</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !stageIds(board).includes(edit.columnId)}>Simpan</button>
             </span>
           </div>
         </form>
@@ -129,37 +129,45 @@ function StagePlanDialog({ board, card, run, busy, onClose }) {
   );
 }
 
-function AddSubtask({ board, card, people, run, busy }) {
-  const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: "", columnId: card.columnId });
+// Tambah subtask (9 Des 2026): tahap wajib dipilih dari semua tahap kartu (bukan hanya kolom "berjalan");
+// Tertahan bukan tahap kerja. Bawaan = tahap kartu sekarang. Tombol Tambah nonaktif sampai tahap dipilih.
+function AddSubtask({ board, card, people, run, busy, onClose }) {
+  const firstStage = stageIds(board).includes(card.columnId) ? card.columnId : "";
+  const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: "", columnId: firstStage });
   const [f, setF] = useState(blank);
-  const [open, setOpen] = useState(false);
-  if (!open) return <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}><Plus size={14} aria-hidden="true" /> Subtask</button>;
+  const ok = stageIds(board).includes(f.columnId);
   const submit = async (e) => {
     e.preventDefault();
+    if (!ok) return;
     if (await run(() => addSubtask(card, f), "Subtask ditambahkan.")) setF(blank());
   };
   return (
-    <form className="bd-addsub" onSubmit={submit}>
-      <label className="sr-only" htmlFor="as-title">Nama subtask</label>
-      <input id="as-title" className="input" required autoFocus placeholder="Nama subtask" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
-      <label className="sr-only" htmlFor="as-pic">PIC</label>
-      <Select id="as-pic" className="select" value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
-        <option value="">Tanpa PIC</option>
-        {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-      </Select>
-      <label className="sr-only" htmlFor="as-start">Mulai (opsional)</label>
-      <DateInput id="as-start" className="input" title="Mulai (opsional)" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
-      <label className="sr-only" htmlFor="as-due">Deadline</label>
-      <DateInput id="as-due" className="input" title="Deadline" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} />
-      <label className="sr-only" htmlFor="as-col">Kelompok</label>
-      <Select id="as-col" className="select" value={f.columnId || ""} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
-        {board.columns.filter((c) => c.group === "berjalan").map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        <option value="">Tanpa kelompok</option>
-      </Select>
-      <span className="row" style={{ gap: 6 }}>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Tambah</button>
-        <button type="button" className="btn btn-neutral btn-sm" onClick={() => setOpen(false)}>Tutup</button>
-      </span>
+    <form className="bd-addsub-card" onSubmit={submit}>
+      <strong>Subtask baru</strong>
+      <div className="bd-addsub-grid">
+        <label className="field"><span className="label">Nama subtask <span className="required">*</span></span>
+          <input className="input" required autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
+        <label className="field"><span className="label">Tahap <span className="required">*</span></span>
+          <Select className="select" required value={f.columnId} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
+            <option value="">Pilih tahap…</option>
+            {stageCols(board).map((c) => <option key={c.id} value={c.id}>{c.name}{c.id === card.columnId ? " (tahap sekarang)" : ""}</option>)}
+          </Select></label>
+        <label className="field"><span className="label">PIC</span>
+          <Select className="select" value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
+            <option value="">Tanpa PIC</option>
+            {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
+          </Select></label>
+        <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
+          <DateInput className="input" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
+        <label className="field"><span className="label">Deadline</span>
+          <DateInput className="input" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></label>
+      </div>
+      <div className="row" style={{ gap: 6 }}>
+        {!ok && <span className="small" style={{ color: "var(--amber-800, #92400e)" }}>Pilih tahap dulu: subtask selalu masuk ke salah satu tahap kartu.</span>}
+        <span className="grow" />
+        <button type="button" className="btn btn-neutral btn-sm" onClick={onClose}>Tutup</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !ok}>Tambah</button>
+      </div>
     </form>
   );
 }
@@ -197,6 +205,10 @@ function GuestPanel({ card, guestPeople, canEdit, colorOf, run, busy }) {
     </section>
   );
 }
+
+// Tahap untuk subtask = semua kolom kecuali kelompok Tertahan.
+const stageCols = (board) => board.columns.filter((c) => c.group !== "tertahan");
+const stageIds = (board) => stageCols(board).map((c) => c.id);
 
 // Waktu di tiap kolom: board ≤ 4 kolom = kotak per kolom (sama dengan Desain); > 4 kolom = langkah berurutan (model B, Page 4 nomor 7).
 const MAX_BOXES = 4;
@@ -257,7 +269,24 @@ function TimeSection({ board, card, col }) {
   );
 }
 
-export default function CardDetail({ board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit }) {
+export default function CardDetail({ board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null }) {
+  // Penanda baca (9 Des 2026): batas "belum dibaca" diambil saat pop-up dibuka, lalu kartu ditandai dibaca (juga saat ditutup).
+  const location = useLocation();
+  const [seenBefore] = useState(() => cardReads?.readAt(card.id) || null);
+  const firstNewRef = useRef(null);
+  useEffect(() => {
+    cardReads?.mark(card.id);
+    return () => cardReads?.mark(card.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id]);
+  const isNewComment = (m) => !!seenBefore && !!me && m.authorEmail !== me.email && m.authorName !== me.name && new Date(m.createdAt) > new Date(seenBefore);
+  const newComments = card.comments.filter(isNewComment);
+  useEffect(() => {
+    if (location.state?.fromNotif && firstNewRef.current) firstNewRef.current.scrollIntoView({ block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const origin = isHelpCard(card) ? helpOrigin(card.description) : null;
+  const [movePreset, setMovePreset] = useState(null);
   const canEdit = access === "edit" && !card.closed;
   const canComment = access === "edit" || access === "comment";
   const col = columnOf(board, card);
@@ -267,6 +296,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
   const [openGroups, setOpenGroups] = useState({});
   const [planOpen, setPlanOpen] = useState(false);
   const [allHistory, setAllHistory] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   useEffect(() => {
     let alive = true;
     helpStatus([card.id]).then((h) => alive && setHelp(h)).catch(() => {});
@@ -274,7 +304,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
   }, [card.id, card.history.length]);
 
   const groups = [...board.columns.filter((c) => card.subtasks.some((s) => s.columnId === c.id) || (c.group !== "tertahan" && planOf(card, c.id))).map((c) => ({ id: c.id, name: c.name })),
-    ...(card.subtasks.some((s) => !s.columnId || !board.columns.some((c) => c.id === s.columnId)) ? [{ id: null, name: "Tanpa kelompok" }] : [])];
+    ...(card.subtasks.some((s) => !s.columnId || !board.columns.some((c) => c.id === s.columnId)) ? [{ id: null, name: "Tanpa tahap" }] : [])];
   const subsOf = (g) => card.subtasks.filter((s) => (g.id ? s.columnId === g.id : !s.columnId || !board.columns.some((c) => c.id === s.columnId)));
   const isOpen = (g) => openGroups[g.id] ?? (g.id === card.columnId || subsOf(g).some((s) => !s.done && (isSubtaskLate(s) || g.id === card.columnId)));
   const doneN = card.subtasks.filter((s) => s.done).length;
@@ -320,6 +350,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
       <div className="detail-body">
         {card.closed && <div className="pd-banner b-batal"><strong>{CLOSED[card.closed].label} {fmtDateTime(card.closedAt)}.</strong> {card.closedReason}</div>}
         {!card.closed && col?.group === "tertahan" && <div className="pd-banner b-tertahan"><strong>Tertahan sejak {fmtDay(card.columnSince?.slice(0, 10))} ({Math.max(0, daysBetween(card.columnSince, new Date()))} hari).</strong> {card.holdReason}</div>}
+        {origin && <p className="callout-cream" role="note" style={{ margin: 0 }}><Hand size={14} aria-hidden="true" /> <span><strong>Bantuan untuk {origin.team} › {origin.card}.</strong> Saat kartu ini masuk kolom selesai, isi link hasil dan catatan: keduanya dikirim ke peminta.</span></p>}
         <dl className="info-grid">
           <div>
             <dt>PIC</dt>
@@ -350,7 +381,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
 
         <section className="stack">
           <h3 className="eyebrow">Deskripsi</h3>
-          <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{card.description || "Tidak ada deskripsi."}</p>
+          <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{(origin ? origin.rest : card.description) || "Tidak ada deskripsi."}</p>
         </section>
 
         <section className="stack" aria-labelledby="cd-subs">
@@ -359,10 +390,11 @@ export default function CardDetail({ board, boards, card, access, people, guestP
             {canEdit && (
               <span className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn btn-neutral btn-sm" onClick={() => setPlanOpen(true)}><CalendarDays size={14} aria-hidden="true" /> Rencana tahap</button>
-                <AddSubtask board={board} card={card} people={people} run={run} busy={busy} />
+                <button type="button" className="btn btn-primary btn-sm" aria-expanded={addOpen} onClick={() => setAddOpen(!addOpen)}><Plus size={14} aria-hidden="true" /> Subtask</button>
               </span>
             )}
           </div>
+          {canEdit && addOpen && <AddSubtask board={board} card={card} people={people} run={run} busy={busy} onClose={() => setAddOpen(false)} />}
           {card.subtasks.length === 0 && <p className="muted small" style={{ margin: 0 }}>Belum ada subtask. Pecah pekerjaan kartu ini menjadi langkah dengan PIC dan deadline.</p>}
           {groups.map((g) => {
             const subs = subsOf(g);
@@ -389,13 +421,24 @@ export default function CardDetail({ board, boards, card, access, people, guestP
             <h3 id="cd-help" className="eyebrow">Bantuan tim lain</h3>
             {help.length === 0 && <p className="small muted" style={{ margin: 0 }}>Belum ada permintaan bantuan.</p>}
             {help.map((h) => (
-              <div key={h.id} className="bd-help-item">
-                <strong className="small">{h.title}</strong>
-                <span className="small row" style={{ gap: 6 }}>
-                  {h.target === "desain" ? "Tim Desain" : h.target} ·
-                  <span className="cond-badge" style={{ background: h.group === "selesai" ? "var(--brand-primary)" : "var(--brand-surface)", color: h.group === "selesai" ? "#fff" : "var(--brand-primary)" }}>{HELP_STATUS[h.status] || h.status}</span>
+              <div key={h.id} className={`bd-help-item ${h.group === "selesai" ? "done" : ""}`}>
+                <span className="row-between" style={{ gap: 8 }}>
+                  <strong>{h.title}</strong>
+                  <span className="cond-badge" style={{ background: h.group === "selesai" ? "var(--brand-primary)" : "var(--brand-surface)", color: h.group === "selesai" ? "#fff" : "var(--brand-primary)" }}>
+                    {h.group === "selesai" ? `Selesai${h.finishedAt ? ` ${fmtDayShort(toYmd(new Date(h.finishedAt)))}` : ""}` : HELP_STATUS[h.status] || h.status}
+                  </span>
                 </span>
-                <span className="small muted">{h.pic ? `PIC ${h.pic}` : "Belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}</span>
+                <span className="small muted">ke <strong>{h.targetName}</strong> · diminta {h.createdByName}{h.createdAt ? `, ${fmtDayShort(toYmd(new Date(h.createdAt)))}` : ""} · {h.pic ? `PIC ${h.pic}` : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}</span>
+                {(h.resultLinks.length > 0 || h.resultNote) && <span className="eyebrow" style={{ fontSize: 11 }}>Hasil</span>}
+                {h.resultLinks.map((l, i) => (
+                  <a key={l.id || i} className="help-result" href={l.url} target="_blank" rel="noopener noreferrer">
+                    <LinkIcon size={14} aria-hidden="true" />
+                    <span className="grow" style={{ minWidth: 0 }}><strong className="small">{l.label || `Link hasil ${i + 1}`}</strong><br /><span className="url">{l.url}</span></span>
+                    <span className="small" style={{ color: "var(--brand-primary)", fontWeight: 700 }}>Buka <ExternalLink size={12} aria-hidden="true" /></span>
+                  </a>
+                ))}
+                {h.resultNote && <span className="small" style={{ whiteSpace: "pre-line" }}><strong>Catatan {h.pic || "penolong"}:</strong> {h.resultNote}</span>}
+                {h.group === "selesai" && !h.resultLinks.length && !h.resultNote && <span className="small muted">Selesai tanpa link hasil. Tanyakan lewat komentar bila perlu.</span>}
               </div>
             ))}
             {canEdit && board.features?.bantuan && <button type="button" className="btn btn-secondary" style={{ alignSelf: "flex-start" }} onClick={() => setDialog("help")}><Hand size={15} aria-hidden="true" /> Minta bantuan tim lain</button>}
@@ -403,16 +446,22 @@ export default function CardDetail({ board, boards, card, access, people, guestP
         )}
 
         <section className="stack" aria-labelledby="cd-com">
-          <h3 id="cd-com" className="eyebrow">Komentar dan feedback ({card.comments.length})</h3>
+          <div className="row-between">
+            <h3 id="cd-com" className="eyebrow">Komentar dan feedback ({card.comments.length})</h3>
+            {newComments.length > 0 && <span className="cond-badge" style={{ background: "#2563eb", color: "#fff" }}>{newComments.length} baru</span>}
+          </div>
           {card.comments.length === 0 && !canComment && <p className="small muted" style={{ margin: 0 }}>Belum ada komentar.</p>}
           {card.comments.map((m) => (
-            <div key={m.id} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
+            <React.Fragment key={m.id}>
+            {m.id === newComments[0]?.id && <div className="cd-unread-sep" ref={firstNewRef}>Belum dibaca</div>}
+            <div className={`row ${isNewComment(m) ? "cd-comment-new" : ""}`} style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
               <Avatar name={m.authorName || "?"} color={colorOf(m.authorName)} size={26} />
               <div className="stack" style={{ gap: 2 }}>
-                <span className="small"><strong>{m.authorName}</strong> <span className="muted">· {fmtDateTime(m.createdAt)}</span></span>
+                <span className="small"><strong>{m.authorName}</strong> <span className="muted">· {fmtDateTime(m.createdAt)}</span>{isNewComment(m) && <> <span className="cond-badge" style={{ background: "#2563eb", color: "#fff" }}>Baru</span></>}</span>
                 <span style={{ whiteSpace: "pre-line" }}>{m.body}</span>
               </div>
             </div>
+            </React.Fragment>
           ))}
           {canComment && (
             <form className="stack" style={{ gap: 6 }} onSubmit={sendComment}>
@@ -450,7 +499,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
         </div>
       ) : (
         <div className="detail-foot">
-          <button type="button" className="btn btn-secondary btn-lg move" onClick={() => setDialog("move")}>
+          <button type="button" className="btn btn-secondary btn-lg move" onClick={() => { setMovePreset(null); setDialog("move"); }}>
             <ArrowLeftRight size={16} aria-hidden="true" /> Pindah ke…
           </button>
           {lastBeforeHold ? (
@@ -458,7 +507,8 @@ export default function CardDetail({ board, boards, card, access, people, guestP
               <Play size={18} aria-hidden="true" /> Lanjutkan di {lastBeforeHold.name}
             </button>
           ) : next ? (
-            <button type="button" className="btn btn-primary btn-cta primary" disabled={busy} onClick={() => run(() => moveCard(card, next), `Dipindah ke ${next.name}.`)}>
+            <button type="button" className="btn btn-primary btn-cta primary" disabled={busy}
+              onClick={() => (next.group === "selesai" && origin ? (setMovePreset(next.id), setDialog("move")) : run(() => moveCard(card, next), `Dipindah ke ${next.name}.`))}>
               Pindah ke {next.name} <ArrowRight size={18} aria-hidden="true" />
             </button>
           ) : null}
@@ -466,7 +516,7 @@ export default function CardDetail({ board, boards, card, access, people, guestP
       )}
     </Modal>
     {planOpen && <StagePlanDialog board={board} card={card} run={run} busy={busy} onClose={() => setPlanOpen(false)} />}
-    {dialog === "move" && <MoveDialog board={board} card={card} run={run} busy={busy} onClose={() => setDialog(null)} />}
+    {dialog === "move" && <MoveDialog board={board} card={card} presetColumnId={movePreset} run={run} busy={busy} onClose={() => setDialog(null)} />}
     {dialog === "help" && <HelpDialog board={board} boards={boards} card={card} run={run} busy={busy} onClose={() => setDialog(null)} />}
     {dialog === "delete" && (
       <Modal labelledBy="cd-del" onClose={() => setDialog(null)}>

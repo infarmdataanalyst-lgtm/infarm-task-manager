@@ -84,6 +84,22 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > harinya jadi tanda oranye di tahap tempat berhenti). Isi satu kolom: deskripsi, subtask, tamu kartu, bantuan, komentar, riwayat (12 + "Tampilkan semua").
 > Kaki: Pindah ke… + tombol utama (Pindah ke <kolom berikutnya> / Lanjutkan di <kolom sebelum tertahan> / Buka lagi kartu); Direksi dan tamu: teks saja.
 > Dialog **Pindah ke…** (`MoveDialog`) = daftar kolom (sekarang/berikutnya/alasan wajib) + Tutup kartu (Dihentikan / Gagal launching, alasan wajib); tombol "Tandai tertahan" dan "Tutup kartu…" dihapus.
+> **9 Des 2026 sore (mockup Page 6; Page 5 diabaikan atas permintaan pemilik proyek):**
+> (1) Board tim: **4 kolom terlihat** selebar kolom Desain (`MAX_FIT = 4`, `.bd-board.wide` = (100% − 36px)/4 per kolom), sisanya digeser. Penunjuk kolom memakai
+> elemen board dari state (`scrollEl`, ref callback) + `ResizeObserver` (sebelumnya tidak pernah muncul karena efeknya jalan sebelum elemen board terpasang).
+> (2) **Subtask wajib punya tahap**: pilihan = semua kolom kecuali kelompok Tertahan (`stageCols`), bawaan tahap kartu sekarang, Tambah/Simpan nonaktif sampai dipilih;
+> subtask lama tanpa tahap tampil di "Tanpa tahap". Form tambah subtask = kotak di bawah judul Subtask (`.bd-addsub-card`).
+> (3) Subjudul header tanpa "infarm.id ·" ("Admin", "Direksi", "SPV Marketing", nama tim).
+> (4) **Bantuan antartim**: baris "Bantuan <tim> · status" di kartu peminta (`helpSummary`, data `useHelpStatus` di `TeamLayout` → outlet `helpByCard`); label
+> "Bantuan untuk <tim> › <kartu>" di task Desain dan kartu penolong (`helpOrigin()` membaca awalan brief); hasil = `tasks.result_links` + **`tasks.result_note`** (Desain, isian
+> "Catatan untuk peminta" di dialog Finish task bantuan) atau **`cards.result_links` + `cards.result_note`** (kartu bantuan yang masuk kolom selesai; `MoveDialog` meminta link + catatan,
+> geser/tombol utama ke kolom selesai membuka dialog). `status_bantuan()` di-drop lalu dibuat ulang dengan kolom tambahan `target_name, target_task, target_card, result_links,
+> result_note, finished_at`. `HELP_STATUS` = Belum diambil / Dikerjakan / Ditunda / Selesai.
+> (5) **Notifikasi**: lonceng di header (`NotificationBell`) + panel (Belum dibaca · Semua · Komentar · Bantuan, Tandai semua dibaca); disusun di browser dari kartu yang dimuat
+> (`buildNotifications` di `src/lib/notifications.js`: komentar, pindah/tutup/buka lagi, jadi PIC kartu/subtask, bantuan selesai) untuk kartu yang diikuti (`followsCard`).
+> Dibaca per akun = tabel **`card_reads`** (RLS baris sendiri; `useCardReads`, mode uji coba `infarm_card_reads_<email>`); awal pemakaian = 3 hari ke belakang
+> (`infarm_notif_since_<email>`). Kartu ditandai dibaca saat pop-up dibuka/ditutup; kartu dengan komentar belum dibaca bergaris biru + "N komentar baru"; komentar baru disorot di pop-up
+> (dari notifikasi: langsung digulir ke komentar baru). Banner request baru Desain tetap. Notifikasi task Desain (selain bantuan) dan email belum ada.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
