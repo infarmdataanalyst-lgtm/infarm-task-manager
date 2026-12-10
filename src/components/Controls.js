@@ -37,7 +37,8 @@ function usePopover(open, setOpen, anchorRef, popRef, width) {
     // Tutup bila halaman digulir dan tombolnya ikut bergeser. Kejadian gulir yang datang terlambat
     // (dari guliran sebelum daftar dibuka) tidak menggeser tombol, jadi diabaikan.
     const onScroll = (e) => {
-      if (popRef.current?.contains(e.target)) return;
+      // resize: sumbernya window (bukan elemen), jadi tidak bisa dicek dengan contains() (10 Des 2026).
+      if (e.target instanceof Node && popRef.current?.contains(e.target)) return;
       const r = anchorRef.current?.getBoundingClientRect();
       const p = placedAt.current;
       if (e.type === "scroll" && r && p && Math.abs(r.top - p.top) < 1 && Math.abs(r.left - p.left) < 1) return;
