@@ -1,14 +1,48 @@
-// /tim/anggota — admin mengelola siapa yang boleh masuk board (login Google) dan perannya.
+// /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lib/roles.js).
 // Nama tidak bisa diubah setelah dibuat karena PIC dan pengerja checklist disimpan dengan nama.
 
 import React, { useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
 import { Avatar, Modal, useAction } from "../../components/ui";
+import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
+import { useBoards } from "../../data/useBoards";
+import { Select } from "../../components/Controls";
 
-const ROLE_LABEL = { designer: "Desainer", admin: "Admin" };
+// Dipanggil sebagai fungsi (bukan komponen <RoleOptions />): Select membaca <option> langsung dari children-nya.
+function roleOptions() {
+  return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
+}
+
+// Keterangan peran + tim di bawah email (9 Des 2026): siapa dia dan masuk tim mana, bukan sekadar "Sesuai tim".
+function MemberScope({ m, boards, divisions }) {
+  const a = withAccess(m, boards, divisions);
+  const divName = (id) => divisions.find((d) => d.id === id)?.name || id;
+  const teamName = (t) => `${divName(t.divisionId)} › ${t.name.replace(/^Tim /, "")}`;
+  const teams = a.teams.filter((t) => t.access === "anggota");
+  const guest = a.teams.filter((t) => t.access === "tamu");
+  let main;
+  if (m.role === "admin") main = <span>Mengatur semua divisi, tim, dan akun</span>;
+  else if (m.role === "bod") main = <span>Melihat semua divisi tanpa mengubah apa pun</span>;
+  else if (m.role === "spv") {
+    main = a.spvDivisions.length
+      ? <span>SPV divisi {a.spvDivisions.map((id) => <span key={id} className="tag member-team">{divName(id)}</span>)}</span>
+      : <span className="member-warn">Belum menjadi SPV divisi mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
+  } else {
+    main = teams.length
+      ? <span>Anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>
+      : <span className="member-warn">Belum masuk tim mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
+  }
+  return (
+    <span className="member-scope small">
+      {main}
+      {m.role !== "anggota" && teams.length > 0 && <span>Juga anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>}
+      {guest.length > 0 && <span className="muted">Tamu di {guest.map((t) => teamName(t)).join(", ")}</span>}
+    </span>
+  );
+}
 
 function ColorPicker({ value, onChange, label }) {
   return (
@@ -23,7 +57,8 @@ function ColorPicker({ value, onChange, label }) {
 export default function MembersPage() {
   const { allMembers, member: me, tasks, showToast } = useOutletContext();
   const [run, busy] = useAction(showToast);
-  const [form, setForm] = useState({ email: "", name: "", role: "designer", color: MEMBER_COLORS[0] });
+  const { boards, divisions } = useBoards();
+  const [form, setForm] = useState({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
   const [confirmRemove, setConfirmRemove] = useState(null);
 
   const change = (m, fields, message) => run(async () => {
@@ -37,7 +72,7 @@ export default function MembersPage() {
       await addMember(form);
       refreshAuth();
     }, `${form.name.trim()} ditambahkan.`);
-    if (ok) setForm({ email: "", name: "", role: "designer", color: MEMBER_COLORS[0] });
+    if (ok) setForm({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
   };
 
   const activeTasks = (name) => tasks.filter((t) => t.pic === name && t.status !== "finish").length;
@@ -45,7 +80,9 @@ export default function MembersPage() {
   return (
     <>
       <p style={{ color: "var(--zinc-700)" }}>
-        Hanya email di daftar ini yang bisa masuk ke board dengan akun Google. Desainer muncul sebagai pilihan PIC; admin tidak.
+        Hanya email di daftar ini yang bisa masuk dengan akun Google. Empat peran: <strong>Anggota</strong> (melihat timnya),
+        <strong>SPV</strong> (satu divisi, seperti Admin di divisinya), <strong>Direksi</strong> (melihat semua tanpa mengubah), dan <strong>Admin</strong>.
+        Tim setiap anggota dan SPV setiap divisi diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>; SPV juga bisa menambah Anggota baru di divisinya.
         Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
       </p>
 
@@ -58,14 +95,14 @@ export default function MembersPage() {
               <span className="grow member-who">
                 <strong>{m.name}{self ? " (kamu)" : ""}</strong>
                 <span className="small muted">{m.email}</span>
-                {m.role === "designer" && activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task aktif sebagai PIC</span>}
+                <MemberScope m={m} boards={boards} divisions={divisions} />
+                {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
-              <select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
+              <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                 title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
-                onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${ROLE_LABEL[e.target.value]}.`)}>
-                <option value="designer">Desainer</option>
-                <option value="admin">Admin</option>
-              </select>
+                onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
+                {roleOptions()}
+              </Select>
               <ColorPicker value={m.color} label={`Warna ${m.name}`} onChange={(color) => change(m, { color })} />
               <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
                 <input type="checkbox" className="checkbox" checked={m.active} disabled={busy || self}
@@ -86,7 +123,7 @@ export default function MembersPage() {
         <h2 id="tambah-anggota" className="h-section">Tambah anggota</h2>
         <div className="member-form">
           <div className="field">
-            <label className="label" htmlFor="m-email">Email Gmail</label>
+            <label className="label" htmlFor="m-email">Email Google</label>
             <input id="m-email" className="input" type="email" required placeholder="nama@gmail.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
           <div className="field">
@@ -95,10 +132,9 @@ export default function MembersPage() {
           </div>
           <div className="field">
             <label className="label" htmlFor="m-role">Peran</label>
-            <select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="designer">Desainer</option>
-              <option value="admin">Admin</option>
-            </select>
+            <Select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+              {roleOptions()}
+            </Select>
           </div>
           <div className="field">
             <span className="label">Warna</span>

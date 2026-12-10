@@ -15,18 +15,208 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 
 > **Status:** spesifikasi di bawah adalah **v8** (disepakati dengan pemilik proyek, 30 Oktober 2026).
 > Dikerjakan bertahap, lihat "Tahapan v8". **Tahap 1, tahap 2, dan notifikasi request baru sudah di kode**; sisanya (tahap 3) belum.
+>
+> **Multi-divisi (branch `develop`, sejak 27 Nov 2026):** BOD meminta modul Tim Prodev (Pengembangan + Katalog produk) dan dashboard BOD
+> digabung ke aplikasi ini. Dikerjakan di `develop` dengan database Supabase dev terpisah (`docs/PANDUAN-DEV.md`); PR ke `develop`, bukan `main`.
+> Mockup: https://claude.ai/artifact/Mu6ctnNHMvfRC7zGxKNo8G. **Tahap MD-1 (lima peran + menu per peran), MD-2 (Pengembangan), dan MD-3 (Katalog + SKU + "Terbitkan ke katalog") sudah di kode**;
+> MD-4 dashboard BOD lengkap dan impor 800 SKU lama belum. Catatan dari tim lain ditunda.
+>
+> **8 Des 2026 (keputusan atasan, mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3):** Katalog produk **tidak diperlukan**: menu dan halaman
+> dihapus (tabel `catalog_*` dibiarkan di database; `/tim/katalog` dialihkan ke `/tim/pengembangan`). Pengembangan menjadi **Kanban Prodev**
+> (menu "Prodev"): "Semua produk" = satu baris per produk, kotak = tahapan produk itu (`1 | Riset ide` + tanggal), tab per kondisi, cari, filter PIC,
+> urutkan, 8 per halaman; "Per produk" = kolom kanban = tahapan produk, kartu = update di tahap itu. **Lima kondisi**: `berjalan` Berjalan,
+> `tertahan` Tertahan, `selesai` **Sudah launching**, `batal` **Dihentikan**, `gagal` **Gagal launching** (baru); selain Berjalan dan Sudah launching
+> alasan (catatan update) wajib. Tanggal tahap diturunkan dari `prodev_updates` (`stageTimeline`), alasan kondisi dari update yang mengubahnya
+> (`conditionInfo`). Dashboard Direksi diperbarui (angka utama, produk per tahap, Perlu perhatian > 21 hari/tertahan, launching terbaru, Tim Desain, kinerja per orang).
+> **Menu gabungan (8 Des 2026):** menu utama = Dashboard · **Kanban** · **Analitik** · Admin (`GROUPS` di `TeamLayout.js`). Kelompok berisi > 1 halaman
+> menampilkan baris pilihan tim di bawahnya: Kanban → **Semua tim** (`/tim/kanban-semua`, BOD/admin) · Desain (`/tim`) · Prodev; Analitik → Desain · **Prodev**
+> (`/tim/analitik-prodev`). Peran satu tim (desainer, Prodev) tetap melihat tab "Kanban · Analitik" tanpa baris pilihan. Tanggal + jam berjalan (detik) di header kanan
+> ("Sel, 8 Des 2026 · 10.06.16 WIB", `HeaderClock`; disembunyikan < 1100px).
+> **Board umum (8 Des 2026 siang, mockup Page 2 di canvas yang sama):** semua tim memakai satu mesin board seperti board Desain (patokan ClickUp).
+> Divisi › Board tim › Kolom › Kartu › **Subtask** (PIC + deadline). Tabel `divisions`, `boards`, `board_columns` (`status_group`: belum/berjalan/tertahan/selesai,
+> `reason_required`), `board_members` (anggota/tamu), `board_templates` (subtask per kategori), `cards`, `subtasks`, `card_comments`, `card_history` (trigger),
+> `card_help`. Akses `board_access()` = padanan `boardAccess()` di `boardModel.js` (admin/anggota/peran default board = edit, tamu = komentar, BOD = lihat).
+> Kartu ditutup (`closed` dihentikan/gagal + alasan) keluar dari board → Arsip. Kolom Tertahan mewajibkan `hold_reason` (`alasan_wajib`). "Minta bantuan"
+> (`minta_bantuan()`): ke Tim Desain = request baru di `tasks` (brief diawali "[Bantuan untuk …]"), status lewat `status_bantuan()`. Board pertama: **Tim Prodev**
+> (`/tim/board/prodev`, 7 kolom Usulan → Riset → Vendor & sampling → Uji & izin → Persiapan launching → Tertahan → Launching). Halaman **Tugas saya** (`/tim/tugas`,
+> halaman pertama Prodev). Data dummy: `supabase/board-prodev-dummy.sql` (dibuat `supabase/tools/gen-dummy-prodev.py`; mode uji coba memakai `boardDummy.js`).
+> Tampilan lama Kanban Prodev per produk (`/tim/pengembangan`) **dihapus** (8 Des 2026 malam); link lama dialihkan ke `/tim/board/prodev`, tabel `prodev_*` dibiarkan di database.
+> **Admin divisi & board (8 Des 2026 sore):** `/tim/divisi` (Divisi & tim: tambah/ganti nama divisi, **SPV divisi** = `divisions.spv_email`, tim per divisi,
+> "Tim baru" lewat `buat_board()` dengan kolom bawaan Antrean → Dikerjakan → Tertahan → Selesai atau salinan board lain, daftar orang + timnya) dan
+> `/tim/atur-board/:slug` (info board, kolom lewat `atur_kolom()` (urutan, kelompok status, alasan wajib; kolom berisi kartu tidak bisa dihapus; ganti nama ikut
+> mengubah template), template subtask, fitur `bantuan`, anggota/tamu, hapus board kosong). Peran baru `anggota` (Anggota tim) dan `spv` (SPV divisi);
+> SPV divisi = edit di semua board divisinya (`board_access()` / `boardAccess()`). Menu Admin: Divisi & tim · Atur board · Anggota · Audit.
+> **Jadwal (8 Des 2026 sore, mockup Page 2 nomor 15–20):** subtask bisa diubah langsung di detail kartu (nama, PIC, tahap, **mulai opsional**
+> `subtasks.start_date`, deadline; riwayat mencatat sebelum → sesudah). **Rencana tahap** opsional per kartu `cards.stage_plan` (`{columnId: {start, end}}`,
+> dialog "Rencana tahap"; tidak mengikat: lewat rencana = badge "Lewat rencana", bukan terlambat; `isPastPlan`). Tampilan **Timeline** dan **Kalender**
+> (`src/components/Schedule.js`, item dari `src/lib/schedule.js`): board umum `?tampilan=timeline|kalender` (kelompok per kartu dengan subtask bisa dibuka,
+> atau per PIC; panel Belum dijadwalkan), board Desain (Board · Timeline · Kalender, task = mulai dikerjakan s.d. deadline, Request = titik deadline),
+> Tugas saya (Daftar · Kalender, warna tim), Kanban Semua tim (Ringkas · Timeline · Kalender; Tim › PIC atau Tim). Contoh data: `supabase/board-prodev-jadwal-dummy.sql`.
+> **8 Des 2026 malam ("Belum dibangun"):** (1) **Tamu** board hanya melihat kartu terkait: diundang di kartu (`cards.guests`, panel "Tamu kartu ini"), PIC kartu/subtask,
+> pembuat, atau pernah berkomentar (`card_access()` di SQL = `cardVisibleTo()` di JS). (2) **Dashboard** untuk Direksi/Admin (semua divisi) dan **SPV** (divisinya):
+> tabel "Semua tim" (aktif, tertahan/delay, terlambat, selesai bulan ini, link board + analitik) untuk setiap tim; bagian Prodev/Desain hanya bila tim itu terlihat.
+> (3) **Analitik tim** generik `/tim/analitik-tim/:slug` (dulu khusus Prodev; `/tim/analitik-prodev` dialihkan), kata-kata mengikuti board. (4) **Uji coba board Desain**
+> di mesin board umum tanpa mengubah board Desain: `salin_desain_ke_uji()` (admin/SPV divisi Desain, tombol di Atur board › Desain) membuat/menyegarkan board
+> `desain-uji` "Desain (uji coba)" (task → kartu, status → kolom, checklist → subtask sekali, deadline → target; `cards.source_task`; tidak mengalir balik).
+> (5) **Panduan penggunaan** `/tim/panduan` (menu akun › Panduan penggunaan; `GuidePage.js`): lengkap, disaring per peran, bisa dicetak A4 tegak. **Wajib selesai sebelum live ke `main`**;
+> perbarui teksnya setiap alur berubah.
+> **Timeline (8 Des 2026 sore, masukan pemilik proyek):** periode kalender penuh (Minggu Sen–Min, Bulan satu bulan, Kuartal tiga bulan; ‹ › per periode),
+> kontrol periode di kanan sebaris dengan "Kelompokkan" (prop `toolbar`), 10 baris per halaman + centang "Sembunyikan … tanpa jadwal di periode ini" (aktif bawaan),
+> baris kartu tertutup = rencana tahap + ringkasan "3/7 subtask" + target, klik nama (bukan panah) membuka subtask (`row.onToggle`), ikon membuka detail kartu.
+> **Cari (8 Des 2026 sore, diputuskan ulang):** kotak cari header **hanya di halaman kanban**: board Desain (`matchesQuery` + `searchTasks` ke database) dan board tim
+> (`/tim/board/:slug`, `matchesCard`: judul, kategori, PIC, peminta, deskripsi, kolom, alasan, subtask, komentar; arsip ikut disaring; kotak cari lokal board dihapus).
+> Placeholder per board (`searchHint`), dikosongkan saat pindah halaman. Cari di semua halaman + penanda teks (PR #31) dibatalkan; Divisi & tim dan Audit kembali memakai kotak cari lokalnya.
+> **Judul board (9 Des 2026, mockup Page 3 nomor 11, menggantikan opsi B):** judul "Divisi › Tim" di header hijau (`AppHeader` prop `heading`, dihitung di `TeamLayout`
+> untuk board Desain dan board tim): "Infarm Task Manager" kecil di atas, deskripsi board lewat ikon (i) (dihapus 9 Des 2026 sore, lihat 7.C); HP hanya nama tim. Kartu angka kembali penuh; peran ada di menu akun.
+> Lebar kolom board tim: ≤5 kolom membagi rata lebar halaman (`.bd-board.fit`); >5 kolom = 5 kolom terlihat selebar itu, sisanya digeser (`.bd-board.wide`, penunjuk ‹ ›); HP 272px.
+> **Kontrol sendiri (9 Des 2026):** semua `<select>` dan `<input type="date">` diganti `Select` dan `DateInput` (`src/components/Controls.js`; dipakai seperti
+> elemen aslinya, `onChange` menerima `{ target: { value } }`; daftar/kalender di portal posisi tetap, tertutup saat digulir; kalender Sen–Min + Hari ini/Kosongkan; nilai wajib
+> divalidasi lewat input tersembunyi `.ctl-shadow`). Filter PIC di board tim = dropdown "Semua PIC" (board Desain: tombol nama per PIC, lihat 9 Des 2026 sore). Tombol tambah kartu warna kuning-oranye dengan teks gelap (`.btn-add`).
+> `Select` hanya membaca `<option>`/`<optgroup>` langsung di children (atau hasil map/fungsi), **bukan komponen seperti `<RoleOptions />`**; aturan CSS untuk dropdown memakai `.ctl-btn`, bukan `select`. Daftar hanya tertutup saat digulir bila tombolnya ikut bergeser.
+> **9 Des 2026 siang:** halaman Anggota menampilkan di bawah email peran + timnya ("Anggota tim Marketing › Desain", "SPV divisi Product Development", tamu di …;
+> peringatan bila Anggota belum masuk tim / SPV belum punya divisi; `MemberScope` memakai `withAccess`). Tata letak stabil: `html { scrollbar-gutter: stable }`
+> (logo/menu tidak bergeser saat scrollbar Windows muncul/hilang), `useBoards()` mulai dari cache (`peekBoards()`) supaya halaman tidak tampil kosong satu kali,
+> penunjuk kolom board diukur di `useLayoutEffect` (tidak mendorong board turun setelah tampil).
+> **Pop-up kartu board tim (9 Des 2026, mockup Page 4):** mengikuti pop-up task Desain (`Modal className="detail"`, kepala/isi/kaki diam; board Desain sendiri tidak diubah).
+> Kepala: kolom, kelompok status, target, subtask terlambat, lewat rencana; ikon Ubah · Hapus (`archiveCard`, konfirmasi) · Tutup; "kategori · dibuat <nama> · tanggal".
+> Kotak info: PIC (ganti langsung, `updateCard`), PIC subtask lain, Target, **Pada tahap ini** (hari + rencana). **Waktu di tiap kolom** (`columnTimes`, `fmtSpan`, hari kalender,
+> berhenti di kolom kelompok selesai): board ≤ 4 kolom = kotak per kolom (`.time-grid`), > 4 kolom = langkah bernomor model B (`.cd-steps`; Tertahan bukan langkah,
+> harinya jadi tanda oranye di tahap tempat berhenti). Isi satu kolom: deskripsi, subtask, tamu kartu, bantuan, komentar, riwayat (12 + "Tampilkan semua").
+> Kaki: Pindah ke… + tombol utama (Pindah ke <kolom berikutnya> / Lanjutkan di <kolom sebelum tertahan> / Buka lagi kartu); Direksi dan tamu: teks saja.
+> Dialog **Pindah ke…** (`MoveDialog`) = daftar kolom (sekarang/berikutnya/alasan wajib) + Tutup kartu (Dihentikan / Gagal launching, alasan wajib); tombol "Tandai tertahan" dan "Tutup kartu…" dihapus.
+> **9 Des 2026 sore (mockup Page 6; Page 5 diabaikan atas permintaan pemilik proyek):**
+> (1) Board tim: **4 kolom terlihat** selebar kolom Desain (`MAX_FIT = 4`, `.bd-board.wide` = (100% − 36px)/4 per kolom), sisanya digeser. Penunjuk kolom memakai
+> elemen board dari state (`scrollEl`, ref callback) + `ResizeObserver` (sebelumnya tidak pernah muncul karena efeknya jalan sebelum elemen board terpasang).
+> (2) **Subtask wajib punya tahap**: pilihan = semua kolom kecuali kelompok Tertahan (`stageCols`), bawaan tahap kartu sekarang, Tambah/Simpan nonaktif sampai dipilih;
+> subtask lama tanpa tahap tampil di "Tanpa tahap". Form tambah subtask = kotak di bawah judul Subtask (`.bd-addsub-card`).
+> (3) Subjudul header tanpa "infarm.id ·" ("Admin", "Direksi", "SPV Marketing", nama tim).
+> (4) **Bantuan antartim**: baris "Bantuan <tim> · status" di kartu peminta (`helpSummary`, data `useHelpStatus` di `TeamLayout` → outlet `helpByCard`); label
+> "Bantuan untuk <tim> › <kartu>" di task Desain dan kartu penolong (`helpOrigin()` membaca awalan brief); hasil = `tasks.result_links` + **`tasks.result_note`** (Desain, isian
+> "Catatan untuk peminta" di dialog Finish task bantuan) atau **`cards.result_links` + `cards.result_note`** (kartu bantuan yang masuk kolom selesai; `MoveDialog` meminta link + catatan,
+> geser/tombol utama ke kolom selesai membuka dialog). `status_bantuan()` di-drop lalu dibuat ulang dengan kolom tambahan `target_name, target_task, target_card, result_links,
+> result_note, finished_at`. `HELP_STATUS` = Belum diambil / Dikerjakan / Ditunda / Selesai.
+> (5) **Notifikasi**: lonceng di header (`NotificationBell`) + panel (Belum dibaca · Semua · Komentar · Bantuan, Tandai semua dibaca); disusun di browser dari kartu yang dimuat
+> (`buildNotifications` di `src/lib/notifications.js`: komentar, pindah/tutup/buka lagi, jadi PIC kartu/subtask, bantuan selesai) untuk kartu yang diikuti (`followsCard`).
+> Dibaca per akun = tabel **`card_reads`** (RLS baris sendiri; `useCardReads`, mode uji coba `infarm_card_reads_<email>`); awal pemakaian = 3 hari ke belakang
+> (`infarm_notif_since_<email>`). Kartu ditandai dibaca saat pop-up dibuka/ditutup; kartu dengan komentar belum dibaca bergaris biru + "N komentar baru"; komentar baru disorot di pop-up
+> (dari notifikasi: langsung digulir ke komentar baru). Banner request baru Desain tetap. Notifikasi task Desain (selain bantuan) dan email belum ada.
+> **9 Des 2026 malam:** panel notifikasi dan menu akun tidak lagi tertutup baris penunjuk kolom board (`.bd-colnav`, sticky z-index 5): `.app-header` kini z-index 20
+> (di bawah bottom-nav 40, modal 60, toast 80). Halaman Audit hanya berisi riwayat task Desain (`task_history`); riwayat kartu board tim (`card_history`) tampil di pop-up kartu saja.
+> **9 Des 2026 sore, tata letak ringkas (mockup Page 7 nomor 7.C, gabungan 5.1 + 5.4; kartu angka dan baris filter tetap):**
+> (1) **Menu utama pindah ke header hijau** (`AppHeader` prop `nav`, `.header-nav`/`.hnav-tab`; HP tetap menu bawah). Baris menu di bawah header dihapus; baris
+> pilihan tim (`.subnav`) hanya untuk Analitik dan Admin, baris kosong disembunyikan (`.navrow:not(:has(.subnav))…`). (2) **Ganti tim lewat judul header**:
+> "Divisi › Tim" di halaman kanban (board Desain, board tim, Semua tim = "Semua divisi › Semua tim") jadi tombol dengan daftar tim per divisi (`HeadingSwitcher` di `ui.js`,
+> `heading.switcher` dihitung di `TeamLayout` dari kelompok Kanban); hanya satu tim = tanpa tombol. Baris "Kanban: Semua tim · Desain · …" dihapus. **Ikon (i) deskripsi board
+> dihapus** (deskripsi tetap di Atur board). Nama akun, label Salin & buka form / Export CSV, tahun dan "WIB" di jam disembunyikan **di semua lebar** (perbaikan 9 Des 2026 sore:
+> isi header dibatasi 1400px berapa pun lebar layarnya, jadi aturan "≤ 1480px" membuat header meluap di layar lebih lebar; logo `.brand` kini `flex: none` supaya tidak tertimpa judul); ≤ 1100px menu turun ke baris kedua header.
+> (3) **Penunjuk kolom board tim** (`.bd-colnav`) diganti `ColumnPager`: board > 4 kolom = 4 kolom + kolom kelima mengintip ±60px (`.bd-board.wide` = (100% − 108px)/4 per kolom,
+> tepi kanan memudar), tombol panah hijau di tepi kanan + "+N kolom" (‹ putih di kiri setelah digeser; sticky di tengah layar; desktop saja), penanda sticky di bawah
+> "Kolom 1–4 dari 7" + ‹ › + titik per kolom (HP: di atas menu bawah). (4) **Kartu board tim ringkas** (`.bd-card`): progres satu baris (bar + "2/5" dengan persen di bawahnya),
+> "Sekarang: <subtask>" satu baris tanpa kotak (PIC/tanggal subtask di tooltip), alasan Tertahan satu baris, Pindah ke… = ikon di kanan baris PIC (desktop; HP tetap tombol penuh).
+> Info komentar baru, baris bantuan, dan label "Bantuan untuk …" tetap. Board Desain sendiri tidak berubah selain header.
+> **9 Des 2026 sore, subtask per tahap + komentar ringkas:** (1) **Subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu** (kartu di Tertahan =
+> tahap tempat berhenti, asal pindahan terakhir ke Tertahan). Membuka lagi selalu boleh; subtask tanpa tahap tidak dibatasi. Ditegakkan di `subtasks_before` (pesan `tahap_belum`,
+> hanya UPDATE belum → selesai supaya `salin_desain_ke_uji()` tetap bisa menyalin checklist selesai) + `card_active_stage(card)`; padanan JS `activeStageId()` / `canCheckSubtask()`
+> di `boardModel.js` (pop-up kartu: centang pudar + tooltip, kepala kelompok "bisa dicentang setelah kartu pindah ke tahap ini"; Tugas saya; mode uji coba meniru trigger di `updateSubtask`).
+> (2) **Komentar dan feedback** di pop-up kartu: 3 terbaru (ditambah semua yang belum dibaca), "Tampilkan N komentar sebelumnya" / "Tampilkan 3 terbaru saja".
+> **9 Des 2026 sore, board Desain tetap seperti production (keputusan pemilik proyek):** tata letak 7.C hanya untuk board tim baru (Produk Baru, Content Creator, …).
+> Di board Desain (`section === "kanban"`: `/tim`, `/tim/task/:id`) `AppHeader` memakai `classic` (`.app-header.classic`): judul "Infarm Task Manager" + peran, tanpa menu di header,
+> tombol Salin & buka form / Export CSV berlabel, nama akun dan jam lengkap (label + tahun disembunyikan ≤ 1360px); menu utama (`.tabs`) dan "Kanban: Semua tim · Desain · …"
+> (`.subnav`) di baris bawah header seperti sebelum 7.C. Lonceng notifikasi tetap. Isi board Desain tidak berubah.
+> **9 Des 2026 sore, filter board Desain seperti production:** toggle "Tugas saya | Semua" dihapus (state `mine` dibuang); filter PIC kembali berupa tombol nama + jumlah task aktif
+> (`.pill.pill-avatar`, klik lagi = semua PIC), lalu "Semua deadline". Board tim tetap memakai dropdown "Semua PIC".
+> **9 Des 2026 sore, bantuan ke Tim Desain lewat form request desain:** "Minta bantuan" dengan tujuan Tim Desain membuka `/tim/board/:slug/kartu/:cardId/minta-desain`
+> (`HelpRequestPage`, tab yang sama; tanpa tim tujuan lain tombolnya langsung ke form, dengan tim lain dialog memberi tombol "Isi form request desain"). Isinya `RequestForm`
+> (dipisah dari `RequestPage.js`, sama dengan form publik) + keterangan "Bantuan untuk <tim> › <kartu>"; nama dan divisi board terisi. Kirim = lampiran diunggah ke `<id task>/`,
+> lalu `minta_bantuan_desain(card, task jsonb)` (security definer, akses edit board; judul + deadline wajib; path lampiran harus di folder task itu) membuat task Request
+> (brief diawali "[Bantuan untuk …]") + `card_help` + riwayat `bantuan_diminta`; kembali ke kartu. Status/hasil tetap lewat `status_bantuan()`. Mode uji coba: task lokal + status dari task itu.
+> **10 Des 2026 (masukan pemilik proyek):** (1) **Pindah maju ditahan subtask**: kartu tidak bisa pindah ke tahap sesudahnya selama subtask di tahap aktif (dan tahap yang dilewati)
+> belum selesai; ke Tertahan, mundur, dan tutup kartu tetap boleh. SQL `cards_before` (`subtask_belum_selesai`, memakai `card_active_stage`) = JS `moveBlockers()`; `MoveDialog` menampilkan
+> subtask itu dengan tombol Selesai (hanya tahap aktif) dan Hapus; geser kartu/tombol utama membuka dialog itu bila ada yang menahan. (2) **Header tetap** (selain board Desain yang `classic`):
+> judul halaman di slot lebar tetap `.brand-slot` (board: "Divisi › Tim" + ganti tim; halaman lain: "Analitik › Desain", "Admin › Divisi & tim", "Tugas saya"), tinggi 64px, lalu menu, cari,
+> jam, lonceng, akun di posisi sama. Kotak cari di semua halaman (`HeaderSearch`): board = menyaring; halaman lain = daftar hasil kartu + task Desain yang terlihat (maks 8, Enter = pertama).
+> (3) **PIC subtask wajib**: SQL `subtasks_before` (`pic_wajib`: INSERT tanpa PIC, atau mengosongkan PIC yang ada); template butuh PIC kartu. Salinan `salin_desain_ke_uji()` memasang
+> `set_config('infarm.sistem','1',true)` sehingga kedua aturan tidak berlaku untuk salinan sistem. (4) **Kartu angka board tim = saringan** (`stat`: belum/berjalan/tertahan/terlambat/selesai;
+> semua kolom tetap tampil, kartu hasil tetap di tahapnya, kolom lain kosong; Reset filter).
+> **10 Des 2026, gaya Desain di board uji coba** (poin 3, hanya `desain-uji`; board Desain asli tidak berubah): `isDesainLook(board)` (slug `desain-uji` atau `features.tampilan = 'desain'`)
+> di `boardModel.js`. Kartu angka memakai nama kolom (Request/On Progress/Delay) + Terlambat (kartu lewat target) + Selesai 30 hari (`recentlyDone`); filter = tombol PIC "Arum (3)" (PIC kartu
+> atau pengerja subtask) + Semua deadline; warna titik kolom dan catatan kepala kolom seperti board Desain (`DESAIN_DOT`, `DESAIN_NOTE`); kolom Finish 30 hari terakhir (kecuali saat mencari);
+> kartu: "Terlambat N hari", peminta di bawah judul, "Ditunda:", tombol Tentukan PIC (nama desainer, kartu tetap di Request) / Mulai kerjakan (aktif untuk PIC atau SPV/Admin, hanya di UI) /
+> Ganti PIC ke …. Selain itu tetap UI board baru (kartu ringkas, subtask per tahap, komentar, Timeline, Kalender).
+> **10 Des 2026 pagi:** (1) Timeline: titik deadline/target di **tengah** kolom tanggalnya (`pack()` → `cx`; dulu di tepi kiri sehingga tampak sehari lebih awal), berlaku juga di Timeline board Desain.
+> (2) Kartu board tim: tanggal target tanpa kata "target" (seperti board Desain). (3) Desain uji coba: tombol tambah kartu diganti **Salin & buka form** (link form request, `copyRequestLink` dari outlet)
+> + **Export CSV** kartu sesuai filter (`cardsToCsv`/`downloadText` di `csv.js`), karena tugas Desain datang dari request divisi lain.
+> **10 Des 2026, Desain (uji coba) = data asli** (keputusan pemilik proyek, pilihan 1; menggantikan board salinan `desain-uji` dan gaya `isDesainLook`): halaman **`/tim/desain-uji`**
+> (+ `/task/:id`; menu Kanban › "Desain (uji coba)", `PAGES.desainUji`) = `team/BoardPage.js` dengan `variant="uji"`: data, aturan, `MoveDialog`, dan `TaskDetail` sama dengan board Desain
+> (lampiran + pratinjau, link referensi, waktu kerja, arsip Drive, riwayat, banner request baru, cari ke arsip lama). Bedanya hanya tampilan: header seperti halaman lain (tanpa tombol di header),
+> kartu angka = saringan (`stat`), `TaskCard compact` (`.bd-card`, progres satu baris, "Ditunda:" satu baris, ikon Pindah ke…), Salin & buka form + Export CSV di baris filter (`copyRequestLink`,
+> `exportCsv` dari outlet). Pekerjaan di kedua tampilan saling terlihat (di dev). Board salinan `desain-uji` disembunyikan di `useBoards()` dan `/tim/board/desain-uji` dialihkan;
+> `salin_desain_ke_uji()` dan bagian salin di Atur board tidak dipakai lagi (fungsi SQL dibiarkan).
+> **10 Des 2026, hasil audit production vs develop (keputusan pemilik proyek):** (1) filter **"Tugas saya | Semua"** di board Desain dikembalikan untuk anggota Tim Desain (`inTeam(member, "desain")`, seperti
+> production; juga di Desain (uji coba)). (2) **Halaman pertama**: Anggota langsung ke board timnya, SPV/Direksi/Admin ke Dashboard (`homePath`). (3) SPV hanya melihat data divisinya (sudah
+> ditegakkan RLS); saat pindah ke production, akun SPV yang sekarang `admin` diubah ke `spv` + SPV divisinya. (4) Form request publik: mockup dulu (dropdown/kalender baru vs bawaan browser).
+> (5) Tampilan baru Desain dilihat lewat Desain (uji coba).
+> **10 Des 2026 siang (mockup Page 8):** form request publik memakai **kontrol baru** (`Select`/`DateInput`, pilihan A; tidak ada perubahan kode). Desain (uji coba): filter PIC
+> berupa dropdown "Semua PIC" dengan jumlah task aktif per desainer (board Desain asli tetap tombol nama); filter bawaan saat membuka board = Semua.
+> **10 Des 2026 siang, tampilan sama untuk semua peran (keputusan pemilik proyek):** yang dibedakan per peran hanya **data** yang terlihat (RLS) dan tombol yang mengubah data,
+> bukan tata letak. Board Desain dan Desain (uji coba): toggle "Tugas saya | Semua" (bawaan Semua), Export CSV, dan banner request baru tampil untuk semua peran yang bisa melihat Desain
+> (termasuk Admin dan Direksi; dulu hanya anggota Tim Desain / bukan Direksi). Aksi pindah/mulai/edit tetap mengikuti hak (`readOnly` untuk Direksi).
+> **10 Des 2026 siang, Analitik dilebur ke Dashboard (mockup Page 7 nomor 7.A, keputusan pemilik proyek; menggantikan menu Analitik):** menu utama = Tugas saya · Dashboard · Kanban · Admin.
+> **Dashboard untuk semua peran** (`canSeeDashboard` = semua; isinya hanya tim yang terlihat: Direksi/Admin semua, SPV divisinya, Anggota timnya; halaman pertama tetap `homePath`).
+> `/tim/dashboard` = tabel "Semua tim" (Divisi › Tim, aktif, tertahan/delay, terlambat, selesai bulan ini; link Board + Ringkasan tim) + "Perlu perhatian" dari semua tim
+> (tertahan/delay, terlambat, board tim > 21 hari di satu kolom); kartu angka dan bagian khusus Prodev/Desain dihapus. Klik tim = **ringkasan tim** `/tim/dashboard/:slug` (`TeamSummaryPage`,
+> slug `desain` atau slug board) dengan tab **Sekarang** (angka saat ini, Perlu perhatian tim itu, belum selesai per kolom, selesai/launching terbaru, pekerjaan per orang) dan
+> **Kinerja** `/tim/dashboard/:slug/kinerja` (isi Analitik lama: `AnalyticsPage` untuk Desain, `TeamAnalyticsPage` untuk board tim; periode di query, tab di path; "Tertahan sekarang" pindah ke tab Sekarang).
+> Perhitungan bersama di `src/lib/teamOverview.js` (`visibleTeams`, `teamNumbers`, `teamAttention`, `teamNow`). Link lama `/tim/analitik`, `/tim/analitik-tim/:slug`, `/tim/analitik-prodev`
+> dialihkan ke tab Kinerja (query periode ikut). Header: "Dashboard › <tim>".
+> **10 Des 2026 siang, Export CSV semua tim (keputusan pemilik proyek):** (1) **Kinerja Desain** (`/tim/dashboard/desain/kinerja`) kembali punya Export CSV (setelah PR #55 tombol header tidak tampil
+> di tab Kinerja karena `DESIGN_PAGES` tidak memuat `dashboard`): tombol di samping Cetak / simpan PDF, isi = task yang masuk atau selesai di periode, **17 kolom seperti production** (`tasksToCsv`, tidak diubah).
+> (2) **Satu format gabungan untuk semua tim** (`UNIFIED_HEADER`, 19 kolom: Divisi tim, Tim, Judul, Kategori, Kolom, Kelompok status, PIC, Peminta, Divisi peminta, Deadline/target, Dibuat, Selesai/ditutup,
+> menit belum mulai/berjalan/tertahan, Total menit, Subtask/checklist, Alasan tertahan/ditutup, Link hasil; `taskRow`, `cardRow`, `unifiedCsv` di `csv.js`). Menit per kelompok status, jam kerja
+> (`cardGroupMinutes` = `columnSegments` + `workMinutesBetween`; kolom kelompok selesai tidak dihitung, kartu ditutup berhenti di `closedAt`); task Desain: Request = belum mulai, On Progress = berjalan, Delay = tertahan.
+> Dipakai di: board tim (tombol Export CSV untuk semua yang bisa melihat board, kartu sesuai filter + kartu ditutup saat mencari/arsip), Kinerja tim lain (kartu dibuat/selesai/ditutup di periode),
+> dan Dashboard ("Export CSV semua tim": task Desain yang dimuat + semua kartu board yang terlihat). `cardsToCsv(board, cards, team)` kini format gabungan (dulu 12 kolom). Ekspor per subtask: nanti dulu.
+> **10 Des 2026 sore, Dashboard satu layar + kinerja pegawai (mockup Page 9 nomor 9.5 dan 9.3, keputusan pemilik proyek; menggantikan tabel Semua tim 7.A):**
+> `/tim/dashboard` = periode Minggu ini/Bulan ini (`?periode=minggu`) + Export CSV semua tim → angka utama (aktif, selesai + `Spark` 8 minggu, tepat waktu hanya yang ber-deadline/target,
+> terlambat, tertahan/delay) → **Kondisi tim** (kartu per tim, `StackBar` status + selesai di periode, `teamFlow()` di `teamOverview.js`) → **Kinerja pegawai** (hanya `canSeePeople`: SPV divisinya,
+> Direksi, Admin; `src/lib/people.js`: `visiblePeople`, `personStats`, `withTeamContext`; tampilan `PeopleViews.js`): **Kartu** (9.5A) bila ≤ `PETA_FROM` (6) orang, **Peta** (9.5B, tabel per divisi,
+> kotak selesai per minggu) bila lebih; tombol Kartu | Peta diingat per akun (`infarm_dash_view_<email>`); HP (≤ 720px) selalu Kartu → Perlu perhatian 5 teratas. Pekerjaan orang = task Desain (PIC) +
+> kartu (PIC) + subtask (PIC); pegangan sekarang = yang belum selesai; dikerjakan bersamaan = task On Progress/Delay + kartu berjalan/tertahan; rata-rata bersamaan per hari kerja dari sesi kerja /
+> riwayat kolom. Label: Kelebihan beban (bersamaan ≥ `OVERLOAD` 5 **dan** ≥ 1,5 × median rekan setim), Perlu perhatian (terlambat ≥ `LATE_ALERT` 3), Normal, Belum ada data.
+> **Profil orang** `/tim/dashboard/orang/:nama` (`PersonPage`, 10.A: dibuka dari kartu/baris Dashboard dan nama di tab Kinerja dan Sekarang, `.person-link`; hanya `canSeePeople`, SPV hanya orang
+> di divisinya): angka periode, kinerja per tim (median On Progress untuk Desain, median hari kerja per kartu untuk board), selesai per minggu bertumpuk per tim, perlu perhatian. Header "Dashboard › <nama>".
+> Subtask kini membawa `createdAt` (`normalizeCard`). Ukuran kinerja Tahap 1 di tab Kinerja (9.1) belum diubah.
+> **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
 
-| Peran | Siapa | Masuk | Bisa |
-|---|---|---|---|
-| Requester | divisi lain | tanpa login | Mengisi form request. Setelah terkirim hanya melihat konfirmasi; **tidak** bisa melihat board, progres, atau mengedit request. |
-| Tim desain | Denny, Arum | login Google (Gmail) | Semua aksi task di board; tampilan sama untuk keduanya. |
-| Admin | SPV | login Google (Gmail) | Semua hak tim desain + kelola email yang boleh login, pulihkan task terhapus, halaman audit lengkap. |
+**Peran v9 (8 Des 2026, menggantikan lima/tujuh peran sebelumnya).** Peran = tingkat akses; tim = keanggotaan board (`board_members`, access `anggota`/`tamu`).
+Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; task tetap di tabel `tasks`). Mockup: Page 2 nomor 21–26.
 
+| Peran (`team_members.role`) | Siapa | Bisa |
+|---|---|---|
+| Requester | divisi lain, tanpa login | Mengisi form request desain saja. |
+| `anggota` (Anggota) | Denny, Arum, Prodev 1/2, Content Creator, … | Melihat dan mengerjakan tim tempat dia anggota (boleh > 1 tim) + Tugas saya. Tamu di board lain: lihat + komentar. |
+| `spv` (SPV) | satu per divisi (`divisions.spv_email`) | Semua yang bisa dilakukan Admin, terbatas di divisinya: board, task desain (memulai task PIC lain, pulihkan, Audit), buat tim, atur board/kolom/template, anggota tim, tambah akun **Anggota** baru (`tambah_anggota_tim()`), aktif/nonaktif Anggota (`atur_aktif_anggota()`). Tidak melihat divisi lain (hanya status bantuan yang dimintanya). |
+| `bod` (Direksi) | 1 akun | Melihat semua divisi, **tanpa mengubah apa pun** (RLS). Tanpa Tugas saya. |
+| `admin` (Admin) | developer | Semua, termasuk divisi baru, akun SPV/Direksi/Admin (halaman Anggota), SPV tiap divisi. |
+
+- Peran lama dipindah otomatis oleh `schema.sql`: `designer` → `anggota` + anggota board `desain`; `prodev` → `anggota` + anggota board `prodev`;
+  `spv_desain` → `spv` + SPV divisi Marketing; `boards.role_default` dikosongkan. Constraint peran: `anggota, spv, bod, admin`.
+- Fungsi SQL: `is_spv_of(divisi)`, `in_team(slug)`, `leads_team(slug)` (admin/SPV divisinya), `can_see_design()` (Direksi/leads/anggota desain), `can_edit_design()`,
+  `is_design_lead()` (= leads_team('desain')), `can_see_prodev()`/`can_edit_prodev()` (sama, untuk `prodev`), `board_access()` (admin/SPV divisi/anggota = edit, tamu = comment, Direksi = view).
+  Padanan JS `src/lib/roles.js`; akun dilengkapi `withAccess(member, boards, divisions)` di `TeamLayout` (tim + divisi SPV) dan `localAccess()` di mode uji coba.
+- Halaman pertama (`homePath`, diubah 10 Des 2026): SPV/Direksi/Admin `/tim/dashboard`; Anggota langsung ke board timnya (Desain `/tim`, tim lain `/tim/board/:slug`; beberapa tim = board terakhir di menu Kanban; tanpa tim `/tim/tugas`). Menu Admin untuk SPV bernama "Admin divisi" (Divisi & tim · Atur board · Audit bila timnya Desain).
+- Anggota beberapa tim: Tugas saya punya label warna tim + filter "Semua timku · …"; Kanban satu tim, tim terakhir diingat (`infarm_last_<menu>_<email>`).
+- Pilihan PIC board desain = anggota board `desain`; PIC board umum = anggota board itu (bukan tamu/SPV/admin).
+- Header: "Infarm Task Manager · <peran/divisi/tim>" untuk semua peran.
+
+- Aturan peran ada di dua tempat yang harus selalu sama: SQL (`my_role()`, `can_see_design()`, `can_edit_design()`, `is_design_lead()`, `can_see_prodev()`, `is_admin()`) dan `src/lib/roles.js` (menu, halaman, tombol). Database yang menegakkan.
+- Halaman yang tidak diizinkan menampilkan "tidak tersedia untuk peranmu".
+- Salin & buka form dan banner request baru hanya di halaman desain. Export CSV: board Desain (17 kolom), Kinerja tiap tim, board tim, dan Dashboard (format gabungan, 10 Des 2026).
 - Hanya email di daftar anggota (tabel `team_members`, dikelola admin) yang bisa masuk. Akun Google lain ditolak dengan pesan jelas.
 - Board, checklist, riwayat, dan waktu kerja **dikunci di database** (RLS), bukan hanya disembunyikan di UI. Requester (`anon`) hanya boleh `INSERT` request dan meng-upload lampiran; tidak boleh membaca apa pun.
-- Pilihan PIC = anggota aktif berperan desainer (admin tidak muncul sebagai PIC).
+- "Admin" di aturan board desain di bawah (mulai task milik PIC lain, pulihkan task terhapus) berarti SPV divisi Marketing atau admin (`is_design_lead`).
 
 ## Alur kerja (v8)
 
@@ -99,8 +289,21 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 | `/tim` | tim + admin | Login Google, lalu board Kanban |
 | `/tim/task/:id` | tim + admin | Board dengan pop-up detail task terbuka (deep link) |
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
-| `/tim/audit` | admin | Riwayat semua perubahan + task terhapus (pulihkan) |
+| `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
+| `/tim/dashboard` | BOD, admin (semua divisi), SPV (divisinya) | Semua tim (per divisi | tim) + angka Prodev/Desain bila terlihat, Perlu perhatian, Launching terbaru, Kinerja per orang |
+| `/tim/panduan` | semua anggota | Panduan penggunaan lengkap, disaring per peran ("Semua peran" untuk semuanya), cetak / simpan PDF |
+| `/tim/analitik-tim/:slug` | anggota board, SPV divisinya, BOD, admin | Analitik tim board umum (Prodev: launching; tim lain: selesai) |
+| `/tim/pengembangan(/*)` | - | Dihapus 8 Des 2026 malam, dialihkan ke `/tim/board/prodev` |
+| `/tim/kanban-semua` | BOD, admin | Kanban semua tim dalam satu halaman: ringkas Desain (4 kolom, 2 kartu teratas) + Prodev (jumlah per kondisi, 4 produk paling lama di tahapnya), "Hanya yang perlu perhatian" |
+| `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu ini/Bulan ini/Pilih tanggal vs sebelumnya (sama dengan Desain, `RangePanel`; URL `?periode=minggu` atau `?dari=&sampai=`, bawaan Bulan ini; Tahun ini dihapus 9 Des 2026); launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
+| `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
+| `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
+| `/tim/desain-uji` (+ `/task/:id`) | yang boleh melihat Desain | Desain (uji coba): tampilan baru atas data task Desain yang sama |
+| `/tim/board/:slug/kartu/:id/minta-desain` | edit di board itu (fitur bantuan aktif) | Form request desain untuk bantuan dari kartu; kembali ke kartu setelah kirim |
+| `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
+| `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
+| `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/board/prodev` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
 
@@ -160,7 +363,13 @@ Tabel Supabase v8:
 - `work_sessions`: `task_id`, `status` (kolom: request/on_progress/delay), `started_at`, `ended_at` (null = sedang berjalan). Request baru membuka sesi `request`; setiap pindah kolom menutup sesi lama dan membuka sesi kolom baru; Finish hanya menutup. Menit dihitung hanya jam kerja Senin–Jumat 08.00–17.00 WIB (`work_minutes()` di SQL = `workMinutesBetween()` di JS). `schema.sql` melengkapi data lama sekali (waktu Request = `created_at` sampai `started_at`).
 - `task_history`: audit, ditulis trigger database. `actor_email`, `actor_name` (requester: nama dari form; otomatis: "sistem"), `action`, `changes [{field, before, after}]`. Tidak ada izin UPDATE/DELETE untuk siapa pun.
 - `task_reads`: `task_id`, `member_email`, `read_at` (badge "Baru" per akun).
-- `team_members`: `email` (Gmail), `name`, `role: "designer" | "admin"`, `active`, `color`. Constraint trigger `team_members_admin_guard` (deferred): minimal satu admin aktif harus tersisa.
+- `team_members`: `email` (Gmail), `name`, `role: "designer" | "spv_desain" | "prodev" | "bod" | "admin"` (constraint `team_members_role_check`), `active`, `color`. Tim diturunkan dari peran (`roleTeam`), bukan kolom. Constraint trigger `team_members_admin_guard` (deferred): minimal satu admin aktif harus tersisa.
+- `prodev_projects` (MD-2): 1 baris = 1 produk yang dikembangkan. `name`, `category`, `requested_by`, `target_date`, `pic` (nama anggota Prodev), `stages` (jsonb daftar teks, 1–30, bebas per produk), `current_stage` (harus ada di `stages`), `condition` (berjalan/tertahan/selesai/batal), `stage_since` (sejak kapan di tahap ini), `created_by`, `deleted_at`/`deleted_by` (hapus = arsip).
+- `prodev_updates` (MD-2): perjalanan produk, tidak bisa diubah/dihapus. `kind`: `update` (ditulis Prodev: tahap, kondisi, catatan, link, `internal`) atau `dibuat`/`diubah` (+ `changes`)/`dihapus`/`dipulihkan` (ditulis trigger). Penulis (`author_email`, `author_name`) selalu diisi trigger. Update menggeser `current_stage`/`condition` proyek (trigger `prodev_updates_after_insert`, penanda `infarm.prodev_sync` supaya tidak tercatat dua kali). Ditolak: tahap di luar `stages` (`tahap_tidak_ada`), update tanpa isi dan tanpa perubahan (`update_kosong`), produk terarsip (`proyek_terhapus`).
+- `catalog_products` (MD-3): produk induk. `name` (nama produk panjang; hasil impor sementara = SKU induk, dirapikan Tim Prodev), `parent_code` (**SKU induk** = Kategori-SKU dari kode Kategori-SKU-Varian, mis. `NT-GUANO`; opsional, unik, huruf besar; benih BCA memakai kode lengkap karena tiap varietas satu produk), `category`, `status` (aktif/akan_launching/tidak_diproduksi), `origin` (lama/pengembangan), `project_id` (unik, produk Pengembangan asalnya), `knowledge` (jsonb: 13 bagian, kunci `ringkasan, deskripsi, manfaat, keunggulan, cara_pakai, komposisi, sasaran, peringatan, penyimpanan, izin, faq, pelengkap, materi`; bagian kosong dibuang trigger), `deleted_at` (hapus = arsip). Satu bagian diubah lewat `katalog_isi_bagian()` supaya tidak menimpa bagian lain; produk + SKU sekaligus lewat `katalog_tambah_produk(name, parent_code, category, status, skus)` (SKU induk diusulkan otomatis dari SKU pertama di dialog).
+- `catalog_skus` (MD-3): `code` (huruf besar, unik di seluruh katalog dan Pengembangan), `product_id` (katalog) atau hanya `project_id` (masih disiapkan di Pengembangan), `name` (judul toko), `size` (**varian/isi** = bagian terakhir kode), `packaging`, `barcode`, `status` (aktif/tidak_aktif). Tabel SKU di Katalog hanya menampilkan kode (nama di tooltip). Hapus SKU = hapus baris (tercatat).
+- `catalog_history` (MD-3): riwayat katalog ditulis trigger (dibuat, diterbitkan, diubah per field/bagian, dihapus, sku_ditambah/diubah/dihapus); SKU yang masih di Pengembangan tercatat di `prodev_updates` (`diubah`, field `sku`). `terbitkan_ke_katalog(project)`: hanya produk berkondisi Selesai dengan ≥1 SKU, sekali saja; membuat produk induk (status Akan launching), memindah SKU, mencatat `diterbitkan` di perjalanan.
+- RLS Prodev: baca `can_see_prodev()` (Prodev, BOD, admin; update `internal` hanya `can_see_prodev_internal()`, sekarang sama, dipisah untuk akses tim lain nanti); tulis `can_edit_prodev()` (Prodev, admin). Tim Desain tidak membaca apa pun.
 - Storage bucket `references`: `<id task>/<file>` untuk foto, thumbnail, dan PDF (maks 5 MB, JPG/PNG/WEBP/PDF).
 
 Tidak ada migrasi v7 → v8: skema v7 tidak pernah dijalankan di database produksi (proyek Supabase dibuat baru untuk v8). `schema.sql` v8 ditulis untuk database baru dan aman dijalankan ulang.
@@ -177,7 +386,7 @@ Trigger database (sumber kebenaran; mode uji coba menirunya di `applyTransition`
    - Form request: hanya logo + judul, tanpa tombol.
 2. **Banner request baru** tepat di bawah header (hanya bila ada yang belum dilihat akun ini).
 3. **Urutan halaman tim:**
-   - Kanban: tab Kanban · Analitik (admin: + Audit · Anggota) → 5 chip angka (Request, On Progress, Delay, Terlambat, Selesai 30 hari) → filter (Tugas saya/Semua, PIC, deadline) → 4 kolom Kanban (HP: satu kolom, dipilih lewat tombol kolom).
+   - Kanban: tab Kanban · Analitik (admin: + Audit · Anggota) → 5 chip angka (Request, On Progress, Delay, Terlambat, Selesai 30 hari) → filter (tombol PIC "Arum (2)" · "Denny (1)", deadline; Board · Timeline · Kalender di kanan) → 4 kolom Kanban (HP: satu kolom, dipilih lewat tombol kolom).
    - HP: tab diganti **menu bawah** (Kanban · Analitik · Akun; admin: Kanban · Analitik · Admin).
    - Analitik: tab → periode → ringkasan tim → Kinerja tiap desainer → Perbandingan antar desainer → per kategori/divisi.
    - Di HP, chip angka jadi satu baris yang bisa digeser.
@@ -234,7 +443,7 @@ public/logo-infarm.png     logo + favicon
 vercel.json                rewrite semua path (kecuali /api) ke index.html
 src/index.js               entry: BrowserRouter + styles.css
 src/App.js                 routing: "/" form, "/request" → "/", "/tim/*" (+ redirect link lama "/#/request")
-src/config.js              CATEGORIES, DIVISIONS, STATUS(ES), batas lampiran, koneksi Supabase, LOCAL_MEMBERS (mode uji coba)
+src/config.js              CATEGORIES, DIVISIONS, STATUS(ES), batas lampiran, koneksi Supabase, LOCAL_MEMBERS (mode uji coba: satu akun per peran)
 src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
@@ -254,6 +463,10 @@ src/data/
   taskActions.js           aksi alur kerja (submitRequest, takeTask, moveTask, changePic, editTask, deleteTask, checklist, ...)
   useTasks.js              hook React: daftar task yang ikut berubah otomatis
   useReads.js              hook React: penanda "sudah dilihat" per akun → isNew(task), markRead(id)
+  boardModel.js            board umum: kelompok status, normalize, boardAccess, subtask terlambat, columnSegments, teks riwayat
+  boardStore.js            board umum: Supabase (tabel board + RPC minta_bantuan/status_bantuan, Realtime) atau localStorage infarm_boards_v1 (dummy)
+  useBoards.js             hook React: divisi, board, kartu
+  boardDummy.js            data dummy Prodev untuk mode uji coba (dibuat otomatis)
 src/lib/
   worktime.js              jam kerja Sen–Jum 08–17 WIB (padanan work_minutes() di SQL), stageMinutes (per kolom + total), fmtDuration
   dates.js                 tanggal, overdue, tepat waktu
@@ -262,18 +475,27 @@ src/lib/
   links.js                 normalizeUrl, displayUrl
   csv.js                   export CSV (RFC 4180 + BOM untuk Excel)
   changes.js               teks riwayat (aksi + perubahan field)
+  roles.js                 lima peran: label, tim, hak (canSeeDesign, canEditDesign, isDesignLead, canSeeProdev, canEditProdev, ...), homePath
 src/components/
   ui.js                    AppHeader, LocalModeBanner, StatusBadge, Avatar, Modal, Pager (tombol halaman ‹ ›), Lightbox (galeri, bisa digeser), AttachmentStrip/List, LinkList, useToast, useAction, useNow
   ReferenceEditor.js       input lampiran (foto + PDF, maks 5) + link referensi di form
 src/pages/
   RequestPage.js           "/" form request + "Request sudah masuk"
-  team/TeamLayout.js       "/tim/*" login Google, header (cari, salin & buka form, export, akun), banner request baru, tab / menu bawah HP
+  team/TeamLayout.js       "/tim/*" login Google, halaman pertama per peran, header (desain: cari, salin & buka form, export; akun), banner request baru, tab per peran / menu bawah HP (BOD/admin: Dashboard · Desain · Prodev · Admin), penjaga halaman
+  team/DashboardPage.js    "/tim/dashboard" (BOD, admin): ringkasan semua divisi
+  team/AllTeamsPage.js     "/tim/kanban-semua" (BOD, admin): semua kanban dalam satu halaman
+  board/TeamAnalyticsPage.js "/tim/analitik-tim/:slug": analitik tim board umum (Prodev = launching)
+  team/GuidePage.js        "/tim/panduan": panduan penggunaan lengkap per peran (teks di file ini; cetak A4 tegak)
+  board/BoardPage.js       "/tim/board/:slug(/kartu/:id)": board umum (Board/List, geser kartu, arsip)
+  board/CardDetail.js      pop-up kartu: subtask per kelompok kolom, bantuan, komentar, riwayat, aksi
+  board/CardDialogs.js     kartu baru/ubah (template subtask), pindah (alasan Tertahan), tutup kartu, minta bantuan
+  board/MyTasksPage.js     "/tim/tugas"
   team/BoardPage.js        Kanban 4 kolom, chip angka, filter, geser kartu
   team/TaskCard.js         kartu Kanban
   team/MoveDialog.js       "Pindah ke…": PIC (dari Request), alasan Delay, link hasil Finish
   team/TaskDetail.js       pop-up detail: edit, hapus (arsip), checklist per orang, link hasil, riwayat
   team/AnalyticsPage.js    "/tim/analitik": ringkasan tim + kartu per orang dengan selisih periode sebelumnya + grafik
-  team/AuditPage.js        "/tim/audit" (admin): semua perubahan (filter judul/pelaku/aksi/rentang, tanda perubahan mencurigakan) + task terhapus (Pulihkan)
+  team/AuditPage.js        "/tim/audit" (SPV Tim Desain, admin): semua perubahan (filter judul/pelaku/aksi/rentang, tanda perubahan mencurigakan) + task terhapus (Pulihkan)
   team/MembersPage.js      "/tim/anggota" (admin): kelola anggota
 ```
 
@@ -297,8 +519,10 @@ src/pages/
 ## Integrasi Supabase
 
 - Requester (`anon`): hanya `INSERT` request bersih (tanpa membaca balik; konfirmasi memakai isian form) dan upload ke Storage `references`.
-- Anggota aktif (`authenticated`, email ∈ `team_members`): `SELECT/UPDATE` task, kelola `task_checklist`, baca `work_sessions`, `task_history`, `team_members`, baca/tambah `task_reads` miliknya sendiri. Tidak ada `DELETE` task (hapus = `deleted_at`).
-- Admin: + kelola `team_members`, ubah/pulihkan task terarsip.
+- Anggota aktif (`authenticated`, email ∈ `team_members`): baca `team_members`.
+- Board desain: `can_see_design()` (desainer, SPV, BOD, admin) membaca task, checklist, `work_sessions`, `task_history`, lampiran, dan `task_reads` miliknya; `can_edit_design()` (desainer, SPV, admin) mengubah task dan checklist, menghapus lampiran. BOD hanya membaca; Prodev tidak membaca apa pun dari board desain. Tidak ada `DELETE` task (hapus = `deleted_at`).
+- SPV Tim Desain/admin (`is_design_lead()`): + ubah/pulihkan task terarsip, memindah task keluar dari Request walau bukan PIC.
+- Admin: + kelola `team_members`.
 - `task_history` dan `work_sessions` hanya ditulis trigger (`security definer`); tidak ada izin tulis untuk siapa pun.
 - Setelah update, aplikasi membaca ulang task (sesi kerja dibuat trigger setelah update, tidak ikut terbaca di permintaan yang sama).
 - Uji lokal: Postgres 16 + stub role `anon`/`authenticated`, `auth.jwt()` dari `request.jwt.claims`, schema `storage`, publication `supabase_realtime`. Uji end-to-end memakai server tiruan PostgREST yang meneruskan permintaan ke Postgres tersebut dengan peran dari token (lihat riwayat sesi; skripnya tidak disimpan di repo).

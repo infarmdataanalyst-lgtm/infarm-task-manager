@@ -1,0 +1,502 @@
+// /tim/board/:slug (+ /kartu/:cardId) — board umum satu tim (8 Des 2026). Pola sama dengan board Desain:
+// chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
+// Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
+
+import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
+import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
+import { AttachmentStrip, Avatar, Modal, useAction, useNow } from "../../components/ui";
+import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
+import { useBoards } from "../../data/useBoards";
+import {
+  boardAccess, CLOSED, columnOf, DESAIN_DOT, DESAIN_NOTE, isDesainLook, isPastPlan, recentlyDone, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard, moveBlockers,
+} from "../../data/boardModel";
+import { moveCard, reopenCard, updateCard } from "../../data/boardStore";
+import { unreadComments } from "../../lib/notifications";
+import { cardsToCsv, downloadText } from "../../lib/csv";
+import { toYmd } from "../../lib/periods";
+import { teamName } from "../../lib/teamOverview";
+import CardDetail from "./CardDetail";
+import { CardFormDialog, MoveDialog } from "./CardDialogs";
+import { Select } from "../../components/Controls";
+
+const NEW_DAYS = 3;
+
+// Baris bantuan di kartu (9 Des 2026): peminta melihat status bantuan yang dimintanya; penolong melihat untuk siapa kartunya.
+function HelpRow({ help }) {
+  const sum = helpSummary(help);
+  if (!sum) return null;
+  return (
+    <span className={`help-row ${sum.done ? "done" : ""}`}>
+      <Hand size={13} aria-hidden="true" /><strong>{sum.label}</strong><span className="help-row-status">{sum.status}</span>
+    </span>
+  );
+}
+
+function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd, help, unread = 0, look = false, people = [], me = null, canLead = false, onSetPic, onStart, source = null }) {
+  const origin = isHelpCard(card) ? helpOrigin(card.description) : null;
+  const col = columnOf(board, card);
+  const done = card.subtasks.filter((s) => s.done).length;
+  const total = card.subtasks.length;
+  const lateSubs = card.subtasks.filter(isSubtaskLate).length;
+  const cur = currentSubtask(card);
+  const days = daysInColumn(card, now);
+  const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
+  const lateCard = isCardLate(board, card);
+  return (
+    <article className={`task-card bd-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""}`} draggable={canEdit} onClick={onOpen}
+      onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
+      <div className="card-top">
+        {isNew && <span className="badge badge-new">Baru</span>}
+        {col?.group === "tertahan" && !look && <span className="badge" style={{ background: "#fff7ed", color: "#c2410c" }}>Tertahan {days} hari</span>}
+        {lateSubs > 0 && <span className="badge badge-late">{lateSubs} subtask terlambat</span>}
+        {lateCard && <span className="badge badge-late">{look ? `Terlambat ${daysBetween(card.targetDate, now)} hari` : "Lewat target"}</span>}
+        {!lateCard && isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
+        {col?.group === "selesai" && <span className="badge" style={{ background: "var(--brand-primary)", color: "#fff" }}>Selesai {look ? fmtDayShort(card.columnSince.slice(0, 10)) : fmtDate(card.columnSince)}</span>}
+        {card.category && <span className="tag tag-category">{card.category}</span>}
+        {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />{fmtDayShort(card.targetDate)}</span>}
+      </div>
+      {origin && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {origin.team} › {origin.card}</span>}
+      <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
+      {look && (source ? <span className="task-sub">{source.requesterName} · {source.division}</span> : card.requestedBy && <span className="task-sub">{card.requestedBy}</span>)}
+      {/* Board Desain (uji coba): lampiran request asli (task sumber) tetap tampil seperti di board Desain. */}
+      {source && <AttachmentStrip attachments={source.attachments} />}
+      {/* Kartu ringkas (9 Des 2026 sore, 7.C / 5.4): progres satu baris, 2/5 dengan persen di bawahnya. */}
+      {total > 0 && (
+        <div className="bd-prog" title={`Subtask ${done} dari ${total} selesai`}>
+          <div className="progress"><div style={{ width: `${(done / total) * 100}%` }} /></div>
+          <span className="bd-prog-n"><strong>{done}/{total}</strong><span>{Math.round((done / total) * 100)}%</span></span>
+        </div>
+      )}
+      {col?.group === "tertahan" && card.holdReason && <span className="bd-line bd-hold" title={card.holdReason}><strong>{look ? "Ditunda:" : "Alasan:"}</strong> {card.holdReason}</span>}
+      {cur && col?.group !== "selesai" && col?.group !== "tertahan" && (
+        <span className="bd-line bd-now" title={`${cur.title}${cur.pic ? ` · ${cur.pic}` : ""}${cur.dueDate ? ` · ${fmtDayShort(cur.dueDate)}` : ""}`}><span className="muted">Sekarang:</span> {cur.title}</span>
+      )}
+      {unread > 0 && <span className="unread-tag"><MessageSquare size={12} aria-hidden="true" /> {unread} komentar baru</span>}
+      <HelpRow help={help} />
+      <div className="task-meta">
+        {card.pic ? <span className="pic"><Avatar name={card.pic} color={colorOf(card.pic)} size={20} />{card.pic}</span> : <span className="muted">{look && canEdit && col?.group === "belum" ? "" : "PIC belum ditentukan"}</span>}
+        <span className="time" style={{ fontWeight: 500, color: "var(--text-muted)" }}>
+          {card.comments.length > 0 && <span className="row" style={{ gap: 3 }}><MessageSquare size={13} aria-hidden="true" />{card.comments.length}</span>}
+          <span>{days} hari</span>
+        </span>
+        {canEdit && (
+          <button type="button" className="bd-move-icon hide-mobile" title="Pindah ke…" aria-label={`Pindah ${card.title} ke…`} onClick={(e) => { e.stopPropagation(); onMove(); }}>
+            <ArrowLeftRight size={14} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {/* Gaya Desain: kartu di kolom pertama memakai tombol yang sudah biasa (Tentukan PIC Arum/Denny, Mulai kerjakan, Ganti PIC). */}
+      {look && canEdit && col?.group === "belum" && (
+        <div className="card-actions bd-look-actions" onClick={(e) => e.stopPropagation()}>
+          {!card.pic ? (
+            <>
+              <span className="small muted">Tentukan PIC</span>
+              <div className="grid-2 keep">
+                {people.map((p, i) => <button key={p.email} type="button" className={`btn ${i % 2 ? "btn-outline" : "btn-outline-soil"}`} style={{ borderColor: p.color, color: p.color }} onClick={() => onSetPic(card, p.name)}>{p.name}</button>)}
+              </div>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn btn-primary btn-block" disabled={!(canLead || me?.name === card.pic)} title={canLead || me?.name === card.pic ? undefined : `Hanya ${card.pic} (PIC) atau SPV/Admin yang bisa memulai.`} onClick={() => onStart(card)}>
+                <Play size={15} aria-hidden="true" /> Mulai kerjakan
+              </button>
+              {people.filter((p) => p.name !== card.pic).slice(0, 1).map((p) => (
+                <button key={p.email} type="button" className="btn btn-text btn-sm" onClick={() => onSetPic(card, p.name)}>Ganti PIC ke {p.name}</button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+      {/* HP: tombol Pindah ke… tetap penuh (ukuran sentuh 44px); desktop: ikon di baris PIC. */}
+      {canEdit && !(look && col?.group === "belum") && (
+        <div className="card-actions show-mobile">
+          <button type="button" className="btn btn-neutral btn-sm" style={{ width: "100%" }} onClick={(e) => { e.stopPropagation(); onMove(); }}>
+            <ArrowLeftRight size={14} aria-hidden="true" /> Pindah ke…
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+// Lebar kolom (9 Des 2026): sampai 4 kolom membagi rata lebar halaman (selebar kolom board Desain); lebih dari 4 kolom
+// = 4 kolom terlihat, kolom kelima mengintip ±60px di tepi kanan, sisanya digeser (ColumnPager). HP: kolom 272px, digeser.
+const MAX_FIT = 4;
+const GAP = 12;
+// Lebar satu langkah geser = lebar kolom + jarak, dihitung dari board yang tampil.
+const colStep = (el, n) => (n ? (el.scrollWidth + GAP) / n : 272 + GAP);
+// Penunjuk geser kolom (9 Des 2026 sore, mockup Page 7 nomor 7.C; menggantikan baris chip kolom di atas board):
+// kolom kelima mengintip + memudar di tepi, tombol panah hijau "+N kolom" di kanan (‹ di kiri setelah digeser), dan
+// penanda "Kolom 1–4 dari 7" dengan titik per kolom di bawah (sticky). scrollEl = elemen board yang digeser (state dari ref callback).
+function ColumnPager({ scrollEl, columns }) {
+  const scrollRef = { current: scrollEl };
+  const [view, setView] = useState({ first: 0, last: 0, start: true, end: true });
+  const update = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const step = colStep(el, columns.length);
+    const first = Math.round(el.scrollLeft / step);
+    const last = Math.min(columns.length - 1, Math.floor((el.scrollLeft + el.clientWidth + GAP) / step) - 1);
+    const next = { first, last: Math.max(first, last), start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 };
+    el.dataset.start = String(next.start);
+    el.dataset.end = String(next.end);
+    setView((v) => (v.first === next.first && v.last === next.last && v.start === next.start && v.end === next.end ? v : next));
+  }, [scrollEl, columns.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // useLayoutEffect: ukur sebelum layar digambar, supaya penunjuk tidak muncul belakangan.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    let frame = 0;
+    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    update();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    // Ukur ulang bila lebar board berubah setelah tampil (data datang belakangan, kolom ditambah, font selesai dimuat).
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onScroll) : null;
+    if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
+    return () => { cancelAnimationFrame(frame); el.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); ro?.disconnect(); };
+  }, [scrollEl, update]); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (i) => {
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ left: Math.max(0, Math.min(columns.length - 1, i)) * colStep(el, columns.length), behavior: "smooth" });
+  };
+  if (view.start && view.end) return null; // semua kolom sudah terlihat
+  const step = Math.max(1, view.last - view.first + 1);
+  const more = columns.length - 1 - view.last;
+  return (
+    <>
+      {!view.start && (
+        <div className="bd-edge left hide-mobile">
+          <button type="button" className="bd-edge-btn prev" onClick={() => go(view.first - step)} aria-label="Kolom sebelumnya"><ChevronLeft size={20} aria-hidden="true" /></button>
+        </div>
+      )}
+      {!view.end && (
+        <div className="bd-edge right hide-mobile">
+          <button type="button" className="bd-edge-btn next" onClick={() => go(view.first + step)} aria-label={`Kolom berikutnya, ${more} kolom lagi`}><ChevronRight size={20} aria-hidden="true" /></button>
+          {more > 0 && <span className="bd-edge-more" aria-hidden="true">+{more} kolom</span>}
+        </div>
+      )}
+      <div className="bd-pos" role="group" aria-label="Geser ke kolom">
+        <button type="button" className="bd-pos-arrow" onClick={() => go(view.first - step)} disabled={view.start} aria-label="Kolom sebelumnya"><ChevronLeft size={16} aria-hidden="true" /></button>
+        <span className="bd-pos-label">Kolom {view.first + 1}–{view.last + 1} dari {columns.length}</span>
+        <span className="bd-pos-dots">
+          {columns.map((c, i) => {
+            const on = i >= view.first && i <= view.last;
+            return <button key={c.id} type="button" className={`bd-pos-dot ${on ? "on" : ""}`} title={c.name} aria-label={c.name} aria-current={on ? "true" : undefined} onClick={() => go(i < view.first ? i : i > view.last ? i - (view.last - view.first) : view.first)} />;
+          })}
+        </span>
+        <button type="button" className="bd-pos-arrow next" onClick={() => go(view.first + step)} disabled={view.end} aria-label="Kolom berikutnya"><ChevronRight size={16} aria-hidden="true" /></button>
+      </div>
+    </>
+  );
+}
+
+function ListView({ board, cards, colorOf, onOpen }) {
+  const [open, setOpen] = useState({});
+  return (
+    <div className="stack">
+      {board.columns.map((col) => {
+        const rows = cards.filter((c) => c.columnId === col.id);
+        if (!rows.length) return null;
+        return (
+          <section key={col.id} className="card bd-list" aria-label={col.name}>
+            <div className="bd-list-head"><span className="dot" style={{ background: GROUPS[col.group].dot }} /><strong>{col.name}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{rows.length}</span></div>
+            <div className="table-scroll">
+              <table className="data-table bd-table">
+                <colgroup><col style={{ width: "40%" }} /><col style={{ width: "17%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "12%" }} /></colgroup>
+                <thead><tr><th scope="col">Nama</th><th scope="col">PIC</th><th scope="col">Target / deadline</th><th scope="col">Progres subtask</th><th scope="col">Di kolom</th></tr></thead>
+                <tbody>
+                  {rows.map((c) => {
+                    const done = c.subtasks.filter((s) => s.done).length;
+                    const isOpen = !!open[c.id];
+                    return (
+                      <React.Fragment key={c.id}>
+                        <tr>
+                          <td>
+                            <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                              <button type="button" className="icon-btn icon-btn-plain" style={{ width: 28, height: 28 }} aria-expanded={isOpen} aria-label={`${isOpen ? "Tutup" : "Buka"} subtask ${c.title}`} onClick={() => setOpen({ ...open, [c.id]: !isOpen })}>{isOpen ? "▾" : "▸"}</button>
+                              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
+                              {c.subtasks.some(isSubtaskLate) && <span className="badge badge-late">{c.subtasks.filter(isSubtaskLate).length} terlambat</span>}
+                            </span>
+                          </td>
+                          <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}</span> : "-"}</td>
+                          <td>{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
+                          <td>{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
+                          <td className="small muted">{daysInColumn(c)} hari</td>
+                        </tr>
+                        {isOpen && c.subtasks.map((s) => (
+                          <tr key={s.id} className="bd-subrow">
+                            <td><span className="row" style={{ gap: 8, paddingLeft: 34, flexWrap: "nowrap" }}><input type="checkbox" className="checkbox" checked={s.done} readOnly tabIndex={-1} aria-label={s.done ? "Selesai" : "Belum"} /><span className={s.done ? "muted" : ""} style={s.done ? { textDecoration: "line-through" } : undefined}>{s.title}</span></span></td>
+                            <td>{s.pic ? <span className="row small" style={{ gap: 6 }}><Avatar name={s.pic} color={colorOf(s.pic)} size={18} />{s.pic}</span> : "-"}</td>
+                            <td>{isSubtaskLate(s) ? <span className="badge badge-late">{fmtDayShort(s.dueDate)}</span> : <span className="small">{s.dueDate ? fmtDayShort(s.dueDate) : "-"}</span>}</td>
+                            <td className="small muted">{board.columns.find((x) => x.id === s.columnId)?.name || ""}</td>
+                            <td />
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+      {!cards.length && <p className="empty-box">Tidak ada kartu yang cocok dengan filter ini.</p>}
+    </div>
+  );
+}
+
+function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
+  return (
+    <Modal labelledBy="ar-title" onClose={onClose}>
+      <div className="stack-lg">
+        <h2 id="ar-title" className="h-section">Arsip: kartu yang ditutup ({cards.length})</h2>
+        {cards.length === 0 && <p className="muted">Belum ada kartu yang ditutup.</p>}
+        {cards.map((c) => (
+          <div key={c.id} className="bd-archive-row">
+            <div className="grow stack" style={{ gap: 2 }}>
+              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
+              <span className="small muted">{CLOSED[c.closed]?.label} {fmtDate(c.closedAt)} di {columnOf(board, c)?.name} · {c.closedReason}</span>
+            </div>
+            {canEdit && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => reopenCard(c), "Kartu dibuka lagi.")}>Buka lagi</button>}
+          </div>
+        ))}
+        <div className="modal-actions"><button type="button" className="btn btn-neutral" onClick={onClose}>Tutup</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+export default function BoardPage() {
+  const { member, members, colorOf, showToast, copyRequestLink, tasks: designTasks = [], query: q, helpByCard = {}, cardReads } = useOutletContext();
+  const { boards, cards: allCards, divisions = [], loading, error, retry } = useBoards();
+  const { slug, cardId } = useParams();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const view = ["list", "timeline", "kalender"].includes(params.get("tampilan")) ? params.get("tampilan") : "board";
+  const viewSuffix = view === "board" ? "" : `?tampilan=${view}`;
+  const [run, busy] = useAction(showToast);
+  const now = useNow(60000);
+  const [mine, setMine] = useState(false);
+  const [pic, setPic] = useState("");
+  const [cat, setCat] = useState("");
+  const [stat, setStat] = useState("");
+  const [due, setDue] = useState("all"); // gaya Desain: Semua deadline / hari ini / 7 hari / terlambat // kartu angka yang dipilih (10 Des 2026): belum | berjalan | tertahan | terlambat | selesai
+  const [form, setForm] = useState(null); // { card } | { card: null }
+  const [move, setMove] = useState(null); // { card, columnId }
+  const [archive, setArchive] = useState(false);
+  const [dragId, setDragId] = useState(null);
+  const [dropCol, setDropCol] = useState(null);
+  const [scrollEl, setScrollEl] = useState(null);
+
+  const board = boards.find((b) => b.slug === slug);
+  const access = board ? boardAccess(board, member) : null;
+  const canEdit = access === "edit";
+  // Pilihan PIC = anggota tim ini (bukan tamu, SPV, atau admin).
+  const people = useMemo(() => (board ? members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "anggota")) : []), [board, members]);
+  const boardCards = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
+  const open = boardCards.filter((c) => !c.closed);
+  const closedAll = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
+  // Saat mencari, arsip ikut disaring supaya kartu yang sudah ditutup tetap bisa ditemukan.
+  const closed = q.trim() ? closedAll.filter((c) => matchesCard(c, q, board)) : closedAll;
+  const year = today().getFullYear();
+  const doneThisYear = (c) => board && groupOf(board, c) === "selesai" && c.columnSince && new Date(c.columnSince).getFullYear() === year;
+  const look = isDesainLook(board);
+  const statOk = (c) => !stat || (stat === "terlambat" ? (look ? isCardLate(board, c) : c.subtasks.some(isSubtaskLate)) : stat === "selesai" ? (look ? recentlyDone(board, c) : doneThisYear(c)) : groupOf(board, c) === stat);
+  const dueOk = (c) => {
+    if (due === "all") return true;
+    if (due === "overdue") return isCardLate(board, c);
+    if (!c.targetDate || groupOf(board, c) === "selesai") return false;
+    const diff = daysBetween(today(), c.targetDate);
+    return due === "today" ? diff === 0 : diff >= 0 && diff <= 7;
+  };
+  // Gaya Desain: PIC = PIC kartu atau pengerja subtask (seperti "bersama" di board Desain).
+  const involves = (c, name) => c.pic === name || c.subtasks.some((x) => x.pic === name);
+  const shown = open.filter((c) => statOk(c) && dueOk(c) && (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done))
+    && (!pic || (look ? involves(c, pic) : c.pic === pic)) && (!cat || c.category === cat) && matchesCard(c, q, board)
+    // Gaya Desain: kolom Finish hanya 30 hari terakhir (kecuali saat mencari), seperti board Desain.
+    && (!look || q.trim() || groupOf(board, c) !== "selesai" || recentlyDone(board, c)));
+  const exportCards = () => {
+    const list = shown.concat(q.trim() || archive ? closed : []);
+    if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
+    const team = { name: teamName(board), divisionName: divisions.find((d) => d.id === board.divisionId)?.name || "" };
+    downloadText(cardsToCsv(board, list, team), `infarm-${board.slug}-${toYmd(new Date())}.csv`);
+    showToast(`${list.length} kartu diekspor.`);
+  };
+  const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
+  const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
+  const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
+
+  if (loading) return <p className="muted">Memuat board…</p>;
+  if (board?.kind === "desain") return <Navigate to="/tim" replace />; // Tim Desain memakai board lama
+  if (!board) return <p className="empty-box">Board tidak ditemukan. {error && <>({error}) <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button></>}</p>;
+  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
+
+  const count = (fn) => open.filter(fn).length;
+  // Kartu angka dipilih (10 Des 2026): semua kolom tetap tampil; kartu hasil saringan tetap di tahapnya, kolom lain kosong.
+  const boardCols = board.columns;
+  const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
+  const done = doneThisYear;
+  const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
+  const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
+  const drop = async (col) => {
+    const card = boardCards.find((c) => c.id === dragId);
+    setDragId(null);
+    setDropCol(null);
+    if (!card || card.columnId === col.id) return;
+    // Subtask tahap ini belum selesai (moveBlockers) → dialog Pindah ke… menampilkan subtask yang harus diselesaikan atau dihapus.
+    if (col.reasonRequired || (col.group === "selesai" && isHelpCard(card)) || moveBlockers(board, card, col.id).length) setMove({ card, columnId: col.id });
+    else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
+  };
+
+  // Board Desain (uji coba): data request asli (brief, lampiran, link referensi, peminta) dibaca dari task sumbernya, tidak disalin ulang.
+  const sourceOf = (c) => (look && c.sourceTask ? designTasks.find((t) => t.id === c.sourceTask) || null : null);
+  // Gaya Desain: tentukan/ganti PIC di kolom pertama (kartu tetap di kolomnya) dan Mulai kerjakan = pindah ke kolom berikutnya.
+  const canLead = ["admin", "spv"].includes(member.role) || (member.spvDivisions || []).includes(board.divisionId);
+  const setCardPic = (c, name) => run(() => updateCard(c, { title: c.title, category: c.category, pic: name, targetDate: c.targetDate, description: c.description }), `PIC: ${name}.`);
+  const startCard = (c) => {
+    const next = board.columns.find((x) => x.group === "berjalan");
+    if (!next) return;
+    if (moveBlockers(board, c, next.id).length) setMove({ card: c, columnId: next.id });
+    else run(() => moveCard(c, next), `Mulai dikerjakan: ${c.title}.`);
+  };
+
+  return (
+    <>
+      {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
+      {/* Kartu angka bisa diklik untuk menyaring kartu (10 Des 2026); klik lagi untuk melepas. */}
+      <section className="chips" aria-label="Ringkasan, klik untuk menyaring">
+        {["belum", "berjalan", "tertahan"].map((g) => (
+          <button key={g} type="button" className="chip chip-btn" aria-pressed={stat === g} onClick={() => setStat(stat === g ? "" : g)}>
+            <span className="dot" style={{ background: look ? DESAIN_DOT[g] : GROUPS[g].dot }} />
+            <span className="label">{look ? board.columns.find((c) => c.group === g)?.name || GROUPS[g].label : GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong>
+          </button>
+        ))}
+        {look ? (
+          <button type="button" className={`chip chip-btn ${count((c) => isCardLate(board, c)) ? "late" : ""}`} aria-pressed={stat === "terlambat"} onClick={() => setStat(stat === "terlambat" ? "" : "terlambat")}>
+            <span className="dot dot-late" /><span className="label">Terlambat</span><strong>{count((c) => isCardLate(board, c))}</strong></button>
+        ) : (
+          <button type="button" className={`chip chip-btn ${lateSubs ? "late" : ""}`} aria-pressed={stat === "terlambat"} onClick={() => setStat(stat === "terlambat" ? "" : "terlambat")}
+            title="Menyaring kartu yang punya subtask terlambat"><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></button>
+        )}
+        <button type="button" className="chip chip-btn" aria-pressed={stat === "selesai"} onClick={() => setStat(stat === "selesai" ? "" : "selesai")}>
+          <span className="dot" style={{ background: look ? DESAIN_DOT.selesai : GROUPS.selesai.dot }} /><span className="label">{look ? "Selesai 30 hari" : `Selesai ${year}`}</span><strong>{count(look ? (c) => recentlyDone(board, c) : done)}</strong></button>
+      </section>
+
+      <div className="filter-bar">
+        {look ? (
+          <>
+            {/* Gaya Desain: tombol PIC dengan jumlah kartu aktif + Semua deadline, seperti board Desain. */}
+            {people.map((d) => (
+              <button key={d.email} type="button" className="pill pill-avatar" aria-pressed={pic === d.name} onClick={() => setPic(pic === d.name ? "" : d.name)}>
+                <Avatar name={d.name} color={d.color} size={24} /> {d.name} ({open.filter((c) => groupOf(board, c) !== "selesai" && involves(c, d.name)).length})
+              </button>
+            ))}
+            <Select className="select" aria-label="Filter deadline" value={due} onChange={(e) => setDue(e.target.value)}>
+              <option value="all">Semua deadline</option>
+              <option value="today">Deadline hari ini</option>
+              <option value="week">7 hari ke depan</option>
+              <option value="overdue">Terlambat</option>
+            </Select>
+          </>
+        ) : (
+        <>
+        <div className="segmented" role="group" aria-label="Tampilkan">
+          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
+          <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+        </div>
+        {pics.length > 0 && (
+          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+            <option value="">Semua PIC</option>
+            {pics.map((n) => <option key={n} value={n}>{n} ({open.filter((c) => c.pic === n).length})</option>)}
+          </Select>
+        )}
+        {cats.length > 0 && (
+          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
+            <option value="">Semua kategori</option>
+            {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+          </Select>
+        )}
+        </>
+        )}
+        {(stat || mine || pic || cat || due !== "all") && <button type="button" className="btn btn-text btn-sm" onClick={() => { setStat(""); setMine(false); setPic(""); setCat(""); setDue("all"); }}>Reset filter</button>}
+        <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
+          <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
+          <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
+          <button type="button" aria-pressed={view === "timeline"} onClick={() => setParams({ tampilan: "timeline" })}><GanttChart size={15} aria-hidden="true" /> Timeline</button>
+          <button type="button" aria-pressed={view === "kalender"} onClick={() => setParams({ tampilan: "kalender" })}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
+        </span>
+        {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
+        {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
+        {/* Gaya Desain (10 Des 2026): tugas tim Desain datang dari request divisi lain, bukan dibuat sendiri. Tombol tambah kartu
+            diganti Salin & buka form (link form request) + Export CSV (kartu sesuai filter), seperti di board Desain. */}
+        {/* Export CSV (10 Des 2026, semua tim, format gabungan): kartu sesuai filter; kartu ditutup ikut saat mencari atau Arsip dibuka. */}
+        <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai filter"><Download size={16} aria-hidden="true" /> Export CSV</button>
+        {look ? (
+          <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+        ) : canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
+      </div>
+
+      {view === "board" ? (
+        <>
+        <div className="bd-board-wrap">
+        <div className="bd-board-scroll" ref={setScrollEl}>
+          <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
+            {boardCols.map((col) => {
+              const i = board.columns.indexOf(col);
+              const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
+              return (
+                <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
+                  onDragOver={(e) => { if (canEdit && dragId) { e.preventDefault(); setDropCol(col.id); } }} onDragLeave={() => setDropCol(null)} onDrop={(e) => { e.preventDefault(); drop(col); }}>
+                  <div className="column-head"><span className="dot" style={{ width: 10, height: 10, borderRadius: 999, background: look ? DESAIN_DOT[col.group] : GROUPS[col.group].dot }} /><strong>{col.name}</strong>{look && DESAIN_NOTE[col.group] && <span className="small muted">{DESAIN_NOTE[col.group]}</span>}<span className="count">{items.length}</span></div>
+                  <div className="column-body">
+                    {items.map((c) => (
+                      <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={canEdit} now={now} dragging={dragId === c.id}
+                        help={helpByCard[c.id]} unread={cardReads?.ready ? unreadComments(c, member, cardReads.readAt(c.id)).length : 0}
+                        look={look} people={people} me={member} canLead={canLead} onSetPic={setCardPic} onStart={startCard} source={sourceOf(c)}
+                        onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
+                    ))}
+                    {!items.length && <div className="column-empty">{col.reasonRequired ? "Tidak ada yang tertahan" : "Kosong"}</div>}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        </div>
+        <ColumnPager scrollEl={scrollEl} columns={boardCols} />
+        </div>
+        </>
+      ) : view === "list" ? (
+        <ListView board={board} cards={shown} colorOf={colorOf} onOpen={openCard} />
+      ) : view === "timeline" ? (
+        <BoardTimeline board={board} cards={shown} people={people} colorOf={colorOf} suffix={viewSuffix} />
+      ) : (
+        <BoardCalendar board={board} cards={shown} colorOf={colorOf} suffix={viewSuffix} />
+      )}
+
+      <div className="card card-pad-lg row-between" style={{ padding: "12px 16px" }}>
+        <span><strong>{q.trim() ? `Ditutup yang cocok (${closed.length} dari ${closedAll.length})` : `Ditutup (${closed.length})`}</strong> <span className="muted">· {Object.entries(CLOSED).map(([k, v]) => `${v.label} ${closed.filter((c) => c.closed === k).length}`).join(" · ")}. Kartu yang ditutup keluar dari board, alasannya tersimpan.</span></span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchive(true)}>Lihat arsip</button>
+      </div>
+
+      {selected && (
+        <CardDetail key={selected.id} source={sourceOf(selected)} board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
+          guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
+          onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
+      )}
+      {cardId && !selected && !loading && (
+        <Modal labelledBy="nf" onClose={closeCardView}><h2 id="nf" className="h-section">Kartu tidak ditemukan</h2><p>Kartu mungkin sudah dihapus. <Link to={`/tim/board/${slug}`}>Kembali ke board</Link></p></Modal>
+      )}
+      {form && (
+        <CardFormDialog board={board} card={form.card} people={people} me={member} run={run} busy={busy} onClose={() => setForm(null)}
+          onSaved={(id) => { setForm(null); if (id) navigate(`/tim/board/${slug}/kartu/${id}`); else closeCardView(); }} />
+      )}
+      {move && <MoveDialog board={board} card={boardCards.find((c) => c.id === move.card.id) || move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
+      {archive && <ArchiveDialog board={board} cards={closed} canEdit={canEdit} run={run} busy={busy} onOpen={(c) => { setArchive(false); openCard(c); }} onClose={() => setArchive(false)} />}
+    </>
+  );
+}
+

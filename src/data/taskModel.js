@@ -1,6 +1,7 @@
 // Bentuk data task di aplikasi (camelCase) dan konversi ke/dari kolom database (snake_case).
 
 import { newId } from "../lib/images";
+import { isDesignLead } from "../lib/roles";
 
 export const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -33,6 +34,7 @@ export function normalizeTask(t) {
     attachments: arr(t.attachments),
     referenceLinks: arr(t.referenceLinks),
     resultLinks: arr(t.resultLinks),
+    resultNote: t.resultNote || null, // catatan hasil (9 Des 2026), terutama untuk task bantuan
     checklist: arr(t.checklist).map(normalizeChecklistItem).sort((a, b) => a.position - b.position),
     workSessions: arr(t.workSessions).map(normalizeSession).sort((a, b) => new Date(a.startedAt) - new Date(b.startedAt)),
     createdAt: t.createdAt || new Date().toISOString(),
@@ -61,6 +63,7 @@ export const COLUMNS = {
   attachments: "attachments",
   referenceLinks: "reference_links",
   resultLinks: "result_links",
+  resultNote: "result_note",
   createdAt: "created_at",
   startedAt: "started_at",
   finishedAt: "finished_at",
@@ -123,6 +126,7 @@ const HISTORY_FIELDS = [
   ["attachments", (t) => arr(t.attachments).map((a) => a.name)],
   ["reference_links", (t) => arr(t.referenceLinks).map((l) => l.url)],
   ["result_links", (t) => arr(t.resultLinks).map((l) => l.url)],
+  ["result_note", (t) => t.resultNote || null],
 ];
 
 export function taskChanges(before, after) {
@@ -148,9 +152,9 @@ export function historyAction(oldStatus, newStatus, oldPic = null, newPic = null
 }
 
 // ─── PIC dan izin memulai (padanan pemeriksaan 'bukan_pic' di tasks_before_update) ──
-// PIC ditentukan di kolom Request. Yang boleh memindahkan task keluar dari Request hanya PIC itu sendiri atau admin.
-export const canLeaveRequest = (task, member) => !!member && (member.role === "admin" || (!!task.pic && task.pic === member.name));
-export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC) atau admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindah task dari Request.");
+// PIC ditentukan di kolom Request. Yang boleh memindahkan task keluar dari Request hanya PIC itu sendiri atau SPV Tim Desain/admin.
+export const canLeaveRequest = (task, member) => !!member && (isDesignLead(member) || (!!task.pic && task.pic === member.name));
+export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC), SPV Tim Desain, atau admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindah task dari Request.");
 
 // ─── Turunan untuk tampilan ─────────────────────────────────────
 

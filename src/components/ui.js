@@ -2,26 +2,77 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen, Link as LinkIcon, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen, Link as LinkIcon, X } from "lucide-react";
 import { ATTACHMENT_RETENTION_DAYS, STATUS, STORAGE_MODE } from "../config";
 import { displayUrl } from "../lib/links";
 import { fmtBytes } from "../lib/images";
 import { fmtLongDate } from "../lib/dates";
 import { driveLink } from "../data/taskModel";
 
-export function AppHeader({ title, subtitle, to = "/", narrow = false, center, children }) {
+// heading (opsional): judul halaman board { division, team, switcher } menggantikan subjudul; "Infarm Task Manager" mengecil di atasnya.
+// 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) deskripsi board dihapus; klik judul = ganti tim (switcher = [{ label, items: [{ to, label, active }] }]).
+// nav (opsional): menu utama di header hijau (desktop; HP memakai menu bawah).
+function HeadingSwitcher({ title, heading }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const canSwitch = heading.switcher?.some((g) => g.items.length) && heading.switcher.reduce((n, g) => n + g.items.length, 0) > 1;
+  const text = (
+    <span className="brand-text">
+      <span className="brand-sub brand-app">{title}</span>
+      <span className="brand-title brand-heading">
+        <span className="brand-heading-text">{heading.division && <span className="brand-div">{heading.division} <span className="brand-sep" aria-hidden="true">›</span> </span>}{heading.team}</span>
+        {canSwitch && <span className="brand-switch" aria-hidden="true"><ChevronDown size={15} /></span>}
+      </span>
+    </span>
+  );
+  if (!canSwitch) return text;
   return (
-    <header className="app-header">
+    <div ref={ref} className="brand-switcher">
+      <button type="button" className="brand-switch-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`Ganti tim (sekarang ${heading.team})`} onClick={() => setOpen(!open)}>
+        {text}
+      </button>
+      {open && (
+        <div className="menu switch-menu" role="menu">
+          {heading.switcher.filter((g) => g.items.length).map((g) => (
+            <div key={g.label} className="switch-group">
+              <span className="switch-group-label">{g.label}</span>
+              {g.items.map((it) => (
+                <Link key={it.to} to={it.to} role="menuitem" className={`menu-item ${it.active ? "active" : ""}`} aria-current={it.active ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}</Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// classic: header board Desain seperti production (nama akun, label tombol, dan jam lengkap tampil).
+export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = false, center, classic = false, children }) {
+  return (
+    <header className={`app-header ${classic ? "classic" : ""}`}>
       <div className={`container ${narrow ? "container-narrow" : ""}`}>
-        <Link to={to} className="brand">
+        <Link to={to} className="brand" aria-label={heading ? "Halaman utama" : undefined}>
           <span className="brand-logo">
             <img src="/logo-infarm.png" alt="Logo Infarm" />
           </span>
-          <span style={{ minWidth: 0 }}>
-            <span className="brand-title">{title}</span>
-            {subtitle && <span className="brand-sub">{subtitle}</span>}
-          </span>
+          {!heading && (
+            <span style={{ minWidth: 0 }}>
+              <span className="brand-title">{title}</span>
+              {subtitle && <span className="brand-sub">{subtitle}</span>}
+            </span>
+          )}
         </Link>
+        {heading && <div className="brand-slot"><HeadingSwitcher title={title} heading={heading} /></div>}
+        {nav}
         {center}
         {children && <div className="header-actions">{children}</div>}
       </div>
@@ -101,24 +152,31 @@ export function useNow(intervalMs = 60000) {
 }
 
 // Tumpukan pop-up yang terbuka: Escape hanya menutup yang paling atas.
+// Kunci scroll halaman dihitung dari tumpukan (bukan disimpan per pop-up), supaya halaman tidak tetap terkunci
+// saat beberapa pop-up tertutup bersamaan (mis. konfirmasi + detail kartu ditutup sekaligus).
 const modalStack = [];
+const syncBodyLock = () => {
+  document.body.style.overflow = modalStack.length ? "hidden" : "";
+};
 
 export function Modal({ labelledBy, onClose, className = "", children }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const token = {};
     modalStack.push(token);
-    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && onClose();
+    syncBodyLock();
+    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && closeRef.current();
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      modalStack.splice(modalStack.indexOf(token), 1);
-      document.body.style.overflow = prev;
+      const i = modalStack.indexOf(token);
+      if (i >= 0) modalStack.splice(i, 1);
+      syncBodyLock();
     };
-  }, [onClose]);
+  }, []);
   return (
-    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && closeRef.current()}>
       <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
         {children}
       </div>

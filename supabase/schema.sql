@@ -1,12 +1,15 @@
 -- ════════════════════════════════════════════════════════════════
--- Infarm Design Task Manager — skema database Supabase (v8)
+-- Infarm Task Manager — skema database Supabase (v8 + multi-divisi)
 -- Jalankan di Supabase: Dashboard → SQL Editor → New query → tempel seluruh file → Run.
 -- Aman dijalankan ulang (idempotent). Setelah ini, isi supabase/anggota-awal.sql.
 --
--- Akses:
---   - Requester (tanpa login, peran anon): hanya boleh MENGIRIM request + upload lampiran.
---   - Anggota tim (login Google, email ada di team_members dan aktif): baca dan ubah task.
---   - Admin (SPV): + kelola anggota, pulihkan task terhapus.
+-- Akses (peran di team_members.role):
+--   - Requester (tanpa login, peran anon): hanya boleh MENGIRIM request desain + upload lampiran.
+--   - designer   (Tim Desain): baca dan ubah task desain.
+--   - spv_desain (SPV Tim Desain): + mulai task milik PIC lain, pulihkan task terhapus, Audit desain.
+--   - prodev     (Tim Prodev): halaman Pengembangan + Katalog produk; tidak membaca task desain.
+--   - bod        (BOD/Direksi): membaca semua divisi, tidak mengubah apa pun, tanpa Audit dan Anggota.
+--   - admin      (developer): semua, termasuk kelola anggota dan Audit.
 -- Riwayat (task_history) dan sesi waktu kerja (work_sessions) hanya ditulis trigger.
 -- ════════════════════════════════════════════════════════════════
 
@@ -16,11 +19,18 @@ create extension if not exists pgcrypto with schema extensions;
 create table if not exists public.team_members (
   email text primary key check (email = lower(trim(email)) and email like '%@%'),
   name text not null check (length(trim(name)) > 0),
-  role text not null default 'designer' check (role in ('designer', 'admin')),
+  role text not null default 'designer',
   active boolean not null default true,
   color text not null default '#00843b',
   created_at timestamptz not null default now()
 );
+
+-- Peran (multi-divisi, 27 Nov 2026; + 'anggota' dan 'spv' 8 Des 2026: anggota tim baru dan SPV divisi,
+-- aksesnya ke board diatur di Admin › Divisi & tim, bukan dari peran). Peran lama 'admin' tetap 'admin' (pengelola sistem);
+-- SPV diubah ke 'spv_desain' secara manual (lihat docs/PANDUAN-DEV.md, bagian pindah ke production).
+alter table public.team_members drop constraint if exists team_members_role_check;
+alter table public.team_members add constraint team_members_role_check
+  check (role in ('designer', 'spv_desain', 'prodev', 'anggota', 'spv', 'bod', 'admin'));
 
 -- Email akun yang sedang login (kosong untuk requester tanpa login).
 create or replace function public.current_email()
@@ -49,6 +59,115 @@ security definer
 set search_path = public
 as $$
   select exists (select 1 from public.team_members where email = public.current_email() and active and role = 'admin');
+$$;
+
+-- Peran akun yang sedang login (null bila bukan anggota aktif). Padanan JS: src/lib/roles.js.
+create or replace function public.my_role()
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select role from public.team_members where email = public.current_email() and active;
+$$;
+
+-- ─── Peran v9 (8 Des 2026): Direksi (bod), Admin, SPV, Anggota ─────
+-- Peran = tingkat akses. Tim = keanggotaan board (board_members). Tim Desain = board slug 'desain' (kind 'desain').
+-- SPV = divisions.spv_email: semua yang bisa dilakukan admin, terbatas di divisinya. Padanan JS: src/lib/roles.js.
+-- plpgsql supaya fungsi boleh dibuat sebelum tabel divisions/boards ada (dibuat di bagian board umum).
+
+-- Akun ini SPV divisi tsb?
+create or replace function public.is_spv_of(p_division text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_member() and exists (select 1 from public.divisions where id = p_division and spv_email = public.current_email());
+end;
+$$;
+
+-- Akun ini anggota (bukan tamu) tim dengan slug board tsb?
+create or replace function public.in_team(p_slug text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_member() and exists (
+    select 1 from public.board_members m join public.boards b on b.id = m.board_id
+    where b.slug = p_slug and m.email = public.current_email() and m.access = 'anggota');
+end;
+$$;
+
+-- Admin, atau SPV divisi tempat tim itu berada.
+create or replace function public.leads_team(p_slug text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.is_admin() or exists (select 1 from public.boards b where b.slug = p_slug and public.is_spv_of(b.division_id));
+end;
+$$;
+
+-- Melihat board desain (task, checklist, waktu kerja, riwayat, lampiran): Direksi, admin, SPV Marketing, anggota Tim Desain.
+create or replace function public.can_see_design()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return coalesce(public.my_role() = 'bod', false) or public.leads_team('desain') or public.in_team('desain');
+end;
+$$;
+
+-- Mengubah task desain (Direksi hanya melihat).
+create or replace function public.can_edit_design()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.leads_team('desain') or public.in_team('desain');
+end;
+$$;
+
+-- Pemimpin tim desain (SPV divisinya / admin): mulai task milik PIC lain, ubah/pulihkan task terhapus, Audit desain.
+create or replace function public.is_design_lead()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.leads_team('desain');
+end;
+$$;
+
+-- Melihat data Prodev lama (prodev_projects/prodev_updates, "tampilan lama").
+create or replace function public.can_see_prodev()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return coalesce(public.my_role() = 'bod', false) or public.leads_team('prodev') or public.in_team('prodev');
+end;
 $$;
 
 -- Dipakai aplikasi setelah login Google: apakah email ini anggota aktif?
@@ -199,6 +318,9 @@ $$;
 
 -- ─── Perbandingan isi task untuk riwayat ────────────────────────
 -- Lampiran dan link dicatat sebagai daftar nama/URL. Padanan JS: taskChanges() di src/data/taskModel.js.
+-- Catatan hasil (9 Des 2026): diisi saat Finish, terutama untuk task bantuan; tampil di kartu peminta.
+alter table public.tasks add column if not exists result_note text;
+
 create or replace function public.task_changes(o public.tasks, n public.tasks)
 returns jsonb
 language sql
@@ -223,7 +345,8 @@ as $$
       (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.reference_links) e)),
     (12, 'result_links',
       (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(o.result_links) e),
-      (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.result_links) e))
+      (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(n.result_links) e)),
+    (13, 'result_note', to_jsonb(o.result_note), to_jsonb(n.result_note))
   ) as v(ord, field, before, after)
   where v.before is distinct from v.after;
 $$;
@@ -256,8 +379,8 @@ security definer
 set search_path = public
 as $$
 begin
-  -- Task terarsip hanya bisa diubah admin, atau oleh sistem (tanpa akun: Edge Function hapus-lampiran / SQL Editor).
-  if old.deleted_at is not null and not public.is_admin() and public.current_email() <> '' then
+  -- Task terarsip hanya bisa diubah SPV Tim Desain/admin, atau oleh sistem (tanpa akun: Edge Function hapus-lampiran / SQL Editor).
+  if old.deleted_at is not null and not public.is_design_lead() and public.current_email() <> '' then
     raise exception 'task_terhapus' using errcode = '42501';
   end if;
   -- Lampiran baru ditambahkan setelah lampiran lama dihapus otomatis: hitungan hapus otomatis berlaku lagi.
@@ -273,8 +396,8 @@ begin
 
   if new.status is distinct from old.status then
     -- PIC ditentukan di kolom Request; yang boleh memindahkan keluar dari Request hanya PIC itu sendiri
-    -- atau admin. Perubahan dari SQL Editor/dashboard (tanpa akun) tidak dibatasi.
-    if old.status = 'request' and public.current_email() <> '' and not public.is_admin()
+    -- atau SPV Tim Desain/admin. Perubahan dari SQL Editor/dashboard (tanpa akun) tidak dibatasi.
+    if old.status = 'request' and public.current_email() <> '' and not public.is_design_lead()
        and new.pic is distinct from (select name from public.team_members where email = public.current_email()) then
       raise exception 'bukan_pic' using errcode = '42501';
     end if;
@@ -448,31 +571,42 @@ create policy "Kirim request baru" on public.tasks
     and result_links = '[]'::jsonb
   );
 
+-- Board desain: dilihat Tim Desain, BOD, admin; diubah Tim Desain dan admin (BOD hanya melihat; Prodev tidak).
 drop policy if exists "Anggota melihat task" on public.tasks;
 create policy "Anggota melihat task" on public.tasks
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Anggota mengubah task" on public.tasks;
 create policy "Anggota mengubah task" on public.tasks
-  for update to authenticated using (public.is_member()) with check (public.is_member());
+  for update to authenticated using (public.can_edit_design()) with check (public.can_edit_design());
 
 drop policy if exists "Anggota mengelola checklist" on public.task_checklist;
-create policy "Anggota mengelola checklist" on public.task_checklist
-  for all to authenticated using (public.is_member()) with check (public.is_member());
+drop policy if exists "Melihat checklist" on public.task_checklist;
+create policy "Melihat checklist" on public.task_checklist
+  for select to authenticated using (public.can_see_design());
+drop policy if exists "Menambah checklist" on public.task_checklist;
+create policy "Menambah checklist" on public.task_checklist
+  for insert to authenticated with check (public.can_edit_design());
+drop policy if exists "Mengubah checklist" on public.task_checklist;
+create policy "Mengubah checklist" on public.task_checklist
+  for update to authenticated using (public.can_edit_design()) with check (public.can_edit_design());
+drop policy if exists "Menghapus checklist" on public.task_checklist;
+create policy "Menghapus checklist" on public.task_checklist
+  for delete to authenticated using (public.can_edit_design());
 
 drop policy if exists "Anggota melihat sesi kerja" on public.work_sessions;
 create policy "Anggota melihat sesi kerja" on public.work_sessions
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Anggota melihat riwayat" on public.task_history;
 create policy "Anggota melihat riwayat" on public.task_history
-  for select to authenticated using (public.is_member());
+  for select to authenticated using (public.can_see_design());
 
 drop policy if exists "Penanda baca milik sendiri" on public.task_reads;
 create policy "Penanda baca milik sendiri" on public.task_reads
   for all to authenticated
-  using (public.is_member() and member_email = public.current_email())
-  with check (public.is_member() and member_email = public.current_email());
+  using (public.can_see_design() and member_email = public.current_email())
+  with check (public.can_see_design() and member_email = public.current_email());
 
 drop policy if exists "Anggota melihat daftar anggota" on public.team_members;
 create policy "Anggota melihat daftar anggota" on public.team_members
@@ -503,8 +637,12 @@ drop policy if exists "Admin mengelola anggota" on public.team_members;
 create policy "Admin mengelola anggota" on public.team_members
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
-revoke all on function public.is_member(), public.is_admin(), public.my_membership(), public.actor_name() from public;
-grant execute on function public.is_member(), public.is_admin(), public.my_membership(), public.current_email() to anon, authenticated;
+revoke all on function public.is_member(), public.is_admin(), public.my_membership(), public.actor_name(),
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev(),
+  public.is_spv_of(text), public.in_team(text), public.leads_team(text) from public;
+grant execute on function public.is_member(), public.is_admin(), public.my_membership(), public.current_email(),
+  public.my_role(), public.can_see_design(), public.can_edit_design(), public.is_design_lead(), public.can_see_prodev(),
+  public.is_spv_of(text), public.in_team(text), public.leads_team(text) to anon, authenticated;
 grant execute on function public.work_minutes(timestamptz, timestamptz) to authenticated;
 
 -- ─── Penyimpanan lampiran (foto + PDF) ──────────────────────────
@@ -524,19 +662,1541 @@ create policy "Upload lampiran request" on storage.objects
 drop policy if exists "Anggota melihat lampiran" on storage.objects;
 create policy "Anggota melihat lampiran" on storage.objects
   for select to authenticated
-  using (bucket_id = 'references' and public.is_member());
+  using (bucket_id = 'references' and public.can_see_design());
 
 drop policy if exists "Anggota menghapus lampiran" on storage.objects;
 create policy "Anggota menghapus lampiran" on storage.objects
   for delete to authenticated
-  using (bucket_id = 'references' and public.is_member());
+  using (bucket_id = 'references' and public.can_edit_design());
+
+-- ════════════════════════════════════════════════════════════════
+-- Modul Prodev: Pengembangan (tahap MD-2, 30 Nov 2026)
+-- Satu proyek = satu produk yang sedang dikembangkan. Tahap bebas per produk (daftar teks),
+-- kondisi tetap (berjalan/tertahan/selesai/batal/gagal). Perjalanan produk = prodev_updates (tidak bisa diubah/dihapus).
+-- Prodev dan admin mengubah; BOD hanya melihat; Tim Desain tidak melihat.
+-- ════════════════════════════════════════════════════════════════
+
+create or replace function public.can_edit_prodev()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.leads_team('prodev') or public.in_team('prodev');
+end;
+$$;
+
+-- Update "internal" (harga, vendor, MOQ). Sekarang sama dengan can_see_prodev().
+create or replace function public.can_see_prodev_internal()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return public.can_see_prodev();
+end;
+$$;
+
+create table if not exists public.prodev_projects (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) > 0),
+  category text not null default 'Lainnya',
+  requested_by text not null default '',                 -- peminta (divisi / orang)
+  target_date date,
+  pic text,                                              -- nama anggota Prodev
+  stages jsonb not null default '[]'::jsonb,             -- ["Riset ide", "Cari vendor", ...] urut
+  current_stage text not null,
+  condition text not null default 'berjalan',
+  stage_since timestamptz not null default now(),        -- sejak kapan di tahap ini (dashboard: terlalu lama)
+  created_at timestamptz not null default now(),
+  created_by text,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,                                -- arsip (hapus = sembunyikan)
+  deleted_by text,
+  constraint prodev_tahapan check (jsonb_typeof(stages) = 'array' and jsonb_array_length(stages) between 1 and 30),
+  constraint prodev_tahap_ada check (stages ? current_stage),
+  constraint prodev_kondisi check (condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'))
+);
+create index if not exists prodev_projects_updated_idx on public.prodev_projects (updated_at desc);
+
+create table if not exists public.prodev_updates (
+  id bigint generated always as identity primary key,
+  project_id uuid not null references public.prodev_projects (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  author_email text,
+  author_name text not null default '',
+  kind text not null default 'update',                  -- update (ditulis Prodev) | dibuat/diubah/dihapus/dipulihkan (trigger)
+  stage text,
+  condition text,
+  note text not null default '',
+  link text,
+  internal boolean not null default false,
+  changes jsonb not null default '[]'::jsonb,           -- [{field, before, after}] untuk kind diubah
+  constraint prodev_updates_kind check (kind in ('update', 'dibuat', 'diubah', 'dihapus', 'dipulihkan')),
+  constraint prodev_updates_kondisi check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'))
+);
+create index if not exists prodev_updates_project_idx on public.prodev_updates (project_id, created_at desc);
+
+-- 8 Des 2026: kondisi kelima "gagal" (Gagal launching). Label di aplikasi: selesai = Sudah launching, batal = Dihentikan.
+alter table public.prodev_projects drop constraint if exists prodev_kondisi;
+alter table public.prodev_projects add constraint prodev_kondisi
+  check (condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'));
+alter table public.prodev_updates drop constraint if exists prodev_updates_kondisi;
+alter table public.prodev_updates add constraint prodev_updates_kondisi
+  check (condition is null or condition in ('berjalan', 'tertahan', 'selesai', 'batal', 'gagal'));
+
+-- Sebelum tambah/ubah proyek: waktu, pembuat, arsip, tahap aktif harus ada di daftar tahapan.
+create or replace function public.prodev_projects_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.stage_since := now();
+    new.created_by := nullif(public.current_email(), '');
+    new.deleted_at := null;
+    new.deleted_by := null;
+  else
+    if new.current_stage is distinct from old.current_stage then
+      new.stage_since := now();
+    end if;
+    if old.deleted_at is null and new.deleted_at is not null then
+      new.deleted_by := public.current_email();
+    elsif new.deleted_at is null then
+      new.deleted_by := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists prodev_projects_before on public.prodev_projects;
+create trigger prodev_projects_before before insert or update on public.prodev_projects
+  for each row execute function public.prodev_projects_before();
+
+-- Setelah tambah/ubah proyek: catat di perjalanan produk (dibuat, diubah dengan rincian, dihapus, dipulihkan).
+-- Perubahan tahap/kondisi dari "Tambah update" sudah tercatat sebagai update itu sendiri (penanda infarm.prodev_sync).
+create or replace function public.prodev_projects_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_changes jsonb;
+  v_kind text;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.prodev_updates (project_id, author_email, author_name, kind, stage, condition)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), 'dibuat', new.current_stage, new.condition);
+    return null;
+  end if;
+  if coalesce(current_setting('infarm.prodev_sync', true), '') = '1' then
+    return null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord), '[]'::jsonb)
+  into v_changes
+  from (values
+    (1, 'name', to_jsonb(old.name), to_jsonb(new.name)),
+    (2, 'category', to_jsonb(old.category), to_jsonb(new.category)),
+    (3, 'requested_by', to_jsonb(old.requested_by), to_jsonb(new.requested_by)),
+    (4, 'target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
+    (5, 'pic', to_jsonb(old.pic), to_jsonb(new.pic)),
+    (6, 'stages', old.stages, new.stages),
+    (7, 'current_stage', to_jsonb(old.current_stage), to_jsonb(new.current_stage)),
+    (8, 'condition', to_jsonb(old.condition), to_jsonb(new.condition))
+  ) as v(ord, field, before, after)
+  where v.before is distinct from v.after;
+  v_kind := case
+    when old.deleted_at is null and new.deleted_at is not null then 'dihapus'
+    when old.deleted_at is not null and new.deleted_at is null then 'dipulihkan'
+    else 'diubah'
+  end;
+  if v_changes <> '[]'::jsonb or v_kind <> 'diubah' then
+    insert into public.prodev_updates (project_id, author_email, author_name, kind, stage, condition, changes)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), v_kind, new.current_stage, new.condition, v_changes);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists prodev_projects_after on public.prodev_projects;
+create trigger prodev_projects_after after insert or update on public.prodev_projects
+  for each row execute function public.prodev_projects_after();
+
+-- Update dari Prodev: penulis diisi database (tidak bisa dipalsukan), tahap harus ada di proyek,
+-- tahap/kondisi kosong = tetap seperti sekarang.
+create or replace function public.prodev_updates_before_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p public.prodev_projects;
+begin
+  new.created_at := now();
+  new.author_email := nullif(public.current_email(), '');
+  new.author_name := public.actor_name();
+  if new.kind <> 'update' then
+    return new;                                          -- baris dari trigger proyek
+  end if;
+  select * into p from public.prodev_projects where id = new.project_id;
+  if p.id is null then
+    raise exception 'proyek_tidak_ada' using errcode = '23503';
+  end if;
+  if p.deleted_at is not null then
+    raise exception 'proyek_terhapus' using errcode = '42501';
+  end if;
+  new.stage := coalesce(nullif(trim(new.stage), ''), p.current_stage);
+  new.condition := coalesce(new.condition, p.condition);
+  if not (p.stages ? new.stage) then
+    raise exception 'tahap_tidak_ada' using errcode = '23514';
+  end if;
+  new.note := trim(coalesce(new.note, ''));
+  new.link := nullif(trim(coalesce(new.link, '')), '');
+  new.changes := '[]'::jsonb;
+  if new.note = '' and new.link is null and new.stage = p.current_stage and new.condition = p.condition then
+    raise exception 'update_kosong' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists prodev_updates_before_insert on public.prodev_updates;
+create trigger prodev_updates_before_insert before insert on public.prodev_updates
+  for each row execute function public.prodev_updates_before_insert();
+
+-- Setelah update dari Prodev: tahap aktif dan kondisi proyek ikut berubah.
+create or replace function public.prodev_updates_after_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.kind = 'update' then
+    perform set_config('infarm.prodev_sync', '1', true);
+    update public.prodev_projects
+      set current_stage = new.stage, condition = new.condition
+      where id = new.project_id and (current_stage is distinct from new.stage or condition is distinct from new.condition);
+    update public.prodev_projects set updated_at = now() where id = new.project_id;
+    perform set_config('infarm.prodev_sync', '', true);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists prodev_updates_after_insert on public.prodev_updates;
+create trigger prodev_updates_after_insert after insert on public.prodev_updates
+  for each row execute function public.prodev_updates_after_insert();
+
+alter table public.prodev_projects enable row level security;
+alter table public.prodev_updates enable row level security;
+revoke all on public.prodev_projects, public.prodev_updates from anon, authenticated;
+grant select, insert, update on public.prodev_projects to authenticated;
+grant select, insert on public.prodev_updates to authenticated;
+
+drop policy if exists "Prodev melihat proyek" on public.prodev_projects;
+create policy "Prodev melihat proyek" on public.prodev_projects
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah proyek" on public.prodev_projects;
+create policy "Prodev menambah proyek" on public.prodev_projects
+  for insert to authenticated with check (public.can_edit_prodev());
+drop policy if exists "Prodev mengubah proyek" on public.prodev_projects;
+create policy "Prodev mengubah proyek" on public.prodev_projects
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat perjalanan" on public.prodev_updates;
+create policy "Prodev melihat perjalanan" on public.prodev_updates
+  for select to authenticated using (public.can_see_prodev() and (not internal or public.can_see_prodev_internal()));
+drop policy if exists "Prodev menulis update" on public.prodev_updates;
+create policy "Prodev menulis update" on public.prodev_updates
+  for insert to authenticated with check (public.can_edit_prodev() and kind = 'update');
+
+revoke all on function public.can_edit_prodev(), public.can_see_prodev_internal() from public;
+grant execute on function public.can_edit_prodev(), public.can_see_prodev_internal() to anon, authenticated;
+
+-- ════════════════════════════════════════════════════════════════
+-- Modul Prodev: Katalog produk (tahap MD-3, 30 Nov 2026)
+-- Produk induk (catalog_products) + SKU (catalog_skus). Product knowledge 13 bagian disimpan di kolom knowledge
+-- (jsonb, kunci per bagian, isi teks). SKU yang masih disiapkan di Pengembangan punya project_id dan product_id
+-- kosong; "Terbitkan ke katalog" membuat produk induk dan memindahkan SKU itu ke sana.
+-- Kode SKU unik di seluruh katalog dan Pengembangan (tidak peka huruf besar/kecil).
+-- Riwayat: catalog_history (katalog) dan prodev_updates (SKU di Pengembangan), ditulis trigger, tidak bisa diubah.
+-- Prodev dan admin mengubah; BOD hanya melihat; Tim Desain tidak melihat.
+-- ════════════════════════════════════════════════════════════════
+
+create table if not exists public.catalog_products (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) > 0),
+  category text not null default 'Lainnya',
+  status text not null default 'aktif',
+  origin text not null default 'lama',                   -- lama | pengembangan
+  project_id uuid unique references public.prodev_projects (id) on delete set null,
+  knowledge jsonb not null default '{}'::jsonb,          -- {"ringkasan": "...", "manfaat": "baris1\nbaris2", ...}
+  created_at timestamptz not null default now(),
+  created_by text,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  deleted_by text,
+  constraint catalog_status check (status in ('aktif', 'akan_launching', 'tidak_diproduksi')),
+  constraint catalog_origin check (origin in ('lama', 'pengembangan')),
+  constraint catalog_knowledge check (jsonb_typeof(knowledge) = 'object')
+);
+create index if not exists catalog_products_name_idx on public.catalog_products (lower(name));
+-- SKU induk (Kategori-SKU dari kode Kategori-SKU-Varian, mis. NT-GUANO untuk NT-GUANO-500). Opsional, unik, huruf besar.
+alter table public.catalog_products add column if not exists parent_code text;
+alter table public.catalog_products drop constraint if exists catalog_parent_code;
+alter table public.catalog_products add constraint catalog_parent_code
+  check (parent_code is null or (parent_code = upper(parent_code) and parent_code !~ '\s' and length(parent_code) > 0));
+create unique index if not exists catalog_products_parent_code_key on public.catalog_products (parent_code);
+-- SKU induk = bagian "Kategori-SKU" dari kode SKU Kategori-SKU-Varian (mis. GT-POLYBAG). Unik bila diisi.
+alter table public.catalog_products add column if not exists parent_code text;
+alter table public.catalog_products drop constraint if exists catalog_parent_code_format;
+alter table public.catalog_products add constraint catalog_parent_code_format
+  check (parent_code is null or (parent_code = upper(trim(parent_code)) and length(parent_code) > 0 and parent_code !~ '\s'));
+create unique index if not exists catalog_products_parent_code_key on public.catalog_products (parent_code) where parent_code is not null;
+
+create table if not exists public.catalog_skus (
+  id uuid primary key default gen_random_uuid(),
+  code text not null check (code = upper(trim(code)) and length(code) > 0),
+  product_id uuid references public.catalog_products (id) on delete cascade,
+  project_id uuid references public.prodev_projects (id) on delete set null,
+  name text not null default '',
+  size text not null default '',                         -- isi / ukuran
+  packaging text not null default '',
+  barcode text not null default '',
+  status text not null default 'aktif',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint catalog_sku_status check (status in ('aktif', 'tidak_aktif')),
+  constraint catalog_sku_induk check (product_id is not null or project_id is not null)
+);
+create unique index if not exists catalog_skus_code_key on public.catalog_skus (code);
+create index if not exists catalog_skus_product_idx on public.catalog_skus (product_id);
+create index if not exists catalog_skus_project_idx on public.catalog_skus (project_id);
+
+create table if not exists public.catalog_history (
+  id bigint generated always as identity primary key,
+  product_id uuid not null references public.catalog_products (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  actor_email text,
+  actor_name text not null default '',
+  action text not null,          -- dibuat, diterbitkan, diubah, dihapus, dipulihkan, sku_ditambah, sku_diubah, sku_dihapus
+  changes jsonb not null default '[]'::jsonb
+);
+create index if not exists catalog_history_product_idx on public.catalog_history (product_id, created_at desc);
+
+-- Perjalanan produk di Pengembangan mencatat SKU dan penerbitan.
+alter table public.prodev_updates drop constraint if exists prodev_updates_kind;
+alter table public.prodev_updates add constraint prodev_updates_kind
+  check (kind in ('update', 'dibuat', 'diubah', 'dihapus', 'dipulihkan', 'diterbitkan'));
+
+-- Teks SKU singkat untuk riwayat: "KODE · nama · isi".
+create or replace function public.sku_label(s public.catalog_skus)
+returns text
+language sql
+immutable
+as $$
+  select concat_ws(' · ', s.code, nullif(s.name, ''), nullif(s.size, ''));
+$$;
+
+create or replace function public.catalog_products_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.name := trim(new.name);
+  new.parent_code := nullif(upper(trim(coalesce(new.parent_code, ''))), '');
+  new.category := coalesce(nullif(trim(new.category), ''), 'Lainnya');
+  -- Bagian kosong dibuang supaya hitungan kelengkapan jujur.
+  new.knowledge := coalesce((select jsonb_object_agg(k, v) from jsonb_each(new.knowledge) as e(k, v)
+                             where jsonb_typeof(v) = 'string' and trim(v #>> '{}') <> ''), '{}'::jsonb);
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.created_by := nullif(public.current_email(), '');
+    new.deleted_at := null;
+    new.deleted_by := null;
+  else
+    new.created_at := old.created_at;
+    new.created_by := old.created_by;
+    new.origin := old.origin;
+    new.project_id := old.project_id;
+    if old.deleted_at is null and new.deleted_at is not null then
+      new.deleted_by := public.current_email();
+    elsif new.deleted_at is null then
+      new.deleted_by := null;
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists catalog_products_before on public.catalog_products;
+create trigger catalog_products_before before insert or update on public.catalog_products
+  for each row execute function public.catalog_products_before();
+
+create or replace function public.catalog_products_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_changes jsonb;
+  v_action text;
+begin
+  if tg_op = 'INSERT' then
+    insert into public.catalog_history (product_id, actor_email, actor_name, action)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(),
+            case when new.origin = 'pengembangan' then 'diterbitkan' else 'dibuat' end);
+    return null;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord, v.field), '[]'::jsonb)
+  into v_changes
+  from (
+    select 1 as ord, 'name' as field, to_jsonb(old.name) as before, to_jsonb(new.name) as after
+    union all select 2, 'parent_code', to_jsonb(old.parent_code), to_jsonb(new.parent_code)
+    union all select 2, 'parent_code', to_jsonb(old.parent_code), to_jsonb(new.parent_code)
+    union all select 2, 'category', to_jsonb(old.category), to_jsonb(new.category)
+    union all select 3, 'status', to_jsonb(old.status), to_jsonb(new.status)
+    union all
+    select 4, 'knowledge.' || k, old.knowledge -> k, new.knowledge -> k
+    from (select jsonb_object_keys(old.knowledge) as k union select jsonb_object_keys(new.knowledge)) keys
+  ) v
+  where v.before is distinct from v.after;
+  v_action := case
+    when old.deleted_at is null and new.deleted_at is not null then 'dihapus'
+    when old.deleted_at is not null and new.deleted_at is null then 'dipulihkan'
+    else 'diubah'
+  end;
+  if v_changes <> '[]'::jsonb or v_action <> 'diubah' then
+    insert into public.catalog_history (product_id, actor_email, actor_name, action, changes)
+    values (new.id, nullif(public.current_email(), ''), public.actor_name(), v_action, v_changes);
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists catalog_products_after on public.catalog_products;
+create trigger catalog_products_after after insert or update on public.catalog_products
+  for each row execute function public.catalog_products_after();
+
+create or replace function public.catalog_skus_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.code := upper(trim(new.code));
+  new.name := trim(coalesce(new.name, ''));
+  new.size := trim(coalesce(new.size, ''));
+  new.packaging := trim(coalesce(new.packaging, ''));
+  new.barcode := trim(coalesce(new.barcode, ''));
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+  else
+    new.created_at := old.created_at;
+  end if;
+  if new.product_id is not null and exists (select 1 from public.catalog_products p where p.id = new.product_id and p.deleted_at is not null) then
+    raise exception 'produk_terhapus' using errcode = '42501';
+  end if;
+  if new.product_id is null and new.project_id is not null
+     and exists (select 1 from public.prodev_projects p where p.id = new.project_id and p.deleted_at is not null) then
+    raise exception 'proyek_terhapus' using errcode = '42501';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists catalog_skus_before on public.catalog_skus;
+create trigger catalog_skus_before before insert or update on public.catalog_skus
+  for each row execute function public.catalog_skus_before();
+
+-- Riwayat SKU: di katalog → catalog_history; masih di Pengembangan → perjalanan produk.
+create or replace function public.catalog_skus_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.catalog_skus := case when tg_op = 'DELETE' then old else new end;
+  v_action text;
+  v_changes jsonb;
+begin
+  if coalesce(current_setting('infarm.catalog_sync', true), '') = '1' then
+    return null;                                          -- penerbitan: dicatat oleh terbitkan_ke_katalog()
+  end if;
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_agg(jsonb_build_object('field', v.field, 'before', v.before, 'after', v.after) order by v.ord), '[]'::jsonb)
+    into v_changes
+    from (values
+      (1, 'code', to_jsonb(old.code), to_jsonb(new.code)),
+      (2, 'name', to_jsonb(old.name), to_jsonb(new.name)),
+      (3, 'size', to_jsonb(old.size), to_jsonb(new.size)),
+      (4, 'packaging', to_jsonb(old.packaging), to_jsonb(new.packaging)),
+      (5, 'barcode', to_jsonb(old.barcode), to_jsonb(new.barcode)),
+      (6, 'status', to_jsonb(old.status), to_jsonb(new.status))
+    ) as v(ord, field, before, after)
+    where v.before is distinct from v.after;
+    if v_changes = '[]'::jsonb then
+      return null;
+    end if;
+  end if;
+  v_action := case tg_op when 'INSERT' then 'sku_ditambah' when 'DELETE' then 'sku_dihapus' else 'sku_diubah' end;
+  if r.product_id is not null then
+    if tg_op = 'DELETE' and not exists (select 1 from public.catalog_products where id = r.product_id) then
+      return null;                                        -- produk induk ikut dihapus permanen
+    end if;
+    insert into public.catalog_history (product_id, actor_email, actor_name, action, changes)
+    values (r.product_id, nullif(public.current_email(), ''), public.actor_name(), v_action,
+            case when tg_op = 'UPDATE' then jsonb_build_array(jsonb_build_object('field', 'sku', 'before', to_jsonb(public.sku_label(old)), 'after', to_jsonb(public.sku_label(new))))
+                 else jsonb_build_array(jsonb_build_object('field', 'sku', 'before', case when tg_op = 'DELETE' then to_jsonb(public.sku_label(r)) end,
+                                                                         'after', case when tg_op = 'INSERT' then to_jsonb(public.sku_label(r)) end)) end);
+  elsif r.project_id is not null and exists (select 1 from public.prodev_projects where id = r.project_id) then
+    insert into public.prodev_updates (project_id, kind, stage, condition, changes)
+    select p.id, 'diubah', p.current_stage, p.condition,
+           jsonb_build_array(jsonb_build_object('field', 'sku',
+             'before', case when tg_op <> 'INSERT' then to_jsonb(public.sku_label(old)) end,
+             'after', case when tg_op <> 'DELETE' then to_jsonb(public.sku_label(new)) end))
+    from public.prodev_projects p where p.id = r.project_id;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists catalog_skus_after on public.catalog_skus;
+create trigger catalog_skus_after after insert or update or delete on public.catalog_skus
+  for each row execute function public.catalog_skus_after();
+
+-- Tambah produk induk + SKU sekaligus (semua atau tidak sama sekali). Hak akses tetap lewat RLS (security invoker).
+-- p_skus: [{"code": "...", "name": "...", "size": "...", "packaging": "...", "barcode": "..."}]
+drop function if exists public.katalog_tambah_produk(text, text, text, jsonb);
+create or replace function public.katalog_tambah_produk(p_name text, p_parent_code text, p_category text, p_status text, p_skus jsonb)
+returns uuid
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  insert into public.catalog_products (name, parent_code, category, status)
+  values (p_name, p_parent_code, p_category, coalesce(nullif(p_status, ''), 'aktif'))
+  returning id into v_id;
+  insert into public.catalog_skus (product_id, code, name, size, packaging, barcode)
+  select v_id, s.code, coalesce(s.name, ''), coalesce(s.size, ''), coalesce(s.packaging, ''), coalesce(s.barcode, '')
+  from jsonb_to_recordset(coalesce(p_skus, '[]'::jsonb)) as s(code text, name text, size text, packaging text, barcode text);
+  return v_id;
+end;
+$$;
+
+-- Isi atau ubah satu bagian product knowledge tanpa menimpa bagian lain (dua orang bisa mengisi bersamaan).
+-- Teks kosong = bagian dikosongkan. Hak akses lewat RLS (security invoker).
+create or replace function public.katalog_isi_bagian(p_product uuid, p_key text, p_text text)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if p_key not in ('ringkasan', 'deskripsi', 'manfaat', 'keunggulan', 'cara_pakai', 'komposisi', 'sasaran',
+                   'peringatan', 'penyimpanan', 'izin', 'faq', 'pelengkap', 'materi') then
+    raise exception 'bagian_tidak_ada' using errcode = '22023';
+  end if;
+  update public.catalog_products
+    set knowledge = case when trim(coalesce(p_text, '')) = '' then knowledge - p_key
+                         else jsonb_set(knowledge, array[p_key], to_jsonb(trim(p_text))) end
+    where id = p_product and deleted_at is null;
+  if not found then
+    raise exception 'produk_terhapus' using errcode = '42501';
+  end if;
+end;
+$$;
+
+-- Terbitkan produk Pengembangan yang sudah Selesai ke katalog: produk induk dibuat, SKU-nya pindah ke sana.
+create or replace function public.terbitkan_ke_katalog(p_project uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  p public.prodev_projects;
+  v_id uuid;
+  v_n int;
+begin
+  if not public.can_edit_prodev() then
+    raise exception 'tidak_diizinkan' using errcode = '42501';
+  end if;
+  select * into p from public.prodev_projects where id = p_project for update;
+  if p.id is null or p.deleted_at is not null then
+    raise exception 'proyek_tidak_ada' using errcode = '23503';
+  end if;
+  if p.condition <> 'selesai' then
+    raise exception 'belum_selesai' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.catalog_products where project_id = p.id) then
+    raise exception 'sudah_terbit' using errcode = '23505';
+  end if;
+  select count(*) into v_n from public.catalog_skus where project_id = p.id and product_id is null;
+  if v_n = 0 then
+    raise exception 'sku_kosong' using errcode = '23514';
+  end if;
+  insert into public.catalog_products (name, category, status, origin, project_id)
+  values (p.name, p.category, 'akan_launching', 'pengembangan', p.id)
+  returning id into v_id;
+  perform set_config('infarm.catalog_sync', '1', true);
+  update public.catalog_skus set product_id = v_id where project_id = p.id and product_id is null;
+  perform set_config('infarm.catalog_sync', '', true);
+  insert into public.prodev_updates (project_id, kind, stage, condition, note)
+  values (p.id, 'diterbitkan', p.current_stage, p.condition, v_n || ' SKU terbit di katalog');
+  return v_id;
+end;
+$$;
+
+alter table public.catalog_products enable row level security;
+alter table public.catalog_skus enable row level security;
+alter table public.catalog_history enable row level security;
+revoke all on public.catalog_products, public.catalog_skus, public.catalog_history from anon, authenticated;
+grant select, insert, update on public.catalog_products to authenticated;
+grant select, insert, update, delete on public.catalog_skus to authenticated;
+grant select on public.catalog_history to authenticated;
+
+drop policy if exists "Prodev melihat katalog" on public.catalog_products;
+create policy "Prodev melihat katalog" on public.catalog_products
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah katalog" on public.catalog_products;
+create policy "Prodev menambah katalog" on public.catalog_products
+  for insert to authenticated with check (public.can_edit_prodev() and origin = 'lama' and project_id is null);
+drop policy if exists "Prodev mengubah katalog" on public.catalog_products;
+create policy "Prodev mengubah katalog" on public.catalog_products
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat SKU" on public.catalog_skus;
+create policy "Prodev melihat SKU" on public.catalog_skus
+  for select to authenticated using (public.can_see_prodev());
+drop policy if exists "Prodev menambah SKU" on public.catalog_skus;
+create policy "Prodev menambah SKU" on public.catalog_skus
+  for insert to authenticated with check (public.can_edit_prodev());
+drop policy if exists "Prodev mengubah SKU" on public.catalog_skus;
+create policy "Prodev mengubah SKU" on public.catalog_skus
+  for update to authenticated using (public.can_edit_prodev()) with check (public.can_edit_prodev());
+drop policy if exists "Prodev menghapus SKU" on public.catalog_skus;
+create policy "Prodev menghapus SKU" on public.catalog_skus
+  for delete to authenticated using (public.can_edit_prodev());
+
+drop policy if exists "Prodev melihat riwayat katalog" on public.catalog_history;
+create policy "Prodev melihat riwayat katalog" on public.catalog_history
+  for select to authenticated using (public.can_see_prodev());
+
+revoke all on function public.katalog_tambah_produk(text, text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) from public;
+grant execute on function public.katalog_tambah_produk(text, text, text, text, jsonb), public.katalog_isi_bagian(uuid, text, text), public.terbitkan_ke_katalog(uuid) to authenticated;
+
+-- ═══════════════════════════════════════════════════════════════
+-- Board umum untuk semua tim (8 Des 2026). Mockup: https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2).
+-- Divisi › Board tim › Kolom (status) › Kartu › Subtask. Setiap kolom dipetakan ke satu kelompok status
+-- (belum/berjalan/tertahan/selesai) supaya dashboard, analitik, dan "Semua tim" berlaku untuk tim mana pun.
+-- Kartu ditutup (dihentikan/gagal) = keluar dari board, tetap tersimpan. Riwayat ditulis trigger.
+-- Board Desain lama (tabel tasks) belum dipindah; "Minta bantuan" ke Tim Desain membuat request di tabel tasks.
+-- ═══════════════════════════════════════════════════════════════
+
+create table if not exists public.divisions (
+  id text primary key check (id ~ '^[a-z0-9-]+$'),
+  name text not null,
+  position int not null default 0
+);
+-- SPV divisi (satu per divisi): bisa mengerjakan semua board di divisinya. Diatur Admin.
+alter table public.divisions add column if not exists spv_email text;
+
+create table if not exists public.boards (
+  id uuid primary key default gen_random_uuid(),
+  slug text not null unique check (slug ~ '^[a-z0-9-]+$'),
+  division_id text not null references public.divisions (id),
+  name text not null check (length(trim(name)) > 0),
+  description text not null default '',
+  role_default text,                                   -- anggota dengan peran ini otomatis menjadi anggota board
+  card_label text not null default 'Kartu',            -- sebutan kartu, mis. "Produk"
+  first_label text not null default 'Kartu baru',      -- tombol tambah, mis. "Usulan produk"
+  features jsonb not null default '{}'::jsonb,         -- {subtask, tamu, bantuan, ...}
+  position int not null default 0,
+  created_at timestamptz not null default now()
+);
+-- Jenis board (8 Des 2026): 'umum' = mesin board ini; 'desain' = Tim Desain (task di tabel tasks, board lama).
+-- Board 'desain' hanya dipakai untuk divisi dan keanggotaan tim, tanpa kolom/kartu.
+alter table public.boards add column if not exists kind text not null default 'umum';
+alter table public.boards drop constraint if exists boards_kind_check;
+alter table public.boards add constraint boards_kind_check check (kind in ('umum', 'desain'));
+
+create table if not exists public.board_columns (
+  id uuid primary key default gen_random_uuid(),
+  board_id uuid not null references public.boards (id) on delete cascade,
+  name text not null check (length(trim(name)) > 0),
+  position int not null default 0,
+  status_group text not null check (status_group in ('belum', 'berjalan', 'tertahan', 'selesai')),
+  reason_required boolean not null default false,
+  unique (board_id, name)
+);
+
+create table if not exists public.board_members (
+  board_id uuid not null references public.boards (id) on delete cascade,
+  email text not null,
+  access text not null default 'anggota' check (access in ('anggota', 'tamu')),
+  primary key (board_id, email)
+);
+
+-- Template subtask per kategori: items = [{"column": "Riset", "title": "..."}].
+create table if not exists public.board_templates (
+  id uuid primary key default gen_random_uuid(),
+  board_id uuid not null references public.boards (id) on delete cascade,
+  name text not null,
+  items jsonb not null default '[]'::jsonb,
+  unique (board_id, name)
+);
+
+create table if not exists public.cards (
+  id uuid primary key default gen_random_uuid(),
+  board_id uuid not null references public.boards (id),
+  column_id uuid not null references public.board_columns (id),
+  title text not null check (length(trim(title)) > 0),
+  description text not null default '',
+  category text not null default '',
+  requested_by text not null default '',
+  pic text,
+  target_date date,
+  position double precision not null default 0,
+  column_since timestamptz not null default now(),
+  hold_reason text,                                    -- alasan di kolom yang mewajibkan alasan (Tertahan)
+  closed text check (closed in ('dihentikan', 'gagal')),
+  closed_reason text,
+  closed_at timestamptz,
+  help_for_card uuid references public.cards (id),     -- kartu ini dibuat sebagai bantuan untuk kartu lain
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  constraint cards_tutup_beralasan check (closed is null or length(trim(coalesce(closed_reason, ''))) > 0)
+);
+create index if not exists cards_board_idx on public.cards (board_id, column_id);
+
+create table if not exists public.subtasks (
+  id uuid primary key default gen_random_uuid(),
+  card_id uuid not null references public.cards (id) on delete cascade,
+  column_id uuid references public.board_columns (id) on delete set null,   -- kelompok (tahap) subtask
+  title text not null check (length(trim(title)) > 0),
+  pic text,
+  due_date date,
+  done boolean not null default false,
+  done_at timestamptz,
+  position double precision not null default 0,
+  created_at timestamptz not null default now()
+);
+create index if not exists subtasks_card_idx on public.subtasks (card_id);
+-- Jadwal (8 Des 2026): tanggal mulai opsional (rentang di Timeline/Kalender); tanpa mulai = hanya deadline.
+alter table public.subtasks add column if not exists start_date date;
+alter table public.subtasks drop constraint if exists subtasks_mulai_check;
+alter table public.subtasks add constraint subtasks_mulai_check check (start_date is null or due_date is null or start_date <= due_date);
+-- Rencana tahap per kartu (opsional, tidak mengikat): {"<column_id>": {"start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}}.
+alter table public.cards add column if not exists stage_plan jsonb not null default '{}'::jsonb;
+-- Tamu kartu (8 Des 2026): tamu board hanya melihat kartu yang terkait dengannya (diundang di kartu, PIC kartu/subtask, pernah berkomentar).
+alter table public.cards add column if not exists guests text[] not null default '{}';
+-- Hasil bantuan (9 Des 2026): link + catatan dari penolong saat kartu bantuan selesai; dikirim ke kartu peminta lewat status_bantuan().
+alter table public.cards add column if not exists result_links jsonb not null default '[]'::jsonb;
+alter table public.cards add column if not exists result_note text;
+
+create table if not exists public.card_comments (
+  id bigint generated always as identity primary key,
+  card_id uuid not null references public.cards (id) on delete cascade,
+  author_email text,
+  author_name text not null default '',
+  body text not null check (length(trim(body)) > 0),
+  created_at timestamptz not null default now()
+);
+create index if not exists card_comments_card_idx on public.card_comments (card_id, created_at);
+
+create table if not exists public.card_history (
+  id bigint generated always as identity primary key,
+  card_id uuid not null references public.cards (id) on delete cascade,
+  actor_email text,
+  actor_name text not null default '',
+  action text not null,
+  detail jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists card_history_card_idx on public.card_history (card_id, created_at);
+
+-- Permintaan bantuan dari kartu ke tim lain (Desain = request di tabel tasks; board umum = kartu baru).
+create table if not exists public.card_help (
+  id uuid primary key default gen_random_uuid(),
+  card_id uuid not null references public.cards (id) on delete cascade,
+  target text not null,                                -- 'desain' atau slug board
+  target_task uuid,
+  target_card uuid references public.cards (id),
+  title text not null,
+  due_date date,
+  created_by text,
+  created_by_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists card_help_card_idx on public.card_help (card_id);
+
+-- ─── Hak akses board ────────────────────────────────────────────
+-- 'edit' (anggota board / peran default board / admin), 'comment' (tamu), 'view' (BOD), null (tidak ada akses).
+create or replace function public.board_access(p_board uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when public.my_role() is null then null
+    when public.my_role() = 'admin' then 'edit'
+    when exists (select 1 from public.boards b join public.divisions d on d.id = b.division_id
+                 where b.id = p_board and d.spv_email = public.current_email()) then 'edit'
+    when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'anggota') then 'edit'
+    when exists (select 1 from public.board_members m where m.board_id = p_board and m.email = public.current_email() and m.access = 'tamu') then 'comment'
+    when public.my_role() = 'bod' then 'view'
+    else null
+  end;
+$$;
+
+-- Akses satu kartu: sama dengan board-nya, kecuali tamu (comment) hanya untuk kartu yang terkait dengannya.
+create or replace function public.card_access(p_card uuid)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  k public.cards;
+  a text;
+  me text := public.current_email();
+  nm text;
+begin
+  select * into k from public.cards where id = p_card;
+  if k.id is null then return null; end if;
+  a := public.board_access(k.board_id);
+  if a is distinct from 'comment' then return a; end if;
+  select name into nm from public.team_members where email = me;
+  if me = any (k.guests) or k.created_by = me or (nm is not null and k.pic = nm)
+     or exists (select 1 from public.subtasks s where s.card_id = k.id and nm is not null and s.pic = nm)
+     or exists (select 1 from public.card_comments m where m.card_id = k.id and m.author_email = me) then
+    return 'comment';
+  end if;
+  return null;
+end;
+$$;
+
+-- ─── Trigger kartu ──────────────────────────────────────────────
+create or replace function public.cards_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  col public.board_columns;
+  v_stage uuid;
+  v_from_pos int;
+  v_open int;
+begin
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.created_by := nullif(public.current_email(), '');
+    new.column_since := now();
+    new.closed := null; new.closed_reason := null; new.closed_at := null; new.deleted_at := null;
+  end if;
+  select * into col from public.board_columns where id = new.column_id;
+  if col.id is null or col.board_id <> new.board_id then
+    raise exception 'kolom_salah' using hint = 'Kolom tidak ada di board ini.';
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.board_id <> old.board_id then
+      raise exception 'board_tetap' using hint = 'Kartu tidak bisa dipindah ke board lain.';
+    end if;
+    if old.deleted_at is not null and new.deleted_at is not null and not public.is_admin() then
+      raise exception 'kartu_terhapus' using hint = 'Kartu ini sudah dihapus.';
+    end if;
+    if new.column_id is distinct from old.column_id then
+      new.column_since := now();
+      -- 10 Des 2026: pindah maju ditolak selama subtask di tahap sekarang (dan tahap yang dilewati) belum selesai.
+      -- Ke Tertahan dan mundur tetap boleh. Salinan sistem (infarm.sistem = 1) tidak dibatasi. Padanan JS: moveBlockers().
+      if coalesce(current_setting('infarm.sistem', true), '') <> '1' and col.status_group <> 'tertahan' then
+        v_stage := public.card_active_stage(old.id);
+        select position into v_from_pos from public.board_columns where id = v_stage;
+        if v_from_pos is not null and col.position > v_from_pos then
+          select count(*) into v_open from public.subtasks s join public.board_columns sc on sc.id = s.column_id
+            where s.card_id = old.id and not s.done and sc.status_group <> 'tertahan'
+              and sc.position >= v_from_pos and sc.position < col.position;
+          if v_open > 0 then
+            raise exception 'subtask_belum_selesai' using hint = format('%s subtask di tahap ini belum selesai. Selesaikan atau hapus dulu sebelum pindah.', v_open);
+          end if;
+        end if;
+      end if;
+    end if;
+    if new.closed is not null and old.closed is null then
+      new.closed_at := now();
+    elsif new.closed is null then
+      new.closed_reason := null; new.closed_at := null;
+    end if;
+  end if;
+  if col.reason_required then
+    if length(trim(coalesce(new.hold_reason, ''))) = 0 then
+      raise exception 'alasan_wajib' using hint = 'Tulis alasan untuk kolom ini.';
+    end if;
+  else
+    new.hold_reason := null;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists cards_before on public.cards;
+create trigger cards_before before insert or update on public.cards
+  for each row execute function public.cards_before();
+
+create or replace function public.card_log(p_card uuid, p_action text, p_detail jsonb)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.card_history (card_id, actor_email, actor_name, action, detail)
+  values (p_card, nullif(public.current_email(), ''), public.actor_name(), p_action, coalesce(p_detail, '{}'::jsonb));
+$$;
+
+create or replace function public.cards_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_changes jsonb;
+begin
+  if tg_op = 'INSERT' then
+    perform public.card_log(new.id, 'dibuat', jsonb_build_object('column', (select name from public.board_columns where id = new.column_id)));
+    return new;
+  end if;
+  if new.column_id is distinct from old.column_id then
+    perform public.card_log(new.id, 'dipindah', jsonb_build_object(
+      'from', (select name from public.board_columns where id = old.column_id),
+      'to', (select name from public.board_columns where id = new.column_id),
+      'from_id', old.column_id, 'to_id', new.column_id, 'reason', new.hold_reason));
+  end if;
+  if new.closed is not null and old.closed is null then
+    perform public.card_log(new.id, 'ditutup', jsonb_build_object('kind', new.closed, 'reason', new.closed_reason));
+  elsif new.closed is null and old.closed is not null then
+    perform public.card_log(new.id, 'dibuka_lagi', '{}'::jsonb);
+  end if;
+  if new.deleted_at is not null and old.deleted_at is null then
+    perform public.card_log(new.id, 'dihapus', '{}'::jsonb);
+  elsif new.deleted_at is null and old.deleted_at is not null then
+    perform public.card_log(new.id, 'dipulihkan', '{}'::jsonb);
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('field', f, 'before', b, 'after', a)), '[]'::jsonb) into v_changes
+  from (values
+    ('title', to_jsonb(old.title), to_jsonb(new.title)),
+    ('description', to_jsonb(old.description), to_jsonb(new.description)),
+    ('category', to_jsonb(old.category), to_jsonb(new.category)),
+    ('requested_by', to_jsonb(old.requested_by), to_jsonb(new.requested_by)),
+    ('pic', to_jsonb(old.pic), to_jsonb(new.pic)),
+    ('target_date', to_jsonb(old.target_date), to_jsonb(new.target_date)),
+    ('stage_plan', old.stage_plan, new.stage_plan),
+    ('guests', to_jsonb(old.guests), to_jsonb(new.guests)),
+    ('result_links', (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(old.result_links) e),
+                     (select coalesce(jsonb_agg(e->'url'), '[]'::jsonb) from jsonb_array_elements(new.result_links) e)),
+    ('result_note', to_jsonb(old.result_note), to_jsonb(new.result_note))
+  ) as x(f, b, a)
+  where b is distinct from a;
+  if jsonb_array_length(v_changes) > 0 then
+    perform public.card_log(new.id, 'diubah', jsonb_build_object('changes', v_changes));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists cards_after on public.cards;
+create trigger cards_after after insert or update on public.cards
+  for each row execute function public.cards_after();
+
+-- ─── Trigger subtask ────────────────────────────────────────────
+-- Tahap aktif kartu (9 Des 2026 sore): kolom kartu sekarang; bila kartu di kolom kelompok Tertahan = kolom tempat kartu berhenti
+-- (asal pindahan terakhir ke kolom itu). null = tidak diketahui (tidak membatasi). Padanan JS: activeStageId() di boardModel.js.
+create or replace function public.card_active_stage(p_card uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case when c.status_group = 'tertahan' then (
+      select nullif(h.detail ->> 'from_id', '')::uuid from public.card_history h
+      where h.card_id = k.id and h.action = 'dipindah' and h.detail ->> 'to_id' = k.column_id::text
+      order by h.created_at desc, h.id desc limit 1)
+    else k.column_id end
+  from public.cards k left join public.board_columns c on c.id = k.column_id
+  where k.id = p_card;
+$$;
+
+create or replace function public.subtasks_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_stage uuid;
+begin
+  if new.column_id is not null and not exists (
+    select 1 from public.board_columns c join public.cards k on k.board_id = c.board_id where c.id = new.column_id and k.id = new.card_id
+  ) then
+    raise exception 'kolom_salah' using hint = 'Kelompok subtask tidak ada di board ini.';
+  end if;
+  -- 10 Des 2026: subtask baru wajib punya PIC, dan PIC tidak bisa dikosongkan. Salinan sistem (infarm.sistem = 1) tidak dibatasi.
+  if coalesce(current_setting('infarm.sistem', true), '') <> '1' and length(trim(coalesce(new.pic, ''))) = 0
+     and (tg_op = 'INSERT' or length(trim(coalesce(old.pic, ''))) > 0) then
+    raise exception 'pic_wajib' using hint = 'Pilih PIC subtask.';
+  end if;
+  -- 9 Des 2026 sore: subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (padanan JS: canCheckSubtask()).
+  -- Hanya UPDATE belum → selesai: salinan sistem (salin_desain_ke_uji) boleh memasukkan subtask yang sudah selesai; membuka lagi selalu boleh.
+  if tg_op = 'UPDATE' and new.done and not old.done and new.column_id is not null then
+    v_stage := public.card_active_stage(new.card_id);
+    if v_stage is not null and v_stage <> new.column_id then
+      raise exception 'tahap_belum' using hint = 'Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu.';
+    end if;
+  end if;
+  if new.done and (tg_op = 'INSERT' or not old.done) then
+    new.done_at := now();
+  elsif not new.done then
+    new.done_at := null;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists subtasks_before on public.subtasks;
+create trigger subtasks_before before insert or update on public.subtasks
+  for each row execute function public.subtasks_before();
+
+create or replace function public.subtasks_after()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.card_log(new.card_id, 'subtask_ditambah', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date));
+  elsif tg_op = 'DELETE' then
+    if exists (select 1 from public.cards where id = old.card_id) then
+      perform public.card_log(old.card_id, 'subtask_dihapus', jsonb_build_object('title', old.title));
+    end if;
+    return old;
+  elsif new.done and not old.done then
+    perform public.card_log(new.card_id, 'subtask_selesai', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date));
+  elsif not new.done and old.done then
+    perform public.card_log(new.card_id, 'subtask_dibuka', jsonb_build_object('title', new.title));
+  elsif (new.title, new.pic, new.due_date, new.column_id, new.start_date) is distinct from (old.title, old.pic, old.due_date, old.column_id, old.start_date) then
+    perform public.card_log(new.card_id, 'subtask_diubah', jsonb_build_object('title', new.title, 'pic', new.pic, 'due', new.due_date, 'start', new.start_date,
+      'before', jsonb_build_object('title', old.title, 'pic', old.pic, 'due', old.due_date, 'start', old.start_date)));
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists subtasks_after on public.subtasks;
+create trigger subtasks_after after insert or update or delete on public.subtasks
+  for each row execute function public.subtasks_after();
+
+create or replace function public.card_comments_before()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.author_email := nullif(public.current_email(), '');
+  new.author_name := public.actor_name();
+  new.created_at := now();
+  return new;
+end;
+$$;
+drop trigger if exists card_comments_before on public.card_comments;
+create trigger card_comments_before before insert on public.card_comments
+  for each row execute function public.card_comments_before();
+
+-- ─── Minta bantuan tim lain ─────────────────────────────────────
+-- Tim Desain: request baru di board desain (tabel tasks) dengan penanda di brief. Board umum: kartu di kolom pertama.
+create or replace function public.minta_bantuan(p_card uuid, p_target text, p_title text, p_detail text, p_due date)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  k public.cards;
+  b public.boards;
+  tb public.boards;
+  v_task uuid;
+  v_card uuid;
+  v_id uuid;
+begin
+  select * into k from public.cards where id = p_card and deleted_at is null;
+  if k.id is null or public.board_access(k.board_id) is distinct from 'edit' then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  if length(trim(coalesce(p_title, ''))) = 0 then
+    raise exception 'judul_wajib' using hint = 'Isi butuh bantuan apa.';
+  end if;
+  select * into b from public.boards where id = k.board_id;
+  if p_target = 'desain' then
+    insert into public.tasks (title, category, division, requester_name, description, due_date)
+    values (trim(p_title), 'Lainnya', (select name from public.divisions where id = b.division_id), public.actor_name(),
+            format('[Bantuan untuk %s · %s] %s', b.name, k.title, coalesce(p_detail, '')), p_due)
+    returning id into v_task;
+  else
+    select * into tb from public.boards where slug = p_target;
+    if tb.id is null then
+      raise exception 'tim_tidak_ada' using hint = 'Tim tujuan tidak ditemukan.';
+    end if;
+    insert into public.cards (board_id, column_id, title, description, requested_by, target_date, help_for_card)
+    values (tb.id, (select id from public.board_columns where board_id = tb.id order by position limit 1), trim(p_title),
+            format('[Bantuan untuk %s · %s] %s', b.name, k.title, coalesce(p_detail, '')), b.name, p_due, k.id)
+    returning id into v_card;
+  end if;
+  insert into public.card_help (card_id, target, target_task, target_card, title, due_date, created_by, created_by_name)
+  values (k.id, p_target, v_task, v_card, trim(p_title), p_due, nullif(public.current_email(), ''), public.actor_name())
+  returning id into v_id;
+  perform public.card_log(k.id, 'bantuan_diminta', jsonb_build_object('target', p_target, 'title', trim(p_title)));
+  return v_id;
+end;
+$$;
+
+-- 9 Des 2026: bantuan ke Tim Desain lewat form request desain lengkap (kategori, deadline, brief, lampiran, link).
+-- Satu langkah: task desain (kolom Request) + catatan bantuan di kartu peminta + riwayat kartu. Lampiran sudah diunggah
+-- aplikasi ke folder <id task>/ di Storage; path di luar folder itu ditolak supaya task tidak menunjuk file task lain.
+create or replace function public.minta_bantuan_desain(p_card uuid, p_task jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  k public.cards;
+  b public.boards;
+  v_id uuid := coalesce(nullif(p_task->>'id', '')::uuid, gen_random_uuid());
+  v_title text := trim(coalesce(p_task->>'title', ''));
+  v_due date := nullif(p_task->>'due_date', '')::date;
+  v_att jsonb := coalesce(p_task->'attachments', '[]'::jsonb);
+  v_links jsonb := coalesce(p_task->'reference_links', '[]'::jsonb);
+  v_help uuid;
+begin
+  select * into k from public.cards where id = p_card and deleted_at is null;
+  if k.id is null or public.board_access(k.board_id) is distinct from 'edit' then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  if length(v_title) = 0 then
+    raise exception 'judul_wajib' using hint = 'Isi judul request.';
+  end if;
+  if v_due is null then
+    raise exception 'deadline_wajib' using hint = 'Isi deadline request.';
+  end if;
+  if jsonb_typeof(v_att) <> 'array' or jsonb_typeof(v_links) <> 'array' then
+    raise exception 'data_tidak_valid' using hint = 'Lampiran atau link tidak valid.';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_att) a
+             where coalesce(a->>'path', '') not like v_id::text || '/%'
+                or (a->>'thumbPath' is not null and a->>'thumbPath' not like v_id::text || '/%')) then
+    raise exception 'data_tidak_valid' using hint = 'Lampiran tidak valid.';
+  end if;
+  select * into b from public.boards where id = k.board_id;
+  insert into public.tasks (id, title, category, division, requester_name, description, due_date, attachments, reference_links)
+  values (v_id, v_title,
+          coalesce(nullif(trim(p_task->>'category'), ''), 'Lainnya'),
+          coalesce(nullif(trim(p_task->>'division'), ''), (select name from public.divisions where id = b.division_id), 'Lainnya'),
+          coalesce(nullif(trim(p_task->>'requester_name'), ''), public.actor_name()),
+          format('[Bantuan untuk %s · %s] %s', b.name, k.title, trim(coalesce(p_task->>'description', ''))),
+          v_due, v_att, v_links);
+  insert into public.card_help (card_id, target, target_task, title, due_date, created_by, created_by_name)
+  values (k.id, 'desain', v_id, v_title, v_due, nullif(public.current_email(), ''), public.actor_name())
+  returning id into v_help;
+  perform public.card_log(k.id, 'bantuan_diminta', jsonb_build_object('target', 'desain', 'title', v_title));
+  return v_id;
+end;
+$$;
+
+-- Status bantuan untuk kartu yang boleh dilihat (task desain tidak bisa dibaca langsung oleh Prodev).
+-- 9 Des 2026: + tujuan (nama tim), id task/kartu tujuan, link + catatan hasil, waktu selesai. Kolom keluaran berubah,
+-- jadi fungsi lama dihapus dulu (create or replace tidak bisa mengubah kolom keluaran).
+drop function if exists public.status_bantuan(uuid[]);
+create or replace function public.status_bantuan(p_cards uuid[])
+returns table (id uuid, card_id uuid, target text, title text, due_date date, created_by_name text, created_at timestamptz,
+               status text, status_group text, pic text,
+               target_name text, target_task uuid, target_card uuid, result_links jsonb, result_note text, finished_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select h.id, h.card_id, h.target, h.title, h.due_date, h.created_by_name, h.created_at,
+    case when h.target = 'desain' then t.status else c.name end,
+    case when h.target = 'desain' then case t.status when 'request' then 'belum' when 'delay' then 'tertahan' when 'finish' then 'selesai' else 'berjalan' end
+         else case when k2.closed is not null then 'ditutup' else c.status_group end end,
+    coalesce(t.pic, k2.pic),
+    case when h.target = 'desain' then 'Tim Desain' else coalesce(tb.name, h.target) end,
+    h.target_task, h.target_card,
+    coalesce(t.result_links, k2.result_links, '[]'::jsonb),
+    coalesce(t.result_note, k2.result_note),
+    case when h.target = 'desain' then t.finished_at when c.status_group = 'selesai' then k2.column_since end
+  from public.card_help h
+  join public.cards k on k.id = h.card_id
+  left join public.tasks t on t.id = h.target_task
+  left join public.cards k2 on k2.id = h.target_card
+  left join public.board_columns c on c.id = k2.column_id
+  left join public.boards tb on tb.id = k2.board_id
+  where h.card_id = any (p_cards) and public.board_access(k.board_id) is not null;
+$$;
+
+
+-- ─── Admin: buat board dan atur kolom (8 Des 2026) ──────────────
+-- Board baru: kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salinan kolom + template board lain.
+create or replace function public.buat_board(p_division text, p_name text, p_slug text, p_card_label text, p_first_label text, p_copy_from uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  nb public.boards;
+  v_slug text := lower(regexp_replace(regexp_replace(trim(coalesce(nullif(p_slug, ''), p_name)), '[^a-zA-Z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'));
+begin
+  if not (public.is_admin() or public.is_spv_of(p_division)) then raise exception 'tidak_boleh'; end if;
+  if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib'; end if;
+  if v_slug = '' then raise exception 'nama_wajib'; end if;
+  if exists (select 1 from public.boards b where b.slug = v_slug) then raise exception 'slug_dipakai'; end if;
+  insert into public.boards (slug, division_id, name, card_label, first_label, features, position)
+  values (v_slug, p_division, trim(p_name), coalesce(nullif(trim(p_card_label), ''), 'Kartu'), coalesce(nullif(trim(p_first_label), ''), 'Kartu baru'),
+          '{"subtask": true, "tamu": true, "bantuan": true}'::jsonb,
+          (select coalesce(max(position), 0) + 1 from public.boards))
+  returning * into nb;
+  if p_copy_from is not null then
+    insert into public.board_columns (board_id, name, position, status_group, reason_required)
+      select nb.id, name, position, status_group, reason_required from public.board_columns where board_id = p_copy_from;
+    insert into public.board_templates (board_id, name, items)
+      select nb.id, name, items from public.board_templates where board_id = p_copy_from;
+  end if;
+  if not exists (select 1 from public.board_columns where board_id = nb.id) then
+    insert into public.board_columns (board_id, name, position, status_group, reason_required) values
+      (nb.id, 'Antrean', 1, 'belum', false), (nb.id, 'Dikerjakan', 2, 'berjalan', false),
+      (nb.id, 'Tertahan', 3, 'tertahan', true), (nb.id, 'Selesai', 4, 'selesai', false);
+  end if;
+  return v_slug;
+end;
+$$;
+
+-- Simpan semua kolom board sekaligus (urutan = urutan array): [{id?, name, group, reason}].
+-- Kolom yang tidak ada di daftar dihapus (ditolak bila masih berisi kartu). Ganti nama ikut mengubah template subtask.
+create or replace function public.atur_kolom(p_board uuid, p_cols jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  c jsonb;
+  i int := 0;
+  keep uuid[] := '{}';
+  cid uuid;
+  ren jsonb := '{}'::jsonb;   -- nama lama → nama baru (kolom yang dipertahankan)
+begin
+  if not exists (select 1 from public.boards b where b.id = p_board and b.kind = 'umum'
+                 and (public.is_admin() or public.is_spv_of(b.division_id))) then raise exception 'tidak_boleh'; end if;
+  if jsonb_typeof(p_cols) <> 'array' or jsonb_array_length(p_cols) < 2 then raise exception 'kolom_minimal'; end if;
+  if exists (select 1 from jsonb_array_elements(p_cols) x where length(trim(coalesce(x ->> 'name', ''))) = 0) then raise exception 'nama_wajib'; end if;
+  if (select count(distinct lower(trim(x ->> 'name'))) from jsonb_array_elements(p_cols) x) <> jsonb_array_length(p_cols) then raise exception 'kolom_kembar'; end if;
+  if exists (select 1 from public.cards k join public.board_columns bc on bc.id = k.column_id
+             where bc.board_id = p_board and bc.id::text not in (select coalesce(x ->> 'id', '') from jsonb_array_elements(p_cols) x)) then
+    raise exception 'kolom_berisi';
+  end if;
+  select coalesce(jsonb_object_agg(bc.name, trim(x ->> 'name')), '{}'::jsonb) into ren
+    from public.board_columns bc join jsonb_array_elements(p_cols) x on x ->> 'id' = bc.id::text
+    where bc.board_id = p_board;
+  -- Nama sementara supaya menukar nama antar kolom tidak bentrok dengan unique (board_id, name).
+  update public.board_columns set name = '~' || id::text where board_id = p_board;
+  for c in select * from jsonb_array_elements(p_cols) loop
+    i := i + 1;
+    cid := nullif(c ->> 'id', '')::uuid;
+    if cid is not null and exists (select 1 from public.board_columns where id = cid and board_id = p_board) then
+      update public.board_columns set name = trim(c ->> 'name'), position = i, status_group = c ->> 'group',
+        reason_required = coalesce((c ->> 'reason')::boolean, false) where id = cid;
+    else
+      insert into public.board_columns (board_id, name, position, status_group, reason_required)
+        values (p_board, trim(c ->> 'name'), i, c ->> 'group', coalesce((c ->> 'reason')::boolean, false)) returning id into cid;
+    end if;
+    keep := keep || cid;
+  end loop;
+  delete from public.board_columns where board_id = p_board and not (id = any (keep));
+  update public.board_templates t set items = coalesce((
+    select jsonb_agg(jsonb_set(it, '{column}', to_jsonb(ren ->> (it ->> 'column'))) order by ord)
+    from jsonb_array_elements(t.items) with ordinality as e(it, ord) where ren ? (it ->> 'column')
+  ), '[]'::jsonb)
+  where t.board_id = p_board;
+end;
+$$;
+
+-- ─── RLS ────────────────────────────────────────────────────────
+alter table public.divisions enable row level security;
+alter table public.boards enable row level security;
+alter table public.board_columns enable row level security;
+alter table public.board_members enable row level security;
+alter table public.board_templates enable row level security;
+alter table public.cards enable row level security;
+alter table public.subtasks enable row level security;
+alter table public.card_comments enable row level security;
+alter table public.card_history enable row level security;
+alter table public.card_help enable row level security;
+
+revoke all on public.divisions, public.boards, public.board_columns, public.board_members, public.board_templates,
+  public.cards, public.subtasks, public.card_comments, public.card_history, public.card_help from anon, authenticated;
+grant select on public.divisions, public.boards, public.board_columns, public.board_members, public.board_templates to authenticated;
+grant insert, update, delete on public.divisions, public.boards, public.board_columns, public.board_members, public.board_templates to authenticated;
+grant select, insert, update on public.cards to authenticated;
+grant select, insert, update, delete on public.subtasks to authenticated;
+grant select, insert on public.card_comments to authenticated;
+grant select on public.card_history, public.card_help to authenticated;
+
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['divisions', 'boards', 'board_columns', 'board_members', 'board_templates'] loop
+    execute format('drop policy if exists "Anggota melihat %1$s" on public.%1$I', tbl);
+    execute format('create policy "Anggota melihat %1$s" on public.%1$I for select to authenticated using (public.is_member())', tbl);
+    execute format('drop policy if exists "Admin mengatur %1$s" on public.%1$I', tbl);
+    execute format('create policy "Admin mengatur %1$s" on public.%1$I for all to authenticated using (public.is_admin()) with check (public.is_admin())', tbl);
+  end loop;
+end;
+$$;
+
+drop policy if exists "Melihat kartu" on public.cards;
+-- Baca kartu: edit/lihat ditentukan dari kolom baris itu sendiri (board_access), baru card_access() untuk tamu.
+-- Jangan hanya card_access(id): fungsi itu mencari kartu lewat id, dan kartu yang baru ditambah belum terlihat olehnya,
+-- sehingga INSERT ... RETURNING (tambah kartu) ditolak RLS untuk semua orang (9 Des 2026).
+create policy "Melihat kartu" on public.cards for select to authenticated
+  using (public.board_access(board_id) in ('edit', 'view') or public.card_access(id) is not null);
+drop policy if exists "Menambah kartu" on public.cards;
+create policy "Menambah kartu" on public.cards for insert to authenticated with check (public.board_access(board_id) = 'edit');
+drop policy if exists "Mengubah kartu" on public.cards;
+create policy "Mengubah kartu" on public.cards for update to authenticated
+  using (public.board_access(board_id) = 'edit') with check (public.board_access(board_id) = 'edit');
+
+drop policy if exists "Melihat subtask" on public.subtasks;
+create policy "Melihat subtask" on public.subtasks for select to authenticated using (public.card_access(card_id) is not null);
+drop policy if exists "Mengubah subtask" on public.subtasks;
+create policy "Mengubah subtask" on public.subtasks for all to authenticated
+  using (public.card_access(card_id) = 'edit') with check (public.card_access(card_id) = 'edit');
+
+drop policy if exists "Melihat komentar" on public.card_comments;
+create policy "Melihat komentar" on public.card_comments for select to authenticated using (public.card_access(card_id) is not null);
+drop policy if exists "Menulis komentar" on public.card_comments;
+create policy "Menulis komentar" on public.card_comments for insert to authenticated with check (public.card_access(card_id) in ('edit', 'comment'));
+
+drop policy if exists "Melihat riwayat kartu" on public.card_history;
+create policy "Melihat riwayat kartu" on public.card_history for select to authenticated using (public.card_access(card_id) is not null);
+drop policy if exists "Melihat bantuan" on public.card_help;
+create policy "Melihat bantuan" on public.card_help for select to authenticated using (public.card_access(card_id) is not null);
+
+revoke all on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
+  public.minta_bantuan_desain(uuid, jsonb), public.status_bantuan(uuid[]), public.card_log(uuid, text, jsonb), public.buat_board(text, text, text, text, text, uuid),
+  public.atur_kolom(uuid, jsonb) from public;
+grant execute on function public.board_access(uuid), public.card_access(uuid), public.minta_bantuan(uuid, text, text, text, date),
+  public.minta_bantuan_desain(uuid, jsonb), public.status_bantuan(uuid[]), public.buat_board(text, text, text, text, text, uuid), public.atur_kolom(uuid, jsonb) to authenticated;
+
+-- ─── Notifikasi: kartu yang sudah dibaca per akun (9 Des 2026) ────
+-- Padanan task_reads di board Desain. Notifikasi (komentar, pindah kolom, jadi PIC, bantuan selesai) disusun aplikasi
+-- dari riwayat kartu yang sudah dimuat; baris di sini hanya mencatat kapan akun terakhir membuka kartu, supaya
+-- "belum dibaca" berlaku per akun. Setiap akun hanya membaca dan menulis barisnya sendiri.
+create table if not exists public.card_reads (
+  card_id uuid not null references public.cards (id) on delete cascade,
+  member_email text not null,
+  read_at timestamptz not null default now(),
+  primary key (card_id, member_email)
+);
+alter table public.card_reads enable row level security;
+revoke all on public.card_reads from anon, authenticated;
+grant select, insert, update, delete on public.card_reads to authenticated;
+drop policy if exists "Penanda baca sendiri" on public.card_reads;
+create policy "Penanda baca sendiri" on public.card_reads for all to authenticated
+  using (member_email = public.current_email())
+  with check (member_email = public.current_email() and public.card_access(card_id) is not null);
+
+-- ─── Data awal: 6 divisi + board Tim Prodev ─────────────────────
+insert into public.divisions (id, name, position) values
+  ('marketing', 'Marketing', 1), ('product-development', 'Product Development', 2), ('sales', 'Sales', 3),
+  ('supply-chain', 'Supply Chain', 4), ('finance', 'Finance, Tax & Accounting', 5), ('hrd-ga', 'HRD-GA', 6)
+on conflict (id) do nothing;   -- nama/urutan bisa diubah Admin, jangan ditimpa saat schema dijalankan ulang
+
+insert into public.boards (slug, division_id, name, description, role_default, card_label, first_label, features, position)
+values ('prodev', 'product-development', 'Tim Prodev', 'Satu kartu = satu produk. Tahapan khusus produk ada di subtask.', null,
+        'Produk', 'Usulan produk', '{"subtask": true, "tamu": true, "bantuan": true}'::jsonb, 1)
+on conflict (slug) do nothing;
+
+insert into public.board_columns (board_id, name, position, status_group, reason_required)
+select b.id, c.name, c.pos, c.grp, c.reason
+from public.boards b
+cross join (values
+  ('Usulan', 1, 'belum', false), ('Riset', 2, 'berjalan', false), ('Vendor & sampling', 3, 'berjalan', false),
+  ('Uji & izin', 4, 'berjalan', false), ('Persiapan launching', 5, 'berjalan', false), ('Tertahan', 6, 'tertahan', true),
+  ('Launching', 7, 'selesai', false)
+) as c(name, pos, grp, reason)
+where b.slug = 'prodev'
+on conflict (board_id, name) do nothing;
+
+insert into public.board_templates (board_id, name, items)
+select b.id, t.name, t.items::jsonb from public.boards b
+cross join (values
+  ('Fertilizer', '[{"column":"Riset","title":"Kumpulkan kebutuhan dari Sales"},{"column":"Riset","title":"Bandingkan 5 produk kompetitor"},{"column":"Vendor & sampling","title":"Hubungi 3 maklon"},{"column":"Vendor & sampling","title":"Bandingkan MOQ dan harga"},{"column":"Vendor & sampling","title":"Terima dan cek sample"},{"column":"Uji & izin","title":"Uji aplikasi di tanaman"},{"column":"Uji & izin","title":"Cek endapan setelah 2 minggu"},{"column":"Uji & izin","title":"Daftar izin edar Kementan"},{"column":"Persiapan launching","title":"Brief label ke Tim Desain"},{"column":"Persiapan launching","title":"Produksi batch pertama"},{"column":"Persiapan launching","title":"Isi SKU dan umumkan ke Sales"}]'),
+  ('Benih BCA', '[{"column":"Riset","title":"Pilih varietas"},{"column":"Vendor & sampling","title":"Kontrak dengan penangkar"},{"column":"Uji & izin","title":"Uji tanam di 2 lokasi"},{"column":"Uji & izin","title":"Catat daya kecambah"},{"column":"Uji & izin","title":"Lengkapi dokumen pelepasan varietas"},{"column":"Persiapan launching","title":"Desain sachet ke Tim Desain"},{"column":"Persiapan launching","title":"Isi SKU dan umumkan ke Sales"}]'),
+  ('Pot & Polybag', '[{"column":"Riset","title":"Kumpulkan keluhan produk lama"},{"column":"Vendor & sampling","title":"Survei 2 pabrik"},{"column":"Vendor & sampling","title":"Uji ketebalan sample"},{"column":"Uji & izin","title":"Uji jemur 14 hari"},{"column":"Persiapan launching","title":"Tentukan isi per pak"},{"column":"Persiapan launching","title":"Isi SKU dan umumkan ke Sales"}]'),
+  ('Media Tanam', '[{"column":"Riset","title":"Cek permintaan di marketplace"},{"column":"Vendor & sampling","title":"Minta penawaran 2 supplier"},{"column":"Vendor & sampling","title":"Cek kadar EC"},{"column":"Uji & izin","title":"Uji kembang blok"},{"column":"Persiapan launching","title":"Isi SKU dan umumkan ke Sales"}]'),
+  ('Garden Tools', '[{"column":"Riset","title":"Bandingkan produk kompetitor"},{"column":"Vendor & sampling","title":"Minta sample 2 pemasok"},{"column":"Uji & izin","title":"Uji ketahanan"},{"column":"Persiapan launching","title":"Foto produk ke Tim Desain"},{"column":"Persiapan launching","title":"Isi SKU dan umumkan ke Sales"}]')
+) as t(name, items)
+where b.slug = 'prodev'
+on conflict (board_id, name) do nothing;
+
+-- ─── Peran v9: Tim Desain sebagai tim, peran lama → keanggotaan (8 Des 2026) ──
+-- Aman dijalankan ulang. Urutan: board 'desain' → keanggotaan dari peran lama → SPV Marketing → peran baru → constraint.
+insert into public.boards (slug, division_id, name, description, kind, card_label, first_label, features, position)
+values ('desain', 'marketing', 'Tim Desain', 'Request → On Progress → Delay → Finish, dengan form request publik.', 'desain',
+        'Task', 'Request', '{"bantuan": true}'::jsonb, 0)
+on conflict (slug) do nothing;
+
+insert into public.board_members (board_id, email, access)
+  select b.id, t.email, 'anggota' from public.team_members t join public.boards b on b.slug = 'desain' where t.role = 'designer'
+  on conflict do nothing;
+insert into public.board_members (board_id, email, access)
+  select b.id, t.email, 'anggota' from public.team_members t join public.boards b on b.slug = 'prodev' where t.role = 'prodev'
+  on conflict do nothing;
+update public.divisions d set spv_email = (select email from public.team_members where role = 'spv_desain' order by created_at limit 1)
+  where d.id = 'marketing' and d.spv_email is null and exists (select 1 from public.team_members where role = 'spv_desain');
+update public.team_members set role = 'anggota' where role in ('designer', 'prodev');
+update public.team_members set role = 'spv' where role = 'spv_desain';
+update public.boards set role_default = null where role_default is not null;   -- digantikan board_members
+-- Supabase SQL Editor menjalankan semua dalam satu transaksi: jalankan dulu pemeriksaan admin terakhir yang tertunda
+-- (constraint trigger deferred dari update di atas), supaya ALTER TABLE team_members di bawah tidak ditolak (55006).
+set constraints all immediate;
+
+alter table public.team_members alter column role set default 'anggota';
+alter table public.team_members drop constraint if exists team_members_role_check;
+alter table public.team_members add constraint team_members_role_check check (role in ('anggota', 'spv', 'bod', 'admin'));
+
+-- Board 'desain' tidak boleh dihapus (akses Tim Desain bergantung padanya).
+create or replace function public.boards_before_delete()
+returns trigger
+language plpgsql
+as $$
+begin
+  if old.kind = 'desain' then raise exception 'board_desain' using hint = 'Board Tim Desain tidak bisa dihapus.'; end if;
+  return old;
+end;
+$$;
+drop trigger if exists boards_before_delete on public.boards;
+create trigger boards_before_delete before delete on public.boards for each row execute function public.boards_before_delete();
+
+-- SPV mengatur divisinya sendiri: board (ubah/hapus), anggota board, template. Membuat board dan kolom lewat buat_board()/atur_kolom().
+drop policy if exists "SPV mengubah board divisinya" on public.boards;
+create policy "SPV mengubah board divisinya" on public.boards for update to authenticated
+  using (public.is_spv_of(division_id)) with check (public.is_spv_of(division_id));
+drop policy if exists "SPV menghapus board divisinya" on public.boards;
+create policy "SPV menghapus board divisinya" on public.boards for delete to authenticated using (public.is_spv_of(division_id));
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['board_members', 'board_templates'] loop
+    execute format('drop policy if exists "SPV mengatur %1$s" on public.%1$I', tbl);
+    execute format('create policy "SPV mengatur %1$s" on public.%1$I for all to authenticated
+      using (exists (select 1 from public.boards b where b.id = board_id and public.is_spv_of(b.division_id)))
+      with check (exists (select 1 from public.boards b where b.id = board_id and public.is_spv_of(b.division_id)))', tbl);
+  end loop;
+end;
+$$;
+
+-- SPV menambah akun baru sebagai Anggota, langsung ke tim di divisinya (admin juga boleh memakainya).
+-- Email yang sudah terdaftar sebagai Anggota cukup ditambahkan ke timnya.
+create or replace function public.tambah_anggota_tim(p_email text, p_name text, p_color text, p_boards uuid[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  e text := lower(trim(coalesce(p_email, '')));
+  existing public.team_members;
+begin
+  if coalesce(cardinality(p_boards), 0) = 0 then raise exception 'tim_wajib' using hint = 'Pilih minimal satu tim.'; end if;
+  if exists (select 1 from unnest(p_boards) x left join public.boards b on b.id = x
+             where b.id is null or not (public.is_admin() or public.is_spv_of(b.division_id))) then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  select * into existing from public.team_members where email = e;
+  if existing.email is null then
+    if e not like '%_@_%' then raise exception 'email_tidak_valid' using hint = 'Isi Gmail yang benar.'; end if;
+    if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib' using hint = 'Isi nama.'; end if;
+    insert into public.team_members (email, name, role, color, active) values (e, trim(p_name), 'anggota', coalesce(nullif(p_color, ''), '#00843b'), true);
+  elsif existing.role <> 'anggota' then
+    raise exception 'sudah_terdaftar' using hint = 'Email ini sudah terdaftar dengan peran lain. Hubungi Admin.';
+  end if;
+  insert into public.board_members (board_id, email, access) select x, e, 'anggota' from unnest(p_boards) x
+    on conflict (board_id, email) do update set access = 'anggota';
+end;
+$$;
+
+-- SPV menonaktifkan / mengaktifkan lagi Anggota di divisinya (admin juga boleh).
+create or replace function public.atur_aktif_anggota(p_email text, p_active boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t public.team_members;
+begin
+  select * into t from public.team_members where email = lower(trim(p_email));
+  if t.email is null then raise exception 'tidak_ada' using hint = 'Anggota tidak ditemukan.'; end if;
+  if not public.is_admin() and not (t.role = 'anggota' and exists (
+      select 1 from public.board_members m join public.boards b on b.id = m.board_id
+      where m.email = t.email and public.is_spv_of(b.division_id))) then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  update public.team_members set active = p_active where email = t.email;
+end;
+$$;
+
+revoke all on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) from public;
+grant execute on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) to authenticated;
 
 -- ─── Realtime: board ikut berubah otomatis ──────────────────────
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['tasks', 'task_checklist'] loop
+  foreach tbl in array array['tasks', 'task_checklist', 'prodev_projects', 'prodev_updates', 'catalog_products', 'catalog_skus', 'cards', 'subtasks', 'card_comments', 'card_help'] loop
     if not exists (
       select 1 from pg_publication_tables
       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = tbl
@@ -546,3 +2206,86 @@ begin
   end loop;
 end;
 $$;
+
+-- ─── Uji coba board Desain di mesin board umum (8 Des 2026) ─────
+-- Board Desain yang sekarang (tabel tasks) TIDAK diubah. salin_desain_ke_uji() membuat/menyegarkan board
+-- "Desain (uji coba)" (slug desain-uji, divisi yang sama) berisi salinan task: status → kolom, checklist → subtask,
+-- deadline → target. Jalankan lagi untuk menyegarkan: task baru disalin, salinan lama mengikuti judul/PIC/kolom/deadline
+-- terbaru (subtask hanya disalin sekali). Perubahan di board uji coba tidak pernah mengalir balik ke tasks.
+alter table public.cards add column if not exists source_task uuid;
+create unique index if not exists cards_source_task_idx on public.cards (board_id, source_task) where source_task is not null;
+
+create or replace function public.salin_desain_ke_uji()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  dz public.boards;
+  b public.boards;
+  t public.tasks;
+  k public.cards;
+  cols jsonb;
+  v_col uuid;
+  v_since timestamptz;
+  n_new int := 0;
+  n_upd int := 0;
+begin
+  if not public.is_design_lead() then raise exception 'tidak_boleh'; end if;
+  -- Salinan sistem: aturan pindah kartu dan PIC subtask tidak berlaku (status mengikuti task Desain apa adanya).
+  perform set_config('infarm.sistem', '1', true);
+  select * into dz from public.boards where slug = 'desain';
+  if dz.id is null then raise exception 'board_desain_tidak_ada'; end if;
+
+  select * into b from public.boards where slug = 'desain-uji';
+  if b.id is null then
+    insert into public.boards (slug, division_id, name, description, card_label, first_label, features, position)
+    values ('desain-uji', dz.division_id, 'Desain (uji coba)',
+            'Salinan board Desain untuk uji coba di sistem board baru. Perubahan di sini tidak mengubah board Desain.',
+            'Task', 'Request baru', '{"subtask": true, "tamu": true, "bantuan": false}'::jsonb,
+            (select coalesce(max(position), 0) + 1 from public.boards))
+    returning * into b;
+    insert into public.board_columns (board_id, name, position, status_group, reason_required) values
+      (b.id, 'Request', 1, 'belum', false), (b.id, 'On Progress', 2, 'berjalan', false),
+      (b.id, 'Delay', 3, 'tertahan', false), (b.id, 'Finish', 4, 'selesai', false);
+  end if;
+  insert into public.board_members (board_id, email, access)
+    select b.id, m.email, m.access from public.board_members m where m.board_id = dz.id
+    on conflict (board_id, email) do nothing;
+
+  -- Kolom tujuan per status (nama kolom bawaan; bila diganti nama, pakai kelompok status).
+  select jsonb_build_object(
+    'request', coalesce((select id from public.board_columns where board_id = b.id and name = 'Request'), (select id from public.board_columns where board_id = b.id and status_group = 'belum' order by position limit 1)),
+    'on_progress', coalesce((select id from public.board_columns where board_id = b.id and name = 'On Progress'), (select id from public.board_columns where board_id = b.id and status_group = 'berjalan' order by position limit 1)),
+    'delay', coalesce((select id from public.board_columns where board_id = b.id and name = 'Delay'), (select id from public.board_columns where board_id = b.id and status_group = 'tertahan' order by position limit 1)),
+    'finish', coalesce((select id from public.board_columns where board_id = b.id and name = 'Finish'), (select id from public.board_columns where board_id = b.id and status_group = 'selesai' order by position limit 1))
+  ) into cols;
+
+  for t in select * from public.tasks where deleted_at is null order by created_at loop
+    v_col := (cols ->> t.status)::uuid;
+    if v_col is null then continue; end if;
+    v_since := case t.status when 'finish' then t.finished_at when 'request' then t.created_at else coalesce(t.started_at, t.created_at) end;
+    select * into k from public.cards where board_id = b.id and source_task = t.id;
+    if k.id is null then
+      insert into public.cards (board_id, column_id, title, description, category, requested_by, pic, target_date, position, hold_reason, source_task)
+      values (b.id, v_col, t.title, t.description, t.category, trim(t.requester_name || ' (' || t.division || ')'), t.pic, t.due_date,
+              extract(epoch from t.created_at), t.delay_reason, t.id)
+      returning * into k;
+      update public.cards set column_since = coalesce(v_since, now()), created_at = t.created_at where id = k.id;
+      insert into public.subtasks (card_id, column_id, title, pic, done, position)
+        select k.id, (cols ->> 'on_progress')::uuid, c.text, c.assignee, c.done, c.position
+        from public.task_checklist c where c.task_id = t.id and length(trim(c.text)) > 0;
+      n_new := n_new + 1;
+    elsif (k.column_id, k.title, k.description, k.pic, k.target_date) is distinct from (v_col, t.title, t.description, t.pic, t.due_date) then
+      update public.cards set column_id = v_col, title = t.title, description = t.description, pic = t.pic, target_date = t.due_date,
+             hold_reason = t.delay_reason where id = k.id;
+      update public.cards set column_since = coalesce(v_since, column_since) where id = k.id;
+      n_upd := n_upd + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('slug', b.slug, 'baru', n_new, 'diperbarui', n_upd);
+end;
+$$;
+revoke all on function public.salin_desain_ke_uji() from public, anon;
+grant execute on function public.salin_desain_ke_uji() to authenticated;

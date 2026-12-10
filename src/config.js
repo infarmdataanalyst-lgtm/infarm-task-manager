@@ -1,5 +1,5 @@
 // Konfigurasi aplikasi: daftar pilihan, status, dan koneksi Supabase.
-// Anggota tim (desainer + admin) diatur di database (tabel team_members), bukan di sini.
+// Anggota tim (lima peran, lihat src/lib/roles.js) diatur di database (tabel team_members), bukan di sini.
 
 export const CATEGORIES = [
   "Social Media Post",
@@ -46,7 +46,21 @@ export const STORAGE_MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "local";
 
 // Mode uji coba: akun tiruan pengganti login Google.
 export const LOCAL_MEMBERS = [
-  { email: "arum@contoh.id", name: "Arum", role: "designer", color: "#6b4e3d", active: true },
-  { email: "denny@contoh.id", name: "Denny", role: "designer", color: "#00843b", active: true },
-  { email: "spv@contoh.id", name: "SPV", role: "admin", color: "#3f3f46", active: true },
+  // Peran v9: tim diatur lewat keanggotaan board (mode uji coba: boardStore seedLocal / LOCAL_TEAMS).
+  { email: "arum@contoh.id", name: "Arum", role: "anggota", color: "#6b4e3d", active: true },
+  { email: "denny@contoh.id", name: "Denny", role: "anggota", color: "#00843b", active: true },
+  { email: "spv@contoh.id", name: "SPV Marketing", role: "spv", color: "#3f3f46", active: true },
+  { email: "spvpd@contoh.id", name: "SPV Product Development", role: "spv", color: "#52525b", active: true },
+  { email: "prodev1@contoh.id", name: "Prodev 1", role: "anggota", color: "#0e7490", active: true },
+  { email: "prodev2@contoh.id", name: "Prodev 2", role: "anggota", color: "#be185d", active: true },
+  { email: "konten1@contoh.id", name: "Konten 1", role: "anggota", color: "#4d7c0f", active: true },
+  { email: "bod@contoh.id", name: "Direksi", role: "bod", color: "#b45309", active: true },
+  { email: "admin@contoh.id", name: "Admin", role: "admin", color: "#7c3aed", active: true },
 ];
+// Mode uji coba: tim tiap akun tiruan (slug board) dan SPV per divisi. Arum anggota dua tim (contoh filter tim).
+export const LOCAL_TEAMS = {
+  desain: ["denny@contoh.id", "arum@contoh.id"],
+  prodev: ["prodev1@contoh.id", "prodev2@contoh.id"],
+  "content-creator": ["arum@contoh.id", "konten1@contoh.id"],
+};
+export const LOCAL_SPV = { marketing: "spv@contoh.id", "product-development": "spvpd@contoh.id" };

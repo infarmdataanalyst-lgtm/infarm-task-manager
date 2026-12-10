@@ -1,0 +1,219 @@
+// /tim/tugas — Tugas saya (8 Des 2026): semua kartu, subtask, dan task desain milik akun ini dari semua board,
+// dikelompokkan per deadline. Samping: bantuan yang diminta dan komentar baru di kartu miliknya.
+
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
+import { Avatar, useAction } from "../../components/ui";
+import { STATUS } from "../../config";
+import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
+import { useBoards } from "../../data/useBoards";
+import { myTeams } from "../../lib/roles";
+import { ymd } from "../../lib/schedule";
+import { CalendarView } from "../../components/Schedule";
+import { CalendarDays, List } from "lucide-react";
+import { boardAccess, canCheckSubtask, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
+import { helpStatus, updateSubtask } from "../../data/boardStore";
+import { Select } from "../../components/Controls";
+
+const FILTERS = [["semua", "Semua"], ["hari", "Hari ini"], ["minggu", "Minggu ini"], ["telat", "Terlambat"]];
+
+// Warna label tim di Tugas saya (urutan tim akun ini).
+const TEAM_COLORS = ["#00843b", "#b45309", "#0e7490", "#7c3aed", "#be185d"];
+
+function bucket(due) {
+  if (!due) return "tanpa";
+  const d = daysBetween(today(), parseDay(due));
+  if (d < 0) return "telat";
+  if (d === 0) return "hari";
+  if (d <= 7) return "minggu";
+  return "nanti";
+}
+const BUCKETS = [["telat", "Terlambat"], ["hari", "Hari ini"], ["minggu", "7 hari ke depan"], ["nanti", "Nanti"], ["tanpa", "Tanpa deadline"]];
+
+export default function MyTasksPage() {
+  const { member, tasks, colorOf, showToast } = useOutletContext();
+  const { boards, cards, loading } = useBoards();
+  const [run, busy] = useAction(showToast);
+  const [filter, setFilter] = useState("semua");
+  const [groupBy, setGroupBy] = useState("deadline");
+  const [team, setTeam] = useState("semua");
+  const [mode, setMode] = useState("daftar"); // daftar | kalender
+  const [help, setHelp] = useState([]);
+  const [expanded, setExpanded] = useState({});
+  const me = member.name;
+
+  const items = useMemo(() => {
+    const out = [];
+    cards.forEach((c) => {
+      const b = boards.find((x) => x.id === c.boardId);
+      if (!b || c.closed) return;
+      const col = columnOf(b, c);
+      const canEdit = boardAccess(b, member) === "edit";
+      if (c.pic === me && groupOf(b, c) !== "selesai") {
+        out.push({ key: `k-${c.id}`, kind: "Kartu", title: c.title, crumb: b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: c.pic });
+      }
+      c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
+        key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${b.name} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
+        due: s.dueDate, start: s.startDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
+        // Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore).
+        stageOk: canCheckSubtask(b, c, s), stageName: b.columns.find((x) => x.id === s.columnId)?.name,
+      }));
+    });
+    tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
+      key: `t-${t.id}`, kind: "Task desain", title: t.title, crumb: `Tim Desain · ${t.requesterName} (${t.division})`, column: STATUS[t.status]?.label, due: t.dueDate, start: t.status !== "request" && t.startedAt ? ymd(new Date(t.startedAt)) : null, href: `/tim/task/${t.id}`, board: "Tim Desain", slug: "desain", who: t.pic,
+    }));
+    return out.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  }, [cards, boards, tasks, member, me]);
+
+  const myCards = useMemo(() => cards.filter((c) => c.pic === me || c.subtasks.some((s) => s.pic === me)), [cards, me]);
+  const askedIds = useMemo(() => cards.filter((c) => c.history.some((h) => h.action === "bantuan_diminta" && h.actorName === me)).map((c) => c.id).join(","), [cards, me]);
+  useEffect(() => {
+    let alive = true;
+    const ids = askedIds ? askedIds.split(",") : [];
+    helpStatus(ids).then((h) => alive && setHelp(h.filter((x) => x.createdByName === me))).catch(() => {});
+    return () => { alive = false; };
+  }, [askedIds, me]);
+  const comments = myCards
+    .flatMap((c) => c.comments.filter((m) => m.authorName !== me && daysBetween(m.createdAt, new Date()) <= 7).map((m) => ({ ...m, card: c, board: boards.find((b) => b.id === c.boardId) })))
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, 6);
+
+  // Anggota di lebih dari satu tim (mis. Arum: Desain + Content Creator): label warna tim + filter Tim.
+  const teamList = useMemo(() => {
+    const slugs = [...new Set([...myTeams(member).map((t) => t.slug), ...items.map((it) => it.slug)])];
+    return slugs.map((slug, i) => {
+      const b = boards.find((x) => x.slug === slug);
+      return { slug, name: (b?.name || "Tim Desain").replace(/^Tim /, ""), color: TEAM_COLORS[i % TEAM_COLORS.length] };
+    });
+  }, [member, items, boards]);
+  const multiTeam = teamList.length > 1;
+  const teamOf = (slug) => teamList.find((t) => t.slug === slug);
+  const inTeamFilter = (it) => team === "semua" || it.slug === team;
+  const shown = items.filter(inTeamFilter).filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
+  const groups = groupBy === "deadline"
+    ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
+    : [...new Set(shown.map((it) => it.board))].map((b) => ({ key: b, label: b, items: shown.filter((it) => it.board === b) }));
+  const lateN = items.filter(inTeamFilter).filter((it) => bucket(it.due) === "telat").length;
+
+  return (
+    <>
+      <div className="pd-title-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
+          <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => `Tim ${t.name}`).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
+        </div>
+        <span className="row" style={{ gap: 8 }}>
+          <span className="segmented" role="group" aria-label="Tampilan">
+            <button type="button" aria-pressed={mode === "daftar"} onClick={() => setMode("daftar")}><List size={15} aria-hidden="true" /> Daftar</button>
+            <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
+          </span>
+          {mode === "daftar" && <>
+          <span className="segmented" role="group" aria-label="Saring">
+            {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN ? ` (${lateN})` : ""}</button>)}
+          </span>
+          <label className="pd-filter">Kelompokkan
+            <Select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></Select>
+          </label>
+          </>}
+        </span>
+      </div>
+      {multiTeam && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="subnav-label">Tim:</span>
+          <span className="segmented" role="group" aria-label="Saring tim">
+            <button type="button" aria-pressed={team === "semua"} onClick={() => setTeam("semua")}>Semua timku ({items.length})</button>
+            {teamList.map((t) => (
+              <button key={t.slug} type="button" aria-pressed={team === t.slug} onClick={() => setTeam(t.slug)}>
+                <span className="mt-team-dot" style={{ background: t.color }} aria-hidden="true" />{t.name} ({items.filter((it) => it.slug === t.slug).length})
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+
+      {mode === "kalender" ? (
+        <CalendarView items={items.filter(inTeamFilter).map((it) => ({
+          id: it.key, title: it.title, sub: it.crumb, start: it.start || null, end: it.due || null,
+          color: multiTeam ? teamOf(it.slug)?.color : colorOf(it.who), late: bucket(it.due) === "telat", href: it.href,
+        })).filter((it) => it.start || it.end)} />
+      ) : (
+      <div className="bd-mytasks">
+        <div className="stack" style={{ minWidth: 0 }}>
+          {loading && <p className="muted">Memuat…</p>}
+          {!loading && !shown.length && <p className="empty-box">{items.length ? "Tidak ada tugas untuk saringan ini." : "Belum ada kartu atau subtask dengan PIC kamu."}</p>}
+          {groups.filter((g) => g.items.length).map((g) => (
+            <section key={g.key} className="card bd-mt-group" aria-label={g.label}>
+              <div className="bd-mt-head"><strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span></div>
+              {(["nanti", "tanpa"].includes(g.key) && !expanded[g.key] ? g.items.slice(0, 5) : g.items).map((it) => {
+                const b = bucket(it.due);
+                return (
+                  <div key={it.key} className="bd-mt-row" style={multiTeam ? { boxShadow: `inset 3px 0 0 ${teamOf(it.slug)?.color}` } : undefined}>
+                    {it.sub ? (
+                      <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || !it.stageOk || busy}
+                        aria-label={it.stageOk ? `Tandai selesai: ${it.title}` : `${it.title}: kartu belum di tahap ${it.stageName}`}
+                        title={it.stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindah ke tahap ${it.stageName}.`}
+                        onChange={() => run(() => updateSubtask(it.card, it.sub, { done: true }), "Subtask selesai.")} />
+                    ) : <span style={{ width: 18 }} aria-hidden="true" />}
+                    <Link to={it.href} className="grow stack bd-mt-title" style={{ gap: 2 }}>
+                      <strong>{it.title}</strong>
+                      <span className="small muted">{it.kind} · {it.crumb}</span>
+                    </Link>
+                    {multiTeam && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name}</span>}
+                    <span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{it.column}</span>
+                    <span style={{ minWidth: 96, textAlign: "right" }}>
+                      {b === "telat" ? <span className="badge badge-late">Lewat {daysBetween(parseDay(it.due), today())} hari</span>
+                        : b === "hari" ? <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Hari ini</span>
+                        : <span className="small muted">{it.due ? fmtDayShort(it.due) : "–"}</span>}
+                    </span>
+                  </div>
+                );
+              })}
+              {["nanti", "tanpa"].includes(g.key) && g.items.length > 5 && (
+                <div className="bd-mt-row">
+                  <button type="button" className="btn btn-text btn-sm" onClick={() => setExpanded({ ...expanded, [g.key]: !expanded[g.key] })}>
+                    {expanded[g.key] ? "Tampilkan lebih sedikit" : `Tampilkan ${g.items.length - 5} lainnya`}
+                  </button>
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+        <aside className="stack" style={{ minWidth: 0 }}>
+          <section className="card card-pad-lg stack" aria-labelledby="mt-help">
+            <h2 id="mt-help" className="h-section">Bantuan yang kamu minta</h2>
+            {!help.length && <p className="small muted" style={{ margin: 0 }}>Belum ada. Minta bantuan tim lain dari detail kartu.</p>}
+            {help.map((h) => {
+              const card = cards.find((c) => c.id === h.cardId);
+              const b = boards.find((x) => x.id === card?.boardId);
+              return (
+                <div key={h.id} className="bd-help-item">
+                  <strong className="small">{h.title}</strong>
+                  <span className="small muted">ke {h.targetName || (h.target === "desain" ? "Tim Desain" : h.target)} · untuk {card ? <Link to={`/tim/board/${b?.slug}/kartu/${card.id}`}>{card.title}</Link> : "kartu"}</span>
+                  <span className="small row" style={{ gap: 6 }}>
+                    <span className="cond-badge" style={{ background: h.group === "selesai" ? "var(--brand-primary)" : "var(--brand-surface)", color: h.group === "selesai" ? "#fff" : "var(--brand-primary)" }}>{HELP_STATUS[h.status] || h.status}</span>
+                    {h.pic ? <>PIC {h.pic}</> : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}{h.resultLinks?.length ? ` · ${h.resultLinks.length} link hasil` : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </section>
+          <section className="card card-pad-lg stack" aria-labelledby="mt-com">
+            <h2 id="mt-com" className="h-section">Komentar baru di kartumu</h2>
+            {!comments.length && <p className="small muted" style={{ margin: 0 }}>Tidak ada komentar baru 7 hari terakhir.</p>}
+            {comments.map((m) => (
+              <div key={m.id} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                <Avatar name={m.authorName} color={colorOf(m.authorName)} size={26} />
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="small"><strong>{m.authorName}</strong> <span className="muted">· <Link to={`/tim/board/${m.board?.slug}/kartu/${m.card.id}`}>{m.card.title}</Link></span></span>
+                  <span>{m.body}</span>
+                  <span className="small muted">{fmtDateTime(m.createdAt)}</span>
+                </div>
+              </div>
+            ))}
+          </section>
+        </aside>
+      </div>
+      )}
+    </>
+  );
+}

@@ -1,16 +1,24 @@
-// /tim/* — kerangka halaman tim desain: login Google, header (cari judul, salin link form, export, akun),
-// tab Kanban/Analitik (HP: menu bawah). Data board hanya bisa dibaca anggota (ditegakkan database).
+// /tim/* — kerangka halaman semua tim: login Google, header (desain: cari, salin link form, export; semua: akun),
+// tab sesuai peran (HP: menu bawah). Data hanya bisa dibaca sesuai peran (ditegakkan database, lihat lib/roles.js).
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, ChevronDown, Copy, Download, Inbox, LayoutDashboard, LogOut, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
 import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
+import { useBoards } from "../../data/useBoards";
+import { useCardReads } from "../../data/useCardReads";
+import { useHelpStatus } from "../../data/useHelpStatus";
+import { buildNotifications } from "../../lib/notifications";
+import NotificationBell from "../../components/NotificationBell";
+import HeaderSearch from "../../components/HeaderSearch";
+import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
-import { AppHeader, Avatar, LocalModeBanner, Modal, useToast } from "../../components/ui";
+import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
+import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
   return (
@@ -40,13 +48,13 @@ function LoginScreen({ auth }) {
           <img src="/logo-infarm.png" alt="Logo Infarm" />
         </span>
         <div>
-          <h1 id="login-title" className="h-page">Design Task Hub</h1>
-          <p className="muted" style={{ marginTop: 4 }}>Khusus Tim Desain infarm.id. Masuk dengan akun Google yang sudah didaftarkan admin.</p>
+          <h1 id="login-title" className="h-page">Infarm Task Manager</h1>
+          <p className="muted" style={{ marginTop: 4 }}>Khusus tim internal infarm.id. Masuk dengan akun Google yang sudah didaftarkan admin.</p>
         </div>
         {auth.status === "denied" && (
           <p role="alert" className="alert-error">
-            <strong>{auth.email} belum terdaftar.</strong> Board ini hanya untuk tim desain. Untuk mengirim request, pakai form request.
-            Kalau kamu anggota tim, minta SPV menambahkan email ini.
+            <strong>{auth.email} belum terdaftar.</strong> Halaman ini hanya untuk anggota tim. Untuk mengirim request desain, pakai form request.
+            Kalau kamu anggota tim, minta admin menambahkan email ini.
           </p>
         )}
         {auth.status === "error" && <p role="alert" className="alert-error">{auth.message}</p>}
@@ -69,7 +77,7 @@ function LoginScreen({ auth }) {
             <LocalModeBanner />
             {readLocalMembers().filter((m) => m.active).map((m) => (
               <button key={m.email} type="button" className="google-btn" onClick={() => signInLocal(m.email)}>
-                <Avatar name={m.name} color={m.color} size={24} /> Masuk sebagai {m.name}{m.role === "admin" ? " (admin)" : ""}
+                <Avatar name={m.name} color={m.color} size={24} /> Masuk sebagai {m.name} ({roleLabel(m.role)})
               </button>
             ))}
           </div>
@@ -86,16 +94,17 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
       <div className="row" style={{ gap: 10, padding: "6px 10px 10px", borderBottom: "1px solid var(--zinc-100)", marginBottom: 4, flexWrap: "nowrap" }}>
         <Avatar name={auth.member.name} color={auth.member.color} size={36} />
         <span style={{ minWidth: 0 }}>
-          <strong style={{ display: "block" }}>{auth.member.name}{auth.member.role === "admin" ? " · admin" : ""}</strong>
+          <strong style={{ display: "block" }}>{auth.member.name} · {roleLabel(auth.member.role)}</strong>
           <span className="small muted" style={{ overflowWrap: "anywhere" }}>{auth.email}</span>
         </span>
       </div>
-      {mobile && (
+      {mobile && auth.designTools && (
         <>
           <button type="button" className="menu-item" onClick={onCopy}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form request</button>
-          <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>
+          {auth.canExport && <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>}
         </>
       )}
+      <Link to="/tim/panduan" className="menu-item" onClick={() => onClose?.()}><BookOpen size={16} aria-hidden="true" /> Panduan penggunaan</Link>
       <button type="button" className="menu-item" style={{ color: "var(--rose-700)" }} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Keluar</button>
     </>
   );
@@ -143,12 +152,74 @@ function NewRequestBanner({ items, onSee }) {
   );
 }
 
-const TABS = [
-  { key: "kanban", to: "/tim", label: "Kanban" },
-  { key: "analitik", to: "/tim/analitik", label: "Analitik" },
-  { key: "audit", to: "/tim/audit", label: "Audit", admin: true },
-  { key: "anggota", to: "/tim/anggota", label: "Anggota", admin: true },
+// Semua halaman di /tim beserta siapa yang boleh membukanya.
+// Board umum (/tim/board/:slug) ditambahkan saat jalan dari daftar board yang boleh dilihat (lihat boardPagesFor).
+const STATUSES_LABEL = { request: "Request", on_progress: "On Progress", delay: "Delay", finish: "Finish" };
+const PAGES = {
+  tugas: { to: "/tim/tugas", label: "Tugas saya", allowed: canSeeMyTasks },
+  dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
+  semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeAllTeams },
+  kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
+  // 10 Des 2026: Desain (uji coba) = tampilan baru atas data task Desain yang sama (aturan, lampiran, waktu kerja, arsip Drive tetap).
+  desainUji: { to: "/tim/desain-uji", label: "Desain (uji coba)", allowed: canSeeDesign },
+  divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageDivision },
+  aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageDivision },
+  audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
+  anggota: { to: "/tim/anggota", label: "Anggota", allowed: canManageMembers },
+  panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
+};
+// Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
+const DESIGN_PAGES = ["kanban", "desainUji", "audit"];
+
+// Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
+// 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
+const searchHint = (section) => (section === "kanban" || section === "desainUji" ? "Cari judul, brief, requester, atau divisi"
+  : section.startsWith("board:") ? "Cari kartu, subtask, PIC, deskripsi, atau komentar" : "Cari kartu atau task di semua board");
+
+// Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
+// mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
+const GROUPS = [
+  { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
+  { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
+  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
+  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
+const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
+// SPV: menu Admin = "Admin divisi" (hanya divisinya).
+const withAdminLabel = (g, member) => (g.key === "admin" && !isAdmin(member) ? { ...g, label: "Admin divisi" } : g);
+
+// Halaman board umum yang boleh dibuka akun ini (anggota, tamu, BOD, admin).
+function boardPagesFor(boards, member) {
+  return Object.fromEntries(boards.filter((b) => b.kind !== "desain" && boardAccess(b, member)).map((b) => [`board:${b.slug}`, { to: `/tim/board/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
+}
+
+// Halaman aktif dari path: cocok persis atau sub-path (/tim/board/prodev/kartu/:id); selain itu board desain (/tim, /tim/task/:id).
+function sectionOf(pathname, pages) {
+  const hit = Object.keys(pages).find((k) => pages[k].to !== "/tim" && (pathname === pages[k].to || pathname.startsWith(`${pages[k].to}/`)));
+  if (hit) return hit;
+  return pathname.startsWith("/tim/board/") ? "board:?" : "kanban";
+}
+
+// Tanggal dan jam di header (detik berjalan), mis. "Sel, 8 Des 2026 · 10.06.16 WIB".
+function HeaderClock() {
+  const now = useNow(1000);
+  return (
+    <span className="header-clock hide-mobile" aria-label={`Hari ini ${now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}`}>
+      {now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" })}<span className="clock-year"> {now.getFullYear()}</span> · {now.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}<span className="clock-year"> WIB</span>
+    </span>
+  );
+}
+
+// Subjudul header: peran + divisi (SPV) atau tim (Anggota), mis. "SPV Marketing", "Desain + Content Creator" (9 Des 2026: tanpa "infarm.id ·").
+function headerFor(member, divisions) {
+  const title = "Infarm Task Manager";
+  if (member.role === "bod") return { title, subtitle: "Direksi" };
+  if (member.role === "admin") return { title, subtitle: "Admin" };
+  const spv = divisions.filter((d) => member.spvDivisions?.includes(d.id)).map((d) => d.name);
+  if (spv.length) return { title, subtitle: `SPV ${spv.join(", ")}` };
+  const teams = myTeams(member).map((t) => t.name.replace(/^Tim /, ""));
+  return { title, subtitle: `${teams.length ? teams.join(" + ") : "Anggota"}` };
+}
 
 function TeamApp({ auth }) {
   const { tasks: allTasks, error: loadError, retry } = useTasks();
@@ -161,11 +232,114 @@ function TeamApp({ auth }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [navSlot, setNavSlot] = useState(null);
   const menuRef = useRef(null);
-  // Bagian aktif: kanban (termasuk /tim/task/:id), analitik, audit, anggota.
-  const section = ["analitik", "audit", "anggota"].find((s) => pathname.startsWith(`/tim/${s}`)) || "kanban";
-  const isAdmin = auth.member.role === "admin";
-  const onAdminPage = section === "audit" || section === "anggota";
+  // Akun + tim + divisi SPV-nya (peran v9: menu dan tombol bergantung pada keanggotaan tim).
+  const { boards, divisions, cards: boardCards, loading: boardsLoading } = useBoards();
+  const member = useMemo(() => withAccess(auth.member, boards, divisions), [auth.member, boards, divisions]);
+  // Notifikasi (9 Des 2026): dari kartu yang terlihat akun ini + status bantuan; dibaca per akun (card_reads).
+  const cardReads = useCardReads(auth.member?.email);
+  const help = useHelpStatus(boardCards);
+  const notifications = useMemo(
+    () => (cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list }) : []),
+    [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list]
+  );
+  // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
+  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
+  const section = sectionOf(pathname, ALL);
+  const pages = Object.keys(ALL).filter((k) => ALL[k].allowed(member) && k !== "board:?");
+  const allowedHere = ALL[section].allowed(member);
+  const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
+  const readOnly = !canEditDesign(member);
+  const groups = GROUPS
+    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : [k])).filter((k) => pages.includes(k)) }))
+    .filter((g) => g.pages.length)
+    .map((g) => withAdminLabel(g, member));
+  const group = groups.find((g) => g.pages.includes(section));
+  // Tim terakhir yang dibuka di tiap menu diingat (anggota beberapa tim tidak perlu memilih ulang).
+  const lastKey = (g) => `infarm_last_${g.key}_${member.email}`;
+  useEffect(() => {
+    if (!group || group.pages.length < 2) return;
+    try {
+      localStorage.setItem(lastKey(group), section);
+    } catch {}
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  const groupHref = (g) => {
+    let last = null;
+    try {
+      last = localStorage.getItem(lastKey(g));
+    } catch {}
+    return ALL[g.pages.includes(last) ? last : g.pages[0]].to;
+  };
+  const header = headerFor(member, divisions);
+  // Judul halaman kanban di header hijau: "Divisi › Tim". 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) dihapus, klik judul = ganti tim
+  // (pengganti baris "Kanban: Semua tim · Desain · …" di bawah header). Daftar tim dikelompokkan per divisi.
+  const boardOfPage = (k) => (k === "kanban" || k === "desainUji" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
+  const divisionName = (b) => divisions.find((d) => d.id === b?.divisionId)?.name || "";
+  const kanbanGroup = groups.find((g) => g.key === "kanban");
+  const heading = (() => {
+    if (!kanbanGroup?.pages.includes(section) && section !== "kanban" && !section.startsWith("board:")) return null;
+    const b = boardOfPage(section);
+    if (section !== "semua" && !b) return null;
+    const switcher = [];
+    for (const k of kanbanGroup?.pages || []) {
+      const label = k === "semua" ? "Semua divisi" : divisionName(boardOfPage(k)) || "Lainnya";
+      let g = switcher.find((x) => x.label === label);
+      if (!g) switcher.push((g = { label, items: [] }));
+      g.items.push({ to: ALL[k].to, label: ALL[k].label, active: k === section });
+    }
+    return section === "semua"
+      ? { division: "Semua divisi", team: "Semua tim", switcher }
+      : { division: divisionName(b), team: section === "desainUji" ? ALL.desainUji.label : b.name.replace(/^Tim /, ""), switcher };
+  })();
+  // Halaman selain kanban (10 Des 2026): judul halaman di tempat yang sama dan dengan susunan yang sama ("Analitik › Desain",
+  // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
+  const pageHeading = heading || (() => {
+    const g = group;
+    // Ringkasan tim di Dashboard (10 Des 2026): "Dashboard › Desain".
+    const sum = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/([^/]+)/);
+    // Profil orang (10 Des 2026): "Dashboard › Arum".
+    const orang = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/orang\/([^/]+)/);
+    if (orang) return { division: "Dashboard", team: decodeURIComponent(orang[1]), switcher: [] };
+    if (sum) {
+      const b = boards.find((x) => x.slug === sum[1]);
+      return { division: "Dashboard", team: sum[1] === "desain" ? "Desain" : b ? b.name.replace(/^Tim /, "") : "Tim", switcher: [] };
+    }
+    const page = section === "panduan" ? "Panduan penggunaan" : ALL[section]?.label || "";
+    if (!g || g.pages.length <= 1 || section === "panduan") return { division: "", team: section === "panduan" ? page : g ? groupLabel(g, ALL) : page, switcher: [] };
+    return { division: groupLabel(g, ALL), team: page, switcher: [] };
+  })();
+  // Pindah halaman: kotak cari dikosongkan (tiap halaman punya isi sendiri).
+  useEffect(() => {
+    setQuery("");
+  }, [section]);
+  const searchHere = section === "kanban" || section === "desainUji" || (section.startsWith("board:") && section !== "board:?");
+  // Cari di semua board (halaman selain kanban): kartu board tim yang terlihat + task Desain (bila boleh melihat Desain).
+  const searchResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (searchHere || q.length < 2) return [];
+    const out = [];
+    for (const c of boardCards) {
+      const b = boards.find((x) => x.id === c.boardId);
+      if (!b || !boardAccess(b, member) || !matchesCard(c, q, b)) continue;
+      out.push({ key: `c${c.id}`, title: c.title, where: `${b.name} · ${c.closed ? "Arsip" : columnOf(b, c)?.name || ""}`, to: `/tim/board/${b.slug}/kartu/${c.id}` });
+    }
+    if (canSeeDesign(member)) {
+      for (const t of allTasks) {
+        if (t.deletedAt || ![t.title, t.description, t.requesterName, t.division].some((v) => (v || "").toLowerCase().includes(q))) continue;
+        out.push({ key: `t${t.id}`, title: t.title, where: `Tim Desain · ${STATUSES_LABEL[t.status] || t.status}`, to: `/tim/task/${t.id}` });
+      }
+    }
+    return out.slice(0, 8);
+  }, [query, searchHere, boardCards, boards, member, allTasks]);
+
+  // Halaman pertama setelah login (link /tim tanpa task): SPV/Direksi/Admin ke Dashboard, Anggota ke board timnya (homePath).
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current || boardsLoading) return;
+    landed.current = true;
+    if (pathname === "/tim" && homePath(member) !== "/tim") navigate(homePath(member), { replace: true });
+  }, [pathname, member, navigate, boardsLoading]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -175,7 +349,13 @@ function TeamApp({ auth }) {
   }, [menuOpen]);
 
   const members = useMemo(() => (auth.members || []).filter((m) => m.active), [auth.members]);
-  const designers = useMemo(() => members.filter((m) => m.role === "designer"), [members]);
+  // PIC board desain = anggota Tim Desain (board "desain").
+  const designers = useMemo(() => {
+    const team = boards.find((b) => b.slug === "desain");
+    return members.filter((m) => team?.members.some((x) => x.email === m.email && x.access === "anggota"));
+  }, [members, boards]);
+  // Export CSV hanya untuk yang mengerjakan board desain (BOD tidak).
+  const accountAuth = { ...auth, designTools, canExport: true };
   const tasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
   const freshRequests = tasks
     .filter((t) => isNew(t) && (!bannerSeenAt || new Date(t.createdAt) > new Date(bannerSeenAt)))
@@ -187,7 +367,7 @@ function TeamApp({ auth }) {
     try {
       localStorage.setItem(bannerKey(auth.email), now);
     } catch {}
-    navigate("/tim", { state: { focus: "request", at: now } });
+    navigate(section === "desainUji" ? "/tim/desain-uji" : "/tim", { state: { focus: "request", at: now } });
   };
 
   const colorOf = (name) => members.find((m) => m.name === name)?.color || "#6b7280";
@@ -217,28 +397,51 @@ function TeamApp({ auth }) {
     showToast(`${list.length} task diekspor${scope ? ` (${scope.label})` : ""}.`);
   };
 
+  // Menu utama di header hijau (9 Des 2026 sore, 7.C); HP tetap memakai menu bawah.
+  const headerNav = groups.length > 1 ? (
+    <nav className="header-nav hide-mobile" aria-label="Menu">
+      {groups.map((g) => {
+        const on = g.pages.includes(section);
+        return <Link key={g.key} to={groupHref(g)} className={`hnav-tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
+      })}
+    </nav>
+  ) : null;
+  // Board Desain (/tim, /tim/task/:id) tetap seperti production (9 Des 2026 sore, keputusan pemilik proyek): header lama
+  // "Infarm Task Manager" + tombol berlabel, menu utama dan pilihan tim "Kanban: …" di bawah header. Tampilan 7.C (menu di header,
+  // ganti tim lewat judul) hanya untuk board tim baru (Produk Baru, Content Creator, …) dan halaman lain.
+  const classic = section === "kanban";
+  // Pilihan tim di bawah header: Analitik dan Admin; Kanban hanya di board Desain (di board tim memakai judul header).
+  const showSubnav = group && group.pages.length > 1 && (group.key !== "kanban" || classic);
+
   const search = (
-    <div className={`header-center ${searchOpen ? "" : "closed"}`}>
-      <label className="header-search">
-        <Search size={16} aria-hidden="true" />
-        <span className="sr-only">Cari judul, brief, requester, atau divisi</span>
-        <input type="search" placeholder="Cari judul, brief, requester, atau divisi" value={query} onChange={(e) => setQuery(e.target.value)} />
-      </label>
-    </div>
+    <HeaderSearch query={query} setQuery={setQuery} placeholder={searchHint(section)} open={searchOpen}
+      results={searchHere ? null : searchResults} onPick={(r) => { setSearchOpen(false); navigate(r.to); }} />
   );
 
   return (
     <>
-      <AppHeader title="Design Task Hub" subtitle="infarm.id · Tim Desain" to="/tim" center={search}>
-        <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari task" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
-          <Search size={18} aria-hidden="true" />
-        </button>
-        <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink}>
-          <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
-        </button>
-        <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv}>
-          <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
-        </button>
+      <AppHeader title={header.title} subtitle={header.subtitle} heading={classic ? null : pageHeading} to={homePath(member)} center={searchHere || !classic ? search : null}
+        nav={classic ? null : headerNav} classic={classic}>
+        {(searchHere || !classic) && (
+          <button type="button" className="btn btn-on-green show-mobile" aria-label={searchHere ? "Cari di board ini" : "Cari di semua board"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
+            <Search size={18} aria-hidden="true" />
+          </button>
+        )}
+        {/* Desain (uji coba): Salin & buka form dan Export CSV ada di baris filter halaman (header tetap sama dengan halaman lain). */}
+        {designTools && section !== "desainUji" && (
+          <>
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
+              <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
+            </button>
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
+              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
+            </button>
+          </>
+        )}
+        <HeaderClock />
+        <NotificationBell items={notifications}
+          onOpen={(n) => n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } })}
+          onMarkAll={(list) => cardReads.mark(list.map((n) => n.card.id))} />
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -251,42 +454,59 @@ function TeamApp({ auth }) {
             <span className="name">{auth.member.name}</span>
             <ChevronDown size={14} className="chev" aria-hidden="true" />
           </button>
-          {menuOpen && <AccountMenu auth={auth} onCopy={copyRequestLink} onExport={exportCsv} />}
+          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setMenuOpen(false)} />}
         </div>
       </AppHeader>
       <main className="container page">
         <LocalModeBanner />
-        <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />
-        {loadError && (
+        {designTools && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
+        {loadError && designTools && (
           <div className="load-error" role="alert">
             <span><strong>Daftar task gagal dimuat.</strong> {loadError}</span>
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        <nav className="tabs hide-mobile" aria-label="Tampilan">
-          {TABS.filter((t) => !t.admin || isAdmin).map((t) => (
-            <Link key={t.key} to={t.to} className={`tab ${section === t.key ? "active" : ""}`} aria-current={section === t.key ? "page" : undefined}>{t.label}</Link>
-          ))}
-        </nav>
-        {onAdminPage && isAdmin && (
-          <nav className="segmented show-mobile" aria-label="Halaman admin" style={{ alignSelf: "flex-start" }}>
-            <Link to="/tim/audit" className={section === "audit" ? "on" : ""} aria-current={section === "audit" ? "page" : undefined}>Audit</Link>
-            <Link to="/tim/anggota" className={section === "anggota" ? "on" : ""} aria-current={section === "anggota" ? "page" : undefined}>Anggota</Link>
-          </nav>
-        )}
-        {onAdminPage && !isAdmin ? (
-          <p className="empty-box">Halaman ini khusus admin.</p>
+        {/* Baris pilihan halaman (Admin) | alat halaman (diisi halaman lewat navSlot).
+            Menu utama pindah ke header (9 Des 2026 sore); baris ini disembunyikan bila kosong. */}
+        <div className="navrow">
+          {classic && groups.length > 1 && (
+            <nav className="tabs hide-mobile" aria-label="Menu">
+              {groups.map((g) => {
+                const on = g.pages.includes(section);
+                return <Link key={g.key} to={groupHref(g)} className={`tab ${on ? "active" : ""}`} aria-current={on ? "page" : undefined}>{groupLabel(g, ALL)}</Link>;
+              })}
+            </nav>
+          )}
+          {classic && groups.length > 1 && showSubnav && <span className="nav-sep hide-mobile" aria-hidden="true">|</span>}
+          {showSubnav && (
+            <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
+              <span className="subnav-label">{group.label}:</span>
+              {group.pages.map((k) => (
+                <Link key={k} to={ALL[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
+              ))}
+            </nav>
+          )}
+          <span className="nav-slot" ref={setNavSlot} />
+        </div>
+        {boardsLoading ? (
+          <p className="muted">Memuat…</p>
+        ) : allowedHere ? (
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
-          <Outlet context={{ tasks, allTasks, showToast, query, member: auth.member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef }} />
+          <p className="empty-box">
+            Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>
+          </p>
         )}
       </main>
-      <nav className={`bottom-nav ${isAdmin ? "four" : ""}`} aria-label="Navigasi utama">
-        <Link to="/tim" className={section === "kanban" ? "active" : ""} aria-current={section === "kanban" ? "page" : undefined}><LayoutDashboard size={22} aria-hidden="true" />Kanban</Link>
-        <Link to="/tim/analitik" className={section === "analitik" ? "active" : ""} aria-current={section === "analitik" ? "page" : undefined}><BarChart3 size={22} aria-hidden="true" />Analitik</Link>
-        {isAdmin && <Link to="/tim/audit" className={onAdminPage ? "active" : ""} aria-current={onAdminPage ? "page" : undefined}><ShieldCheck size={22} aria-hidden="true" />Admin</Link>}
+      <nav className={`bottom-nav count-${groups.length + 1}`} aria-label="Navigasi utama">
+        {groups.map((g) => {
+          const Icon = g.icon;
+          const on = g.pages.includes(section);
+          return <Link key={g.key} to={groupHref(g)} className={on ? "active" : ""} aria-current={on ? "page" : undefined}><Icon size={22} aria-hidden="true" />{groupLabel(g, ALL)}</Link>;
+        })}
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>
-      {sheetOpen && <AccountMenu auth={auth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
       {toast}
     </>
   );

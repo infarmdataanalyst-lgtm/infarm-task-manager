@@ -8,6 +8,7 @@ import * as actions from "../../data/taskActions";
 import { ACTION_LABEL, describeEntry } from "../../lib/changes";
 import { fmtDateTime } from "../../lib/dates";
 import { Avatar, Pager, useAction } from "../../components/ui";
+import { Select } from "../../components/Controls";
 
 // Daftar perubahan dan task terhapus ditampilkan 30 baris per halaman.
 const PAGE_SIZE = 30;
@@ -103,17 +104,17 @@ export default function AuditPage() {
               <span className="sr-only">Cari judul task</span>
               <input type="search" placeholder="Cari judul task" value={q} onChange={(e) => setQ(e.target.value)} style={{ border: 0, outline: "none", flex: 1, minWidth: 0, background: "transparent", color: "var(--text)" }} />
             </label>
-            <select className="select" aria-label="Pelaku" value={actor} onChange={(e) => setActor(e.target.value)}>
+            <Select className="select" aria-label="Pelaku" value={actor} onChange={(e) => setActor(e.target.value)}>
               <option value="all">Semua pelaku</option>
               {actors.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-            <select className="select" aria-label="Jenis aksi" value={action} onChange={(e) => setAction(e.target.value)}>
+            </Select>
+            <Select className="select" aria-label="Jenis aksi" value={action} onChange={(e) => setAction(e.target.value)}>
               <option value="all">Semua aksi</option>
               {actionsPresent.map((a) => <option key={a} value={a}>{ACTION_LABEL[a] || a}</option>)}
-            </select>
-            <select className="select" aria-label="Rentang waktu" value={range} onChange={(e) => setRange(e.target.value)}>
+            </Select>
+            <Select className="select" aria-label="Rentang waktu" value={range} onChange={(e) => setRange(e.target.value)}>
               {RANGES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
+            </Select>
           </div>
 
           <section className="card audit-list" aria-label="Daftar perubahan" ref={listRef}>

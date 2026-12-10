@@ -10,6 +10,7 @@ import { displayUrl, normalizeUrl } from "../lib/links";
 import { fmtBytes, newId } from "../lib/images";
 import ReferenceEditor from "../components/ReferenceEditor";
 import { AppHeader, Lightbox, LocalModeBanner, useAction, useToast } from "../components/ui";
+import { Select, DateInput } from "../components/Controls";
 
 const EMPTY = { requesterName: "", division: DIVISIONS[0], title: "", category: CATEGORIES[0], dueDate: "", description: "" };
 
@@ -77,14 +78,14 @@ function SentPage({ sent, drafts, onAgain }) {
   );
 }
 
-export default function RequestPage() {
-  const [form, setForm] = useState(EMPTY);
+// Isi form request desain (dipakai form publik "/" dan form bantuan dari kartu board tim).
+// onSubmit(input) mengirim; mengembalikan hasil (truthy) bila berhasil. intro = kotak keterangan di atas detail.
+// divisions = pilihan divisi (bantuan: divisi board peminta ditambahkan di depan). onSent(hasil, file) dipanggil setelah berhasil.
+export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, submitLabel = "Kirim request", onCancel = null, divisions = DIVISIONS, onSent }) {
+  const [form, setForm] = useState(() => ({ ...EMPTY, ...initial }));
   const [attachments, setAttachments] = useState([]);
   const [links, setLinks] = useState([]);
   const [linkInput, setLinkInput] = useState("");
-  const [sent, setSent] = useState(null);
-  const [toast, showToast] = useToast();
-  const [run, busy] = useAction(showToast);
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
@@ -96,96 +97,111 @@ export default function RequestPage() {
       if (!url) return showToast("Link referensi yang belum ditambahkan tidak valid. Perbaiki atau kosongkan dulu.", "error");
       allLinks = [...links, { id: newId(), url }];
     }
-    const created = await run(() =>
-      submitRequest({
-        ...form,
-        title: form.title.trim(),
-        requesterName: form.requesterName.trim(),
-        description: form.description.trim(),
-        attachments,
-        referenceLinks: allLinks,
-      })
-    );
-    if (!created) return;
-    setSent(created);
-    window.scrollTo(0, 0);
+    const created = await onSubmit({
+      ...form,
+      title: form.title.trim(),
+      requesterName: form.requesterName.trim(),
+      description: form.description.trim(),
+      attachments,
+      referenceLinks: allLinks,
+    });
+    if (created) onSent?.(created, attachments);
   };
 
-  const reset = () => {
-    attachments.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
-    setForm(EMPTY);
-    setAttachments([]);
-    setLinks([]);
-    setLinkInput("");
+  return (
+    <form className="request-layout" onSubmit={submit}>
+      <section className="main card card-pad-lg stack-lg" aria-labelledby="detail-heading">
+        {intro}
+        <h1 id="detail-heading" className="h-section">Detail request</h1>
+        <div className="grid-2 keep">
+          <div className="field">
+            <label className="label" htmlFor="f-name">Nama kamu <span className="required">*</span></label>
+            <input id="f-name" className="input" required autoComplete="name" value={form.requesterName} onChange={set("requesterName")} />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="f-division">Divisi <span className="required">*</span></label>
+            <Select id="f-division" className="select" value={form.division} onChange={set("division")}>
+              {divisions.map((d) => <option key={d}>{d}</option>)}
+            </Select>
+          </div>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="f-title">Judul request <span className="required">*</span></label>
+          <input id="f-title" className="input" required placeholder="Contoh: Banner Flash Sale 11.11 Shopee" value={form.title} onChange={set("title")} />
+        </div>
+        <div className="grid-2 keep">
+          <div className="field">
+            <label className="label" htmlFor="f-category">Kategori <span className="required">*</span></label>
+            <Select id="f-category" className="select" value={form.category} onChange={set("category")}>
+              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+            </Select>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="f-due">Deadline <span className="required">*</span></label>
+            <DateInput id="f-due" className="input" required min={toYMD(new Date())} value={form.dueDate} onChange={set("dueDate")} />
+          </div>
+        </div>
+        <div className="field">
+          <label className="label" htmlFor="f-brief">Brief</label>
+          <textarea id="f-brief" className="textarea" rows={6} value={form.description} onChange={set("description")} aria-describedby="f-brief-hint" />
+          <p id="f-brief-hint" className="hint">Tulis kebutuhan secara keseluruhan: ukuran, tone, teks yang wajib ada, dan tempat desain akan dipakai.</p>
+        </div>
+      </section>
+
+      <aside className="side">
+        <section className="card card-pad-lg stack" aria-labelledby="ref-heading">
+          <h2 id="ref-heading" className="h-section">Lampiran dan referensi</h2>
+          <p className="hint" style={{ marginTop: -4 }}>Upload foto/PDF dan/atau tempel link.</p>
+          <ReferenceEditor
+            attachments={attachments}
+            links={links}
+            onAttachmentsChange={setAttachments}
+            onLinksChange={setLinks}
+            linkInput={linkInput}
+            onLinkInputChange={setLinkInput}
+            onError={(m) => showToast(m, "error")}
+          />
+        </section>
+        <button type="submit" className="btn btn-primary btn-cta btn-block" disabled={busy}>
+          <Send size={18} aria-hidden="true" />
+          {busy ? "Mengirim…" : submitLabel}
+        </button>
+        {onCancel && <button type="button" className="btn btn-neutral btn-block" style={{ marginTop: 8 }} onClick={onCancel} disabled={busy}>Batal</button>}
+      </aside>
+    </form>
+  );
+}
+
+export default function RequestPage() {
+  const [sent, setSent] = useState(null);
+  const [drafts, setDrafts] = useState([]);
+  const [formKey, setFormKey] = useState(0);
+  const [toast, showToast] = useToast();
+  const [run, busy] = useAction(showToast);
+
+  const again = () => {
+    drafts.forEach((a) => a.previewUrl && URL.revokeObjectURL(a.previewUrl));
+    setDrafts([]);
     setSent(null);
+    setFormKey((k) => k + 1);
   };
 
   return (
     <>
       <AppHeader title="Request desain" subtitle="Kirim kebutuhan desain ke Tim Desain infarm.id" narrow />
       {sent ? (
-        <SentPage sent={sent} drafts={attachments} onAgain={reset} />
+        <SentPage sent={sent} drafts={drafts} onAgain={again} />
       ) : (
         <main className="container container-narrow page">
           <LocalModeBanner />
-          <form className="request-layout" onSubmit={submit}>
-            <section className="main card card-pad-lg stack-lg" aria-labelledby="detail-heading">
-              <h1 id="detail-heading" className="h-section">Detail request</h1>
-              <div className="grid-2 keep">
-                <div className="field">
-                  <label className="label" htmlFor="f-name">Nama kamu <span className="required">*</span></label>
-                  <input id="f-name" className="input" required autoComplete="name" value={form.requesterName} onChange={set("requesterName")} />
-                </div>
-                <div className="field">
-                  <label className="label" htmlFor="f-division">Divisi <span className="required">*</span></label>
-                  <select id="f-division" className="select" value={form.division} onChange={set("division")}>
-                    {DIVISIONS.map((d) => <option key={d}>{d}</option>)}
-                  </select>
-                </div>
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="f-title">Judul request <span className="required">*</span></label>
-                <input id="f-title" className="input" required placeholder="Contoh: Banner Flash Sale 11.11 Shopee" value={form.title} onChange={set("title")} />
-              </div>
-              <div className="grid-2 keep">
-                <div className="field">
-                  <label className="label" htmlFor="f-category">Kategori <span className="required">*</span></label>
-                  <select id="f-category" className="select" value={form.category} onChange={set("category")}>
-                    {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-                  </select>
-                </div>
-                <div className="field">
-                  <label className="label" htmlFor="f-due">Deadline <span className="required">*</span></label>
-                  <input id="f-due" type="date" className="input" required min={toYMD(new Date())} value={form.dueDate} onChange={set("dueDate")} />
-                </div>
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="f-brief">Brief</label>
-                <textarea id="f-brief" className="textarea" rows={6} value={form.description} onChange={set("description")} aria-describedby="f-brief-hint" />
-                <p id="f-brief-hint" className="hint">Tulis kebutuhan secara keseluruhan: ukuran, tone, teks yang wajib ada, dan tempat desain akan dipakai.</p>
-              </div>
-            </section>
-
-            <aside className="side">
-              <section className="card card-pad-lg stack" aria-labelledby="ref-heading">
-                <h2 id="ref-heading" className="h-section">Lampiran dan referensi</h2>
-                <p className="hint" style={{ marginTop: -4 }}>Upload foto/PDF dan/atau tempel link.</p>
-                <ReferenceEditor
-                  attachments={attachments}
-                  links={links}
-                  onAttachmentsChange={setAttachments}
-                  onLinksChange={setLinks}
-                  linkInput={linkInput}
-                  onLinkInputChange={setLinkInput}
-                  onError={(m) => showToast(m, "error")}
-                />
-              </section>
-              <button type="submit" className="btn btn-primary btn-cta btn-block" disabled={busy}>
-                <Send size={18} aria-hidden="true" />
-                {busy ? "Mengirim…" : "Kirim request"}
-              </button>
-            </aside>
-          </form>
+          <RequestForm
+            key={formKey}
+            initial={{}}
+            busy={busy}
+            showToast={showToast}
+            onSubmit={(input) => run(() => submitRequest(input))}
+            onSent={(created, files) => { setDrafts(files); setSent(created); window.scrollTo(0, 0); }}
+          />
         </main>
       )}
       {toast}

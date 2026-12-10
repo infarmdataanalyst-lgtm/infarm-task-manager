@@ -5,8 +5,11 @@
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
-import { CalendarDays, Info, Printer, X } from "lucide-react";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { CalendarDays, Download, Info, Printer } from "lucide-react";
+import { downloadCsv } from "../../lib/csv";
+import { canSeePeople } from "../../lib/roles";
+import { personPath } from "../../lib/people";
 import { CATEGORIES, DIVISIONS } from "../../config";
 import { finishedOnTime } from "../../lib/dates";
 import { bucketLabels, bucketOf, bucketShort, bucketTitle, comparePeriods, customPeriods, dayAt, dayCount, dayIndex, longDate, PERIODS, rangeError, rangeLabel, rangePresets, toYmd, within } from "../../lib/periods";
@@ -15,7 +18,8 @@ import * as actions from "../../data/taskActions";
 import { daysBetween, fmtDayShort, fmtLongDate, parseDay } from "../../lib/dates";
 import { helpers } from "../../data/taskModel";
 import { fmtDuration, stageMinutes, WORKDAY_MINUTES } from "../../lib/worktime";
-import { Avatar, Modal } from "../../components/ui";
+import { Avatar } from "../../components/ui";
+import { RangePanel } from "../../components/RangePanel";
 
 const involved = (t, name) => t.pic === name || t.checklist.some((c) => c.assignee === name);
 const avg = (list, fn) => (list.length ? Math.round(list.reduce((s, x) => s + fn(x), 0) / list.length) : null);
@@ -469,55 +473,8 @@ function FinishedTable({ tasks, range }) {
   );
 }
 
-// Panel "Pilih tanggal": pilihan cepat + dari/sampai. Desktop: melayang di bawah tombol; HP: lembar dari bawah.
-function RangePanel({ initial, onApply, onClose }) {
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
-  const presets = useMemo(() => rangePresets(), []);
-  const error = rangeError(from, to);
-  const preview = !error ? customPeriods(from, to) : null;
-  return (
-    <Modal labelledBy="pilih-tanggal" onClose={onClose} className="range-panel">
-      <div className="modal-head">
-        <h2 id="pilih-tanggal" className="h-section grow">Pilih tanggal laporan</h2>
-        <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" onClick={onClose}><X size={18} /></button>
-      </div>
-      <div className="stack">
-        <p className="eyebrow">Pilihan cepat</p>
-        <div className="preset-chips">
-          {presets.map((p) => (
-            <button key={p.key} type="button" className="preset-chip" aria-pressed={p.from === from && p.to === to} onClick={() => { setFrom(p.from); setTo(p.to); }}>{p.label}</button>
-          ))}
-        </div>
-      </div>
-      <div className="grid-2 keep">
-        <div className="field">
-          <label className="label" htmlFor="r-dari">Dari tanggal</label>
-          <input id="r-dari" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="r-sampai">Sampai tanggal</label>
-          <input id="r-sampai" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      </div>
-      {error ? (
-        <p className="error-text" role="alert">{error}</p>
-      ) : (
-        <p className="range-summary">
-          <strong>{preview.progress.days} hari</strong> ({rangeLabel(preview.current)}), grafik {preview.unit === "days" ? "per hari" : "per minggu"}.
-          <br />Dibandingkan dengan {preview.progress.days} hari sebelumnya: {rangeLabel(preview.previous)}.
-        </p>
-      )}
-      <div className="modal-actions">
-        <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={!!error} onClick={() => onApply(from, to)}>Terapkan</button>
-      </div>
-    </Modal>
-  );
-}
-
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef, showToast, member } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -553,18 +510,26 @@ export default function AnalyticsPage() {
     return [...loadedTasks, ...extra.filter((t) => !ids.has(t.id) && !t.deletedAt)];
   }, [loadedTasks, extra]);
 
-  // Export CSV di header: task yang masuk atau selesai di periode terpilih.
+  // Export CSV: task yang masuk atau selesai di periode terpilih (17 kolom seperti production). Tombolnya di baris periode
+  // (10 Des 2026: tab Kinerja tidak punya tombol di header); exportRef tetap diisi untuk header/menu akun bila ada.
+  const exportScope = useMemo(() => ({
+    label: `analitik ${rangeLabel(cmp.current)}`,
+    filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
+    tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+  }), [tasks, cmp]);
+  const exportPeriod = () => {
+    const list = exportScope.tasks();
+    if (!list.length) return showToast?.("Tidak ada task yang masuk atau selesai di periode ini.", "error");
+    downloadCsv(list, exportScope.filename);
+    showToast?.(`${list.length} task diekspor (${exportScope.label}).`);
+  };
   useEffect(() => {
     if (!exportRef) return undefined;
-    exportRef.current = {
-      label: `analitik ${rangeLabel(cmp.current)}`,
-      filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
-      tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
-    };
+    exportRef.current = exportScope;
     return () => {
       exportRef.current = null;
     };
-  }, [exportRef, tasks, cmp]);
+  }, [exportRef, exportScope]);
 
   // Cetak / simpan PDF: judul dokumen = nama file PDF.
   useEffect(() => {
@@ -636,18 +601,27 @@ export default function AnalyticsPage() {
         </div>
       </header>
       <div className="filter-bar no-print">
-        <div className="segmented" role="group" aria-label="Periode">
-          {PERIODS.map((p) => (
-            <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
-          ))}
-          <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
-            <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
-          </button>
-        </div>
+        {(() => {
+          // Periode di baris ini (10 Des 2026: tab Kinerja ringkasan tim Desain, /tim/dashboard/desain/kinerja).
+          const periodCtl = (
+            <div className="segmented no-print" role="group" aria-label="Periode">
+              {PERIODS.map((p) => (
+                <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
+              ))}
+              <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
+                <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
+              </button>
+            </div>
+          );
+          return periodCtl;
+        })()}
         <span className="small muted grow">
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
           {cmp.progress.running && ` · periode masih berjalan, hari ke-${cmp.progress.day} dari ${cmp.progress.days}`}
         </span>
+        <button type="button" className="btn btn-outline" onClick={exportPeriod} title="Task yang masuk atau selesai di periode ini">
+          <Download size={16} aria-hidden="true" /> Export CSV
+        </button>
         <button type="button" className="btn btn-outline" onClick={() => window.print()}>
           <Printer size={16} aria-hidden="true" /> Cetak / simpan PDF
         </button>
@@ -686,7 +660,7 @@ export default function AnalyticsPage() {
             <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
               <Avatar name={p.name} color={p.color} size={40} />
               <div>
-                <h3 className="h-section" style={{ fontSize: 16 }}>{p.name}</h3>
+                <h3 className="h-section" style={{ fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</h3>
                 <p className="small muted">{p.active} task aktif · {p.shared} selesai dikerjakan bersama</p>
               </div>
             </div>

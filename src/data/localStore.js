@@ -7,6 +7,8 @@
 
 import { blobToDataUrl, newId } from "../lib/images";
 import { localMember } from "./auth";
+import { isDesignLead } from "../lib/roles";
+import { localAccess } from "./boardStore";
 import { applyTransition, arr, historyAction, normalizeChecklistItem, normalizeTask, taskChanges } from "./taskModel";
 
 const KEY = "infarm_tasks_v8";
@@ -83,9 +85,9 @@ function patchTask(id, patch, { log = true } = {}) {
   const list = getCache();
   const current = list.find((t) => t.id === id);
   if (!current) throw new Error("Task tidak ditemukan. Mungkin sudah dihapus.");
-  if (current.deletedAt && localMember()?.role !== "admin") throw new Error("Task ini sudah dihapus. Hanya admin yang bisa memulihkannya.");
+  if (current.deletedAt && !isDesignLead(localAccess(localMember()))) throw new Error("Task ini sudah dihapus. Hanya SPV divisi atau admin yang bisa memulihkannya.");
   const changes = typeof patch === "function" ? patch(current) : patch;
-  const updated = normalizeTask({ ...applyTransition(current, changes, undefined, localMember()), updatedAt: new Date().toISOString() });
+  const updated = normalizeTask({ ...applyTransition(current, changes, undefined, localAccess(localMember())), updatedAt: new Date().toISOString() });
   if (!current.deletedAt && updated.deletedAt) updated.deletedBy = localMember()?.email || null;
   write(list.map((t) => (t.id === id ? updated : t)));
   if (log) {
