@@ -156,6 +156,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > production; juga di Desain (uji coba)). (2) **Halaman pertama**: Anggota langsung ke board timnya, SPV/Direksi/Admin ke Dashboard (`homePath`). (3) SPV hanya melihat data divisinya (sudah
 > ditegakkan RLS); saat pindah ke production, akun SPV yang sekarang `admin` diubah ke `spv` + SPV divisinya. (4) Form request publik: mockup dulu (dropdown/kalender baru vs bawaan browser).
 > (5) Tampilan baru Desain dilihat lewat Desain (uji coba).
+> **10 Des 2026 siang (mockup Page 8):** form request publik memakai **kontrol baru** (`Select`/`DateInput`, pilihan A; tidak ada perubahan kode). Desain (uji coba): filter PIC
+> berupa dropdown "Semua PIC" dengan jumlah task aktif per desainer (board Desain asli tetap tombol nama); filter bawaan saat membuka board = Semua.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

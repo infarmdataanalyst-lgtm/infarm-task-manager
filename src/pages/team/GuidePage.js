@@ -354,7 +354,7 @@ const SECTIONS = [
         <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Untuk mencoba tampilan baru, buka <strong>Kanban › Desain (uji coba)</strong> (atau tombol Buka Desain (uji coba) di Atur board › Desain):</p>
         <Steps
           items={[
-            "Desain (uji coba) menampilkan task Desain yang sama dengan board Desain, hanya tampilannya yang baru: header sama dengan halaman lain, kartu ringkas (progres checklist satu baris, Ditunda satu baris, Pindah ke… berupa ikon), dan kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari yang bisa diklik untuk menyaring.",
+            "Desain (uji coba) menampilkan task Desain yang sama dengan board Desain, hanya tampilannya yang baru: header sama dengan halaman lain, kartu ringkas (progres checklist satu baris, Ditunda satu baris, Pindah ke… berupa ikon), dan kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari yang bisa diklik untuk menyaring, serta filter PIC berupa dropdown \"Semua PIC\".",
             "Isi dan aturannya tidak berubah: lampiran foto/PDF dari requester (bisa diperbesar), link referensi, Tentukan PIC, Mulai kerjakan (hanya PIC atau SPV/Admin), checklist per orang, waktu kerja, link hasil, riwayat, dan lampiran yang dipindah ke Google Drive 30 hari setelah Finish.",
             "Karena datanya sama, pekerjaan di Desain (uji coba) langsung terlihat di board Desain, dan sebaliknya. Pakai mana saja yang lebih nyaman.",
             "Salin & buka form dan Export CSV ada di kanan baris filter.",

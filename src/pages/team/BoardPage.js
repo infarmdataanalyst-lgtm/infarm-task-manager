@@ -242,16 +242,26 @@ export default function BoardPage({ variant = "classic" }) {
             <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
           </div>
         )}
-        <div className="pills scroll-row" role="group" aria-label="Filter PIC">
-          {designers.map((d) => {
-            const count = tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length;
-            return (
-              <button key={d.email} type="button" className="pill pill-avatar" aria-pressed={pic === d.name} onClick={() => setPic(pic === d.name ? "all" : d.name)}>
-                <Avatar name={d.name} color={d.color} size={24} /> {d.name} ({count})
-              </button>
-            );
-          })}
-        </div>
+        {uji ? (
+          // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
+          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+            <option value="all">Semua PIC</option>
+            {designers.map((d) => (
+              <option key={d.email} value={d.name}>{`${d.name} (${tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length})`}</option>
+            ))}
+          </Select>
+        ) : (
+          <div className="pills scroll-row" role="group" aria-label="Filter PIC">
+            {designers.map((d) => {
+              const count = tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length;
+              return (
+                <button key={d.email} type="button" className="pill pill-avatar" aria-pressed={pic === d.name} onClick={() => setPic(pic === d.name ? "all" : d.name)}>
+                  <Avatar name={d.name} color={d.color} size={24} /> {d.name} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
         <Select className="select" aria-label="Filter deadline" value={due} onChange={(e) => setDue(e.target.value)}>
           <option value="all">Semua deadline</option>
           <option value="today">Deadline hari ini</option>
