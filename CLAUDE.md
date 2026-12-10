@@ -169,6 +169,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Kinerja** `/tim/dashboard/:slug/kinerja` (isi Analitik lama: `AnalyticsPage` untuk Desain, `TeamAnalyticsPage` untuk board tim; periode di query, tab di path; "Tertahan sekarang" pindah ke tab Sekarang).
 > Perhitungan bersama di `src/lib/teamOverview.js` (`visibleTeams`, `teamNumbers`, `teamAttention`, `teamNow`). Link lama `/tim/analitik`, `/tim/analitik-tim/:slug`, `/tim/analitik-prodev`
 > dialihkan ke tab Kinerja (query periode ikut). Header: "Dashboard › <tim>".
+> **10 Des 2026 siang, Export CSV semua tim (keputusan pemilik proyek):** (1) **Kinerja Desain** (`/tim/dashboard/desain/kinerja`) kembali punya Export CSV (setelah PR #55 tombol header tidak tampil
+> di tab Kinerja karena `DESIGN_PAGES` tidak memuat `dashboard`): tombol di samping Cetak / simpan PDF, isi = task yang masuk atau selesai di periode, **17 kolom seperti production** (`tasksToCsv`, tidak diubah).
+> (2) **Satu format gabungan untuk semua tim** (`UNIFIED_HEADER`, 19 kolom: Divisi tim, Tim, Judul, Kategori, Kolom, Kelompok status, PIC, Peminta, Divisi peminta, Deadline/target, Dibuat, Selesai/ditutup,
+> menit belum mulai/berjalan/tertahan, Total menit, Subtask/checklist, Alasan tertahan/ditutup, Link hasil; `taskRow`, `cardRow`, `unifiedCsv` di `csv.js`). Menit per kelompok status, jam kerja
+> (`cardGroupMinutes` = `columnSegments` + `workMinutesBetween`; kolom kelompok selesai tidak dihitung, kartu ditutup berhenti di `closedAt`); task Desain: Request = belum mulai, On Progress = berjalan, Delay = tertahan.
+> Dipakai di: board tim (tombol Export CSV untuk semua yang bisa melihat board, kartu sesuai filter + kartu ditutup saat mencari/arsip), Kinerja tim lain (kartu dibuat/selesai/ditutup di periode),
+> dan Dashboard ("Export CSV semua tim": task Desain yang dimuat + semua kartu board yang terlihat). `cardsToCsv(board, cards, team)` kini format gabungan (dulu 12 kolom). Ekspor per subtask: nanti dulu.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -196,7 +203,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 
 - Aturan peran ada di dua tempat yang harus selalu sama: SQL (`my_role()`, `can_see_design()`, `can_edit_design()`, `is_design_lead()`, `can_see_prodev()`, `is_admin()`) dan `src/lib/roles.js` (menu, halaman, tombol). Database yang menegakkan.
 - Halaman yang tidak diizinkan menampilkan "tidak tersedia untuk peranmu".
-- Cari, Salin & buka form, Export CSV, dan banner request baru hanya di halaman desain.
+- Salin & buka form dan banner request baru hanya di halaman desain. Export CSV: board Desain (17 kolom), Kinerja tiap tim, board tim, dan Dashboard (format gabungan, 10 Des 2026).
 - Hanya email di daftar anggota (tabel `team_members`, dikelola admin) yang bisa masuk. Akun Google lain ditolak dengan pesan jelas.
 - Board, checklist, riwayat, dan waktu kerja **dikunci di database** (RLS), bukan hanya disembunyikan di UI. Requester (`anon`) hanya boleh `INSERT` request dan meng-upload lampiran; tidak boleh membaca apa pun.
 - "Admin" di aturan board desain di bawah (mulai task milik PIC lain, pulihkan task terhapus) berarti SPV divisi Marketing atau admin (`is_design_lead`).

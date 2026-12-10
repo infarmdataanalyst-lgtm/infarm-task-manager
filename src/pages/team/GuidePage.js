@@ -290,6 +290,7 @@ const SECTIONS = [
             "Klik nama tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
             "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
             "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim).",
+            "Export CSV semua tim (di kanan judul Semua tim) mengunduh semua task dan kartu dari tim yang kamu lihat dalam satu file.",
           ]}
         />
       </>
@@ -308,6 +309,7 @@ const SECTIONS = [
             "Kinerja tiap desainer: task selesai, persen tepat waktu, rata-rata waktu pengerjaan, rata-rata menunggu dikerjakan, dan jumlah masuk Delay.",
             "Perbandingan antar desainer, per kategori, dan per divisi. Arahkan kursor (atau ketuk di HP) ke grafik dan ikon (i) untuk penjelasan.",
             "Cetak / simpan PDF menghasilkan laporan A4 lanskap lengkap dengan daftar task selesai. Link dengan rentang tanggal bisa dibagikan.",
+            "Export CSV (di samping Cetak / simpan PDF) mengunduh task yang masuk atau selesai di periode terpilih, dengan 17 kolom yang sama seperti sebelumnya (lihat bagian Export CSV).",
           ]}
         />
         <p><strong>Kinerja tim lain (mis. Prodev)</strong></p>
@@ -315,6 +317,23 @@ const SECTIONS = [
           items={[
             "Periode Minggu ini, Bulan ini, atau Pilih tanggal (rentang sendiri, mis. untuk laporan), dibanding periode sebelumnya. Rentang tersimpan di alamat halaman sehingga link-nya bisa dibagikan.",
             "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, dan kartu baru (jumlah yang tertahan sekarang ada di tab Sekarang); hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
+            "Export CSV (di samping pilihan periode) mengunduh kartu yang dibuat, selesai, atau ditutup di periode terpilih.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
+    id: "export-csv", title: "Export CSV", roles: ["anggota", "spv", "bod", "admin"],
+    body: (
+      <>
+        <p>File CSV bisa dibuka di Excel atau Google Sheets. Isinya hanya data yang memang bisa kamu lihat. Waktu dihitung dalam menit, hanya jam kerja Senin–Jumat 08.00–17.00 WIB.</p>
+        <Points
+          items={[
+            "Board Desain dan Kinerja Tim Desain: format Desain 17 kolom (Judul, Kategori, Status, PIC, Deadline, Divisi, Nama Requester, Dikirim, Selesai, menit di Request, On Progress, dan Delay, Total Menit, Checklist, Lampiran, Link Referensi, Link Hasil). Di board mengikuti filter dan pencarian; di Kinerja mengikuti periode.",
+            "Board tim lain, Kinerja tim lain, dan Dashboard (Export CSV semua tim): satu format untuk semua tim, satu baris per task atau kartu. Kolomnya: Divisi tim, Tim, Judul, Kategori, Kolom, Kelompok status, PIC, Peminta, Divisi peminta, Deadline/target, Dibuat, Selesai/ditutup, menit belum mulai, berjalan, dan tertahan, Total menit, Subtask/checklist, Alasan tertahan/ditutup, Link hasil.",
+            "Menit di format gabungan mengikuti kelompok status kolom. Untuk task Desain: Request = belum mulai, On Progress = berjalan, Delay = tertahan. Waktu di kolom selesai tidak dihitung.",
+            "Board tim: kartu yang ditutup ikut diekspor saat kamu mencari atau membuka arsip.",
           ]}
         />
       </>

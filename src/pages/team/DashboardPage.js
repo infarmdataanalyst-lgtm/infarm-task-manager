@@ -8,6 +8,9 @@ import { Link, useOutletContext } from "react-router-dom";
 import { useNow } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { teamAttention, teamNumbers, visibleTeams } from "../../lib/teamOverview";
+import { Download } from "lucide-react";
+import { cardRow, downloadText, taskRow, unifiedCsv } from "../../lib/csv";
+import { toYmd } from "../../lib/periods";
 
 export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tidak ada yang perlu perhatian." }) {
   const [all, setAll] = useState(false);
@@ -38,7 +41,7 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
 }
 
 export default function DashboardPage() {
-  const { tasks, member } = useOutletContext();
+  const { tasks, member, showToast } = useOutletContext();
   const { boards, cards, divisions } = useBoards();
   const now = useNow(60000);
   const monthName = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
@@ -47,6 +50,19 @@ export default function DashboardPage() {
   const teams = useMemo(() => visibleTeams({ boards, divisions, member }), [boards, divisions, member]);
   const rows = useMemo(() => teams.map((t) => ({ ...t, ...teamNumbers(t, { tasks, cards, now }) })), [teams, tasks, cards, now]);
   const attention = useMemo(() => teams.flatMap((t) => teamAttention(t, { tasks, cards, now })).sort((a, b) => a.rank - b.rank || b.days - a.days), [teams, tasks, cards, now]);
+
+  // Export CSV semua tim yang terlihat (10 Des 2026, format gabungan): task Desain yang dimuat (aktif + Finish terbaru) dan semua kartu
+  // board tim (termasuk yang ditutup), satu baris per task/kartu, urut per divisi › tim.
+  const exportAll = () => {
+    const out = teams.flatMap((t) => {
+      const team = { name: t.name, divisionName: t.divisionName };
+      if (t.kind === "desain") return tasks.map((x) => taskRow(x, team));
+      return cards.filter((c) => c.boardId === t.board.id).map((c) => cardRow(t.board, c, team));
+    });
+    if (!out.length) return showToast?.("Belum ada task atau kartu untuk diekspor.", "error");
+    downloadText(unifiedCsv(out), `infarm-semua-tim-${toYmd(new Date())}.csv`);
+    showToast?.(`${out.length} task dan kartu dari ${teams.length} tim diekspor.`);
+  };
 
   return (
     <>
@@ -60,7 +76,12 @@ export default function DashboardPage() {
       <section className="card" aria-labelledby="db-teams" style={{ overflow: "hidden" }}>
         <div className="row-between" style={{ padding: "14px 16px 8px" }}>
           <h2 id="db-teams" className="h-section" style={{ margin: 0 }}>Semua tim</h2>
-          <span className="small muted">{rows.length} tim · kondisi saat ini · selesai = {monthName}</span>
+          <span className="row" style={{ gap: 12 }}>
+            <span className="small muted">{rows.length} tim · kondisi saat ini · selesai = {monthName}</span>
+            <button type="button" className="btn btn-outline btn-sm" onClick={exportAll} title="Semua task dan kartu dari tim yang terlihat, satu format">
+              <Download size={15} aria-hidden="true" /> Export CSV semua tim
+            </button>
+          </span>
         </div>
         <div className="table-scroll">
           <table className="data-table db-teams">
