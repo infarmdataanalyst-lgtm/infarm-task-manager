@@ -7,10 +7,12 @@
 // Disimpan di URL: ?periode=minggu, atau ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD; tanpa parameter = Bulan ini.
 
 import React, { useMemo, useState } from "react";
-import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays, Download } from "lucide-react";
 import { cardsToCsv, downloadText } from "../../lib/csv";
 import { teamName } from "../../lib/teamOverview";
+import { canSeePeople } from "../../lib/roles";
+import { personPath } from "../../lib/people";
 import { RangePanel } from "../../components/RangePanel";
 import { Avatar, useNow } from "../../components/ui";
 import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
@@ -72,7 +74,7 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
 
 export default function TeamAnalyticsPage() {
   const { slug = "prodev" } = useParams();
-  const { colorOf, showToast } = useOutletContext();
+  const { colorOf, showToast, member } = useOutletContext();
   const { boards, cards: allCards, divisions = [], loading } = useBoards();
   const board = boards.find((b) => b.slug === slug && b.kind !== "desain");
   const W = wordsFor(board);
@@ -247,7 +249,7 @@ export default function TeamAnalyticsPage() {
             <div key={p.name} className="card card-pad-lg stack">
               <span className="row" style={{ gap: 10 }}>
                 <Avatar name={p.name} color={colorOf(p.name)} size={32} />
-                <strong style={{ fontFamily: "var(--font-heading)", fontSize: 16 }}>{p.name}</strong>
+                <strong style={{ fontFamily: "var(--font-heading)", fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</strong>
                 <span className="small muted">{p.running} berjalan · {p.held} tertahan</span>
               </span>
               <div className="ap-stats">

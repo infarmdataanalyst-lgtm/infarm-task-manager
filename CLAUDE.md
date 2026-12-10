@@ -176,6 +176,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`cardGroupMinutes` = `columnSegments` + `workMinutesBetween`; kolom kelompok selesai tidak dihitung, kartu ditutup berhenti di `closedAt`); task Desain: Request = belum mulai, On Progress = berjalan, Delay = tertahan.
 > Dipakai di: board tim (tombol Export CSV untuk semua yang bisa melihat board, kartu sesuai filter + kartu ditutup saat mencari/arsip), Kinerja tim lain (kartu dibuat/selesai/ditutup di periode),
 > dan Dashboard ("Export CSV semua tim": task Desain yang dimuat + semua kartu board yang terlihat). `cardsToCsv(board, cards, team)` kini format gabungan (dulu 12 kolom). Ekspor per subtask: nanti dulu.
+> **10 Des 2026 sore, Dashboard satu layar + kinerja pegawai (mockup Page 9 nomor 9.5 dan 9.3, keputusan pemilik proyek; menggantikan tabel Semua tim 7.A):**
+> `/tim/dashboard` = periode Minggu ini/Bulan ini (`?periode=minggu`) + Export CSV semua tim → angka utama (aktif, selesai + `Spark` 8 minggu, tepat waktu hanya yang ber-deadline/target,
+> terlambat, tertahan/delay) → **Kondisi tim** (kartu per tim, `StackBar` status + selesai di periode, `teamFlow()` di `teamOverview.js`) → **Kinerja pegawai** (hanya `canSeePeople`: SPV divisinya,
+> Direksi, Admin; `src/lib/people.js`: `visiblePeople`, `personStats`, `withTeamContext`; tampilan `PeopleViews.js`): **Kartu** (9.5A) bila ≤ `PETA_FROM` (6) orang, **Peta** (9.5B, tabel per divisi,
+> kotak selesai per minggu) bila lebih; tombol Kartu | Peta diingat per akun (`infarm_dash_view_<email>`); HP (≤ 720px) selalu Kartu → Perlu perhatian 5 teratas. Pekerjaan orang = task Desain (PIC) +
+> kartu (PIC) + subtask (PIC); pegangan sekarang = yang belum selesai; dikerjakan bersamaan = task On Progress/Delay + kartu berjalan/tertahan; rata-rata bersamaan per hari kerja dari sesi kerja /
+> riwayat kolom. Label: Kelebihan beban (bersamaan ≥ `OVERLOAD` 5 **dan** ≥ 1,5 × median rekan setim), Perlu perhatian (terlambat ≥ `LATE_ALERT` 3), Normal, Belum ada data.
+> **Profil orang** `/tim/dashboard/orang/:nama` (`PersonPage`, 10.A: dibuka dari kartu/baris Dashboard dan nama di tab Kinerja dan Sekarang, `.person-link`; hanya `canSeePeople`, SPV hanya orang
+> di divisinya): angka periode, kinerja per tim (median On Progress untuk Desain, median hari kerja per kartu untuk board), selesai per minggu bertumpuk per tim, perlu perhatian. Header "Dashboard › <nama>".
+> Subtask kini membawa `createdAt` (`normalizeCard`). Ukuran kinerja Tahap 1 di tab Kinerja (9.1) belum diubah.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

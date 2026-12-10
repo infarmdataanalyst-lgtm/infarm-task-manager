@@ -10,6 +10,7 @@ import MembersPage from "./pages/team/MembersPage";
 import DivisionsPage from "./pages/admin/DivisionsPage";
 import BoardSettingsPage from "./pages/admin/BoardSettingsPage";
 import DashboardPage from "./pages/team/DashboardPage";
+import PersonPage from "./pages/team/PersonPage";
 import TeamSummaryPage from "./pages/team/TeamSummaryPage";
 import AllTeamsPage from "./pages/team/AllTeamsPage";
 import BoardPage2 from "./pages/board/BoardPage";
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="atur-board" element={<BoardSettingsPage />} />
           <Route path="atur-board/:slug" element={<BoardSettingsPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="dashboard/orang/:nama" element={<PersonPage />} />
           <Route path="dashboard/:slug" element={<TeamSummaryPage />} />
           <Route path="dashboard/:slug/kinerja" element={<TeamSummaryPage tab="kinerja" />} />
           <Route path="kanban-semua" element={<AllTeamsPage />} />

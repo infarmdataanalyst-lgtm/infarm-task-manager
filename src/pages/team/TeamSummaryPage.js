@@ -13,6 +13,8 @@ import { teamAttention, teamNow, teamNumbers, visibleTeams } from "../../lib/tea
 import { AttentionList } from "./DashboardPage";
 import AnalyticsPage from "./AnalyticsPage";
 import TeamAnalyticsPage from "../board/TeamAnalyticsPage";
+import { canSeePeople } from "../../lib/roles";
+import { personPath } from "../../lib/people";
 
 export default function TeamSummaryPage({ tab = "sekarang" }) {
   const { slug } = useParams();
@@ -109,7 +111,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
                     <tbody>
                       {info.people.map((p) => (
                         <tr key={p.name}>
-                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{p.name}</strong></span></td>
+                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</strong></span></td>
                           <td>{p.request}</td><td>{p.active}</td>
                           <td style={{ color: p.held ? "#c2410c" : undefined }}>{p.held}</td>
                           <td>{p.late ? <span className="badge badge-late">{p.late}</span> : 0}</td>

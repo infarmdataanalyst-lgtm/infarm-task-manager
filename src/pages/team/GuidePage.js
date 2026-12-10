@@ -285,8 +285,12 @@ const SECTIONS = [
         <p>Dashboard memberi gambaran cepat tentang tim yang bisa kamu lihat: Direksi dan Admin semua divisi, SPV divisinya, Anggota timnya sendiri. Tampilannya sama untuk semua peran.</p>
         <Points
           items={[
-            "Semua tim: satu baris per tim (Divisi › Tim) dengan jumlah aktif, tertahan/delay, terlambat, dan selesai bulan ini, plus link Board dan Ringkasan tim.",
-            "Perlu perhatian: kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim. Klik untuk membukanya.",
+            "Bagian atas: pilihan Minggu ini atau Bulan ini, lalu angka utama (pekerjaan aktif, selesai dengan tren 8 minggu, tepat waktu dari yang punya deadline/target, terlambat sekarang, tertahan/delay).",
+            "Kondisi tim: satu kartu per tim dengan batang status (belum mulai, berjalan, tertahan/delay, selesai di periode), jumlah terlambat, dan tren selesai per minggu. Klik kartu untuk Ringkasan tim.",
+            "Kinerja pegawai (hanya SPV untuk divisinya, Direksi, dan Admin): semua orang dari tim yang terlihat. Tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu.",
+            "Label status orang: Kelebihan beban (memegang 5 pekerjaan atau lebih bersamaan dan jauh di atas rekan setimnya), Perlu perhatian (3 atau lebih terlambat), Normal, atau Belum ada data. Pegangan sekarang menghitung task, kartu, dan subtask yang belum selesai.",
+            "Klik nama atau kartu orang (juga di tab Kinerja tim) untuk membuka profilnya: angka periode, pegangan per tim, kinerja per tim, selesai per minggu, dan pekerjaan yang perlu perhatian.",
+            "Perlu perhatian: 5 teratas dari kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim (Tampilkan semua untuk sisanya). Klik untuk membukanya.",
             "Klik nama tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
             "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
             "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim).",
