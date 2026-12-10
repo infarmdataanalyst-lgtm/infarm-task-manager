@@ -74,7 +74,7 @@ export function normalizeCard(c) {
     deletedAt: c.deletedAt ?? c.deleted_at ?? null,
     subtasks: arr(c.subtasks).map((s) => ({
       id: s.id, cardId: s.cardId ?? s.card_id ?? c.id, columnId: s.columnId ?? s.column_id ?? null, title: s.title, pic: s.pic || null,
-      startDate: s.startDate ?? s.start_date ?? null, dueDate: s.dueDate ?? s.due_date ?? null, done: !!s.done, doneAt: s.doneAt ?? s.done_at ?? null, position: s.position ?? 0,
+      startDate: s.startDate ?? s.start_date ?? null, dueDate: s.dueDate ?? s.due_date ?? null, done: !!s.done, doneAt: s.doneAt ?? s.done_at ?? null, position: s.position ?? 0, createdAt: s.createdAt ?? s.created_at ?? null,
     })).sort(byPos),
     comments: arr(c.comments).map((m) => ({ id: m.id, authorEmail: m.authorEmail ?? m.author_email, authorName: m.authorName ?? m.author_name ?? "", body: m.body, createdAt: m.createdAt ?? m.created_at }))
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),

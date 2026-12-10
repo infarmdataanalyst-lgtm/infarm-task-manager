@@ -5,9 +5,11 @@
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { CalendarDays, Download, Info, Printer } from "lucide-react";
 import { downloadCsv } from "../../lib/csv";
+import { canSeePeople } from "../../lib/roles";
+import { personPath } from "../../lib/people";
 import { CATEGORIES, DIVISIONS } from "../../config";
 import { finishedOnTime } from "../../lib/dates";
 import { bucketLabels, bucketOf, bucketShort, bucketTitle, comparePeriods, customPeriods, dayAt, dayCount, dayIndex, longDate, PERIODS, rangeError, rangeLabel, rangePresets, toYmd, within } from "../../lib/periods";
@@ -472,7 +474,7 @@ function FinishedTable({ tasks, range }) {
 }
 
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef, showToast } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef, showToast, member } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -658,7 +660,7 @@ export default function AnalyticsPage() {
             <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
               <Avatar name={p.name} color={p.color} size={40} />
               <div>
-                <h3 className="h-section" style={{ fontSize: 16 }}>{p.name}</h3>
+                <h3 className="h-section" style={{ fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</h3>
                 <p className="small muted">{p.active} task aktif · {p.shared} selesai dikerjakan bersama</p>
               </div>
             </div>

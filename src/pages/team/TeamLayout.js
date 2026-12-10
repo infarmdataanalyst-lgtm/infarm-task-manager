@@ -298,6 +298,9 @@ function TeamApp({ auth }) {
     const g = group;
     // Ringkasan tim di Dashboard (10 Des 2026): "Dashboard › Desain".
     const sum = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/([^/]+)/);
+    // Profil orang (10 Des 2026): "Dashboard › Arum".
+    const orang = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/orang\/([^/]+)/);
+    if (orang) return { division: "Dashboard", team: decodeURIComponent(orang[1]), switcher: [] };
     if (sum) {
       const b = boards.find((x) => x.slug === sum[1]);
       return { division: "Dashboard", team: sum[1] === "desain" ? "Desain" : b ? b.name.replace(/^Tim /, "") : "Tim", switcher: [] };

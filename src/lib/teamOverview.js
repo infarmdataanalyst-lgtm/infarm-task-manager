@@ -118,3 +118,33 @@ export function teamNow(team, { tasks, cards, now = new Date() }) {
   });
   return { cols, recent, recentTitle: b.slug === "prodev" ? "Launching terbaru" : "Selesai terbaru", people, heldLabel: "Tertahan", activeLabel: "Berjalan", waitLabel: "Belum mulai" };
 }
+
+// Dashboard (10 Des 2026, mockup Page 9 nomor 9.5): isi kartu kondisi tim dan angka utama.
+// counts = jumlah sekarang per kolom/kelompok (tanpa selesai); done/donePrev = selesai di periode/periode sebelumnya (task Desain, kartu board);
+// onTime/withDeadline = selesai di periode yang punya deadline/target; weekly = selesai per minggu (weeks dari lastWeeks()).
+export function teamFlow(team, { tasks, cards, range, prev, weeks }) {
+  const inR = (iso, r) => !!iso && new Date(iso) >= r.from && new Date(iso) < r.to;
+  const endOfDay = (ymd) => parseDay(ymd).getTime() + 86400000 - 1;
+  if (team.kind === "desain") {
+    const fin = tasks.filter((t) => t.status === "finish" && t.finishedAt);
+    const cur = fin.filter((t) => inR(t.finishedAt, range));
+    const dl = cur.filter((t) => t.dueDate);
+    return {
+      counts: [["belum", "Request", "request"], ["berjalan", "On Progress", "on_progress"], ["tertahan", "Delay", "delay"]].map(([group, label, s]) => ({ group, label, n: tasks.filter((t) => t.status === s).length })),
+      done: cur.length, donePrev: fin.filter((t) => inR(t.finishedAt, prev)).length,
+      withDeadline: dl.length, onTime: dl.filter((t) => new Date(t.finishedAt).getTime() <= endOfDay(t.dueDate)).length,
+      weekly: weeks.map((w) => fin.filter((t) => inR(t.finishedAt, w)).length),
+    };
+  }
+  const b = team.board;
+  const mine = cards.filter((c) => c.boardId === b.id && !c.closed);
+  const fin = mine.filter((c) => groupOf(b, c) === "selesai" && c.columnSince);
+  const cur = fin.filter((c) => inR(c.columnSince, range));
+  const dl = cur.filter((c) => c.targetDate);
+  return {
+    counts: [["belum", "Belum mulai"], ["berjalan", "Berjalan"], ["tertahan", "Tertahan"]].map(([group, label]) => ({ group, label, n: mine.filter((c) => groupOf(b, c) === group).length })),
+    done: cur.length, donePrev: fin.filter((c) => inR(c.columnSince, prev)).length,
+    withDeadline: dl.length, onTime: dl.filter((c) => new Date(c.columnSince).getTime() <= endOfDay(c.targetDate)).length,
+    weekly: weeks.map((w) => fin.filter((c) => inR(c.columnSince, w)).length),
+  };
+}
