@@ -1513,6 +1513,9 @@ set search_path = public
 as $$
 declare
   col public.board_columns;
+  v_stage uuid;
+  v_from_pos int;
+  v_open int;
 begin
   if tg_op = 'INSERT' then
     new.created_at := now();
@@ -1533,6 +1536,20 @@ begin
     end if;
     if new.column_id is distinct from old.column_id then
       new.column_since := now();
+      -- 10 Des 2026: pindah maju ditolak selama subtask di tahap sekarang (dan tahap yang dilewati) belum selesai.
+      -- Ke Tertahan dan mundur tetap boleh. Salinan sistem (infarm.sistem = 1) tidak dibatasi. Padanan JS: moveBlockers().
+      if coalesce(current_setting('infarm.sistem', true), '') <> '1' and col.status_group <> 'tertahan' then
+        v_stage := public.card_active_stage(old.id);
+        select position into v_from_pos from public.board_columns where id = v_stage;
+        if v_from_pos is not null and col.position > v_from_pos then
+          select count(*) into v_open from public.subtasks s join public.board_columns sc on sc.id = s.column_id
+            where s.card_id = old.id and not s.done and sc.status_group <> 'tertahan'
+              and sc.position >= v_from_pos and sc.position < col.position;
+          if v_open > 0 then
+            raise exception 'subtask_belum_selesai' using hint = format('%s subtask di tahap ini belum selesai. Selesaikan atau hapus dulu sebelum pindah.', v_open);
+          end if;
+        end if;
+      end if;
     end if;
     if new.closed is not null and old.closed is null then
       new.closed_at := now();
@@ -1651,6 +1668,11 @@ begin
     select 1 from public.board_columns c join public.cards k on k.board_id = c.board_id where c.id = new.column_id and k.id = new.card_id
   ) then
     raise exception 'kolom_salah' using hint = 'Kelompok subtask tidak ada di board ini.';
+  end if;
+  -- 10 Des 2026: subtask baru wajib punya PIC, dan PIC tidak bisa dikosongkan. Salinan sistem (infarm.sistem = 1) tidak dibatasi.
+  if coalesce(current_setting('infarm.sistem', true), '') <> '1' and length(trim(coalesce(new.pic, ''))) = 0
+     and (tg_op = 'INSERT' or length(trim(coalesce(old.pic, ''))) > 0) then
+    raise exception 'pic_wajib' using hint = 'Pilih PIC subtask.';
   end if;
   -- 9 Des 2026 sore: subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (padanan JS: canCheckSubtask()).
   -- Hanya UPDATE belum → selesai: salinan sistem (salin_desain_ke_uji) boleh memasukkan subtask yang sudah selesai; membuka lagi selalu boleh.
@@ -2211,6 +2233,8 @@ declare
   n_upd int := 0;
 begin
   if not public.is_design_lead() then raise exception 'tidak_boleh'; end if;
+  -- Salinan sistem: aturan pindah kartu dan PIC subtask tidak berlaku (status mengikuti task Desain apa adanya).
+  perform set_config('infarm.sistem', '1', true);
   select * into dz from public.boards where slug = 'desain';
   if dz.id is null then raise exception 'board_desain_tidak_ada'; end if;
 

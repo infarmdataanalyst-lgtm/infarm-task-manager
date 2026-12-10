@@ -130,6 +130,14 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (dipisah dari `RequestPage.js`, sama dengan form publik) + keterangan "Bantuan untuk <tim> › <kartu>"; nama dan divisi board terisi. Kirim = lampiran diunggah ke `<id task>/`,
 > lalu `minta_bantuan_desain(card, task jsonb)` (security definer, akses edit board; judul + deadline wajib; path lampiran harus di folder task itu) membuat task Request
 > (brief diawali "[Bantuan untuk …]") + `card_help` + riwayat `bantuan_diminta`; kembali ke kartu. Status/hasil tetap lewat `status_bantuan()`. Mode uji coba: task lokal + status dari task itu.
+> **10 Des 2026 (masukan pemilik proyek):** (1) **Pindah maju ditahan subtask**: kartu tidak bisa pindah ke tahap sesudahnya selama subtask di tahap aktif (dan tahap yang dilewati)
+> belum selesai; ke Tertahan, mundur, dan tutup kartu tetap boleh. SQL `cards_before` (`subtask_belum_selesai`, memakai `card_active_stage`) = JS `moveBlockers()`; `MoveDialog` menampilkan
+> subtask itu dengan tombol Selesai (hanya tahap aktif) dan Hapus; geser kartu/tombol utama membuka dialog itu bila ada yang menahan. (2) **Header tetap** (selain board Desain yang `classic`):
+> judul halaman di slot lebar tetap `.brand-slot` (board: "Divisi › Tim" + ganti tim; halaman lain: "Analitik › Desain", "Admin › Divisi & tim", "Tugas saya"), tinggi 64px, lalu menu, cari,
+> jam, lonceng, akun di posisi sama. Kotak cari di semua halaman (`HeaderSearch`): board = menyaring; halaman lain = daftar hasil kartu + task Desain yang terlihat (maks 8, Enter = pertama).
+> (3) **PIC subtask wajib**: SQL `subtasks_before` (`pic_wajib`: INSERT tanpa PIC, atau mengosongkan PIC yang ada); template butuh PIC kartu. Salinan `salin_desain_ke_uji()` memasang
+> `set_config('infarm.sistem','1',true)` sehingga kedua aturan tidak berlaku untuk salinan sistem. (4) **Kartu angka board tim = saringan** (`stat`: belum/berjalan/tertahan/terlambat/selesai;
+> board hanya menampilkan kolom berisi hasil, lebar kolom tetap; Reset filter).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

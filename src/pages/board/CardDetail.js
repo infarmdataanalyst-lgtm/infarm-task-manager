@@ -8,7 +8,7 @@ import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Li
 import { Avatar, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { activeStageId, canCheckSubtask, CLOSED, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
+import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -36,9 +36,9 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
         <form className="bd-subform" onSubmit={save}>
           <label className="field"><span className="label">Subtask</span>
             <input className="input" required autoFocus value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></label>
-          <label className="field"><span className="label">PIC</span>
-            <Select className="select" value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
-              <option value="">Tanpa PIC</option>
+          <label className="field"><span className="label">PIC <span className="required">*</span></span>
+            <Select className="select" required value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
+              <option value="">Pilih PIC…</option>
               {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
               {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{edit.pic}</option>}
             </Select></label>
@@ -55,7 +55,7 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
             <span className="small muted">Isi Mulai bila ingin tampil sebagai rentang di Timeline dan Kalender. Kosongkan bila cukup deadline saja.</span>
             <span className="row" style={{ gap: 6 }}>
               <button type="button" className="btn btn-neutral btn-sm" onClick={() => setEdit(null)}>Batal</button>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !stageIds(board).includes(edit.columnId)}>Simpan</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !stageIds(board).includes(edit.columnId) || !edit.pic}>Simpan</button>
             </span>
           </div>
         </form>
@@ -140,7 +140,8 @@ function AddSubtask({ board, card, people, run, busy, onClose }) {
   const firstStage = stageIds(board).includes(card.columnId) ? card.columnId : "";
   const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: "", columnId: firstStage });
   const [f, setF] = useState(blank);
-  const ok = stageIds(board).includes(f.columnId);
+  // 10 Des 2026: PIC juga wajib (padanan subtasks_before: pic_wajib).
+  const ok = stageIds(board).includes(f.columnId) && !!f.pic;
   const submit = async (e) => {
     e.preventDefault();
     if (!ok) return;
@@ -157,9 +158,9 @@ function AddSubtask({ board, card, people, run, busy, onClose }) {
             <option value="">Pilih tahap…</option>
             {stageCols(board).map((c) => <option key={c.id} value={c.id}>{c.name}{c.id === card.columnId ? " (tahap sekarang)" : ""}</option>)}
           </Select></label>
-        <label className="field"><span className="label">PIC</span>
-          <Select className="select" value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
-            <option value="">Tanpa PIC</option>
+        <label className="field"><span className="label">PIC <span className="required">*</span></span>
+          <Select className="select" required value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
+            <option value="">Pilih PIC…</option>
             {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
           </Select></label>
         <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
@@ -168,7 +169,7 @@ function AddSubtask({ board, card, people, run, busy, onClose }) {
           <DateInput className="input" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></label>
       </div>
       <div className="row" style={{ gap: 6 }}>
-        {!ok && <span className="small" style={{ color: "var(--amber-800, #92400e)" }}>Pilih tahap dulu: subtask selalu masuk ke salah satu tahap kartu.</span>}
+        {!ok && <span className="small" style={{ color: "var(--amber-800, #92400e)" }}>{!stageIds(board).includes(f.columnId) ? "Pilih tahap dulu: subtask selalu masuk ke salah satu tahap kartu." : "Pilih PIC dulu: setiap subtask punya penanggung jawab."}</span>}
         <span className="grow" />
         <button type="button" className="btn btn-neutral btn-sm" onClick={onClose}>Tutup</button>
         <button type="submit" className="btn btn-primary btn-sm" disabled={busy || !ok}>Tambah</button>
@@ -529,12 +530,12 @@ export default function CardDetail({ board, boards, card, access, people, guestP
             <ArrowLeftRight size={16} aria-hidden="true" /> Pindah ke…
           </button>
           {lastBeforeHold ? (
-            <button type="button" className="btn btn-primary btn-cta primary" disabled={busy} onClick={() => run(() => moveCard(card, lastBeforeHold), `Dilanjutkan di ${lastBeforeHold.name}.`)}>
+            <button type="button" className="btn btn-primary btn-cta primary" disabled={busy} onClick={() => (moveBlockers(board, card, lastBeforeHold.id).length ? (setMovePreset(lastBeforeHold.id), setDialog("move")) : run(() => moveCard(card, lastBeforeHold), `Dilanjutkan di ${lastBeforeHold.name}.`))}>
               <Play size={18} aria-hidden="true" /> Lanjutkan di {lastBeforeHold.name}
             </button>
           ) : next ? (
             <button type="button" className="btn btn-primary btn-cta primary" disabled={busy}
-              onClick={() => (next.group === "selesai" && origin ? (setMovePreset(next.id), setDialog("move")) : run(() => moveCard(card, next), `Dipindah ke ${next.name}.`))}>
+              onClick={() => ((next.group === "selesai" && origin) || moveBlockers(board, card, next.id).length ? (setMovePreset(next.id), setDialog("move")) : run(() => moveCard(card, next), `Dipindah ke ${next.name}.`))}>
               Pindah ke {next.name} <ArrowRight size={18} aria-hidden="true" />
             </button>
           ) : null}

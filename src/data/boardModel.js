@@ -152,6 +152,18 @@ export function activeStageId(board, card) {
   return mv?.detail?.from_id || null;
 }
 
+// Pindah maju (10 Des 2026): kartu tidak bisa pindah ke tahap sesudahnya selama subtask di tahap sekarang (dan tahap yang dilewati)
+// belum selesai. Selesaikan atau hapus subtask itu dulu. Ke Tertahan, mundur, dan menutup kartu tetap boleh. Padanan SQL: cards_before (subtask_belum).
+export function moveBlockers(board, card, targetId) {
+  const target = board.columns.find((c) => c.id === targetId);
+  if (!target || target.group === "tertahan") return [];
+  const stage = board.columns.find((c) => c.id === activeStageId(board, card));
+  if (!stage || target.position <= stage.position) return [];
+  const between = new Set(board.columns.filter((c) => c.group !== "tertahan" && c.position >= stage.position && c.position < target.position).map((c) => c.id));
+  return card.subtasks.filter((s) => !s.done && s.columnId && between.has(s.columnId))
+    .sort((a, b) => (board.columns.find((c) => c.id === a.columnId)?.position || 0) - (board.columns.find((c) => c.id === b.columnId)?.position || 0) || a.position - b.position);
+}
+
 // Subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (9 Des 2026 sore). Membuka lagi subtask selalu boleh;
 // subtask tanpa tahap tidak dibatasi. Padanan SQL: subtasks_before (pesan tahap_belum).
 export function canCheckSubtask(board, card, sub) {
