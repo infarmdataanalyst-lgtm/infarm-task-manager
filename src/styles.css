@@ -1444,3 +1444,20 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .app-header:not(.classic) .brand-slot { flex: 1 1 0; width: auto; }
   .app-header:not(.classic) .brand { flex: none; }
 }
+
+/* Dashboard + ringkasan tim (10 Des 2026, Analitik dilebur ke Dashboard). */
+.back-link { display: inline-flex; align-items: center; gap: 2px; color: var(--brand-primary); font-weight: 600; text-decoration: none; align-self: flex-start; }
+.back-link:hover { text-decoration: underline; }
+.db-team-link { color: inherit; text-decoration: none; }
+.db-team-link:hover strong { color: var(--brand-primary); text-decoration: underline; }
+.db-kpi.late strong { color: #e11d48; }
+.db-teams td:last-child { text-align: right; }
+@media (max-width: 720px) { .segmented a { min-height: 44px; } }
+/* HP: tabel Semua tim muat selebar layar (nama tim sudah menjadi link ke ringkasan tim). */
+@media (max-width: 720px) {
+  .db-teams th:last-child, .db-teams td:last-child { display: none; }
+  .db-teams col { width: auto !important; }
+  .db-teams th, .db-teams td { padding-left: 8px; padding-right: 8px; white-space: normal; }
+  .db-teams { min-width: 0 !important; width: 100%; }
+}
+@media (max-width: 720px) { .db-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .db-kpi { padding: 12px; } }

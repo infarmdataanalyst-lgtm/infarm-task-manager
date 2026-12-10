@@ -161,6 +161,14 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **10 Des 2026 siang, tampilan sama untuk semua peran (keputusan pemilik proyek):** yang dibedakan per peran hanya **data** yang terlihat (RLS) dan tombol yang mengubah data,
 > bukan tata letak. Board Desain dan Desain (uji coba): toggle "Tugas saya | Semua" (bawaan Semua), Export CSV, dan banner request baru tampil untuk semua peran yang bisa melihat Desain
 > (termasuk Admin dan Direksi; dulu hanya anggota Tim Desain / bukan Direksi). Aksi pindah/mulai/edit tetap mengikuti hak (`readOnly` untuk Direksi).
+> **10 Des 2026 siang, Analitik dilebur ke Dashboard (mockup Page 7 nomor 7.A, keputusan pemilik proyek; menggantikan menu Analitik):** menu utama = Tugas saya · Dashboard · Kanban · Admin.
+> **Dashboard untuk semua peran** (`canSeeDashboard` = semua; isinya hanya tim yang terlihat: Direksi/Admin semua, SPV divisinya, Anggota timnya; halaman pertama tetap `homePath`).
+> `/tim/dashboard` = tabel "Semua tim" (Divisi › Tim, aktif, tertahan/delay, terlambat, selesai bulan ini; link Board + Ringkasan tim) + "Perlu perhatian" dari semua tim
+> (tertahan/delay, terlambat, board tim > 21 hari di satu kolom); kartu angka dan bagian khusus Prodev/Desain dihapus. Klik tim = **ringkasan tim** `/tim/dashboard/:slug` (`TeamSummaryPage`,
+> slug `desain` atau slug board) dengan tab **Sekarang** (angka saat ini, Perlu perhatian tim itu, belum selesai per kolom, selesai/launching terbaru, pekerjaan per orang) dan
+> **Kinerja** `/tim/dashboard/:slug/kinerja` (isi Analitik lama: `AnalyticsPage` untuk Desain, `TeamAnalyticsPage` untuk board tim; periode di query, tab di path; "Tertahan sekarang" pindah ke tab Sekarang).
+> Perhitungan bersama di `src/lib/teamOverview.js` (`visibleTeams`, `teamNumbers`, `teamAttention`, `teamNow`). Link lama `/tim/analitik`, `/tim/analitik-tim/:slug`, `/tim/analitik-prodev`
+> dialihkan ke tab Kinerja (query periode ikut). Header: "Dashboard › <tim>".
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

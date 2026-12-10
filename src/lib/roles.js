@@ -50,7 +50,8 @@ export const isDesignLead = (m) => leadsTeam(m, "desain");
 export const canSeeProdev = (m) => isDireksi(m) || leadsTeam(m, "prodev") || inTeam(m, "prodev");
 export const canEditProdev = (m) => leadsTeam(m, "prodev") || inTeam(m, "prodev");
 // Dashboard: Direksi, Admin (semua divisi), SPV (divisinya; bagian per tim dibatasi aksesnya).
-export const canSeeDashboard = (m) => is(m, "bod", "admin") || isSpv(m);
+// Dashboard untuk semua peran (10 Des 2026: Analitik dilebur ke Dashboard); isinya hanya tim yang terlihat akun itu.
+export const canSeeDashboard = () => true;
 // Kanban semua tim: Direksi, Admin (semua divisi), SPV (divisinya).
 export const canSeeAllTeams = (m) => is(m, "bod", "admin") || isSpv(m);
 export const canAudit = isDesignLead;

@@ -1,4 +1,5 @@
-// /tim/analitik-tim/:slug — Analitik satu tim board umum (8 Des 2026; dulu khusus Prodev di /tim/analitik-prodev).
+// Tab Kinerja ringkasan tim board umum: /tim/dashboard/:slug/kinerja (10 Des 2026: Analitik dilebur ke Dashboard; dulu /tim/analitik-tim/:slug,
+// sebelumnya khusus Prodev di /tim/analitik-prodev). Judul tim dan tab ada di TeamSummaryPage.
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (artboard "Analitik per tim").
 // Semua angka dari board umum (cards, subtasks, card_history): kolom kelompok "selesai" = selesai (Prodev: launching), kartu tertutup = dihentikan/gagal.
 // Kata yang tampil mengikuti board (WORDS): Prodev memakai "produk" dan "launching", tim lain sebutan kartunya dan "selesai".
@@ -6,8 +7,7 @@
 // Disimpan di URL: ?periode=minggu, atau ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD; tanpa parameter = Bulan ini.
 
 import React, { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays } from "lucide-react";
 import { RangePanel } from "../../components/RangePanel";
 import { Avatar, useNow } from "../../components/ui";
@@ -70,11 +70,10 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
 
 export default function TeamAnalyticsPage() {
   const { slug = "prodev" } = useParams();
-  const { colorOf, navSlot } = useOutletContext();
-  const { boards, cards: allCards, divisions, loading } = useBoards();
+  const { colorOf } = useOutletContext();
+  const { boards, cards: allCards, loading } = useBoards();
   const board = boards.find((b) => b.slug === slug && b.kind !== "desain");
   const W = wordsFor(board);
-  const divName = divisions.find((d) => d.id === board?.divisionId)?.name || "";
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const now = useNow(60000);
   const [params, setParams] = useSearchParams();
@@ -137,7 +136,6 @@ export default function TeamAnalyticsPage() {
     <>
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page div-team" style={{ margin: 0 }}>{divName} <span className="sep" aria-hidden="true">|</span> {board ? board.name.replace(/^Tim /, "") : "Tim"}</h1>
           <p className="small muted" style={{ margin: 0 }}>{rangeLabel(cmp.current)} dibanding {pl} ({rangeLabel(cmp.previous)}). Hijau = membaik, merah = memburuk.</p>
         </div>
         {(() => {
@@ -149,7 +147,7 @@ export default function TeamAnalyticsPage() {
               </button>
             </div>
           );
-          return navSlot ? createPortal(periodCtl, navSlot) : periodCtl;
+          return periodCtl;
         })()}
       </div>
       {panelOpen && (
@@ -177,11 +175,6 @@ export default function TeamAnalyticsPage() {
           <span className="small">Tepat target</span><strong>{cur.onTargetPct === null ? "–" : `${cur.onTargetPct}%`}</strong>
           <Delta cur={cur.onTargetPct} prev={prev.onTargetPct} unit=" poin" prevLabel={pl} />
           <span className="small muted">{cur.onTargetText}</span>
-        </div>
-        <div className="card ap-kpi">
-          <span className="small">Tertahan sekarang</span><strong style={{ color: data.held ? "#c2410c" : undefined }}>{data.held}</strong>
-          <span className="ap-delta flat">{data.heldDays === null ? "tidak ada yang tertahan" : `rata-rata ${data.heldDays} hari tertahan`}</span>
-          {board && <Link to={`/tim/board/${board.slug}`} className="small">Lihat di board {board.name.replace(/^Tim /, "")}</Link>}
         </div>
         <div className="card ap-kpi">
           <span className="small">{W.Item} baru masuk</span><strong>{cur.created}</strong>

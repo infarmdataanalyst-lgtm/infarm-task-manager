@@ -56,8 +56,8 @@ const SECTIONS = [
         <Points
           items={[
             "Header hijau: logo, nama aplikasi dengan peran atau tim kamu (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
-            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Kanban: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
-            "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Analitik dan Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
+            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Kanban: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
+            "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
             "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar). Board Desain memakai header lamanya. Lihat bagian Mencari task dan kartu.",
           ]}
@@ -69,7 +69,7 @@ const SECTIONS = [
     id: "cari", title: "Mencari task dan kartu", roles: ALL,
     body: (
       <>
-        <p>Kotak cari ada di header semua halaman. Di halaman board, kotak cari menyaring task atau kartu di board itu. Di halaman lain (Tugas saya, Dashboard, Analitik, Admin), kotak cari mencari kartu dan task di semua board yang boleh kamu lihat dan menampilkan daftar singkat; klik hasil (atau Enter untuk hasil pertama) untuk membukanya. Ketik sebagian kata; huruf besar/kecil tidak berpengaruh. Esc mengosongkan pencarian.</p>
+        <p>Kotak cari ada di header semua halaman. Di halaman board, kotak cari menyaring task atau kartu di board itu. Di halaman lain (Tugas saya, Dashboard, Admin), kotak cari mencari kartu dan task di semua board yang boleh kamu lihat dan menampilkan daftar singkat; klik hasil (atau Enter untuk hasil pertama) untuk membukanya. Ketik sebagian kata; huruf besar/kecil tidak berpengaruh. Esc mengosongkan pencarian.</p>
         <Table
           head={["Board", "Yang dicari"]}
           rows={[
@@ -279,27 +279,28 @@ const SECTIONS = [
     ),
   },
   {
-    id: "dashboard", title: "Dashboard", roles: SEE_ALL,
+    id: "dashboard", title: "Dashboard", roles: null,
     body: (
       <>
-        <p>Dashboard memberi gambaran cepat. Direksi dan Admin melihat semua divisi; SPV melihat divisinya.</p>
+        <p>Dashboard memberi gambaran cepat tentang tim yang bisa kamu lihat: Direksi dan Admin semua divisi, SPV divisinya, Anggota timnya sendiri. Tampilannya sama untuk semua peran.</p>
         <Points
           items={[
-            "Semua tim: satu baris per tim dengan jumlah aktif, tertahan/delay, terlambat, dan selesai bulan ini, plus link ke board dan analitiknya.",
-            "Angka utama Prodev (sedang dikembangkan, tertahan, launching tahun ini, dihentikan/gagal) dan Desain (task selesai, tepat waktu), bila tim itu terlihat olehmu.",
-            "Prodev per tahap, Perlu perhatian (tertahan, terlambat, atau lebih dari 21 hari di satu tahap), dan Launching terbaru.",
-            "Tim Desain bulan ini dan Kinerja per orang.",
+            "Semua tim: satu baris per tim (Divisi › Tim) dengan jumlah aktif, tertahan/delay, terlambat, dan selesai bulan ini, plus link Board dan Ringkasan tim.",
+            "Perlu perhatian: kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim. Klik untuk membukanya.",
+            "Klik nama tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
+            "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
+            "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim).",
           ]}
         />
       </>
     ),
   },
   {
-    id: "analitik", title: "Analitik", roles: ["anggota", "spv", "bod", "admin"],
+    id: "analitik", title: "Kinerja tim", roles: ["anggota", "spv", "bod", "admin"],
     body: (
       <>
-        <p>Menu Analitik berisi satu halaman per tim yang bisa kamu lihat.</p>
-        <p><strong>Analitik Desain</strong></p>
+        <p>Kinerja tim ada di Dashboard → klik nama tim → tab Kinerja (10 Des 2026: menu Analitik dilebur ke Dashboard; link analitik lama otomatis dialihkan ke sini).</p>
+        <p><strong>Kinerja Tim Desain</strong></p>
         <Points
           items={[
             "Periode: Minggu ini, Bulan ini, atau Pilih tanggal (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri).",
@@ -309,11 +310,11 @@ const SECTIONS = [
             "Cetak / simpan PDF menghasilkan laporan A4 lanskap lengkap dengan daftar task selesai. Link dengan rentang tanggal bisa dibagikan.",
           ]}
         />
-        <p><strong>Analitik tim lain (mis. Prodev)</strong></p>
+        <p><strong>Kinerja tim lain (mis. Prodev)</strong></p>
         <Points
           items={[
             "Periode Minggu ini, Bulan ini, atau Pilih tanggal (rentang sendiri, mis. untuk laporan), dibanding periode sebelumnya. Rentang tersimpan di alamat halaman sehingga link-nya bisa dibagikan.",
-            "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, tertahan, dan kartu baru; hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
+            "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, dan kartu baru (jumlah yang tertahan sekarang ada di tab Sekarang); hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
           ]}
         />
       </>
@@ -380,7 +381,7 @@ const SECTIONS = [
         items={[
           "Mulai dari Dashboard untuk gambaran semua divisi, lalu Kanban → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
           "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
-          "Laporan Desain bisa dicetak dari Analitik → Desain → Cetak / simpan PDF.",
+          "Laporan Desain bisa dicetak dari Dashboard → Desain → Kinerja → Cetak / simpan PDF.",
         ]}
       />
     ),

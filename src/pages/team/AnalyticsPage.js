@@ -5,7 +5,6 @@
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useOutletContext, useSearchParams } from "react-router-dom";
 import { CalendarDays, Info, Printer } from "lucide-react";
 import { CATEGORIES, DIVISIONS } from "../../config";
@@ -472,7 +471,7 @@ function FinishedTable({ tasks, range }) {
 }
 
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef, navSlot } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -592,7 +591,7 @@ export default function AnalyticsPage() {
       </header>
       <div className="filter-bar no-print">
         {(() => {
-          // Periode tampil di baris menu (Admin | Analitik: … | periode) lewat navSlot; cadangan: di sini.
+          // Periode di baris ini (10 Des 2026: tab Kinerja ringkasan tim Desain, /tim/dashboard/desain/kinerja).
           const periodCtl = (
             <div className="segmented no-print" role="group" aria-label="Periode">
               {PERIODS.map((p) => (
@@ -603,7 +602,7 @@ export default function AnalyticsPage() {
               </button>
             </div>
           );
-          return navSlot ? createPortal(periodCtl, navSlot) : periodCtl;
+          return periodCtl;
         })()}
         <span className="small muted grow">
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
