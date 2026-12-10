@@ -4,9 +4,9 @@
 
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { Avatar, Modal, useAction, useNow } from "../../components/ui";
+import { AttachmentStrip, Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../data/boardModel";
 import { moveCard, reopenCard, updateCard } from "../../data/boardStore";
 import { unreadComments } from "../../lib/notifications";
+import { cardsToCsv, downloadText } from "../../lib/csv";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
@@ -31,7 +32,7 @@ function HelpRow({ help }) {
   );
 }
 
-function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd, help, unread = 0, look = false, people = [], me = null, canLead = false, onSetPic, onStart }) {
+function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, dragging, onDragStart, onDragEnd, help, unread = 0, look = false, people = [], me = null, canLead = false, onSetPic, onStart, source = null }) {
   const origin = isHelpCard(card) ? helpOrigin(card.description) : null;
   const col = columnOf(board, card);
   const done = card.subtasks.filter((s) => s.done).length;
@@ -52,11 +53,13 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
         {!lateCard && isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
         {col?.group === "selesai" && <span className="badge" style={{ background: "var(--brand-primary)", color: "#fff" }}>Selesai {look ? fmtDayShort(card.columnSince.slice(0, 10)) : fmtDate(card.columnSince)}</span>}
         {card.category && <span className="tag tag-category">{card.category}</span>}
-        {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />{look ? "" : "target "}{fmtDayShort(card.targetDate)}</span>}
+        {card.targetDate && col?.group !== "selesai" && <span className={`tag tag-due ${lateCard ? "late" : ""}`}><Clock size={11} aria-hidden="true" />{fmtDayShort(card.targetDate)}</span>}
       </div>
       {origin && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {origin.team} › {origin.card}</span>}
       <a href={`/tim/board/${board.slug}/kartu/${card.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpen(); }}>{card.title}</a>
-      {look && card.requestedBy && <span className="task-sub">{card.requestedBy}</span>}
+      {look && (source ? <span className="task-sub">{source.requesterName} · {source.division}</span> : card.requestedBy && <span className="task-sub">{card.requestedBy}</span>)}
+      {/* Board Desain (uji coba): lampiran request asli (task sumber) tetap tampil seperti di board Desain. */}
+      {source && <AttachmentStrip attachments={source.attachments} />}
       {/* Kartu ringkas (9 Des 2026 sore, 7.C / 5.4): progres satu baris, 2/5 dengan persen di bawahnya. */}
       {total > 0 && (
         <div className="bd-prog" title={`Subtask ${done} dari ${total} selesai`}>
@@ -266,7 +269,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 }
 
 export default function BoardPage() {
-  const { member, members, colorOf, showToast, query: q, helpByCard = {}, cardReads } = useOutletContext();
+  const { member, members, colorOf, showToast, copyRequestLink, tasks: designTasks = [], query: q, helpByCard = {}, cardReads } = useOutletContext();
   const { boards, cards: allCards, loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
@@ -340,6 +343,8 @@ export default function BoardPage() {
     else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
   };
 
+  // Board Desain (uji coba): data request asli (brief, lampiran, link referensi, peminta) dibaca dari task sumbernya, tidak disalin ulang.
+  const sourceOf = (c) => (look && c.sourceTask ? designTasks.find((t) => t.id === c.sourceTask) || null : null);
   // Gaya Desain: tentukan/ganti PIC di kolom pertama (kartu tetap di kolomnya) dan Mulai kerjakan = pindah ke kolom berikutnya.
   const canLead = ["admin", "spv"].includes(member.role) || (member.spvDivisions || []).includes(board.divisionId);
   const setCardPic = (c, name) => run(() => updateCard(c, { title: c.title, category: c.category, pic: name, targetDate: c.targetDate, description: c.description }), `PIC: ${name}.`);
@@ -417,7 +422,19 @@ export default function BoardPage() {
         </span>
         {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
         {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
-        {canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
+        {/* Gaya Desain (10 Des 2026): tugas tim Desain datang dari request divisi lain, bukan dibuat sendiri. Tombol tambah kartu
+            diganti Salin & buka form (link form request) + Export CSV (kartu sesuai filter), seperti di board Desain. */}
+        {look ? (
+          <>
+            {canEdit && <button type="button" className="btn btn-secondary" onClick={() => {
+              const list = shown.concat(q.trim() ? closed : []);
+              if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
+              downloadText(cardsToCsv(board, list), `infarm-${board.slug}.csv`);
+              showToast(`${list.length} kartu diekspor.`);
+            }}><Download size={16} aria-hidden="true" /> Export CSV</button>}
+            <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+          </>
+        ) : canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 
       {view === "board" ? (
@@ -436,7 +453,7 @@ export default function BoardPage() {
                     {items.map((c) => (
                       <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={canEdit} now={now} dragging={dragId === c.id}
                         help={helpByCard[c.id]} unread={cardReads?.ready ? unreadComments(c, member, cardReads.readAt(c.id)).length : 0}
-                        look={look} people={people} me={member} canLead={canLead} onSetPic={setCardPic} onStart={startCard}
+                        look={look} people={people} me={member} canLead={canLead} onSetPic={setCardPic} onStart={startCard} source={sourceOf(c)}
                         onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
                     ))}
                     {!items.length && <div className="column-empty">{col.reasonRequired ? "Tidak ada yang tertahan" : "Kosong"}</div>}
@@ -463,7 +480,7 @@ export default function BoardPage() {
       </div>
 
       {selected && (
-        <CardDetail key={selected.id} board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
+        <CardDetail key={selected.id} source={sourceOf(selected)} board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
           guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
           onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
       )}
