@@ -96,7 +96,7 @@ const SECTIONS = [
             ["Admin", "Pengelola aplikasi", "Semua, termasuk membuat divisi, menunjuk SPV, dan mengelola akun SPV, Direksi, dan Admin."],
           ]}
         />
-        <p>Halaman pertama setelah masuk: SPV, Direksi, dan Admin membuka Dashboard; Anggota langsung membuka board timnya (anggota beberapa tim: board terakhir yang dibuka). Di board Desain, anggota Tim Desain bisa memilih Tugas saya atau Semua di baris filter.</p>
+        <p>Halaman pertama setelah masuk: SPV, Direksi, dan Admin membuka Dashboard; Anggota langsung membuka board timnya (anggota beberapa tim: board terakhir yang dibuka). Tampilan setiap halaman sama untuk semua peran; yang berbeda hanya data yang terlihat dan tombol yang mengubah data (Direksi hanya melihat). Di board Desain, pilih Tugas saya atau Semua di baris filter (bawaan Semua).</p>
         <Note>Aturan akses dikunci di database. Tombol yang tidak tampil bukan sekadar disembunyikan: perubahan dari akun yang tidak berhak juga ditolak server.</Note>
       </>
     ),

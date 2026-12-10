@@ -158,6 +158,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (5) Tampilan baru Desain dilihat lewat Desain (uji coba).
 > **10 Des 2026 siang (mockup Page 8):** form request publik memakai **kontrol baru** (`Select`/`DateInput`, pilihan A; tidak ada perubahan kode). Desain (uji coba): filter PIC
 > berupa dropdown "Semua PIC" dengan jumlah task aktif per desainer (board Desain asli tetap tombol nama); filter bawaan saat membuka board = Semua.
+> **10 Des 2026 siang, tampilan sama untuk semua peran (keputusan pemilik proyek):** yang dibedakan per peran hanya **data** yang terlihat (RLS) dan tombol yang mengubah data,
+> bukan tata letak. Board Desain dan Desain (uji coba): toggle "Tugas saya | Semua" (bawaan Semua), Export CSV, dan banner request baru tampil untuk semua peran yang bisa melihat Desain
+> (termasuk Admin dan Direksi; dulu hanya anggota Tim Desain / bukan Direksi). Aksi pindah/mulai/edit tetap mengikuti hak (`readOnly` untuk Direksi).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

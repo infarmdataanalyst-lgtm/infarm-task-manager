@@ -6,7 +6,6 @@ import { useLocation, useNavigate, useOutletContext, useParams } from "react-rou
 import { STATUS, STATUSES } from "../../config";
 import * as actions from "../../data/taskActions";
 import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
-import { inTeam } from "../../lib/roles";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
@@ -56,7 +55,6 @@ export default function BoardPage({ variant = "classic" }) {
   const [run, busy] = useAction(showToast);
   const now = useNow();
   // "Tugas saya | Semua" untuk anggota Tim Desain (seperti production; dikembalikan 10 Des 2026).
-  const isDesigner = inTeam(member, "desain");
   const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("all");
   const [due, setDue] = useState("all");
@@ -236,12 +234,11 @@ export default function BoardPage({ variant = "classic" }) {
       </section>
 
       <div className="filter-bar">
-        {isDesigner && (
-          <div className="segmented" role="group" aria-label="Tampilkan">
-            <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
-            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
-          </div>
-        )}
+        {/* Sama untuk semua peran (10 Des 2026): yang dibedakan hanya data yang terlihat, bukan tampilan. */}
+        <div className="segmented" role="group" aria-label="Tampilkan">
+          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
+          <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+        </div>
         {uji ? (
           // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
           <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
@@ -280,7 +277,7 @@ export default function BoardPage({ variant = "classic" }) {
         </span>
         {uji && (
           <>
-            {!readOnly && <button type="button" className="btn btn-secondary" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>}
+            <button type="button" className="btn btn-secondary" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>
             <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
           </>
         )}
