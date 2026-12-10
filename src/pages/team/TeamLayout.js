@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -162,7 +162,6 @@ const PAGES = {
   kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
   // 10 Des 2026: Desain (uji coba) = tampilan baru atas data task Desain yang sama (aturan, lampiran, waktu kerja, arsip Drive tetap).
   desainUji: { to: "/tim/desain-uji", label: "Desain (uji coba)", allowed: canSeeDesign },
-  analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
   divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageDivision },
   aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageDivision },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
@@ -170,7 +169,7 @@ const PAGES = {
   panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
 };
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
-const DESIGN_PAGES = ["kanban", "desainUji", "analitik", "audit"];
+const DESIGN_PAGES = ["kanban", "desainUji", "audit"];
 
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
 // 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
@@ -183,7 +182,6 @@ const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
   { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
-  { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analytics"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
@@ -191,12 +189,6 @@ const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pa
 const withAdminLabel = (g, member) => (g.key === "admin" && !isAdmin(member) ? { ...g, label: "Admin divisi" } : g);
 
 // Halaman board umum yang boleh dibuka akun ini (anggota, tamu, BOD, admin).
-// Analitik tim board umum: anggota, SPV divisinya, Direksi, admin (tamu tidak).
-function analyticsPagesFor(boards, member) {
-  return Object.fromEntries(boards.filter((b) => b.kind !== "desain" && ["edit", "view"].includes(boardAccess(b, member)))
-    .map((b) => [`analytics:${b.slug}`, { to: `/tim/analitik-tim/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
-}
-
 function boardPagesFor(boards, member) {
   return Object.fromEntries(boards.filter((b) => b.kind !== "desain" && boardAccess(b, member)).map((b) => [`board:${b.slug}`, { to: `/tim/board/${b.slug}`, label: b.name.replace(/^Tim /, ""), allowed: () => true }]));
 }
@@ -205,7 +197,7 @@ function boardPagesFor(boards, member) {
 function sectionOf(pathname, pages) {
   const hit = Object.keys(pages).find((k) => pages[k].to !== "/tim" && (pathname === pages[k].to || pathname.startsWith(`${pages[k].to}/`)));
   if (hit) return hit;
-  return pathname.startsWith("/tim/board/") || pathname.startsWith("/tim/analitik-tim/") ? "board:?" : "kanban";
+  return pathname.startsWith("/tim/board/") ? "board:?" : "kanban";
 }
 
 // Tanggal dan jam di header (detik berjalan), mis. "Sel, 8 Des 2026 · 10.06.16 WIB".
@@ -253,14 +245,14 @@ function TeamApp({ auth }) {
     [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list]
   );
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
-  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), ...analyticsPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
+  const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
   const section = sectionOf(pathname, ALL);
   const pages = Object.keys(ALL).filter((k) => ALL[k].allowed(member) && k !== "board:?");
   const allowedHere = ALL[section].allowed(member);
   const designTools = DESIGN_PAGES.includes(section) && canSeeDesign(member);
   const readOnly = !canEditDesign(member);
   const groups = GROUPS
-    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : k === "analytics" ? pages.filter((p) => p.startsWith("analytics:")) : [k])).filter((k) => pages.includes(k)) }))
+    .map((g) => ({ ...g, pages: g.pages.flatMap((k) => (k === "boards" ? pages.filter((p) => p.startsWith("board:")) : [k])).filter((k) => pages.includes(k)) }))
     .filter((g) => g.pages.length)
     .map((g) => withAdminLabel(g, member));
   const group = groups.find((g) => g.pages.includes(section));
@@ -304,6 +296,12 @@ function TeamApp({ auth }) {
   // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
   const pageHeading = heading || (() => {
     const g = group;
+    // Ringkasan tim di Dashboard (10 Des 2026): "Dashboard › Desain".
+    const sum = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/([^/]+)/);
+    if (sum) {
+      const b = boards.find((x) => x.slug === sum[1]);
+      return { division: "Dashboard", team: sum[1] === "desain" ? "Desain" : b ? b.name.replace(/^Tim /, "") : "Tim", switcher: [] };
+    }
     const page = section === "panduan" ? "Panduan penggunaan" : ALL[section]?.label || "";
     if (!g || g.pages.length <= 1 || section === "panduan") return { division: "", team: section === "panduan" ? page : g ? groupLabel(g, ALL) : page, switcher: [] };
     return { division: groupLabel(g, ALL), team: page, switcher: [] };
@@ -465,7 +463,7 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
           </div>
         )}
-        {/* Baris pilihan tim (Analitik, Admin) | alat halaman (mis. periode analitik, diisi halaman lewat navSlot).
+        {/* Baris pilihan halaman (Admin) | alat halaman (diisi halaman lewat navSlot).
             Menu utama pindah ke header (9 Des 2026 sore); baris ini disembunyikan bila kosong. */}
         <div className="navrow">
           {classic && groups.length > 1 && (
