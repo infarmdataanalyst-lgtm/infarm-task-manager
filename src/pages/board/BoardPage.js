@@ -287,10 +287,8 @@ export default function BoardPage() {
   if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
 
   const count = (fn) => open.filter(fn).length;
-  // Kartu angka dipilih: hanya kolom yang berisi kartu hasil saringan (kelompok status: kolom kelompok itu) supaya hasilnya
-  // tidak tersembunyi di kolom yang perlu digeser (mis. Tertahan di kolom ke-6).
-  const statCols = !stat ? [] : board.columns.filter((c) => (["belum", "berjalan", "tertahan", "selesai"].includes(stat) && c.group === stat) || shown.some((k) => k.columnId === c.id));
-  const boardCols = statCols.length ? statCols : board.columns;
+  // Kartu angka dipilih (10 Des 2026): semua kolom tetap tampil; kartu hasil saringan tetap di tahapnya, kolom lain kosong.
+  const boardCols = board.columns;
   const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
   const done = doneThisYear;
   const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
@@ -354,7 +352,7 @@ export default function BoardPage() {
         <>
         <div className="bd-board-wrap">
         <div className="bd-board-scroll" ref={setScrollEl}>
-          <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": Math.max(boardCols.length, Math.min(board.columns.length, MAX_FIT)) }}>
+          <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
             {boardCols.map((col) => {
               const i = board.columns.indexOf(col);
               const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));

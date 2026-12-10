@@ -137,7 +137,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > jam, lonceng, akun di posisi sama. Kotak cari di semua halaman (`HeaderSearch`): board = menyaring; halaman lain = daftar hasil kartu + task Desain yang terlihat (maks 8, Enter = pertama).
 > (3) **PIC subtask wajib**: SQL `subtasks_before` (`pic_wajib`: INSERT tanpa PIC, atau mengosongkan PIC yang ada); template butuh PIC kartu. Salinan `salin_desain_ke_uji()` memasang
 > `set_config('infarm.sistem','1',true)` sehingga kedua aturan tidak berlaku untuk salinan sistem. (4) **Kartu angka board tim = saringan** (`stat`: belum/berjalan/tertahan/terlambat/selesai;
-> board hanya menampilkan kolom berisi hasil, lebar kolom tetap; Reset filter).
+> semua kolom tetap tampil, kartu hasil tetap di tahapnya, kolom lain kosong; Reset filter).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
