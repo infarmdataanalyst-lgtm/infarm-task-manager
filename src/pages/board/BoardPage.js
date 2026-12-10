@@ -15,6 +15,8 @@ import {
 import { moveCard, reopenCard, updateCard } from "../../data/boardStore";
 import { unreadComments } from "../../lib/notifications";
 import { cardsToCsv, downloadText } from "../../lib/csv";
+import { toYmd } from "../../lib/periods";
+import { teamName } from "../../lib/teamOverview";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
@@ -270,7 +272,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 
 export default function BoardPage() {
   const { member, members, colorOf, showToast, copyRequestLink, tasks: designTasks = [], query: q, helpByCard = {}, cardReads } = useOutletContext();
-  const { boards, cards: allCards, loading, error, retry } = useBoards();
+  const { boards, cards: allCards, divisions = [], loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -317,6 +319,13 @@ export default function BoardPage() {
     && (!pic || (look ? involves(c, pic) : c.pic === pic)) && (!cat || c.category === cat) && matchesCard(c, q, board)
     // Gaya Desain: kolom Finish hanya 30 hari terakhir (kecuali saat mencari), seperti board Desain.
     && (!look || q.trim() || groupOf(board, c) !== "selesai" || recentlyDone(board, c)));
+  const exportCards = () => {
+    const list = shown.concat(q.trim() || archive ? closed : []);
+    if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
+    const team = { name: teamName(board), divisionName: divisions.find((d) => d.id === board.divisionId)?.name || "" };
+    downloadText(cardsToCsv(board, list, team), `infarm-${board.slug}-${toYmd(new Date())}.csv`);
+    showToast(`${list.length} kartu diekspor.`);
+  };
   const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
   const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
   const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
@@ -424,16 +433,10 @@ export default function BoardPage() {
         {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
         {/* Gaya Desain (10 Des 2026): tugas tim Desain datang dari request divisi lain, bukan dibuat sendiri. Tombol tambah kartu
             diganti Salin & buka form (link form request) + Export CSV (kartu sesuai filter), seperti di board Desain. */}
+        {/* Export CSV (10 Des 2026, semua tim, format gabungan): kartu sesuai filter; kartu ditutup ikut saat mencari atau Arsip dibuka. */}
+        <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai filter"><Download size={16} aria-hidden="true" /> Export CSV</button>
         {look ? (
-          <>
-            {canEdit && <button type="button" className="btn btn-secondary" onClick={() => {
-              const list = shown.concat(q.trim() ? closed : []);
-              if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
-              downloadText(cardsToCsv(board, list), `infarm-${board.slug}.csv`);
-              showToast(`${list.length} kartu diekspor.`);
-            }}><Download size={16} aria-hidden="true" /> Export CSV</button>}
-            <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
-          </>
+          <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
         ) : canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 

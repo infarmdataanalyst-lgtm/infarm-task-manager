@@ -8,10 +8,12 @@
 
 import React, { useMemo, useState } from "react";
 import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Download } from "lucide-react";
+import { cardsToCsv, downloadText } from "../../lib/csv";
+import { teamName } from "../../lib/teamOverview";
 import { RangePanel } from "../../components/RangePanel";
 import { Avatar, useNow } from "../../components/ui";
-import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets } from "../../lib/periods";
+import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import { columnSegments, groupOf } from "../../data/boardModel";
@@ -70,8 +72,8 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
 
 export default function TeamAnalyticsPage() {
   const { slug = "prodev" } = useParams();
-  const { colorOf } = useOutletContext();
-  const { boards, cards: allCards, loading } = useBoards();
+  const { colorOf, showToast } = useOutletContext();
+  const { boards, cards: allCards, divisions = [], loading } = useBoards();
   const board = boards.find((b) => b.slug === slug && b.kind !== "desain");
   const W = wordsFor(board);
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
@@ -127,6 +129,17 @@ export default function TeamAnalyticsPage() {
     return { cur, prev, held: held.length, heldDays, stages, worst, months, pics, cats };
   }, [board, projects, cmp, now]);
 
+  // Export CSV (10 Des 2026, format gabungan semua tim): kartu yang dibuat, selesai, atau ditutup di periode terpilih.
+  const exportPeriod = () => {
+    if (!board) return;
+    const r = cmp.current;
+    const list = projects.filter((c) => inR(c.createdAt, r) || (c.closed ? inR(c.closedAt, r) : groupOf(board, c) === "selesai" && inR(c.columnSince, r)))
+      .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    if (!list.length) return showToast?.(`Tidak ada ${W.item} yang dibuat, selesai, atau ditutup di periode ini.`, "error");
+    const team = { name: teamName(board), divisionName: divisions.find((d) => d.id === board.divisionId)?.name || "" };
+    downloadText(cardsToCsv(board, list, team), `infarm-kinerja-${board.slug}-${toYmd(r.from)}_${toYmd(new Date(r.to.getTime() - 1))}.csv`);
+    showToast?.(`${list.length} ${W.item} diekspor (${rangeLabel(r)}).`);
+  };
   const { cur, prev } = data;
   const maxStage = Math.max(1, ...data.stages.map((s) => s.days));
   const maxMonth = Math.max(1, ...data.months.map((m) => m.launched));
@@ -147,7 +160,14 @@ export default function TeamAnalyticsPage() {
               </button>
             </div>
           );
-          return periodCtl;
+          return (
+            <div className="row" style={{ gap: 8 }}>
+              {periodCtl}
+              <button type="button" className="btn btn-outline" onClick={exportPeriod} disabled={!board} title={`${W.Item} yang dibuat, selesai, atau ditutup di periode ini`}>
+                <Download size={16} aria-hidden="true" /> Export CSV
+              </button>
+            </div>
+          );
         })()}
       </div>
       {panelOpen && (

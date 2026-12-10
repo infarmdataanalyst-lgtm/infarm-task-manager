@@ -6,7 +6,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { CalendarDays, Info, Printer } from "lucide-react";
+import { CalendarDays, Download, Info, Printer } from "lucide-react";
+import { downloadCsv } from "../../lib/csv";
 import { CATEGORIES, DIVISIONS } from "../../config";
 import { finishedOnTime } from "../../lib/dates";
 import { bucketLabels, bucketOf, bucketShort, bucketTitle, comparePeriods, customPeriods, dayAt, dayCount, dayIndex, longDate, PERIODS, rangeError, rangeLabel, rangePresets, toYmd, within } from "../../lib/periods";
@@ -471,7 +472,7 @@ function FinishedTable({ tasks, range }) {
 }
 
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef, showToast } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -507,18 +508,26 @@ export default function AnalyticsPage() {
     return [...loadedTasks, ...extra.filter((t) => !ids.has(t.id) && !t.deletedAt)];
   }, [loadedTasks, extra]);
 
-  // Export CSV di header: task yang masuk atau selesai di periode terpilih.
+  // Export CSV: task yang masuk atau selesai di periode terpilih (17 kolom seperti production). Tombolnya di baris periode
+  // (10 Des 2026: tab Kinerja tidak punya tombol di header); exportRef tetap diisi untuk header/menu akun bila ada.
+  const exportScope = useMemo(() => ({
+    label: `analitik ${rangeLabel(cmp.current)}`,
+    filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
+    tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+  }), [tasks, cmp]);
+  const exportPeriod = () => {
+    const list = exportScope.tasks();
+    if (!list.length) return showToast?.("Tidak ada task yang masuk atau selesai di periode ini.", "error");
+    downloadCsv(list, exportScope.filename);
+    showToast?.(`${list.length} task diekspor (${exportScope.label}).`);
+  };
   useEffect(() => {
     if (!exportRef) return undefined;
-    exportRef.current = {
-      label: `analitik ${rangeLabel(cmp.current)}`,
-      filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
-      tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
-    };
+    exportRef.current = exportScope;
     return () => {
       exportRef.current = null;
     };
-  }, [exportRef, tasks, cmp]);
+  }, [exportRef, exportScope]);
 
   // Cetak / simpan PDF: judul dokumen = nama file PDF.
   useEffect(() => {
@@ -608,6 +617,9 @@ export default function AnalyticsPage() {
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
           {cmp.progress.running && ` · periode masih berjalan, hari ke-${cmp.progress.day} dari ${cmp.progress.days}`}
         </span>
+        <button type="button" className="btn btn-outline" onClick={exportPeriod} title="Task yang masuk atau selesai di periode ini">
+          <Download size={16} aria-hidden="true" /> Export CSV
+        </button>
         <button type="button" className="btn btn-outline" onClick={() => window.print()}>
           <Printer size={16} aria-hidden="true" /> Cetak / simpan PDF
         </button>
