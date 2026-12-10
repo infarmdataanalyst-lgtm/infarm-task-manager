@@ -332,7 +332,7 @@ function TeamApp({ auth }) {
     return out.slice(0, 8);
   }, [query, searchHere, boardCards, boards, member, allTasks]);
 
-  // Halaman pertama setelah login (link /tim tanpa task): BOD/admin ke Dashboard, Prodev ke Pengembangan.
+  // Halaman pertama setelah login (link /tim tanpa task): SPV/Direksi/Admin ke Dashboard, Anggota ke board timnya (homePath).
   const landed = useRef(false);
   useEffect(() => {
     if (landed.current || boardsLoading) return;

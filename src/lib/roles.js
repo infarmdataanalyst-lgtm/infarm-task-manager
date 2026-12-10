@@ -61,8 +61,19 @@ export const canManageMembers = isAdmin;
 export const canSeeMyTasks = (m) => !!m && m.role !== "bod";
 
 // Halaman pertama setelah login.
+// Halaman pertama (10 Des 2026, keputusan pemilik proyek): SPV, Direksi, Admin = Dashboard; Anggota = langsung ke board timnya
+// (seperti production: Denny/Arum langsung ke board Desain). Anggota beberapa tim: board terakhir yang dibuka di menu Kanban.
 export function homePath(m) {
-  if (is(m, "bod", "admin")) return "/tim/dashboard";
-  if (isSpv(m)) return "/tim/kanban-semua";
-  return "/tim/tugas";
+  if (is(m, "bod", "admin") || isSpv(m)) return "/tim/dashboard";
+  const teams = myTeams(m);
+  let last = null;
+  try {
+    last = localStorage.getItem(`infarm_last_kanban_${m?.email}`);
+  } catch {}
+  const pathOf = (key) => (key === "kanban" ? "/tim" : key === "desainUji" ? "/tim/desain-uji" : key?.startsWith("board:") ? `/tim/board/${key.slice(6)}` : null);
+  const remembered = pathOf(last);
+  if (remembered && (last === "kanban" || last === "desainUji" ? teams.some((t) => t.kind === "desain") : teams.some((t) => `board:${t.slug}` === last))) return remembered;
+  const first = teams.find((t) => t.kind === "desain") || teams[0];
+  if (!first) return "/tim/tugas";
+  return first.kind === "desain" ? "/tim" : `/tim/board/${first.slug}`;
 }
