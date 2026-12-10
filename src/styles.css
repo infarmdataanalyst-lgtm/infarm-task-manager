@@ -1441,5 +1441,6 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .search-hit.active { background: var(--brand-surface); }
 .search-hit-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 @media (max-width: 720px) {
-  .app-header:not(.classic) .brand-slot { flex: 1 1 auto; width: auto; }
+  .app-header:not(.classic) .brand-slot { flex: 1 1 0; width: auto; }
+  .app-header:not(.classic) .brand { flex: none; }
 }

@@ -138,6 +138,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (3) **PIC subtask wajib**: SQL `subtasks_before` (`pic_wajib`: INSERT tanpa PIC, atau mengosongkan PIC yang ada); template butuh PIC kartu. Salinan `salin_desain_ke_uji()` memasang
 > `set_config('infarm.sistem','1',true)` sehingga kedua aturan tidak berlaku untuk salinan sistem. (4) **Kartu angka board tim = saringan** (`stat`: belum/berjalan/tertahan/terlambat/selesai;
 > semua kolom tetap tampil, kartu hasil tetap di tahapnya, kolom lain kosong; Reset filter).
+> **10 Des 2026, gaya Desain di board uji coba** (poin 3, hanya `desain-uji`; board Desain asli tidak berubah): `isDesainLook(board)` (slug `desain-uji` atau `features.tampilan = 'desain'`)
+> di `boardModel.js`. Kartu angka memakai nama kolom (Request/On Progress/Delay) + Terlambat (kartu lewat target) + Selesai 30 hari (`recentlyDone`); filter = tombol PIC "Arum (3)" (PIC kartu
+> atau pengerja subtask) + Semua deadline; warna titik kolom dan catatan kepala kolom seperti board Desain (`DESAIN_DOT`, `DESAIN_NOTE`); kolom Finish 30 hari terakhir (kecuali saat mencari);
+> kartu: "Terlambat N hari", peminta di bawah judul, "Ditunda:", tombol Tentukan PIC (nama desainer, kartu tetap di Request) / Mulai kerjakan (aktif untuk PIC atau SPV/Admin, hanya di UI) /
+> Ganti PIC ke …. Selain itu tetap UI board baru (kartu ringkas, subtask per tahap, komentar, Timeline, Kalender).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
