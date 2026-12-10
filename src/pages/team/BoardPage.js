@@ -6,6 +6,7 @@ import { useLocation, useNavigate, useOutletContext, useParams } from "react-rou
 import { STATUS, STATUSES } from "../../config";
 import * as actions from "../../data/taskActions";
 import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
+import { inTeam } from "../../lib/roles";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
@@ -54,6 +55,9 @@ export default function BoardPage({ variant = "classic" }) {
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
   const now = useNow();
+  // "Tugas saya | Semua" untuk anggota Tim Desain (seperti production; dikembalikan 10 Des 2026).
+  const isDesigner = inTeam(member, "desain");
+  const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("all");
   const [due, setDue] = useState("all");
   const [activeCol, setActiveCol] = useState("request");
@@ -134,12 +138,13 @@ export default function BoardPage({ variant = "classic" }) {
   const filtered = useMemo(() => {
     return [...tasks, ...archiveHits].filter(
       (t) =>
+        (!mine || involves(t, member.name)) &&
         (pic === "all" || involves(t, pic)) &&
         matchesDue(t, due) &&
         (!q || matchesQuery(t, q)) &&
         (!stat || (stat === "late" ? isOverdue(t) : t.status === stat))
     );
-  }, [tasks, archiveHits, q, pic, due, stat]);
+  }, [tasks, archiveHits, q, mine, member.name, pic, due, stat]);
 
   const columns = STATUSES.map((s) => {
     let items = filtered.filter((t) => t.status === s);
@@ -163,7 +168,7 @@ export default function BoardPage({ variant = "classic" }) {
   // Cari/filter berubah: semua kolom kembali ke halaman 1.
   useEffect(() => {
     setPages(FIRST_PAGES);
-  }, [q, pic, due, stat, showAllFinished]);
+  }, [q, mine, pic, due, stat, showAllFinished]);
 
   // Setelah memindah kartu: kolom tujuan membuka halaman tempat kartu itu berada.
   useEffect(() => {
@@ -176,7 +181,7 @@ export default function BoardPage({ variant = "classic" }) {
     if (Math.floor(index / PAGE_SIZE) !== col.page) goPage(follow.status, Math.floor(index / PAGE_SIZE));
   }, [follow, columns, goPage]);
 
-  const filtersActive = query || pic !== "all" || due !== "all" || !!stat;
+  const filtersActive = query || mine || pic !== "all" || due !== "all" || !!stat;
 
   // Export CSV di header: task yang tampil sesuai filter/pencarian (semua halaman kolom, Finish mengikuti 30 hari / "lihat lainnya").
   const exportList = columns.flatMap((c) => c.items);
@@ -231,6 +236,12 @@ export default function BoardPage({ variant = "classic" }) {
       </section>
 
       <div className="filter-bar">
+        {isDesigner && (
+          <div className="segmented" role="group" aria-label="Tampilkan">
+            <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
+            <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+          </div>
+        )}
         <div className="pills scroll-row" role="group" aria-label="Filter PIC">
           {designers.map((d) => {
             const count = tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length;
@@ -248,7 +259,7 @@ export default function BoardPage({ variant = "classic" }) {
           <option value="overdue">Terlambat</option>
         </Select>
         {filtersActive && (
-          <button type="button" className="btn btn-text" onClick={() => { setPic("all"); setDue("all"); setStat(""); }}>
+          <button type="button" className="btn btn-text" onClick={() => { setMine(false); setPic("all"); setDue("all"); setStat(""); }}>
             Reset filter
           </button>
         )}

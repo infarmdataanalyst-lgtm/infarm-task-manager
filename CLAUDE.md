@@ -152,6 +152,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > kartu angka = saringan (`stat`), `TaskCard compact` (`.bd-card`, progres satu baris, "Ditunda:" satu baris, ikon Pindah ke…), Salin & buka form + Export CSV di baris filter (`copyRequestLink`,
 > `exportCsv` dari outlet). Pekerjaan di kedua tampilan saling terlihat (di dev). Board salinan `desain-uji` disembunyikan di `useBoards()` dan `/tim/board/desain-uji` dialihkan;
 > `salin_desain_ke_uji()` dan bagian salin di Atur board tidak dipakai lagi (fungsi SQL dibiarkan).
+> **10 Des 2026, hasil audit production vs develop (keputusan pemilik proyek):** (1) filter **"Tugas saya | Semua"** di board Desain dikembalikan untuk anggota Tim Desain (`inTeam(member, "desain")`, seperti
+> production; juga di Desain (uji coba)). (2) **Halaman pertama**: Anggota langsung ke board timnya, SPV/Direksi/Admin ke Dashboard (`homePath`). (3) SPV hanya melihat data divisinya (sudah
+> ditegakkan RLS); saat pindah ke production, akun SPV yang sekarang `admin` diubah ke `spv` + SPV divisinya. (4) Form request publik: mockup dulu (dropdown/kalender baru vs bawaan browser).
+> (5) Tampilan baru Desain dilihat lewat Desain (uji coba).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -172,7 +176,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 - Fungsi SQL: `is_spv_of(divisi)`, `in_team(slug)`, `leads_team(slug)` (admin/SPV divisinya), `can_see_design()` (Direksi/leads/anggota desain), `can_edit_design()`,
   `is_design_lead()` (= leads_team('desain')), `can_see_prodev()`/`can_edit_prodev()` (sama, untuk `prodev`), `board_access()` (admin/SPV divisi/anggota = edit, tamu = comment, Direksi = view).
   Padanan JS `src/lib/roles.js`; akun dilengkapi `withAccess(member, boards, divisions)` di `TeamLayout` (tim + divisi SPV) dan `localAccess()` di mode uji coba.
-- Halaman pertama (`homePath`): Direksi/Admin `/tim/dashboard`, SPV `/tim/kanban-semua`, Anggota `/tim/tugas`. Menu Admin untuk SPV bernama "Admin divisi" (Divisi & tim · Atur board · Audit bila timnya Desain).
+- Halaman pertama (`homePath`, diubah 10 Des 2026): SPV/Direksi/Admin `/tim/dashboard`; Anggota langsung ke board timnya (Desain `/tim`, tim lain `/tim/board/:slug`; beberapa tim = board terakhir di menu Kanban; tanpa tim `/tim/tugas`). Menu Admin untuk SPV bernama "Admin divisi" (Divisi & tim · Atur board · Audit bila timnya Desain).
 - Anggota beberapa tim: Tugas saya punya label warna tim + filter "Semua timku · …"; Kanban satu tim, tim terakhir diingat (`infarm_last_<menu>_<email>`).
 - Pilihan PIC board desain = anggota board `desain`; PIC board umum = anggota board itu (bukan tamu/SPV/admin).
 - Header: "Infarm Task Manager · <peran/divisi/tim>" untuk semua peran.
