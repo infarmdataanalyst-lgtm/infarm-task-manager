@@ -356,6 +356,7 @@ const SECTIONS = [
           items={[
             "Klik Buat board uji coba. Semua task disalin: status menjadi kolom, checklist menjadi subtask, deadline menjadi target.",
             "Coba kerjakan di board uji coba. Board Desain yang asli, form request, waktu kerja, dan lampiran tidak berubah, dan perubahan di board uji coba tidak mengalir balik.",
+            "Board uji coba memakai gaya Desain supaya tidak banyak berubah bagi tim Desain: kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari; filter tombol nama PIC dan Semua deadline; kolom Finish hanya 30 hari terakhir; di kolom Request ada tombol Tentukan PIC (nama desainer), Mulai kerjakan (aktif untuk PIC atau SPV/Admin), dan Ganti PIC. Yang baru dari sistem board: checklist menjadi subtask per tahap, kartu ringkas dengan progres, komentar, notifikasi, Timeline, dan Kalender.",
             "Klik Segarkan salinan untuk menyalin task baru dan menyamakan kolom, PIC, judul, dan deadline dengan board asli.",
           ]}
         />

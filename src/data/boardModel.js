@@ -110,6 +110,13 @@ export const daysInColumn = (card, now = new Date()) => (card.columnSince ? Math
 export const isSubtaskLate = (s) => !s.done && !!s.dueDate && parseDay(s.dueDate) < today();
 export const isSubtaskToday = (s) => !s.done && !!s.dueDate && parseDay(s.dueDate).getTime() === today().getTime();
 // Kartu terlambat: target lewat dan belum di kolom Selesai (kartu tertutup tidak dihitung).
+// Gaya Desain (10 Des 2026): board Desain uji coba memakai istilah, kartu angka, filter, dan tombol kartu yang sudah biasa dipakai
+// tim Desain (Request/On Progress/Delay/Finish, tombol PIC, Mulai kerjakan), di atas mesin board umum.
+export const isDesainLook = (board) => board?.slug === "desain-uji" || board?.features?.tampilan === "desain";
+export const DESAIN_DOT = { belum: "#71717a", berjalan: "#6b4e3d", tertahan: "#d97706", selesai: "#00843b" };
+export const DESAIN_NOTE = { belum: "tentukan PIC di sini", berjalan: "waktu berjalan", tertahan: "waktu berhenti", selesai: "30 hari terakhir" };
+export const recentlyDone = (board, card, days = 30) => groupOf(board, card) === "selesai" && !!card.columnSince && (Date.now() - new Date(card.columnSince)) / 86400000 <= days;
+
 export const isCardLate = (board, card) => !card.closed && groupOf(board, card) !== "selesai" && !!card.targetDate && parseDay(card.targetDate) < today();
 
 // Subtask yang sedang dikerjakan: subtask belum selesai paling awal di kolom kartu (atau mana pun).
