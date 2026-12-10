@@ -354,7 +354,7 @@ function TeamApp({ auth }) {
     return members.filter((m) => team?.members.some((x) => x.email === m.email && x.access === "anggota"));
   }, [members, boards]);
   // Export CSV hanya untuk yang mengerjakan board desain (BOD tidak).
-  const accountAuth = { ...auth, designTools, canExport: canEditDesign(member) };
+  const accountAuth = { ...auth, designTools, canExport: true };
   const tasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
   const freshRequests = tasks
     .filter((t) => isNew(t) && (!bannerSeenAt || new Date(t.createdAt) > new Date(bannerSeenAt)))
@@ -432,11 +432,9 @@ function TeamApp({ auth }) {
             <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
               <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
             </button>
-            {!readOnly && (
-              <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
-                <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
-              </button>
-            )}
+            <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
+              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
+            </button>
           </>
         )}
         <HeaderClock />
@@ -460,7 +458,7 @@ function TeamApp({ auth }) {
       </AppHeader>
       <main className="container page">
         <LocalModeBanner />
-        {designTools && !readOnly && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
+        {designTools && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
         {loadError && designTools && (
           <div className="load-error" role="alert">
             <span><strong>Daftar task gagal dimuat.</strong> {loadError}</span>
