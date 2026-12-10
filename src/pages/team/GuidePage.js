@@ -351,13 +351,13 @@ const SECTIONS = [
             "Hapus board: hanya board yang belum pernah berisi kartu.",
           ]}
         />
-        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Bagian <strong>Uji coba di sistem board baru</strong> menyalin task Desain ke board terpisah "Desain (uji coba)" untuk mencoba board Desain di sistem baru:</p>
+        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Untuk mencoba tampilan baru, buka <strong>Kanban › Desain (uji coba)</strong> (atau tombol Buka Desain (uji coba) di Atur board › Desain):</p>
         <Steps
           items={[
-            "Klik Buat board uji coba. Semua task disalin: status menjadi kolom, checklist menjadi subtask, deadline menjadi target.",
-            "Coba kerjakan di board uji coba. Board Desain yang asli, form request, waktu kerja, dan lampiran tidak berubah, dan perubahan di board uji coba tidak mengalir balik.",
-            "Board uji coba memakai gaya Desain supaya tidak banyak berubah bagi tim Desain: kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari; filter tombol nama PIC dan Semua deadline; kolom Finish hanya 30 hari terakhir; di kolom Request ada tombol Tentukan PIC (nama desainer), Mulai kerjakan (aktif untuk PIC atau SPV/Admin), dan Ganti PIC. Yang baru dari sistem board: checklist menjadi subtask per tahap, kartu ringkas dengan progres, komentar, notifikasi, Timeline, dan Kalender.",
-            "Klik Segarkan salinan untuk menyalin task baru dan menyamakan kolom, PIC, judul, dan deadline dengan board asli.",
+            "Desain (uji coba) menampilkan task Desain yang sama dengan board Desain, hanya tampilannya yang baru: header sama dengan halaman lain, kartu ringkas (progres checklist satu baris, Ditunda satu baris, Pindah ke… berupa ikon), dan kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari yang bisa diklik untuk menyaring.",
+            "Isi dan aturannya tidak berubah: lampiran foto/PDF dari requester (bisa diperbesar), link referensi, Tentukan PIC, Mulai kerjakan (hanya PIC atau SPV/Admin), checklist per orang, waktu kerja, link hasil, riwayat, dan lampiran yang dipindah ke Google Drive 30 hari setelah Finish.",
+            "Karena datanya sama, pekerjaan di Desain (uji coba) langsung terlihat di board Desain, dan sebaliknya. Pakai mana saja yang lebih nyaman.",
+            "Salin & buka form dan Export CSV ada di kanan baris filter.",
           ]}
         />
       </>
