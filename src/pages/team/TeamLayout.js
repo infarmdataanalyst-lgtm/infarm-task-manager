@@ -14,7 +14,8 @@ import { useCardReads } from "../../data/useCardReads";
 import { useHelpStatus } from "../../data/useHelpStatus";
 import { buildNotifications } from "../../lib/notifications";
 import NotificationBell from "../../components/NotificationBell";
-import { boardAccess } from "../../data/boardModel";
+import HeaderSearch from "../../components/HeaderSearch";
+import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
 import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
@@ -153,6 +154,7 @@ function NewRequestBanner({ items, onSee }) {
 
 // Semua halaman di /tim beserta siapa yang boleh membukanya.
 // Board umum (/tim/board/:slug) ditambahkan saat jalan dari daftar board yang boleh dilihat (lihat boardPagesFor).
+const STATUSES_LABEL = { request: "Request", on_progress: "On Progress", delay: "Delay", finish: "Finish" };
 const PAGES = {
   tugas: { to: "/tim/tugas", label: "Tugas saya", allowed: canSeeMyTasks },
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
@@ -169,7 +171,9 @@ const PAGES = {
 const DESIGN_PAGES = ["kanban", "analitik", "audit"];
 
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
-const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi" : "Cari kartu, subtask, PIC, deskripsi, atau komentar");
+// 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
+const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi"
+  : section.startsWith("board:") ? "Cari kartu, subtask, PIC, deskripsi, atau komentar" : "Cari kartu atau task di semua board");
 
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
 // mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
@@ -294,11 +298,37 @@ function TeamApp({ auth }) {
       ? { division: "Semua divisi", team: "Semua tim", switcher }
       : { division: divisionName(b), team: b.name.replace(/^Tim /, ""), switcher };
   })();
+  // Halaman selain kanban (10 Des 2026): judul halaman di tempat yang sama dan dengan susunan yang sama ("Analitik › Desain",
+  // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
+  const pageHeading = heading || (() => {
+    const g = group;
+    const page = section === "panduan" ? "Panduan penggunaan" : ALL[section]?.label || "";
+    if (!g || g.pages.length <= 1 || section === "panduan") return { division: "", team: section === "panduan" ? page : g ? groupLabel(g, ALL) : page, switcher: [] };
+    return { division: groupLabel(g, ALL), team: page, switcher: [] };
+  })();
   // Pindah halaman: kotak cari dikosongkan (tiap halaman punya isi sendiri).
   useEffect(() => {
     setQuery("");
   }, [section]);
   const searchHere = section === "kanban" || (section.startsWith("board:") && section !== "board:?");
+  // Cari di semua board (halaman selain kanban): kartu board tim yang terlihat + task Desain (bila boleh melihat Desain).
+  const searchResults = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (searchHere || q.length < 2) return [];
+    const out = [];
+    for (const c of boardCards) {
+      const b = boards.find((x) => x.id === c.boardId);
+      if (!b || !boardAccess(b, member) || !matchesCard(c, q, b)) continue;
+      out.push({ key: `c${c.id}`, title: c.title, where: `${b.name} · ${c.closed ? "Arsip" : columnOf(b, c)?.name || ""}`, to: `/tim/board/${b.slug}/kartu/${c.id}` });
+    }
+    if (canSeeDesign(member)) {
+      for (const t of allTasks) {
+        if (t.deletedAt || ![t.title, t.description, t.requesterName, t.division].some((v) => (v || "").toLowerCase().includes(q))) continue;
+        out.push({ key: `t${t.id}`, title: t.title, where: `Tim Desain · ${STATUSES_LABEL[t.status] || t.status}`, to: `/tim/task/${t.id}` });
+      }
+    }
+    return out.slice(0, 8);
+  }, [query, searchHere, boardCards, boards, member, allTasks]);
 
   // Halaman pertama setelah login (link /tim tanpa task): BOD/admin ke Dashboard, Prodev ke Pengembangan.
   const landed = useRef(false);
@@ -381,21 +411,16 @@ function TeamApp({ auth }) {
   const showSubnav = group && group.pages.length > 1 && (group.key !== "kanban" || classic);
 
   const search = (
-    <div className={`header-center ${searchOpen ? "" : "closed"}`}>
-      <label className="header-search">
-        <Search size={16} aria-hidden="true" />
-                <input type="search" placeholder={searchHint(section)} aria-label={searchHint(section)} value={query} onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setQuery("")} />
-      </label>
-    </div>
+    <HeaderSearch query={query} setQuery={setQuery} placeholder={searchHint(section)} open={searchOpen}
+      results={searchHere ? null : searchResults} onPick={(r) => { setSearchOpen(false); navigate(r.to); }} />
   );
 
   return (
     <>
-      <AppHeader title={header.title} subtitle={header.subtitle} heading={classic ? null : heading} to={homePath(member)} center={searchHere ? search : null}
+      <AppHeader title={header.title} subtitle={header.subtitle} heading={classic ? null : pageHeading} to={homePath(member)} center={searchHere || !classic ? search : null}
         nav={classic ? null : headerNav} classic={classic}>
-        {searchHere && (
-          <button type="button" className="btn btn-on-green show-mobile" aria-label="Cari di board ini" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
+        {(searchHere || !classic) && (
+          <button type="button" className="btn btn-on-green show-mobile" aria-label={searchHere ? "Cari di board ini" : "Cari di semua board"} aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>
             <Search size={18} aria-hidden="true" />
           </button>
         )}

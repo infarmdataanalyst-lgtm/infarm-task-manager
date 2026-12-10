@@ -10,7 +10,7 @@ import { Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
-  boardAccess, CLOSED, columnOf, isPastPlan, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard,
+  boardAccess, CLOSED, columnOf, isPastPlan, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard, moveBlockers,
 } from "../../data/boardModel";
 import { moveCard, reopenCard } from "../../data/boardStore";
 import { unreadComments } from "../../lib/notifications";
@@ -255,6 +255,7 @@ export default function BoardPage() {
   const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("");
   const [cat, setCat] = useState("");
+  const [stat, setStat] = useState(""); // kartu angka yang dipilih (10 Des 2026): belum | berjalan | tertahan | terlambat | selesai
   const [form, setForm] = useState(null); // { card } | { card: null }
   const [move, setMove] = useState(null); // { card, columnId }
   const [archive, setArchive] = useState(false);
@@ -272,7 +273,10 @@ export default function BoardPage() {
   const closedAll = boardCards.filter((c) => c.closed).sort((a, b) => new Date(b.closedAt) - new Date(a.closedAt));
   // Saat mencari, arsip ikut disaring supaya kartu yang sudah ditutup tetap bisa ditemukan.
   const closed = q.trim() ? closedAll.filter((c) => matchesCard(c, q, board)) : closedAll;
-  const shown = open.filter((c) => (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q, board));
+  const year = today().getFullYear();
+  const doneThisYear = (c) => board && groupOf(board, c) === "selesai" && c.columnSince && new Date(c.columnSince).getFullYear() === year;
+  const statOk = (c) => !stat || (stat === "terlambat" ? c.subtasks.some(isSubtaskLate) : stat === "selesai" ? doneThisYear(c) : groupOf(board, c) === stat);
+  const shown = open.filter((c) => statOk(c) && (!mine || c.pic === member.name || c.subtasks.some((s) => s.pic === member.name && !s.done)) && (!pic || c.pic === pic) && (!cat || c.category === cat) && matchesCard(c, q, board));
   const selected = cardId ? boardCards.find((c) => c.id === cardId) : null;
   const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
   const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
@@ -283,9 +287,10 @@ export default function BoardPage() {
   if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
 
   const count = (fn) => open.filter(fn).length;
-  const year = today().getFullYear();
+  // Kartu angka dipilih (10 Des 2026): semua kolom tetap tampil; kartu hasil saringan tetap di tahapnya, kolom lain kosong.
+  const boardCols = board.columns;
   const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
-  const done = (c) => groupOf(board, c) === "selesai" && c.columnSince && new Date(c.columnSince).getFullYear() === year;
+  const done = doneThisYear;
   const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
   const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
   const drop = async (col) => {
@@ -293,19 +298,25 @@ export default function BoardPage() {
     setDragId(null);
     setDropCol(null);
     if (!card || card.columnId === col.id) return;
-    if (col.reasonRequired || (col.group === "selesai" && isHelpCard(card))) setMove({ card, columnId: col.id });
+    // Subtask tahap ini belum selesai (moveBlockers) → dialog Pindah ke… menampilkan subtask yang harus diselesaikan atau dihapus.
+    if (col.reasonRequired || (col.group === "selesai" && isHelpCard(card)) || moveBlockers(board, card, col.id).length) setMove({ card, columnId: col.id });
     else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
   };
 
   return (
     <>
       {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
-      <section className="chips" aria-label="Ringkasan">
+      {/* Kartu angka bisa diklik untuk menyaring kartu (10 Des 2026); klik lagi untuk melepas. */}
+      <section className="chips" aria-label="Ringkasan, klik untuk menyaring">
         {["belum", "berjalan", "tertahan"].map((g) => (
-          <div key={g} className="chip"><span className="dot" style={{ background: GROUPS[g].dot }} /><span className="label">{GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong></div>
+          <button key={g} type="button" className="chip chip-btn" aria-pressed={stat === g} onClick={() => setStat(stat === g ? "" : g)}>
+            <span className="dot" style={{ background: GROUPS[g].dot }} /><span className="label">{GROUPS[g].label}</span><strong>{count((c) => groupOf(board, c) === g)}</strong>
+          </button>
         ))}
-        <div className={`chip ${lateSubs ? "late" : ""}`}><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></div>
-        <div className="chip"><span className="dot" style={{ background: GROUPS.selesai.dot }} /><span className="label">Selesai {year}</span><strong>{count(done)}</strong></div>
+        <button type="button" className={`chip chip-btn ${lateSubs ? "late" : ""}`} aria-pressed={stat === "terlambat"} onClick={() => setStat(stat === "terlambat" ? "" : "terlambat")}
+          title="Menyaring kartu yang punya subtask terlambat"><span className="dot dot-late" /><span className="label">Subtask terlambat</span><strong>{lateSubs}</strong></button>
+        <button type="button" className="chip chip-btn" aria-pressed={stat === "selesai"} onClick={() => setStat(stat === "selesai" ? "" : "selesai")}>
+          <span className="dot" style={{ background: GROUPS.selesai.dot }} /><span className="label">Selesai {year}</span><strong>{count(done)}</strong></button>
       </section>
 
       <div className="filter-bar">
@@ -325,6 +336,7 @@ export default function BoardPage() {
             {cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
         )}
+        {(stat || mine || pic || cat) && <button type="button" className="btn btn-text btn-sm" onClick={() => { setStat(""); setMine(false); setPic(""); setCat(""); }}>Reset filter</button>}
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
@@ -340,8 +352,9 @@ export default function BoardPage() {
         <>
         <div className="bd-board-wrap">
         <div className="bd-board-scroll" ref={setScrollEl}>
-          <div className={`bd-board ${board.columns.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": board.columns.length }}>
-            {board.columns.map((col, i) => {
+          <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
+            {boardCols.map((col) => {
+              const i = board.columns.indexOf(col);
               const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
               return (
                 <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
@@ -360,7 +373,7 @@ export default function BoardPage() {
             })}
           </div>
         </div>
-        <ColumnPager scrollEl={scrollEl} columns={board.columns} />
+        <ColumnPager scrollEl={scrollEl} columns={boardCols} />
         </div>
         </>
       ) : view === "list" ? (
@@ -388,7 +401,7 @@ export default function BoardPage() {
         <CardFormDialog board={board} card={form.card} people={people} me={member} run={run} busy={busy} onClose={() => setForm(null)}
           onSaved={(id) => { setForm(null); if (id) navigate(`/tim/board/${slug}/kartu/${id}`); else closeCardView(); }} />
       )}
-      {move && <MoveDialog board={board} card={move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
+      {move && <MoveDialog board={board} card={boardCards.find((c) => c.id === move.card.id) || move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
       {archive && <ArchiveDialog board={board} cards={closed} canEdit={canEdit} run={run} busy={busy} onOpen={(c) => { setArchive(false); openCard(c); }} onClose={() => setArchive(false)} />}
     </>
   );

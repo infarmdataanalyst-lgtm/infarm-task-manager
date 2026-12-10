@@ -71,7 +71,7 @@ export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = fa
             </span>
           )}
         </Link>
-        {heading && <HeadingSwitcher title={title} heading={heading} />}
+        {heading && <div className="brand-slot"><HeadingSwitcher title={title} heading={heading} /></div>}
         {nav}
         {center}
         {children && <div className="header-actions">{children}</div>}

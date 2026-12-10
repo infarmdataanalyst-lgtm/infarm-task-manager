@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, canCheckSubtask, cardVisibleTo, normalizeBoard, normalizeCard } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -25,6 +25,8 @@ function friendly(error) {
   if (msg.includes("alasan_wajib")) return new Error("Tulis alasannya dulu untuk kolom ini.");
   if (msg.includes("cards_tutup_beralasan")) return new Error("Tulis alasan menutup kartu.");
   if (msg.includes("kolom_salah")) return new Error("Kolom itu tidak ada di board ini.");
+  if (msg.includes("subtask_belum_selesai")) return new Error("Masih ada subtask di tahap ini yang belum selesai. Selesaikan atau hapus dulu sebelum pindah.");
+  if (msg.includes("pic_wajib")) return new Error("Pilih PIC subtask.");
   if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
   if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
@@ -292,6 +294,7 @@ export async function createCard(board, fields, templateName) {
   if (!fields.title?.trim()) throw new Error("Isi nama kartu.");
   const first = board.columns[0];
   const tpl = board.templates.find((t) => t.name === templateName);
+  if (tpl?.items.length && !fields.pic) throw new Error("Pilih PIC kartu dulu: subtask dari template memakai PIC kartu.");
   const subs = (tpl?.items || []).map((it, i) => ({ column_id: board.columns.find((c) => c.name === it.column)?.id || null, title: it.title, pic: fields.pic || null, position: i + 1 }));
   if (!remote) {
     const m = localMember();
@@ -366,7 +369,9 @@ export async function moveCard(card, column, holdReason, result = null) {
   if (column.reasonRequired && !holdReason?.trim()) throw new Error("Tulis alasannya dulu untuk kolom ini.");
   const extra = result ? { result_links: result.links || [], result_note: result.note?.trim() || null } : {};
   if (!remote) {
-    return localEdit(card.id, (c, b, log) => {
+    return localEdit(card.id, (c, b, log, m, raw) => {
+      // Meniru cards_before: pindah maju ditolak selama subtask di tahap sekarang belum selesai.
+      if (moveBlockers(normLocalBoard(raw, b), normalizeCard(c), column.id).length) throw friendly({ message: "subtask_belum_selesai" });
       const from = b.columns.find((x) => x.id === c.column_id);
       log("dipindah", { from: from?.name, to: column.name, from_id: c.column_id, to_id: column.id, reason: column.reasonRequired ? holdReason.trim() : null });
       c.column_id = column.id;
@@ -422,6 +427,7 @@ const subRow = (f) => {
 
 export async function addSubtask(card, fields) {
   if (!fields.title?.trim()) throw new Error("Isi nama subtask.");
+  if (!fields.pic) throw new Error("Pilih PIC subtask.");
   const position = Math.max(0, ...card.subtasks.map((s) => s.position)) + 1;
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
@@ -434,6 +440,8 @@ export async function addSubtask(card, fields) {
 }
 
 export async function updateSubtask(card, sub, fields) {
+  // Padanan subtasks_before (pic_wajib): PIC yang sudah ada tidak bisa dikosongkan.
+  if ("pic" in fields && !fields.pic && sub.pic) throw new Error("Pilih PIC subtask.");
   if (!remote) {
     return localEdit(card.id, (c, b, log, m, raw) => {
       const s = c.subtasks.find((x) => x.id === sub.id);

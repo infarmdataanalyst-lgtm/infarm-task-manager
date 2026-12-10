@@ -2,10 +2,10 @@
 
 import React, { useState } from "react";
 import { Modal } from "../../components/ui";
-import { CLOSED, GROUPS, helpOrigin, isHelpCard } from "../../data/boardModel";
+import { activeStageId, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
-import { archiveCard, closeCard, createCard, moveCard, requestHelp, updateCard } from "../../data/boardStore";
+import { archiveCard, closeCard, createCard, deleteSubtask, moveCard, requestHelp, updateCard, updateSubtask } from "../../data/boardStore";
 import { Select, DateInput } from "../../components/Controls";
 
 export function CardFormDialog({ board, card, people, me, run, busy, onClose, onSaved }) {
@@ -67,7 +67,7 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
               <option value="-">Tanpa template</option>
               {board.templates.map((t) => <option key={t.id} value={t.name}>{t.name} ({t.items.length} subtask)</option>)}
             </Select>
-            <span className="hint">{tpl ? `${tpl.items.length} subtask dibuat dengan PIC ${f.pic || "kosong"}; deadline diisi nanti di detail kartu.` : "Subtask bisa ditambah nanti di detail kartu."}</span>
+            <span className="hint">{tpl ? (f.pic ? `${tpl.items.length} subtask dibuat dengan PIC ${f.pic}; deadline diisi nanti di detail kartu.` : "Pilih PIC kartu dulu: subtask dari template memakai PIC kartu.") : "Subtask bisa ditambah nanti di detail kartu."}</span>
           </div>
         )}
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
@@ -109,8 +109,14 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
   const [links, setLinks] = useState(() => (card.resultLinks.length ? card.resultLinks.map((l) => ({ id: l.id || newId(), value: l.url })) : [{ id: newId(), value: "" }]));
   const [note, setNote] = useState(card.resultNote || "");
   const [error, setError] = useState("");
+  // 10 Des 2026: subtask yang menahan pindah maju (moveBlockers). Hanya subtask di tahap aktif yang bisa ditandai selesai;
+  // subtask di tahap yang dilewati hanya bisa dihapus (atau pindahkan kartu satu tahap dulu).
+  const blockers = closing ? [] : moveBlockers(board, card, pick);
+  const stageNow = activeStageId(board, card);
+  const [delSub, setDelSub] = useState(null);
   const submit = async (e) => {
     e.preventDefault();
+    if (blockers.length) return;
     setError("");
     let result = null;
     if (askResult) {
@@ -148,6 +154,28 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
             </div>
           </fieldset>
         )}
+        {blockers.length > 0 && (
+          <div className="mv-block" role="alert">
+            <strong className="small">{blockers.length} subtask belum selesai, jadi kartu belum bisa pindah ke {col?.name}.</strong>
+            <span className="small muted">Selesaikan atau hapus subtask berikut dulu.</span>
+            <ul className="mv-block-list">
+              {blockers.map((s) => {
+                const here = s.columnId === stageNow;
+                const stage = board.columns.find((c) => c.id === s.columnId)?.name;
+                return (
+                  <li key={s.id}>
+                    <span className="grow" style={{ minWidth: 0 }}>
+                      <span className="small" style={{ fontWeight: 600 }}>{s.title}</span>
+                      <span className="small muted"> · {stage}{s.pic ? ` · ${s.pic}` : ""}{here ? "" : " · tahap ini dilewati, bisa dicentang setelah kartu sampai di sini"}</span>
+                    </span>
+                    {here && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => updateSubtask(card, s, { done: true }), "Subtask selesai.")}>Selesai</button>}
+                    <button type="button" className="btn btn-text btn-sm" style={{ color: "var(--rose-700)" }} disabled={busy} onClick={() => setDelSub(s)}>Hapus</button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {needReason && (
           <div className="field">
             <label className="label" htmlFor="mv-reason">Alasan <span className="required">*</span></label>
@@ -176,11 +204,23 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         {error && <p role="alert" className="small" style={{ margin: 0, color: "var(--red-700, #be123c)" }}>{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing)}>
+          <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing) || blockers.length > 0}>
             {closing ? "Tutup kartu" : col ? `Pindah ke ${col.name}` : "Simpan"}
           </button>
         </div>
       </form>
+      {delSub && (
+        <Modal labelledBy="mv-del-title" onClose={() => setDelSub(null)}>
+          <div className="stack-lg">
+            <h2 id="mv-del-title" className="h-section">Hapus subtask?</h2>
+            <p className="small" style={{ margin: 0 }}>"{delSub.title}" dihapus dari kartu ini. Penghapusan tercatat di riwayat kartu.</p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-neutral" onClick={() => setDelSub(null)}>Batal</button>
+              <button type="button" className="btn btn-danger" disabled={busy} onClick={async () => { if (await run(() => deleteSubtask(card, delSub), "Subtask dihapus.")) setDelSub(null); }}>Hapus subtask</button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Modal>
   );
 }

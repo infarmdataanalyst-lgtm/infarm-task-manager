@@ -1413,3 +1413,34 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .help-intro { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: var(--brand-surface, #f5ffef); border: 1px solid #cfe8d6; color: var(--brand-primary, #00843b); }
 .help-intro strong { color: #0f3d22; }
 .help-intro > svg { flex: none; margin-top: 1px; }
+
+/* Pindah ke…: subtask yang menahan pindah maju (10 Des 2026) */
+.mv-block { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #fff7ed; border: 1px solid #fed7aa; }
+.mv-block > strong { color: #9a3412; }
+.mv-block-list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mv-block-list li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #fff; border: 1px solid #fde3c8; border-radius: 8px; }
+
+/* Kartu angka board tim sebagai saringan (10 Des 2026) */
+.chip-btn { font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
+.chip-btn:hover { border-color: var(--brand-primary); }
+.chip-btn[aria-pressed="true"] { border-color: var(--brand-primary); background: var(--brand-surface); box-shadow: inset 0 0 0 1px var(--brand-primary); }
+.chip-btn.late[aria-pressed="true"] { border-color: var(--rose-600); background: var(--rose-50); box-shadow: inset 0 0 0 1px var(--rose-600); }
+.chip-btn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+
+/* Header tetap (10 Des 2026): judul halaman di slot berlebar tetap, jadi menu, cari, jam, lonceng, dan akun tidak bergeser
+   antarhalaman; kotak cari selalu ada (di halaman selain kanban mencari kartu dan task di semua board). */
+.app-header:not(.classic) .brand-slot { flex: none; width: clamp(220px, calc(100vw - 1140px), 320px); min-width: 0; height: 40px; display: flex; align-items: center; }
+.brand-slot .brand-switch-btn { padding: 0 4px 0 0; }
+.brand-slot .brand-switch { width: 22px; height: 22px; }
+.brand-slot > .brand-text, .brand-slot > .brand-switcher { max-width: 100%; }
+.brand-slot .brand-switcher { display: block; }
+@media (min-width: 721px) { .app-header:not(.classic) .header-center { flex: 1 1 auto; min-width: 140px; position: relative; } }
+.app-header:not(.classic) .header-search { max-width: none; }
+.search-results { position: absolute; top: calc(100% + 6px); left: 0; right: 0; width: auto; min-width: 300px; max-height: 420px; overflow-y: auto; z-index: 30; }
+.search-hit { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; }
+.search-hit.active { background: var(--brand-surface); }
+.search-hit-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+@media (max-width: 720px) {
+  .app-header:not(.classic) .brand-slot { flex: 1 1 0; width: auto; }
+  .app-header:not(.classic) .brand { flex: none; }
+}

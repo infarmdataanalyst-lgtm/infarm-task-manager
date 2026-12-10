@@ -59,7 +59,7 @@ const SECTIONS = [
             "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Analitik · Admin. Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Kanban: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Analitik dan Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
-            "Di halaman board (Desain dan board tim), kotak cari ada di tengah header (di HP: ikon kaca pembesar). Lihat bagian Mencari task dan kartu.",
+            "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar). Board Desain memakai header lamanya. Lihat bagian Mencari task dan kartu.",
           ]}
         />
       </>
@@ -69,7 +69,7 @@ const SECTIONS = [
     id: "cari", title: "Mencari task dan kartu", roles: ALL,
     body: (
       <>
-        <p>Kotak cari di header ada di halaman board dan menyaring task atau kartu di board itu. Ketik sebagian kata; huruf besar/kecil tidak berpengaruh. Esc mengosongkan pencarian.</p>
+        <p>Kotak cari ada di header semua halaman. Di halaman board, kotak cari menyaring task atau kartu di board itu. Di halaman lain (Tugas saya, Dashboard, Analitik, Admin), kotak cari mencari kartu dan task di semua board yang boleh kamu lihat dan menampilkan daftar singkat; klik hasil (atau Enter untuk hasil pertama) untuk membukanya. Ketik sebagian kata; huruf besar/kecil tidak berpengaruh. Esc mengosongkan pencarian.</p>
         <Table
           head={["Board", "Yang dicari"]}
           rows={[
@@ -220,8 +220,9 @@ const SECTIONS = [
         <Steps
           items={[
             "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
-            "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. Subtask juga punya PIC, tanggal mulai (opsional), dan deadline. Klik subtask untuk mengubahnya langsung.",
-            "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah.",
+            "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. PIC juga wajib dipilih (tombol Tambah nonaktif sampai PIC dipilih, dan PIC subtask tidak bisa dikosongkan). Subtask juga punya tanggal mulai (opsional) dan deadline. Template subtask memakai PIC kartu, jadi pilih PIC kartu dulu bila memakai template. Klik subtask untuk mengubahnya langsung.",
+            "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah. Kartu baru bisa pindah ke tahap berikutnya setelah semua subtask di tahap sekarang selesai. Bila masih ada yang belum, Pindah ke… menampilkan daftarnya dengan tombol Selesai dan Hapus; selesaikan atau hapus dulu, lalu pindahkan. Pindah ke Tertahan, mundur ke tahap sebelumnya, dan menutup kartu tetap bisa kapan saja.",
+            "Kartu angka di atas board (Belum mulai, Berjalan, Tertahan, Subtask terlambat, Selesai) bisa diklik untuk menyaring kartu; semua kolom tetap tampil, kartu hasil saringan tetap di tahapnya dan kolom lain kosong. Klik lagi kartu angka itu atau Reset filter untuk melepas.",
             "Centang subtask yang selesai. Subtask hanya bisa dicentang saat kartu berada di tahap subtask itu (bila kartu Tertahan: tahap tempat kartu berhenti); contohnya, kartu di Usulan harus dipindah ke Riset dulu sebelum subtask Riset bisa dicentang. Centang tahap lain tampil pudar dengan keterangan, dan subtask yang sudah dicentang tetap bisa dibuka lagi. Subtask tanpa tahap selalu bisa dicentang. Progres subtask tampil di kartu (mis. 2/5 dengan persentase di bawahnya), bersama subtask yang sedang berjalan (Sekarang) atau alasan bila kartu tertahan. Di desktop, Pindah ke… ada di ikon panah kecil di kanan baris PIC; di HP tetap berupa tombol di bawah kartu.",
             "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
           ]}
