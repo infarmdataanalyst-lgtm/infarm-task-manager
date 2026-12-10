@@ -15,7 +15,9 @@ import { displayUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, taskTotalMinutes } from "../../lib/worktime";
 import { AttachmentStrip, Avatar } from "../../components/ui";
 
-export default function TaskCard({ task: t, isNew, fromArchive, now, member, designers, colorOf, busy, readOnly, draggable, onAssign, onStart, onMove, onDragStart, onDragEnd, dragging }) {
+// compact (10 Des 2026): tampilan Desain (uji coba) = gaya kartu board baru (progres satu baris, "Ditunda" satu baris, Pindah ke… berupa ikon
+// di desktop). Data dan aksinya sama persis; base = alamat board (/tim atau /tim/desain-uji) untuk membuka detail.
+export default function TaskCard({ task: t, isNew, fromArchive, now, member, designers, colorOf, busy, readOnly, draggable, onAssign, onStart, onMove, onDragStart, onDragEnd, dragging, compact = false, base = "/tim" }) {
   const navigate = useNavigate();
   const late = isOverdue(t);
   const done = t.checklist.filter((c) => c.done).length;
@@ -25,7 +27,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
   const canStart = canLeaveRequest(t, member);
   const deleteOn = attachmentsDeleteDate(t, ATTACHMENT_RETENTION_DAYS);
   const drive = t.attachmentsDeletedAt && !t.attachments.length ? driveLink(t) : null;
-  const open = () => navigate(`/tim/task/${t.id}`);
+  const open = () => navigate(`${base}/task/${t.id}`);
   const stop = (fn) => (e) => {
     e.stopPropagation();
     fn();
@@ -33,7 +35,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
 
   return (
     <article
-      className={`task-card ${dragging ? "dragging" : ""} ${isNew ? "is-new" : ""}`}
+      className={`task-card ${compact ? "bd-card" : ""} ${dragging ? "dragging" : ""} ${isNew ? "is-new" : ""}`}
       draggable={draggable}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", t.id);
@@ -54,7 +56,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
         </span>
       </div>
       {helpOrigin(t.description) && <span className="help-tag"><Hand size={12} aria-hidden="true" /> Bantuan untuk {helpOrigin(t.description).team} › {helpOrigin(t.description).card}</span>}
-      <a href={`/tim/task/${t.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}>{t.title}</a>
+      <a href={`${base}/task/${t.id}`} className="task-title" onClick={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}>{t.title}</a>
       <span className="task-sub">{t.requesterName} · {t.division}</span>
       <AttachmentStrip attachments={t.attachments} />
       {drive && <span className="drive-chip"><FolderOpen size={13} aria-hidden="true" />Lampiran ada di Google Drive{drive.files ? ` (${drive.files} file)` : ""}</span>}
@@ -66,14 +68,26 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
         <span className={`time ${running ? "running" : ""}`} title={`Total waktu sejak request masuk (jam kerja)${running ? ", masih berjalan" : ""}`}>
           <Timer size={13} aria-hidden="true" />{fmtDuration(minutes)}
         </span>
+        {compact && !readOnly && t.status !== "request" && (
+          <button type="button" className="bd-move-icon hide-mobile" title="Pindah ke…" aria-label={`Pindah ${t.title} ke…`} onClick={stop(() => onMove(t))}>
+            <ArrowLeftRight size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      {t.checklist.length > 0 && t.status !== "request" && (
+      {compact && t.checklist.length > 0 && t.status !== "request" && (
+        <div className="bd-prog" title={`Checklist ${done} dari ${t.checklist.length} selesai`}>
+          <div className="progress"><div style={{ width: `${(done / t.checklist.length) * 100}%` }} /></div>
+          <span className="bd-prog-n"><strong>{done}/{t.checklist.length}</strong><span>{Math.round((done / t.checklist.length) * 100)}%</span></span>
+        </div>
+      )}
+      {compact && t.status === "delay" && t.delayReason && <span className="bd-line bd-hold" title={t.delayReason}><strong>Ditunda:</strong> {t.delayReason}</span>}
+      {!compact && t.checklist.length > 0 && t.status !== "request" && (
         <div>
           <div className="progress" aria-hidden="true"><div style={{ width: `${Math.round((done / t.checklist.length) * 100)}%` }} /></div>
           <p className="small muted" style={{ marginTop: 4 }}>Checklist {done}/{t.checklist.length}</p>
         </div>
       )}
-      {t.status === "delay" && t.delayReason && <p className="delay-note">Ditunda: {t.delayReason}</p>}
+      {!compact && t.status === "delay" && t.delayReason && <p className="delay-note">Ditunda: {t.delayReason}</p>}
       {t.status === "finish" &&
         t.resultLinks.map((l) => (
           <a key={l.id} className="result-link" href={l.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
@@ -82,7 +96,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
           </a>
         ))}
       {!readOnly && (
-      <div className="card-actions">
+      <div className={`card-actions ${compact && t.status !== "request" ? "show-mobile" : ""}`}>
         {t.status === "request" && !t.pic ? (
           <>
             <span className="small muted">Tentukan PIC</span>

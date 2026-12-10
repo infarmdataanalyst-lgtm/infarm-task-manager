@@ -146,6 +146,12 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **10 Des 2026 pagi:** (1) Timeline: titik deadline/target di **tengah** kolom tanggalnya (`pack()` → `cx`; dulu di tepi kiri sehingga tampak sehari lebih awal), berlaku juga di Timeline board Desain.
 > (2) Kartu board tim: tanggal target tanpa kata "target" (seperti board Desain). (3) Desain uji coba: tombol tambah kartu diganti **Salin & buka form** (link form request, `copyRequestLink` dari outlet)
 > + **Export CSV** kartu sesuai filter (`cardsToCsv`/`downloadText` di `csv.js`), karena tugas Desain datang dari request divisi lain.
+> **10 Des 2026, Desain (uji coba) = data asli** (keputusan pemilik proyek, pilihan 1; menggantikan board salinan `desain-uji` dan gaya `isDesainLook`): halaman **`/tim/desain-uji`**
+> (+ `/task/:id`; menu Kanban › "Desain (uji coba)", `PAGES.desainUji`) = `team/BoardPage.js` dengan `variant="uji"`: data, aturan, `MoveDialog`, dan `TaskDetail` sama dengan board Desain
+> (lampiran + pratinjau, link referensi, waktu kerja, arsip Drive, riwayat, banner request baru, cari ke arsip lama). Bedanya hanya tampilan: header seperti halaman lain (tanpa tombol di header),
+> kartu angka = saringan (`stat`), `TaskCard compact` (`.bd-card`, progres satu baris, "Ditunda:" satu baris, ikon Pindah ke…), Salin & buka form + Export CSV di baris filter (`copyRequestLink`,
+> `exportCsv` dari outlet). Pekerjaan di kedua tampilan saling terlihat (di dev). Board salinan `desain-uji` disembunyikan di `useBoards()` dan `/tim/board/desain-uji` dialihkan;
+> `salin_desain_ke_uji()` dan bagian salin di Atur board tidak dipakai lagi (fungsi SQL dibiarkan).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -259,6 +265,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/analitik-prodev` | - | Dialihkan ke `/tim/analitik-tim/prodev`. Isi analitik Prodev: Minggu ini/Bulan ini/Pilih tanggal vs sebelumnya (sama dengan Desain, `RangePanel`; URL `?periode=minggu` atau `?dari=&sampai=`, bawaan Bulan ini; Tahun ini dihapus 9 Des 2026); launching, lama pengembangan, tepat target, tertahan, produk baru; hari per tahap; launching per bulan; kinerja tiap PIC; per kategori |
 | `/tim/tugas` | semua anggota | Tugas saya: kartu, subtask, task desain milik akun ini dari semua board (Terlambat/Hari ini/7 hari/Nanti), bantuan yang diminta, komentar baru |
 | `/tim/board/:slug` (+ `/kartu/:id`) | sesuai `board_access` | Board umum: chip per kelompok status, filter, Board/List (`?tampilan=list`), detail kartu, arsip |
+| `/tim/desain-uji` (+ `/task/:id`) | yang boleh melihat Desain | Desain (uji coba): tampilan baru atas data task Desain yang sama |
 | `/tim/board/:slug/kartu/:id/minta-desain` | edit di board itu (fitur bantuan aktif) | Form request desain untuk bantuan dari kartu; kembali ke kartu setelah kirim |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
 | `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |

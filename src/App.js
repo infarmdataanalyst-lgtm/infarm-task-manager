@@ -39,6 +39,9 @@ export default function App() {
         <Route path="/tim" element={<TeamLayout />}>
           <Route index element={<BoardPage />} />
           <Route path="task/:id" element={<BoardPage />} />
+          <Route path="desain-uji" element={<BoardPage variant="uji" />} />
+          <Route path="desain-uji/task/:id" element={<BoardPage variant="uji" />} />
+          <Route path="board/desain-uji/*" element={<Navigate to="/tim/desain-uji" replace />} />
           <Route path="analitik" element={<AnalyticsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="anggota" element={<MembersPage />} />

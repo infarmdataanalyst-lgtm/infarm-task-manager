@@ -9,7 +9,7 @@ import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
-import { CalendarDays, Columns3, GanttChart } from "lucide-react";
+import { CalendarDays, Columns3, Copy, Download, GanttChart } from "lucide-react";
 import { CalendarView, Timeline } from "../../components/Schedule";
 import { taskItem } from "../../lib/schedule";
 import TaskDetail from "./TaskDetail";
@@ -36,13 +36,20 @@ function matchesDue(task, due) {
 
 const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-width: 721px) and (pointer: fine)").matches;
 
-export default function BoardPage() {
-  const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly } = useOutletContext();
+// variant "uji" (10 Des 2026, /tim/desain-uji): tampilan baru atas data dan aturan yang sama dengan board Desain (task, lampiran,
+// waktu kerja, arsip Drive, riwayat, MoveDialog, TaskDetail). Bedanya hanya tampilan: kartu angka bisa diklik untuk menyaring, kartu ringkas,
+// Salin & buka form + Export CSV di baris filter (header sama dengan halaman lain). Board Desain lama (/tim) tidak berubah.
+export default function BoardPage({ variant = "classic" }) {
+  const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly, copyRequestLink, exportCsv } = useOutletContext();
+  const uji = variant === "uji";
+  const base = uji ? "/tim/desain-uji" : "/tim";
+  const [stat, setStat] = useState(""); // uji: kartu angka yang dipilih (request | on_progress | delay | late | finish)
   const location = useLocation();
   const kanbanRef = useRef(null);
   // Tampilan Board / Timeline / Kalender (8 Des 2026), diingat per akun.
-  const [view, setViewState] = useState(() => { try { return localStorage.getItem(`infarm_view_desain_${member.email}`) || "board"; } catch { return "board"; } });
-  const setView = (v) => { setViewState(v); try { localStorage.setItem(`infarm_view_desain_${member.email}`, v); } catch {} };
+  const viewKey = `infarm_view_desain${uji ? "_uji" : ""}_${member.email}`;
+  const [view, setViewState] = useState(() => { try { return localStorage.getItem(viewKey) || "board"; } catch { return "board"; } });
+  const setView = (v) => { setViewState(v); try { localStorage.setItem(viewKey, v); } catch {} };
   const { id } = useParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
@@ -112,7 +119,7 @@ export default function BoardPage() {
     goPage("request", 0);
     kanbanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [focusAt, goPage]);
-  const closeDetail = useCallback(() => navigate("/tim"), [navigate]);
+  const closeDetail = useCallback(() => navigate(base), [navigate, base]);
 
   // Angka ringkas selalu dari SEMUA task (tidak terpengaruh filter).
   const recentFinished = (t) => t.finishedAt && daysBetween(t.finishedAt, new Date()) < FINISH_WINDOW_DAYS;
@@ -129,9 +136,10 @@ export default function BoardPage() {
       (t) =>
         (pic === "all" || involves(t, pic)) &&
         matchesDue(t, due) &&
-        (!q || matchesQuery(t, q))
+        (!q || matchesQuery(t, q)) &&
+        (!stat || (stat === "late" ? isOverdue(t) : t.status === stat))
     );
-  }, [tasks, archiveHits, q, pic, due]);
+  }, [tasks, archiveHits, q, pic, due, stat]);
 
   const columns = STATUSES.map((s) => {
     let items = filtered.filter((t) => t.status === s);
@@ -155,7 +163,7 @@ export default function BoardPage() {
   // Cari/filter berubah: semua kolom kembali ke halaman 1.
   useEffect(() => {
     setPages(FIRST_PAGES);
-  }, [q, pic, due, showAllFinished]);
+  }, [q, pic, due, stat, showAllFinished]);
 
   // Setelah memindah kartu: kolom tujuan membuka halaman tempat kartu itu berada.
   useEffect(() => {
@@ -168,7 +176,7 @@ export default function BoardPage() {
     if (Math.floor(index / PAGE_SIZE) !== col.page) goPage(follow.status, Math.floor(index / PAGE_SIZE));
   }, [follow, columns, goPage]);
 
-  const filtersActive = query || pic !== "all" || due !== "all";
+  const filtersActive = query || pic !== "all" || due !== "all" || !!stat;
 
   // Export CSV di header: task yang tampil sesuai filter/pencarian (semua halaman kolom, Finish mengikuti 30 hari / "lihat lainnya").
   const exportList = columns.flatMap((c) => c.items);
@@ -205,8 +213,15 @@ export default function BoardPage() {
 
   return (
     <>
-      <section aria-label="Ringkasan" className="chips">
-        {chips.map((c) => (
+      <section aria-label={uji ? "Ringkasan, klik untuk menyaring" : "Ringkasan"} className="chips">
+        {chips.map((c) => uji ? (
+          // Uji coba: kartu angka menyaring task; semua kolom tetap tampil (task tetap di kolomnya, kolom lain kosong).
+          <button key={c.key} type="button" className={`chip chip-btn ${c.key === "late" ? "late" : ""}`} aria-pressed={stat === c.key} onClick={() => setStat(stat === c.key ? "" : c.key)}>
+            <span className={`dot dot-${c.key}`} />
+            <span className="label">{c.label}</span>
+            <strong>{c.value}</strong>
+          </button>
+        ) : (
           <div key={c.key} className={`chip ${c.key === "late" ? "late" : ""}`}>
             <span className={`dot dot-${c.key}`} />
             <span className="label">{c.label}</span>
@@ -233,7 +248,7 @@ export default function BoardPage() {
           <option value="overdue">Terlambat</option>
         </Select>
         {filtersActive && (
-          <button type="button" className="btn btn-text" onClick={() => { setPic("all"); setDue("all"); }}>
+          <button type="button" className="btn btn-text" onClick={() => { setPic("all"); setDue("all"); setStat(""); }}>
             Reset filter
           </button>
         )}
@@ -242,10 +257,16 @@ export default function BoardPage() {
           <button type="button" aria-pressed={view === "timeline"} onClick={() => setView("timeline")}><GanttChart size={15} aria-hidden="true" /> Timeline</button>
           <button type="button" aria-pressed={view === "kalender"} onClick={() => setView("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
         </span>
+        {uji && (
+          <>
+            {!readOnly && <button type="button" className="btn btn-secondary" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>}
+            <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+          </>
+        )}
       </div>
 
       {view !== "board" ? (
-        <DesignSchedule view={view} tasks={filtered} designers={designers} colorOf={colorOf} />
+        <DesignSchedule view={view} tasks={filtered} designers={designers} colorOf={colorOf} base={base} />
       ) : (
       <>
       <nav className="col-tabs" aria-label="Kolom">
@@ -256,7 +277,7 @@ export default function BoardPage() {
         ))}
       </nav>
 
-      <section aria-label="Kanban" className="kanban" ref={kanbanRef}>
+      <section aria-label="Kanban" className={`kanban ${uji ? "kanban-uji" : ""}`} ref={kanbanRef}>
         {columns.map((c) => (
           <div
             key={c.status}
@@ -299,6 +320,8 @@ export default function BoardPage() {
                   onAssign={assign}
                   onStart={start}
                   onMove={(task) => setMoving({ task })}
+                  compact={uji}
+                  base={base}
                 />
               ))}
               {c.pageCount > 1 && <Pager label={`kolom ${STATUS[c.status].label}`} unit="task" pageSize={PAGE_SIZE} page={c.page} pages={c.pageCount} total={c.total} onPage={(n) => goPage(c.status, n)} />}
@@ -360,12 +383,12 @@ export default function BoardPage() {
 }
 
 // Timeline (per desainer) dan Kalender task Desain: mulai dikerjakan sampai deadline; Request = hanya deadline.
-function DesignSchedule({ view, tasks, designers, colorOf }) {
-  const items = tasks.filter((t) => t.dueDate && (t.status !== "finish" || daysBetween(t.finishedAt || t.dueDate, new Date()) <= 30)).map((t) => taskItem(t, colorOf(t.pic)));
+function DesignSchedule({ view, tasks, designers, colorOf, base = "/tim" }) {
+  const items = tasks.filter((t) => t.dueDate && (t.status !== "finish" || daysBetween(t.finishedAt || t.dueDate, new Date()) <= 30)).map((t) => ({ ...taskItem(t, colorOf(t.pic)), href: `${base}/task/${t.id}` }));
   if (view === "kalender") return <CalendarView items={items} />;
   const rows = [...designers.map((d) => ({ key: d.email, label: <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={d.name} color={colorOf(d.name)} size={24} /><span className="tl-rowlabel"><strong>{d.name}</strong><span className="small muted">{items.filter((it) => it.pic === d.name && !it.done).length} task aktif</span></span></span>, items: items.filter((it) => it.pic === d.name) }))];
   const none = items.filter((it) => !it.pic || !designers.some((d) => d.name === it.pic));
   if (none.length) rows.push({ key: "none", label: <span className="tl-rowlabel"><strong>Belum ada PIC</strong><span className="small muted">di kolom Request</span></span>, items: none });
-  const unscheduled = tasks.filter((t) => !t.dueDate && t.status !== "finish").map((t) => ({ id: t.id, title: t.title, sub: `${t.requesterName} (${t.division})`, href: `/tim/task/${t.id}` }));
+  const unscheduled = tasks.filter((t) => !t.dueDate && t.status !== "finish").map((t) => ({ id: t.id, title: t.title, sub: `${t.requesterName} (${t.division})`, href: `${base}/task/${t.id}` }));
   return <Timeline rows={rows} labelTitle="Desainer" unit="desainer" unscheduled={unscheduled} />;
 }

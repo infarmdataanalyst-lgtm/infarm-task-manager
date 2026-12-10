@@ -160,6 +160,8 @@ const PAGES = {
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
   semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeAllTeams },
   kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
+  // 10 Des 2026: Desain (uji coba) = tampilan baru atas data task Desain yang sama (aturan, lampiran, waktu kerja, arsip Drive tetap).
+  desainUji: { to: "/tim/desain-uji", label: "Desain (uji coba)", allowed: canSeeDesign },
   analitik: { to: "/tim/analitik", label: "Desain", allowed: canSeeDesign },
   divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageDivision },
   aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageDivision },
@@ -168,11 +170,11 @@ const PAGES = {
   panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
 };
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
-const DESIGN_PAGES = ["kanban", "analitik", "audit"];
+const DESIGN_PAGES = ["kanban", "desainUji", "analitik", "audit"];
 
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
 // 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
-const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi"
+const searchHint = (section) => (section === "kanban" || section === "desainUji" ? "Cari judul, brief, requester, atau divisi"
   : section.startsWith("board:") ? "Cari kartu, subtask, PIC, deskripsi, atau komentar" : "Cari kartu atau task di semua board");
 
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
@@ -180,7 +182,7 @@ const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requ
 const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
-  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
+  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
   { key: "analitik", label: "Analitik", icon: BarChart3, pages: ["analitik", "analytics"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
@@ -280,7 +282,7 @@ function TeamApp({ auth }) {
   const header = headerFor(member, divisions);
   // Judul halaman kanban di header hijau: "Divisi › Tim". 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) dihapus, klik judul = ganti tim
   // (pengganti baris "Kanban: Semua tim · Desain · …" di bawah header). Daftar tim dikelompokkan per divisi.
-  const boardOfPage = (k) => (k === "kanban" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
+  const boardOfPage = (k) => (k === "kanban" || k === "desainUji" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
   const divisionName = (b) => divisions.find((d) => d.id === b?.divisionId)?.name || "";
   const kanbanGroup = groups.find((g) => g.key === "kanban");
   const heading = (() => {
@@ -296,7 +298,7 @@ function TeamApp({ auth }) {
     }
     return section === "semua"
       ? { division: "Semua divisi", team: "Semua tim", switcher }
-      : { division: divisionName(b), team: b.name.replace(/^Tim /, ""), switcher };
+      : { division: divisionName(b), team: section === "desainUji" ? ALL.desainUji.label : b.name.replace(/^Tim /, ""), switcher };
   })();
   // Halaman selain kanban (10 Des 2026): judul halaman di tempat yang sama dan dengan susunan yang sama ("Analitik › Desain",
   // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
@@ -310,7 +312,7 @@ function TeamApp({ auth }) {
   useEffect(() => {
     setQuery("");
   }, [section]);
-  const searchHere = section === "kanban" || (section.startsWith("board:") && section !== "board:?");
+  const searchHere = section === "kanban" || section === "desainUji" || (section.startsWith("board:") && section !== "board:?");
   // Cari di semua board (halaman selain kanban): kartu board tim yang terlihat + task Desain (bila boleh melihat Desain).
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -364,7 +366,7 @@ function TeamApp({ auth }) {
     try {
       localStorage.setItem(bannerKey(auth.email), now);
     } catch {}
-    navigate("/tim", { state: { focus: "request", at: now } });
+    navigate(section === "desainUji" ? "/tim/desain-uji" : "/tim", { state: { focus: "request", at: now } });
   };
 
   const colorOf = (name) => members.find((m) => m.name === name)?.color || "#6b7280";
@@ -424,7 +426,8 @@ function TeamApp({ auth }) {
             <Search size={18} aria-hidden="true" />
           </button>
         )}
-        {designTools && (
+        {/* Desain (uji coba): Salin & buka form dan Export CSV ada di baris filter halaman (header tetap sama dengan halaman lain). */}
+        {designTools && section !== "desainUji" && (
           <>
             <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
               <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
@@ -489,7 +492,7 @@ function TeamApp({ auth }) {
         {boardsLoading ? (
           <p className="muted">Memuat…</p>
         ) : allowedHere ? (
-          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
           <p className="empty-box">
             Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>
