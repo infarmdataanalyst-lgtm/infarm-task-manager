@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { Avatar, Modal } from "../../components/ui";
+import { AttachmentList, Avatar, LinkList, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
 import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
@@ -275,7 +275,7 @@ function TimeSection({ board, card, col }) {
   );
 }
 
-export default function CardDetail({ board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null }) {
+export default function CardDetail({ source = null, board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null }) {
   // Penanda baca (9 Des 2026): batas "belum dibaca" diambil saat pop-up dibuka, lalu kartu ditandai dibaca (juga saat ditutup).
   const location = useLocation();
   const navigate = useNavigate();
@@ -396,10 +396,26 @@ export default function CardDetail({ board, boards, card, access, people, guestP
 
         <TimeSection board={board} card={card} col={col} />
 
+        {source ? (
+          <>
+            {/* Board Desain (uji coba): isi request asli dari task sumber (hanya dibaca; datanya tetap di board Desain). */}
+            <section className="stack">
+              <h3 className="eyebrow">Brief</h3>
+              <p className="small muted" style={{ margin: 0 }}>{source.requesterName} · {source.division} · {source.category}</p>
+              <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{source.description || "Tidak ada brief."}</p>
+            </section>
+            <section className="stack">
+              <h3 className="eyebrow">Lampiran dan referensi</h3>
+              <AttachmentList task={source} />
+              <LinkList links={source.referenceLinks} />
+            </section>
+          </>
+        ) : (
         <section className="stack">
           <h3 className="eyebrow">Deskripsi</h3>
           <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{(origin ? origin.rest : card.description) || "Tidak ada deskripsi."}</p>
         </section>
+        )}
 
         <section className="stack" aria-labelledby="cd-subs">
           <div className="row-between">

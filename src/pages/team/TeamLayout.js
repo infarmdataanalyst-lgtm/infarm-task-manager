@@ -489,7 +489,7 @@ function TeamApp({ auth }) {
         {boardsLoading ? (
           <p className="muted">Memuat…</p>
         ) : allowedHere ? (
-          <Outlet context={{ navSlot, tasks, allTasks, showToast, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
           <p className="empty-box">
             Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>

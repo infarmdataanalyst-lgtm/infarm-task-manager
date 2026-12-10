@@ -31,7 +31,23 @@ export function tasksToCsv(tasks) {
 }
 
 export function downloadCsv(tasks, filename = "infarm-request-desain.csv") {
-  const blob = new Blob([tasksToCsv(tasks)], { type: "text/csv;charset=utf-8" });
+  downloadText(tasksToCsv(tasks), filename);
+}
+
+// Kartu board umum (10 Des 2026, Export CSV di board Desain uji coba): satu baris per kartu, bisa dibuka di Excel.
+export function cardsToCsv(board, cards) {
+  const header = ["Judul", "Kategori", "Kolom", "PIC", "Peminta", "Target", "Dibuat", "Di kolom ini sejak", "Subtask", "Alasan ditunda", "Ditutup", "Link hasil"];
+  const col = (c) => board.columns.find((x) => x.id === c.columnId)?.name || "";
+  const rows = cards.map((c) => [
+    c.title, c.category, col(c), c.pic || "-", c.requestedBy, c.targetDate ? fmtDay(c.targetDate) : "", fmtDateTime(c.createdAt), fmtDateTime(c.columnSince),
+    `${c.subtasks.filter((x) => x.done).length}/${c.subtasks.length}`, c.holdReason || "", c.closed ? `${c.closed}: ${c.closedReason || ""}` : "",
+    (c.resultLinks || []).map((l) => l.url).join(" "),
+  ]);
+  return "\ufeff" + [header, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
+}
+
+export function downloadText(text, filename) {
+  const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

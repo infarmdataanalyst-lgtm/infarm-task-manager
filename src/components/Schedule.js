@@ -47,7 +47,8 @@ function pack(items, x0, dw, width) {
       const [a, b] = itemSpan(it);
       const L = Math.max(0, dayDiff(x0, parseYmd(a)) * dw);
       const R = Math.min(width, (dayDiff(x0, parseYmd(b)) + 1) * dw);
-      return { it, L, R, point: !(it.start && it.end) };
+      // Titik (deadline/target) di tengah kolom tanggalnya (10 Des 2026; dulu di tepi kiri sehingga tampak sehari lebih awal).
+      return { it, L, R, point: !(it.start && it.end), cx: (L + R) / 2 };
     })
     .filter((p) => p.R > 0 && p.L < width)
     .sort((p, q) => p.L - q.L)
@@ -56,9 +57,10 @@ function pack(items, x0, dw, width) {
       const inside = !p.point && barW >= textW(p.it.title);
       // Label di luar bar: ke kiri bila tidak muat di kanan periode.
       const outW = inside ? 0 : textW(p.it.title) + 6;
-      const left = !inside && p.L + (p.point ? 16 : barW) + outW > width && p.L - outW > 0;
-      const end = left ? p.L + (p.point ? 14 : barW) : p.L + (p.point ? 14 : barW) + outW;
-      const start = left ? p.L - outW : p.L;
+      const L0 = p.point ? p.cx - 7 : p.L; // titik dihitung dari tengah kolom tanggalnya
+      const left = !inside && L0 + (p.point ? 16 : barW) + outW > width && L0 - outW > 0;
+      const end = left ? L0 + (p.point ? 14 : barW) : L0 + (p.point ? 14 : barW) + outW;
+      const start = left ? L0 - outW : L0;
       let lane = lanes.findIndex((e) => e + 6 <= start);
       if (lane < 0) {
         lanes.push(end);
@@ -148,12 +150,14 @@ function Bar({ p, top, tip }) {
   const cls = `tl-bar ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.summary ? "summary" : ""}`;
   const title = `${it.title}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
   const h = tip(it);
-  const outStyle = p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + (p.point ? 16 : p.barW) + 6, top: top + 4 };
+  const outStyle = p.point
+    ? (p.left ? { right: `calc(100% - ${p.cx - 12}px)`, top: top + 4 } : { left: p.cx + 12, top: top + 4 })
+    : (p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + p.barW + 6, top: top + 4 });
   const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}>{it.title}</span>;
   if (p.point) {
     return (
       <Link to={it.href || "#"} className="tl-link" {...h}>
-        <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.L + 1, top: top + 7, background: it.late ? undefined : it.color }} aria-hidden="true" />
+        <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.cx - 5, top: top + 7, background: it.late ? undefined : it.color }} aria-hidden="true" />
         {label}
         <span className="sr-only">{title}</span>
       </Link>

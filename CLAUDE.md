@@ -143,6 +143,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > atau pengerja subtask) + Semua deadline; warna titik kolom dan catatan kepala kolom seperti board Desain (`DESAIN_DOT`, `DESAIN_NOTE`); kolom Finish 30 hari terakhir (kecuali saat mencari);
 > kartu: "Terlambat N hari", peminta di bawah judul, "Ditunda:", tombol Tentukan PIC (nama desainer, kartu tetap di Request) / Mulai kerjakan (aktif untuk PIC atau SPV/Admin, hanya di UI) /
 > Ganti PIC ke …. Selain itu tetap UI board baru (kartu ringkas, subtask per tahap, komentar, Timeline, Kalender).
+> **10 Des 2026 pagi:** (1) Timeline: titik deadline/target di **tengah** kolom tanggalnya (`pack()` → `cx`; dulu di tepi kiri sehingga tampak sehari lebih awal), berlaku juga di Timeline board Desain.
+> (2) Kartu board tim: tanggal target tanpa kata "target" (seperti board Desain). (3) Desain uji coba: tombol tambah kartu diganti **Salin & buka form** (link form request, `copyRequestLink` dari outlet)
+> + **Export CSV** kartu sesuai filter (`cardsToCsv`/`downloadText` di `csv.js`), karena tugas Desain datang dari request divisi lain.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
