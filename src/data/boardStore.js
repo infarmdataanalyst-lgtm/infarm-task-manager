@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible, resolveCategory } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -39,7 +39,10 @@ function friendly(error) {
   if (msg.includes("tim_wajib")) return new Error("Pilih minimal satu tim.");
   if (msg.includes("email_tidak_valid")) return new Error("Isi Gmail yang benar, contoh nama@gmail.com.");
   if (msg.includes("sudah_terdaftar")) return new Error("Email ini sudah terdaftar dengan peran lain. Hubungi Admin.");
-  if (msg.includes("board_templates_board_id_name_key")) return new Error("Nama template itu sudah ada.");
+  if (msg.includes("board_templates_board_id_name_key") || msg.includes("board_templates_nama_unik")) return new Error("Nama kategori itu sudah ada.");
+  if (msg.includes("kategori_wajib")) return new Error("Pilih kategori: board ini mewajibkan kategori.");
+  if (msg.includes("kategori_tidak_ada")) return new Error("Kategori itu tidak ada di daftar board ini. Admin atau SPV bisa menambahkannya di Atur board.");
+  if (msg.includes("kategori_dipakai")) return new Error("Kategori ini masih dipakai kartu (termasuk arsip), jadi tidak bisa dihapus. Ganti namanya saja.");
   if (msg.includes("23503") && msg.includes("cards")) return new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
   if (msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST205") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
     return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");
@@ -119,7 +122,35 @@ function seedLocal() {
       history,
     };
   });
-  return migrateLocal({ divisions: DIVISIONS, boards: [board], cards, help });
+  return migrateLocalCategories(migrateLocal({ divisions: DIVISIONS, boards: [board], cards, help }));
+}
+
+// Kategori per board (11 Des 2026) di mode uji coba, sekali saja (raw.kat1): padanan bagian migrasi di schema.sql.
+// Kategori yang diketik di kartu masuk ke daftar board-nya; urutan diberi nomor; Prodev mewajibkan kategori; contoh Content Creator.
+function migrateLocalCategories(raw) {
+  if (raw.kat1) return raw;
+  raw.boards.forEach((b) => {
+    if (b.kind === "desain") return;
+    b.templates = b.templates || [];
+    if (b.slug === "content-creator" && !b.templates.length) {
+      b.templates.push(
+        { id: newId(), name: "Reels", items: [{ column: "Ide", title: "Tulis naskah dan shot list" }, { column: "Dikerjakan", title: "Shooting" }, { column: "Dikerjakan", title: "Editing dan caption" }] },
+        { id: newId(), name: "Feed", items: [] },
+        { id: newId(), name: "Story", items: [] },
+      );
+    }
+    raw.cards.filter((c) => c.board_id === b.id).forEach((c) => {
+      const v = (c.category || "").trim();
+      if (!v) return;
+      let t = b.templates.find((x) => x.name.toLowerCase() === v.toLowerCase());
+      if (!t) b.templates.push((t = { id: newId(), name: v, items: [], position: 1000 }));
+      c.category = t.name;
+    });
+    b.templates = b.templates.slice().sort((x, y) => (x.position || 0) - (y.position || 0) || x.name.localeCompare(y.name, "id")).map((t, i) => ({ ...t, position: i + 1 }));
+    if (b.slug === "prodev" && b.features && b.features.kategori_wajib === undefined) b.features = { ...b.features, kategori_wajib: true };
+  });
+  raw.kat1 = true;
+  return raw;
 }
 
 // Peran v9 (8 Des 2026) di mode uji coba: board "desain" (Tim Desain), board contoh Content Creator,
@@ -162,8 +193,8 @@ const readLocalRaw = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
     if (raw && Array.isArray(raw.boards)) {
-      if (!raw.v9) {
-        const next = migrateLocal({ help: [], ...raw });
+      if (!raw.v9 || !raw.kat1) {
+        const next = migrateLocalCategories(raw.v9 ? { help: [], ...raw } : migrateLocal({ help: [], ...raw }));
         localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
         return next;
       }
@@ -293,8 +324,9 @@ const cardRow = (f) => ({
 });
 
 // Kartu baru di kolom pertama; subtask diisi dari template (kolom dicocokkan dari nama), PIC = PIC kartu.
-export async function createCard(board, fields, templateName) {
-  if (!fields.title?.trim()) throw new Error("Isi nama kartu.");
+export async function createCard(board, input, templateName) {
+  if (!input.title?.trim()) throw new Error("Isi nama kartu.");
+  const fields = { ...input, category: resolveCategory(board, input.category) };
   const first = board.columns[0];
   const tpl = board.templates.find((t) => t.name === templateName);
   if (tpl?.items.length && !fields.pic) throw new Error("Pilih PIC kartu dulu: subtask dari template memakai PIC kartu.");
@@ -345,8 +377,12 @@ export async function ensurePrivateBoard() {
   return cache.boards.find((x) => x.id === id);
 }
 
-export async function updateCard(card, fields) {
-  if (!fields.title?.trim()) throw new Error("Isi nama kartu.");
+export async function updateCard(card, input) {
+  if (!input.title?.trim()) throw new Error("Isi nama kartu.");
+  // Kategori hanya diperiksa bila diubah (kartu lama tidak terkunci), sama dengan cards_before di SQL.
+  const cb = cache?.boards.find((b) => b.id === card.boardId);
+  const changed = (input.category || "").trim() !== (card.category || "");
+  const fields = { ...input, category: changed && cb ? resolveCategory(cb, input.category, { help: !!card.helpForCard }) : (input.category || "").trim() };
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
       const row = cardRow(fields);
@@ -702,27 +738,69 @@ export async function saveColumns(board, cols) {
   await reload();
 }
 
-// Template subtask: { id?, name, items: [{ column, title }] }.
-export async function saveTemplate(board, tpl) {
-  const name = (tpl.name || "").trim();
-  if (!name) throw new Error("Isi nama template.");
-  const items = (tpl.items || []).map((it) => ({ column: it.column, title: (it.title || "").trim() })).filter((it) => it.title);
-  if (board.templates.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== tpl.id)) throw new Error("Nama template itu sudah ada.");
-  if (!remote) {
-    return localAdmin((raw) => {
-      const b = localBoard(raw, board);
-      const t = b.templates.find((x) => x.id === tpl.id);
-      if (t) Object.assign(t, { name, items });
-      else b.templates.push({ id: newId(), name, items });
-    }, [board.divisionId]);
+// ─── Kategori per board (11 Des 2026, mockup Page 11) ───────────
+// Daftar kategori = board_templates: { id?, name, items: [{ column, title }] } (items boleh kosong). Diatur Admin dan SPV divisinya;
+// kategori board pribadi diatur pemiliknya (dan Admin). Ganti nama ikut mengubah kartu; kategori yang dipakai kartu tidak bisa dihapus.
+function localCategories(board, fn) {
+  if (board.kind === "pribadi") {
+    const m = localMember();
+    if (boardAccess(board, m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    const raw = readLocalRaw();
+    const result = fn(raw);
+    writeLocal(raw);
+    return result;
   }
-  if (tpl.id) must(await db().from("board_templates").update({ name, items }).eq("id", tpl.id).select("id").single());
-  else must(await db().from("board_templates").insert({ board_id: board.id, name, items }));
+  return localAdmin(fn, [board.divisionId]);
+}
+export async function saveCategory(board, cat) {
+  const name = (cat.name || "").trim();
+  if (!name) throw new Error("Isi nama kategori.");
+  const items = (cat.items || []).map((it) => ({ column: it.column, title: (it.title || "").trim() })).filter((it) => it.title);
+  if (board.templates.some((t) => t.name.toLowerCase() === name.toLowerCase() && t.id !== cat.id)) throw new Error("Nama kategori itu sudah ada.");
+  const position = Math.max(0, ...board.templates.map((t) => t.position || 0)) + 1;
+  if (!remote) {
+    return localCategories(board, (raw) => {
+      const b = localBoard(raw, board);
+      const t = b.templates.find((x) => x.id === cat.id);
+      if (t) {
+        if (t.name !== name) raw.cards.filter((c) => c.board_id === b.id && c.category === t.name).forEach((c) => { c.category = name; });
+        Object.assign(t, { name, items });
+      } else b.templates.push({ id: newId(), name, items, position });
+    });
+  }
+  if (cat.id) must(await db().from("board_templates").update({ name, items }).eq("id", cat.id).select("id").single());
+  else must(await db().from("board_templates").insert({ board_id: board.id, name, items, position }));
   await reload();
 }
-export async function deleteTemplate(board, tpl) {
-  if (!remote) return localAdmin((raw) => { const b = localBoard(raw, board); b.templates = b.templates.filter((t) => t.id !== tpl.id); }, [board.divisionId]);
-  must(await db().from("board_templates").delete().eq("id", tpl.id));
+export async function deleteCategory(board, cat) {
+  if (!remote) {
+    return localCategories(board, (raw) => {
+      const b = localBoard(raw, board);
+      const n = raw.cards.filter((c) => c.board_id === b.id && c.category === cat.name).length;
+      if (n) throw new Error("Kategori ini masih dipakai kartu (termasuk arsip), jadi tidak bisa dihapus. Ganti namanya saja.");
+      b.templates = b.templates.filter((t) => t.id !== cat.id);
+    });
+  }
+  must(await db().from("board_templates").delete().eq("id", cat.id).select("id").single());
+  await reload();
+}
+// Geser satu kategori naik (-1) atau turun (+1); semua kategori diberi nomor urut ulang.
+export async function moveCategory(board, cat, dir) {
+  const list = board.templates.slice();
+  const i = list.findIndex((t) => t.id === cat.id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  const order = list.map((t, k) => ({ id: t.id, position: k + 1 }));
+  if (!remote) {
+    return localCategories(board, (raw) => {
+      const b = localBoard(raw, board);
+      b.templates = order.map((o) => ({ ...b.templates.find((t) => t.id === o.id), position: o.position }));
+    });
+  }
+  for (const o of order.filter((o) => board.templates.find((t) => t.id === o.id)?.position !== o.position)) {
+    must(await db().from("board_templates").update({ position: o.position }).eq("id", o.id).select("id").single());
+  }
   await reload();
 }
 

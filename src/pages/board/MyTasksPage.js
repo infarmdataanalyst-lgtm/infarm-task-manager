@@ -62,7 +62,7 @@ export default function MyTasksPage() {
       const label = priv ? "Pribadi" : b.name;
       const slug = priv ? "pribadi" : b.slug;
       if (c.pic === me && groupOf(b, c) !== "selesai") {
-        out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", title: c.title, crumb: priv ? "papan pribadi" : b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: label, slug, who: c.pic });
+        out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", title: c.title, crumb: priv ? c.category || "papan pribadi" : b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: label, slug, who: c.pic });
       }
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
         key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${label} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
@@ -112,7 +112,7 @@ export default function MyTasksPage() {
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
-          <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => `Tim ${t.name}`).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
+          <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => (t.slug === "pribadi" ? "tugas pribadi" : `Tim ${t.name}`)).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
         </div>
         <span className="row" style={{ gap: 8 }}>
           {myPrivate && <Link to={`/tim/board/${myPrivate.slug}`} className="btn btn-outline">Papan pribadi</Link>}
@@ -229,7 +229,7 @@ export default function MyTasksPage() {
       </div>
       )}
       {privForm && (
-        <CardFormDialog board={privForm} card={null} people={[{ email: member.email, name: member.name, color: member.color }]} me={member} run={run} busy={busy}
+        <CardFormDialog board={boards.find((b) => b.id === privForm.id) || privForm} card={null} people={[{ email: member.email, name: member.name, color: member.color }]} me={member} run={run} busy={busy}
           onClose={() => setPrivForm(null)} onSaved={() => setPrivForm(null)} />
       )}
     </>

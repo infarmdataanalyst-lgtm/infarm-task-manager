@@ -1,11 +1,12 @@
 // Dialog kartu board umum: kartu baru/ubah, pindah kolom (alasan untuk Tertahan), tutup kartu, minta bantuan tim lain.
 
 import React, { useState } from "react";
+import { X } from "lucide-react";
 import { Modal } from "../../components/ui";
-import { activeStageId, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
+import { activeStageId, categoryRequired, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
-import { archiveCard, closeCard, createCard, deleteSubtask, moveCard, requestHelp, updateCard, updateSubtask } from "../../data/boardStore";
+import { archiveCard, closeCard, createCard, deleteSubtask, moveCard, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
 import { Select, DateInput } from "../../components/Controls";
 
 export function CardFormDialog({ board, card, people, me, run, busy, onClose, onSaved }) {
@@ -16,21 +17,36 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
     pic: card?.pic || (people.some((p) => p.name === me.name) ? me.name : people[0]?.name || ""),
     targetDate: card?.targetDate || "",
     description: card?.description || "",
-    template: "",
+    useTemplate: true,
   }));
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // 11 Des 2026: Kategori hanya di board yang memakainya (usesCategory); tugas pribadi tanpa kategori dan tanpa pilihan PIC.
+  const [newCat, setNewCat] = useState(null); // nama kategori baru (tugas pribadi) saat isian terbuka
+  // Kategori per board (11 Des 2026, mockup Page 11): pilihan dari daftar board (board.templates). Board tanpa kategori tidak menampilkan isian ini;
+  // tugas pribadi selalu menampilkannya karena pemiliknya bisa membuat kategori langsung dari sini ("+ Kategori baru…").
   const priv = board.kind === "pribadi";
-  const withCategory = usesCategory(board);
+  const cats = board.templates;
+  const withCategory = priv || usesCategory(board);
+  const required = categoryRequired(board);
   const namePlaceholder = priv ? "Contoh: Siapkan bahan rapat mingguan" : board.slug === "prodev" ? "Contoh: Pupuk organik cair 1 L" : "";
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const tplFor = (cat) => !withCategory ? undefined : board.templates.find((t) => t.name.toLowerCase() === cat.trim().toLowerCase())?.name || "";
-  const template = f.template === "" ? tplFor(f.category) : f.template === "-" ? "" : f.template;
-  const tpl = board.templates.find((t) => t.name === template);
+  const tpl = cats.find((t) => t.name === f.category);
+  const withTpl = !editing && !!tpl?.items.length && f.useTemplate;
+  const pickCategory = (e) => {
+    if (e.target.value === "__baru") setNewCat("");
+    else setF({ ...f, category: e.target.value });
+  };
+  const addCategory = async () => {
+    const n = (newCat || "").trim();
+    if (!n) return;
+    if (await run(() => saveCategory(board, { name: n, items: [] }), `Kategori ${n} ditambahkan.`)) {
+      setF({ ...f, category: cats.find((t) => t.name.toLowerCase() === n.toLowerCase())?.name || n });
+      setNewCat(null);
+    }
+  };
   const submit = async (e) => {
     e.preventDefault();
     const fields = { title: f.title, category: f.category, pic: f.pic || null, targetDate: f.targetDate || null, description: f.description };
-    const saved = await run(() => (editing ? updateCard(card, fields) : createCard(board, fields, template)), editing ? "Kartu diperbarui." : `${board.cardLabel} ditambahkan ke ${board.columns[0]?.name}.`);
+    const saved = await run(() => (editing ? updateCard(card, fields) : createCard(board, fields, withTpl ? tpl.name : "")), editing ? "Kartu diperbarui." : `${board.cardLabel} ditambahkan ke ${board.columns[0]?.name}.`);
     if (saved) onSaved(typeof saved === "string" ? saved : card?.id);
   };
   return (
@@ -44,10 +60,22 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
         <div className="pf-grid">
           {withCategory && (
             <div className="field">
-              <label className="label" htmlFor="cf-cat">Kategori (opsional)</label>
-              <input id="cf-cat" className="input" list="cf-cat-list" value={f.category} onChange={set("category")} placeholder={board.templates[0]?.name || ""} />
-              <datalist id="cf-cat-list">{board.templates.map((t) => <option key={t.id} value={t.name} />)}</datalist>
-              {board.templates.length > 0 && <span className="hint">Kategori yang punya template mengisi subtask otomatis.</span>}
+              <label className="label" htmlFor="cf-cat">{required ? "Kategori" : "Kategori (opsional)"}</label>
+              {newCat === null ? (
+                <Select id="cf-cat" className="select" value={f.category} onChange={pickCategory} required={required}>
+                  <option value="">{required ? "Pilih kategori" : "Tanpa kategori"}</option>
+                  {cats.map((t) => <option key={t.id} value={t.name}>{t.items.length ? `${t.name} · ${t.items.length} subtask` : t.name}</option>)}
+                  {f.category && !cats.some((t) => t.name === f.category) && <option value={f.category}>{f.category}</option>}
+                  {priv && <option value="__baru">+ Kategori baru…</option>}
+                </Select>
+              ) : (
+                <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <input id="cf-cat" className="input" autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="Nama kategori baru, mis. Rapat"
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCategory(); } if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setNewCat(null); } }} />
+                  <button type="button" className="btn btn-secondary" disabled={busy || !newCat.trim()} onClick={addCategory}>Tambah</button>
+                  <button type="button" className="icon-btn icon-btn-plain" onClick={() => setNewCat(null)} aria-label="Batal menambah kategori"><X size={16} aria-hidden="true" /></button>
+                </span>
+              )}
             </div>
           )}
           {!priv && (
@@ -65,26 +93,27 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
             <DateInput id="cf-target" className="input" value={f.targetDate} onChange={set("targetDate")} />
           </div>
         </div>
+        {!editing && tpl?.items.length > 0 && (
+          <div className="cf-tpl">
+            <label className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "flex-start", cursor: "pointer" }}>
+              <input type="checkbox" checked={f.useTemplate} onChange={(e) => setF({ ...f, useTemplate: e.target.checked })} style={{ marginTop: 3 }} />
+              <span className="stack" style={{ gap: 2 }}>
+                <strong className="small">Pakai subtask bawaan {tpl.name} ({tpl.items.length} subtask)</strong>
+                <span className="small muted">{f.useTemplate ? (priv || f.pic ? `Subtask dibuat di tiap tahapnya${priv ? "" : ` dengan PIC ${f.pic}`}; deadline diisi nanti di detail.` : "Pilih PIC kartu dulu: subtask bawaan memakai PIC kartu.") : "Subtask bisa ditambah nanti di detail."}</span>
+              </span>
+            </label>
+          </div>
+        )}
         <div className="field">
           <label className="label" htmlFor="cf-desc">{priv ? "Catatan (opsional)" : "Deskripsi (opsional)"}</label>
           <textarea id="cf-desc" className="textarea" rows={3} value={f.description} onChange={set("description")} />
         </div>
         {priv && <p className="small muted" style={{ margin: 0 }}>PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat dan mengubahnya." : "Hanya kamu dan Admin yang bisa mengubahnya; atasanmu bisa melihatnya."}</p>}
-        {!editing && withCategory && board.templates.length > 0 && (
-          <div className="field">
-            <label className="label" htmlFor="cf-tpl">Subtask dari template</label>
-            <Select id="cf-tpl" className="select" value={f.template === "" ? template || "-" : f.template} onChange={set("template")}>
-              <option value="-">Tanpa template</option>
-              {board.templates.map((t) => <option key={t.id} value={t.name}>{t.name} ({t.items.length} subtask)</option>)}
-            </Select>
-            <span className="hint">{tpl ? (f.pic ? `${tpl.items.length} subtask dibuat dengan PIC ${f.pic}; deadline diisi nanti di detail kartu.` : "Pilih PIC kartu dulu: subtask dari template memakai PIC kartu.") : "Subtask bisa ditambah nanti di detail kartu."}</span>
-          </div>
-        )}
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
           {editing ? <button type="button" className="btn btn-text" style={{ color: "var(--rose-700)" }} onClick={() => setConfirmDelete(true)}>Hapus kartu</button> : <span />}
           <span className="row" style={{ gap: 8 }}>
             <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-            <button type="submit" className="btn btn-primary" disabled={busy}>{editing ? "Simpan" : `Tambah ke ${board.columns[0]?.name}`}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || newCat !== null}>{editing ? "Simpan" : `Tambah ke ${board.columns[0]?.name}`}</button>
           </span>
         </div>
       </form>

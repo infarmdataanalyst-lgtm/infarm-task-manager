@@ -1378,6 +1378,8 @@ create table if not exists public.board_templates (
   items jsonb not null default '[]'::jsonb,
   unique (board_id, name)
 );
+-- 11 Des 2026: board_templates = daftar kategori kartu per board (urutan = position); items boleh kosong (kategori tanpa subtask).
+alter table public.board_templates add column if not exists position int not null default 0;
 
 create table if not exists public.cards (
   id uuid primary key default gen_random_uuid(),
@@ -1549,6 +1551,7 @@ declare
   v_stage uuid;
   v_from_pos int;
   v_open int;
+  v_cat text;
 begin
   if tg_op = 'INSERT' then
     new.created_at := now();
@@ -1564,7 +1567,8 @@ begin
     if new.board_id <> old.board_id then
       raise exception 'board_tetap' using hint = 'Kartu tidak bisa dipindah ke board lain.';
     end if;
-    if old.deleted_at is not null and new.deleted_at is not null and not public.is_admin() then
+    if old.deleted_at is not null and new.deleted_at is not null and not public.is_admin()
+       and coalesce(current_setting('infarm.sistem', true), '') <> '1' then
       raise exception 'kartu_terhapus' using hint = 'Kartu ini sudah dihapus.';
     end if;
     if new.column_id is distinct from old.column_id then
@@ -1596,6 +1600,24 @@ begin
     end if;
   else
     new.hold_reason := null;
+  end if;
+  -- Kategori per board (11 Des 2026, mockup Page 11): kategori harus ada di daftar board (board_templates; huruf besar/kecil disamakan),
+  -- dan wajib diisi bila board mengatur features.kategori_wajib (kecuali kartu bantuan dari tim lain). Hanya dicek saat kategori diisi/diubah,
+  -- jadi kartu lama tidak terkunci. Salinan sistem (infarm.sistem = 1) tidak dibatasi. Padanan JS: categoryError() di boardModel.js.
+  if coalesce(current_setting('infarm.sistem', true), '') <> '1'
+     and (tg_op = 'INSERT' or new.category is distinct from old.category) then
+    new.category := trim(coalesce(new.category, ''));
+    if new.category <> '' then
+      select name into v_cat from public.board_templates where board_id = new.board_id and lower(name) = lower(new.category) limit 1;
+      if v_cat is null then
+        raise exception 'kategori_tidak_ada' using hint = 'Kategori itu tidak ada di daftar board ini.';
+      end if;
+      new.category := v_cat;
+    elsif new.help_for_card is null
+      and exists (select 1 from public.boards where id = new.board_id and kind <> 'pribadi' and coalesce(features ->> 'kategori_wajib', '') = 'true')
+      and exists (select 1 from public.board_templates where board_id = new.board_id) then
+      raise exception 'kategori_wajib' using hint = 'Pilih kategori.';
+    end if;
   end if;
   new.updated_at := now();
   return new;
@@ -1930,8 +1952,8 @@ begin
   if p_copy_from is not null then
     insert into public.board_columns (board_id, name, position, status_group, reason_required)
       select nb.id, name, position, status_group, reason_required from public.board_columns where board_id = p_copy_from;
-    insert into public.board_templates (board_id, name, items)
-      select nb.id, name, items from public.board_templates where board_id = p_copy_from;
+    insert into public.board_templates (board_id, name, items, position)
+      select nb.id, name, items, position from public.board_templates where board_id = p_copy_from;
   end if;
   if not exists (select 1 from public.board_columns where board_id = nb.id) then
     insert into public.board_columns (board_id, name, position, status_group, reason_required) values
@@ -2355,3 +2377,99 @@ end;
 $$;
 revoke all on function public.salin_desain_ke_uji() from public, anon;
 grant execute on function public.salin_desain_ke_uji() to authenticated;
+
+-- ─── Kategori per board (11 Des 2026, mockup Page 11) ───────────
+-- Daftar kategori = board_templates (nama + subtask per tahap, boleh kosong). Tahap = kolom board, sama untuk semua kategori.
+-- Diatur Admin dan SPV divisinya (Atur board); kategori board pribadi diatur pemiliknya. Aman dijalankan ulang.
+
+-- Ganti nama kategori ikut mengubah kartu yang memakainya (termasuk kartu di arsip).
+create or replace function public.board_templates_after_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  prev text := current_setting('infarm.sistem', true);
+begin
+  if new.name is distinct from old.name then
+    perform set_config('infarm.sistem', '1', true);
+    update public.cards set category = new.name where board_id = new.board_id and category = old.name;
+    perform set_config('infarm.sistem', coalesce(prev, ''), true);
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists board_templates_after_update on public.board_templates;
+create trigger board_templates_after_update after update on public.board_templates
+  for each row execute function public.board_templates_after_update();
+
+-- Kategori yang dipakai kartu tidak bisa dihapus (ganti nama saja). Board yang sedang dihapus (cascade) tidak diperiksa.
+create or replace function public.board_templates_before_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  n int;
+begin
+  if exists (select 1 from public.boards where id = old.board_id) then
+    select count(*) into n from public.cards where board_id = old.board_id and category = old.name;
+    if n > 0 then
+      raise exception 'kategori_dipakai' using hint = format('Kategori ini dipakai %s kartu. Ganti namanya saja.', n);
+    end if;
+  end if;
+  return old;
+end;
+$$;
+drop trigger if exists board_templates_before_delete on public.board_templates;
+create trigger board_templates_before_delete before delete on public.board_templates
+  for each row execute function public.board_templates_before_delete();
+
+-- Kategori board pribadi: hanya terlihat oleh yang boleh melihat papan itu; diatur pemiliknya (dan Admin).
+drop policy if exists "Anggota melihat board_templates" on public.board_templates;
+create policy "Anggota melihat board_templates" on public.board_templates for select to authenticated
+  using (public.is_member() and exists (select 1 from public.boards b where b.id = board_id and (b.kind <> 'pribadi' or public.private_access(b.id) is not null)));
+drop policy if exists "Pemilik mengatur kategori pribadi" on public.board_templates;
+create policy "Pemilik mengatur kategori pribadi" on public.board_templates for all to authenticated
+  using (exists (select 1 from public.boards b where b.id = board_id and b.kind = 'pribadi' and public.private_access(b.id) = 'edit'))
+  with check (exists (select 1 from public.boards b where b.id = board_id and b.kind = 'pribadi' and public.private_access(b.id) = 'edit'));
+
+-- Kategori yang sudah diketik di kartu lama masuk ke daftar board-nya; tulisan kartu disamakan dengan nama di daftar.
+do $$
+begin
+  perform set_config('infarm.sistem', '1', true);
+  insert into public.board_templates (board_id, name, items, position)
+    select distinct on (c.board_id, lower(trim(c.category))) c.board_id, trim(c.category), '[]'::jsonb, 1000
+    from public.cards c
+    where trim(c.category) <> ''
+      and not exists (select 1 from public.board_templates t where t.board_id = c.board_id and lower(t.name) = lower(trim(c.category)))
+    order by c.board_id, lower(trim(c.category)), trim(c.category)
+  on conflict do nothing;
+  update public.cards c set category = t.name from public.board_templates t
+    where t.board_id = c.board_id and lower(t.name) = lower(trim(c.category)) and c.category <> t.name;
+  perform set_config('infarm.sistem', '', true);
+end;
+$$;
+
+-- Urutan awal: kategori yang belum berurutan (0) atau hasil pindahan di atas (1000) diurutkan menurut abjad.
+update public.board_templates t set position = r.rn
+from (
+  select id, row_number() over (partition by board_id order by position, lower(name)) as rn
+  from public.board_templates
+  where board_id in (select board_id from public.board_templates where position in (0, 1000))
+) r
+where t.id = r.id and t.position <> r.rn;
+
+do $$
+begin
+  create unique index if not exists board_templates_nama_unik on public.board_templates (board_id, lower(name));
+exception when unique_violation then
+  raise notice 'Ada nama kategori kembar (beda huruf besar/kecil) di satu board; index board_templates_nama_unik dilewati.';
+end;
+$$;
+
+-- Prodev: tiap produk punya jenis, jadi kategori wajib diisi (hanya bila belum pernah diatur).
+update public.boards set features = features || '{"kategori_wajib": true}'::jsonb
+  where slug = 'prodev' and not (features ? 'kategori_wajib');

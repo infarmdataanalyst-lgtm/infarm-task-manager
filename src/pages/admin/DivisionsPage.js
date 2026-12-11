@@ -45,9 +45,9 @@ function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
           <label className="label" htmlFor="nt-copy">Kolom awal</label>
           <Select id="nt-copy" className="select" value={f.copyFrom} onChange={set("copyFrom")}>
             <option value="">Bawaan: Antrean → Dikerjakan → Tertahan → Selesai</option>
-            {boards.map((b) => <option key={b.id} value={b.id}>Salin kolom dan template dari {b.name}</option>)}
+            {boards.map((b) => <option key={b.id} value={b.id}>Salin kolom dan kategori dari {b.name}</option>)}
           </Select>
-          <span className="small muted">Kolom, template subtask, dan anggota bisa diubah setelahnya di Atur board.</span>
+          <span className="small muted">Kolom, kategori, dan anggota bisa diubah setelahnya di Atur board.</span>
         </div>
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>

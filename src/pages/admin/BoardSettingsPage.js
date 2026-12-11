@@ -1,5 +1,5 @@
 // /tim/atur-board/:slug — Admin: pengaturan satu board tim (8 Des 2026). Sama untuk semua board umum.
-// Info board, kolom (urutan, kelompok status, alasan wajib), template subtask per kategori, fitur, anggota dan tamu.
+// Info board, kolom (urutan, kelompok status, alasan wajib), kategori kartu (+ subtask per tahap, 11 Des 2026), fitur, anggota dan tamu.
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2, "Admin atur board").
 
 import React, { useEffect, useMemo, useState } from "react";
@@ -7,8 +7,9 @@ import { Link, Navigate, useNavigate, useOutletContext, useParams } from "react-
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
-import { GROUPS, usesCategory } from "../../data/boardModel";
-import { deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
+import { GROUPS } from "../../data/boardModel";
+import { deleteBoard, saveColumns, setBoardMember, updateBoard } from "../../data/boardStore";
+import CategoriesEditor from "../board/CategoriesEditor";
 import { isAdmin, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
 
@@ -119,85 +120,6 @@ function ColumnsSection({ board, cards, run, busy }) {
   );
 }
 
-function TemplatesSection({ board, run, busy }) {
-  const [sel, setSel] = useState(board.templates[0]?.id || "baru");
-  const current = board.templates.find((t) => t.id === sel);
-  const initial = useMemo(() => (current ? { id: current.id, name: current.name, items: current.items.map((it) => ({ ...it })) } : { id: null, name: "", items: [] }), [current]);
-  const [tpl, setTpl] = useState(initial);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => setTpl(initial), [initial]);
-  const dirty = !sameJson(tpl, initial);
-  const cols = board.columns;
-  const add = (column) => setTpl({ ...tpl, items: [...tpl.items, { column, title: "" }] });
-  const patch = (idx, title) => setTpl({ ...tpl, items: tpl.items.map((it, j) => (j === idx ? { ...it, title } : it)) });
-  const remove = (idx) => setTpl({ ...tpl, items: tpl.items.filter((_, j) => j !== idx) });
-  const save = async () => {
-    const ok = await run(() => saveTemplate(board, tpl), tpl.id ? "Template disimpan." : `Template ${tpl.name.trim()} dibuat.`);
-    if (ok && !tpl.id) setSel(null);
-  };
-  // Setelah template baru tersimpan: pilih template dengan nama itu.
-  useEffect(() => {
-    if (sel === null) {
-      const t = board.templates.find((x) => x.name.toLowerCase() === tpl.name.trim().toLowerCase());
-      setSel(t ? t.id : board.templates[0]?.id || "baru");
-    }
-  }, [sel, board.templates, tpl.name]);
-  return (
-    <section className="card card-pad-lg stack" aria-labelledby="ab-tpl">
-      <div>
-        <h2 id="ab-tpl" className="h-section" style={{ margin: 0 }}>Template subtask</h2>
-        <p className="small muted" style={{ margin: "4px 0 0" }}>Dipilih saat {board.cardLabel.toLowerCase()} baru dibuat (otomatis bila kategorinya sama dengan nama template). PIC dan deadline diisi per kartu.</p>
-      </div>
-      <div className="segmented ab-tpl-tabs" role="group" aria-label="Template">
-        {board.templates.map((t) => <button key={t.id} type="button" aria-pressed={sel === t.id} onClick={() => setSel(t.id)}>{t.name}</button>)}
-        <button type="button" aria-pressed={sel === "baru"} onClick={() => setSel("baru")}><Plus size={14} aria-hidden="true" /> Template</button>
-      </div>
-      <div className="field" style={{ maxWidth: 360 }}>
-        <label className="label" htmlFor="ab-tpl-name">Nama template (= kategori)</label>
-        <input id="ab-tpl-name" className="input" value={tpl.name} onChange={(e) => setTpl({ ...tpl, name: e.target.value })} placeholder="Contoh: Fertilizer" />
-      </div>
-      <div className="ab-tpl-grid">
-        {cols.map((c) => {
-          const rows = tpl.items.map((it, idx) => ({ it, idx })).filter(({ it }) => it.column === c.name);
-          return (
-            <div key={c.id} className="ab-tpl-col">
-              <strong className="small">{c.name}</strong>
-              {rows.map(({ it, idx }) => (
-                <span key={idx} className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                  <input className="input" value={it.title} onChange={(e) => patch(idx, e.target.value)} aria-label={`Langkah di ${c.name}`} placeholder="Langkah" />
-                  <button type="button" className="icon-btn icon-btn-plain" onClick={() => remove(idx)} aria-label={`Hapus langkah ${it.title}`}><X size={16} aria-hidden="true" /></button>
-                </span>
-              ))}
-              <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => add(c.name)}><Plus size={14} aria-hidden="true" /> Langkah</button>
-            </div>
-          );
-        })}
-      </div>
-      <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
-        {tpl.id ? <button type="button" className="btn btn-text" style={{ color: "var(--rose-700)" }} onClick={() => setConfirm(true)}><Trash2 size={15} aria-hidden="true" /> Hapus template</button> : <span />}
-        {(dirty || !tpl.id) && (
-          <span className="row" style={{ gap: 8 }}>
-            {dirty && <button type="button" className="btn btn-neutral" onClick={() => setTpl(initial)}>Batal</button>}
-            <button type="button" className="btn btn-primary" disabled={busy || !tpl.name.trim()} onClick={save}>{tpl.id ? "Simpan template" : "Buat template"}</button>
-          </span>
-        )}
-      </div>
-      {confirm && (
-        <Modal labelledBy="ab-tpl-del" onClose={() => setConfirm(false)}>
-          <div className="stack-lg">
-            <h2 id="ab-tpl-del" className="h-section">Hapus template {tpl.name}?</h2>
-            <p>Kartu yang sudah dibuat dari template ini tidak berubah.</p>
-            <div className="modal-actions">
-              <button type="button" className="btn btn-neutral" onClick={() => setConfirm(false)}>Batal</button>
-              <button type="button" className="btn btn-danger" disabled={busy} onClick={async () => { if (await run(() => deleteTemplate(board, current), "Template dihapus.")) { setConfirm(false); setSel(board.templates.find((t) => t.id !== current.id)?.id || "baru"); } }}>Hapus</button>
-            </div>
-          </div>
-        </Modal>
-      )}
-    </section>
-  );
-}
-
 function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
   const [email, setEmail] = useState("");
   const [access, setAccess] = useState("anggota");
@@ -252,9 +174,8 @@ function FeaturesSection({ board, run, busy }) {
   const toggle = (key, value) => run(() => updateBoard(board, { features: { ...f, [key]: value } }), "Fitur board disimpan.");
   const items = [
     ["bantuan", "Minta dan menerima bantuan", "Kartu di board ini bisa meminta bantuan tim lain, dan tim lain bisa mengirim permintaan ke kolom pertama board ini."],
-    ["kategori", "Kategori kartu", "Isian Kategori di kartu baru, dipakai untuk memilih template subtask (mis. kategori produk di Prodev) dan rincian per kategori di Kinerja. Matikan bila pekerjaan tim ini tidak berkategori."],
   ];
-  const isOn = (key) => (key === "kategori" ? usesCategory(board) : !!f[key]);
+  const isOn = (key) => !!f[key];
   return (
     <section className="card card-pad-lg stack" aria-labelledby="ab-feat">
       <h2 id="ab-feat" className="h-section" style={{ margin: 0 }}>Fitur board</h2>
@@ -322,7 +243,7 @@ export default function BoardSettingsPage() {
             <h2 id="ab-legacy" className="h-section" style={{ margin: 0 }}>Board Tim Desain</h2>
             <p className="small muted" style={{ margin: 0 }}>
               Tim Desain masih memakai board lama: Request → On Progress → Delay → Finish, form request publik, waktu kerja, dan pemindahan lampiran ke Google Drive.
-              Kolom dan template belum bisa diatur di sini. Yang diatur di sini: siapa anggota Tim Desain (pilihan PIC) dan tamu.
+              Kolom dan kategori belum bisa diatur di sini. Yang diatur di sini: siapa anggota Tim Desain (pilihan PIC) dan tamu.
             </p>
             <Link to="/tim" className="btn btn-secondary" style={{ alignSelf: "flex-start" }}>Buka board Desain</Link>
           </section>
@@ -335,7 +256,7 @@ export default function BoardSettingsPage() {
         <div className="stack-lg" style={{ minWidth: 0 }}>
           <InfoSection board={board} divisions={divisions} run={run} busy={busy} />
           <ColumnsSection board={board} cards={cards} run={run} busy={busy} />
-          <TemplatesSection key={board.id} board={board} run={run} busy={busy} />
+          <CategoriesEditor key={board.id} board={board} cards={cards} run={run} busy={busy} />
         </div>
         <div className="stack-lg" style={{ minWidth: 0 }}>
           <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
@@ -353,7 +274,7 @@ export default function BoardSettingsPage() {
         <Modal labelledBy="ab-del-title" onClose={() => setConfirmDelete(false)}>
           <div className="stack-lg">
             <h2 id="ab-del-title" className="h-section">Hapus board {board.name}?</h2>
-            <p>Kolom, template, dan daftar anggota board ini ikut terhapus.</p>
+            <p>Kolom, kategori, dan daftar anggota board ini ikut terhapus.</p>
             <div className="modal-actions">
               <button type="button" className="btn btn-neutral" onClick={() => setConfirmDelete(false)}>Batal</button>
               <button type="button" className="btn btn-danger" disabled={busy}

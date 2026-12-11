@@ -4,7 +4,7 @@
 
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, Tags } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
 import { AttachmentStrip, Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
@@ -19,6 +19,7 @@ import { toYmd } from "../../lib/periods";
 import { teamName } from "../../lib/teamOverview";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
+import CategoriesEditor from "./CategoriesEditor";
 import { Select } from "../../components/Controls";
 
 const NEW_DAYS = 3;
@@ -287,6 +288,7 @@ export default function BoardPage() {
   const [stat, setStat] = useState("");
   const [due, setDue] = useState("all"); // gaya Desain: Semua deadline / hari ini / 7 hari / terlambat // kartu angka yang dipilih (10 Des 2026): belum | berjalan | tertahan | terlambat | selesai
   const [form, setForm] = useState(null); // { card } | { card: null }
+  const [catOpen, setCatOpen] = useState(false); // papan pribadi: atur kategori sendiri (11 Des 2026)
   const [move, setMove] = useState(null); // { card, columnId }
   const [archive, setArchive] = useState(false);
   const [dragId, setDragId] = useState(null);
@@ -341,7 +343,8 @@ export default function BoardPage() {
   const boardCols = board.columns;
   const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
   const done = doneThisYear;
-  const cats = [...new Set(open.map((c) => c.category).filter(Boolean))].sort();
+  // Filter kategori = daftar kategori board (urutan Atur board), ditambah kategori lama di kartu yang belum masuk daftar.
+  const cats = [...new Set([...board.templates.map((t) => t.name), ...open.map((c) => c.category).filter(Boolean)])].filter((n) => open.some((c) => c.category === n));
   const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
   const drop = async (col) => {
     const card = boardCards.find((c) => c.id === dragId);
@@ -416,7 +419,7 @@ export default function BoardPage() {
           </Select>
         )}
         {cats.length > 0 && (
-          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Kategori">
+          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter kategori">
             <option value="">Semua kategori</option>
             {cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
@@ -438,7 +441,9 @@ export default function BoardPage() {
         <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai filter"><Download size={16} aria-hidden="true" /> Export CSV</button>
         {look ? (
           <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
-        ) : canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
+        ) : null}
+        {board.kind === "pribadi" && canEdit && <button type="button" className="btn btn-secondary" onClick={() => setCatOpen(true)}><Tags size={16} aria-hidden="true" /> Kategori</button>}
+        {!look && canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 
       {view === "board" ? (
@@ -494,6 +499,12 @@ export default function BoardPage() {
       {form && (
         <CardFormDialog board={board} card={form.card} people={people} me={member} run={run} busy={busy} onClose={() => setForm(null)}
           onSaved={(id) => { setForm(null); if (id) navigate(`/tim/board/${slug}/kartu/${id}`); else closeCardView(); }} />
+      )}
+      {catOpen && (
+        <Modal labelledBy={`cat-h-${board.id}`} className="cat-modal" onClose={() => setCatOpen(false)}>
+          <CategoriesEditor board={board} cards={boardCards} run={run} busy={busy} title="Kategori tugas pribadi" />
+          <div className="modal-actions"><button type="button" className="btn btn-neutral" onClick={() => setCatOpen(false)}>Tutup</button></div>
+        </Modal>
       )}
       {move && <MoveDialog board={board} card={boardCards.find((c) => c.id === move.card.id) || move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
       {archive && <ArchiveDialog board={board} cards={closed} canEdit={canEdit} run={run} busy={busy} onOpen={(c) => { setArchive(false); openCard(c); }} onClose={() => setArchive(false)} />}
