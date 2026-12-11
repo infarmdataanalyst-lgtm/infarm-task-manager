@@ -142,7 +142,18 @@ export default function DivisionsPage() {
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
 
   if (loading) return <p className="muted">Memuat divisi…</p>;
-  if (!div) return <p className="empty-box">{admin ? "Belum ada divisi." : "Kamu belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
+  // Belum ada divisi (mis. database baru dikosongkan): Admin tetap bisa menambah divisi pertama dari sini.
+  if (!div) {
+    return (
+      <>
+        <div className="empty-box row" style={{ gap: 12, justifyContent: "space-between", flexWrap: "wrap" }}>
+          <span>{admin ? "Belum ada divisi. Tambahkan divisi pertama, lalu buat tim di dalamnya." : "Kamu belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</span>
+          {admin && <button type="button" className="btn btn-primary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi baru</button>}
+        </div>
+        {dialog === "division" && <NewDivisionDialog run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); setParams({ divisi: id }); }} />}
+      </>
+    );
+  }
 
   const divBoards = boards.filter((b) => b.divisionId === div.id);
   const inDivision = (m) => m.email === div.spvEmail || divBoards.some((b) => b.members.some((x) => x.email === m.email && x.access === "anggota"));

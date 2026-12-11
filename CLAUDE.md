@@ -209,7 +209,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (mode uji coba: `migrateLocalCategories`, `raw.kat1`). Filter Kategori board = daftar board (aria-label "Filter kategori"); Tugas saya: "Tugas pribadi · <kategori>". `buat_board()` menyalin urutan kategori.
 > **11 Des 2026 sore, kosongkan database dev:** `supabase/reset-dev.sql` (konfirmasi teks `KOSONGKAN DEV`; menolak bila tidak ada Admin aktif) mengosongkan semua tabel aplikasi lewat
 > `TRUNCATE … CASCADE` (riwayat tidak mencatat apa pun) dan menghapus akun selain Admin; lalu `schema.sql` dijalankan ulang untuk data bawaan, dan bucket `references` dikosongkan lewat Storage.
-> Hanya untuk Supabase dev; langkahnya di `docs/PANDUAN-DEV.md`.
+> Hanya untuk Supabase dev; langkahnya di `docs/PANDUAN-DEV.md`. Divisi & tim saat belum ada divisi kini menampilkan tombol **Divisi baru** untuk Admin (dulu hanya teks "Belum ada divisi.").
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
