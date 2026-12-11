@@ -207,6 +207,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Padanan JS: `usesCategory()` (= board punya kategori), `categoryRequired()`, `resolveCategory()` di `boardModel.js`; `saveCategory`, `deleteCategory`, `moveCategory` di `boardStore.js` (dulu
 > `saveTemplate`/`deleteTemplate`). Migrasi `schema.sql`: kategori yang sudah diketik di kartu masuk ke daftar board-nya, tulisan kartu disamakan, urutan abjad, Prodev `kategori_wajib = true`
 > (mode uji coba: `migrateLocalCategories`, `raw.kat1`). Filter Kategori board = daftar board (aria-label "Filter kategori"); Tugas saya: "Tugas pribadi · <kategori>". `buat_board()` menyalin urutan kategori.
+> **11 Des 2026 sore, kosongkan database dev:** `supabase/reset-dev.sql` (konfirmasi teks `KOSONGKAN DEV`; menolak bila tidak ada Admin aktif) mengosongkan semua tabel aplikasi lewat
+> `TRUNCATE … CASCADE` (riwayat tidak mencatat apa pun) dan menghapus akun selain Admin; lalu `schema.sql` dijalankan ulang untuk data bawaan, dan bucket `references` dikosongkan lewat Storage.
+> Hanya untuk Supabase dev; langkahnya di `docs/PANDUAN-DEV.md`.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -471,6 +474,7 @@ supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemil
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
+supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql
 supabase/reset-anggota.sql ganti SEMUA anggota (mis. akun uji coba → akun asli); opsional kosongkan task uji coba
 docs/PANDUAN-SUPABASE.md   panduan non-teknis menyiapkan Supabase + Google + Vercel
 src/data/

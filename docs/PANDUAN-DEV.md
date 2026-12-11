@@ -128,6 +128,18 @@ on conflict (email) do update
 5. Panduan: menu akun (avatar) → **Panduan penggunaan**. Periksa isinya untuk setiap peran (tombol "Semua peran") dan Cetak / simpan PDF.
    Panduan ini wajib sudah benar sebelum `develop` di-merge ke `main`.
 
+## 11 Des 2026: mengosongkan database dev (seperti belum pernah dipakai)
+
+Pakai `supabase/reset-dev.sql`, **hanya di proyek Supabase dev**. Tidak bisa dibatalkan.
+
+1. Pastikan proyek yang terbuka di Supabase adalah `infarm-task-manager-dev`.
+2. SQL Editor → tempel `supabase/reset-dev.sql` → ubah teks konfirmasi menjadi persis `KOSONGKAN DEV` → Run.
+   Semua task, kartu, board tim, divisi, data Prodev/katalog lama, dan akun selain Admin terhapus. Tabel hasil: semua 0, kecuali `team_members` = jumlah Admin.
+3. Jalankan ulang `supabase/schema.sql` → Run. Divisi awal, board Tim Desain, dan board Tim Prodev (kolom + kategori) terisi lagi.
+4. Storage → bucket `references` → pilih semua folder → Delete (lampiran lama).
+5. Masuk sebagai Admin, lalu tambahkan SPV, Direksi, dan Anggota lewat aplikasi (Anggota, Divisi & tim).
+   Bila ingin contoh data Prodev lagi: jalankan `supabase/board-prodev-dummy.sql`.
+
 ## Nanti: pindah ke production (setelah semua tahap siap)
 
 Urutan ini penting karena di production SPV sekarang berperan `admin`:
