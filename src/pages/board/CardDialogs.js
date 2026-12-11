@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Modal } from "../../components/ui";
-import { activeStageId, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers } from "../../data/boardModel";
+import { activeStageId, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
 import { archiveCard, closeCard, createCard, deleteSubtask, moveCard, requestHelp, updateCard, updateSubtask } from "../../data/boardStore";
@@ -19,8 +19,12 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
     template: "",
   }));
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // 11 Des 2026: Kategori hanya di board yang memakainya (usesCategory); tugas pribadi tanpa kategori dan tanpa pilihan PIC.
+  const priv = board.kind === "pribadi";
+  const withCategory = usesCategory(board);
+  const namePlaceholder = priv ? "Contoh: Siapkan bahan rapat mingguan" : board.slug === "prodev" ? "Contoh: Pupuk organik cair 1 L" : "";
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const tplFor = (cat) => board.templates.find((t) => t.name.toLowerCase() === cat.trim().toLowerCase())?.name || "";
+  const tplFor = (cat) => !withCategory ? undefined : board.templates.find((t) => t.name.toLowerCase() === cat.trim().toLowerCase())?.name || "";
   const template = f.template === "" ? tplFor(f.category) : f.template === "-" ? "" : f.template;
   const tpl = board.templates.find((t) => t.name === template);
   const submit = async (e) => {
@@ -32,35 +36,41 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   return (
     <Modal labelledBy="cf-title" onClose={() => !confirmDelete && onClose()}>
       <form className="stack-lg" onSubmit={submit}>
-        <h2 id="cf-title" className="h-section">{editing ? `Ubah ${board.cardLabel.toLowerCase()}` : board.firstLabel}</h2>
+        <h2 id="cf-title" className="h-section">{priv ? (editing ? "Ubah tugas pribadi" : "Tugas pribadi baru") : editing ? `Ubah ${board.cardLabel.toLowerCase()}` : board.firstLabel}</h2>
         <div className="field">
-          <label className="label" htmlFor="cf-name">Nama {board.cardLabel.toLowerCase()}</label>
-          <input id="cf-name" className="input" required value={f.title} onChange={set("title")} placeholder="Contoh: Pupuk organik cair 1 L" />
+          <label className="label" htmlFor="cf-name">{priv ? "Judul" : `Nama ${board.cardLabel.toLowerCase()}`}</label>
+          <input id="cf-name" className="input" required value={f.title} onChange={set("title")} placeholder={namePlaceholder} />
         </div>
         <div className="pf-grid">
+          {withCategory && (
+            <div className="field">
+              <label className="label" htmlFor="cf-cat">Kategori (opsional)</label>
+              <input id="cf-cat" className="input" list="cf-cat-list" value={f.category} onChange={set("category")} placeholder={board.templates[0]?.name || ""} />
+              <datalist id="cf-cat-list">{board.templates.map((t) => <option key={t.id} value={t.name} />)}</datalist>
+              {board.templates.length > 0 && <span className="hint">Kategori yang punya template mengisi subtask otomatis.</span>}
+            </div>
+          )}
+          {!priv && (
+            <div className="field">
+              <label className="label" htmlFor="cf-pic">PIC</label>
+              <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
+                <option value="">Belum ditentukan</option>
+                {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
+                {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
+              </Select>
+            </div>
+          )}
           <div className="field">
-            <label className="label" htmlFor="cf-cat">Kategori</label>
-            <input id="cf-cat" className="input" list="cf-cat-list" value={f.category} onChange={set("category")} placeholder="Fertilizer" />
-            <datalist id="cf-cat-list">{board.templates.map((t) => <option key={t.id} value={t.name} />)}</datalist>
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="cf-pic">PIC</label>
-            <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
-              <option value="">Belum ditentukan</option>
-              {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-              {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
-            </Select>
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="cf-target">Target</label>
+            <label className="label" htmlFor="cf-target">{priv ? "Deadline" : "Target"}</label>
             <DateInput id="cf-target" className="input" value={f.targetDate} onChange={set("targetDate")} />
           </div>
         </div>
         <div className="field">
-          <label className="label" htmlFor="cf-desc">Deskripsi (opsional)</label>
+          <label className="label" htmlFor="cf-desc">{priv ? "Catatan (opsional)" : "Deskripsi (opsional)"}</label>
           <textarea id="cf-desc" className="textarea" rows={3} value={f.description} onChange={set("description")} />
         </div>
-        {!editing && board.templates.length > 0 && (
+        {priv && <p className="small muted" style={{ margin: 0 }}>PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat dan mengubahnya." : "Hanya kamu dan Admin yang bisa mengubahnya; atasanmu bisa melihatnya."}</p>}
+        {!editing && withCategory && board.templates.length > 0 && (
           <div className="field">
             <label className="label" htmlFor="cf-tpl">Subtask dari template</label>
             <Select id="cf-tpl" className="select" value={f.template === "" ? template || "-" : f.template} onChange={set("template")}>

@@ -147,7 +147,7 @@ const SECTIONS = [
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
             "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
-            "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri tanpa memilih board. Papan pribadimu dibuat otomatis saat pertama dipakai (Belum mulai → Dikerjakan → Tertahan → Selesai) dan bisa dibuka lewat tombol Papan pribadi. Tugas pribadi tampil di daftar dengan label Pribadi.",
+            "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri tanpa memilih board, kategori, atau PIC (cukup judul, deadline, dan catatan). Papan pribadimu dibuat otomatis saat pertama dipakai (Belum mulai → Dikerjakan → Tertahan → Selesai) dan bisa dibuka lewat tombol Papan pribadi. Tugas pribadi tampil di daftar dengan label Pribadi.",
             "Siapa yang melihat tugas pribadi: hanya kamu yang bisa mengubahnya (dan Admin). Tugas pribadi Anggota terlihat oleh SPV divisinya dan Direksi; milik SPV terlihat oleh Direksi; milik Direksi hanya oleh Direksi itu dan Admin. Tugas pribadi Anggota dan SPV ikut dihitung di Kinerja pegawai.",
             "Pekerjaan bersama SPV dan Direksi: Admin bisa membuat divisi Manajemen dengan tim SPV (Admin › Divisi & tim), lalu memasukkan semua SPV dan Direksi sebagai anggota. Isinya terlihat semua anggotanya.",
           ]}
@@ -222,7 +222,7 @@ const SECTIONS = [
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
           items={[
-            "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
+            "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, PIC, target, dan deskripsi. Kategori hanya muncul di board yang memakainya (mis. Prodev, untuk memilih template subtask); fitur ini diatur di Atur board › Fitur board › Kategori kartu.",
             "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. PIC juga wajib dipilih (tombol Tambah nonaktif sampai PIC dipilih, dan PIC subtask tidak bisa dikosongkan). Subtask juga punya tanggal mulai (opsional) dan deadline. Template subtask memakai PIC kartu, jadi pilih PIC kartu dulu bila memakai template. Klik subtask untuk mengubahnya langsung.",
             "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah. Kartu baru bisa pindah ke tahap berikutnya setelah semua subtask di tahap sekarang selesai. Bila masih ada yang belum, Pindah ke… menampilkan daftarnya dengan tombol Selesai dan Hapus; selesaikan atau hapus dulu, lalu pindahkan. Pindah ke Tertahan, mundur ke tahap sebelumnya, dan menutup kartu tetap bisa kapan saja.",
             "Kartu angka di atas board (Belum mulai, Berjalan, Tertahan, Subtask terlambat, Selesai) bisa diklik untuk menyaring kartu; semua kolom tetap tampil, kartu hasil saringan tetap di tahapnya dan kolom lain kosong. Klik lagi kartu angka itu atau Reset filter untuk melepas.",

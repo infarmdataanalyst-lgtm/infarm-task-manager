@@ -7,7 +7,7 @@ import { Link, Navigate, useNavigate, useOutletContext, useParams } from "react-
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
-import { GROUPS } from "../../data/boardModel";
+import { GROUPS, usesCategory } from "../../data/boardModel";
 import { deleteBoard, deleteTemplate, saveColumns, saveTemplate, setBoardMember, updateBoard } from "../../data/boardStore";
 import { isAdmin, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
@@ -252,7 +252,9 @@ function FeaturesSection({ board, run, busy }) {
   const toggle = (key, value) => run(() => updateBoard(board, { features: { ...f, [key]: value } }), "Fitur board disimpan.");
   const items = [
     ["bantuan", "Minta dan menerima bantuan", "Kartu di board ini bisa meminta bantuan tim lain, dan tim lain bisa mengirim permintaan ke kolom pertama board ini."],
+    ["kategori", "Kategori kartu", "Isian Kategori di kartu baru, dipakai untuk memilih template subtask (mis. kategori produk di Prodev) dan rincian per kategori di Kinerja. Matikan bila pekerjaan tim ini tidak berkategori."],
   ];
+  const isOn = (key) => (key === "kategori" ? usesCategory(board) : !!f[key]);
   return (
     <section className="card card-pad-lg stack" aria-labelledby="ab-feat">
       <h2 id="ab-feat" className="h-section" style={{ margin: 0 }}>Fitur board</h2>
@@ -262,8 +264,8 @@ function FeaturesSection({ board, run, busy }) {
       </div>
       {items.map(([key, title, desc]) => (
         <label key={key} className="ab-feature" style={{ cursor: "pointer" }}>
-          <input type="checkbox" className="sr-only" role="switch" checked={!!f[key]} disabled={busy} onChange={(e) => toggle(key, e.target.checked)} />
-          <span className={`ab-switch ${f[key] ? "on" : ""}`} aria-hidden="true" />
+          <input type="checkbox" className="sr-only" role="switch" checked={isOn(key)} disabled={busy} onChange={(e) => toggle(key, e.target.checked)} />
+          <span className={`ab-switch ${isOn(key) ? "on" : ""}`} aria-hidden="true" />
           <span className="stack" style={{ gap: 2 }}><strong className="small">{title}</strong><span className="small muted">{desc}</span></span>
         </label>
       ))}

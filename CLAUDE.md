@@ -196,6 +196,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > semua peran** (`canSeeMyTasks`, termasuk Direksi). Kinerja pegawai: `visiblePeople(…, { privateBoards, divisions })` menambahkan board pribadi sebagai "tim" Tugas pribadi pemiliknya
 > (Anggota dan SPV; Direksi/Admin tidak diukur), jadi SPV terukur walau tidak menjadi anggota tim. **Board kepemimpinan** tanpa kode baru: Admin membuat divisi Manajemen + tim SPV,
 > anggotanya semua SPV dan Direksi (Direksi anggota board = edit, sudah diuji di Postgres lokal).
+> **11 Des 2026 sore, kategori kartu opsional (masukan pemilik proyek: tidak semua pekerjaan berkategori):** `usesCategory(board)` di `boardModel.js`: fitur board **"Kategori kartu"**
+> (`features.kategori`, Atur board › Fitur board); bila belum diatur, aktif hanya untuk board yang punya template subtask (Prodev). Board pribadi tanpa kategori. Tanpa kategori: isian Kategori dan
+> pilihan template tidak tampil di dialog kartu, kepala pop-up kartu tanpa "Tanpa kategori", bagian "Per kategori" di Kinerja tim disembunyikan. Dialog tugas pribadi: Judul, Deadline, Catatan saja
+> (tanpa Kategori dan PIC). Contoh nama "Pupuk organik cair 1 L" hanya di board Prodev. Tidak ada perubahan database (kolom `cards.category` tetap, boleh kosong).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

@@ -18,7 +18,7 @@ import { Avatar, useNow } from "../../components/ui";
 import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
-import { columnSegments, groupOf } from "../../data/boardModel";
+import { columnSegments, groupOf, usesCategory } from "../../data/boardModel";
 
 const DAY = 86400000;
 
@@ -263,7 +263,7 @@ export default function TeamAnalyticsPage() {
         </div>
       </section>
 
-      <section className="card card-pad-lg stack" aria-labelledby="ap-cat">
+      {usesCategory(board) && <section className="card card-pad-lg stack" aria-labelledby="ap-cat">
         <h2 id="ap-cat" className="h-section">Per kategori (semua waktu)</h2>
         <div className="table-scroll">
           <table className="data-table" style={{ minWidth: 640 }}>
@@ -276,7 +276,7 @@ export default function TeamAnalyticsPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
     </>
   );
 }

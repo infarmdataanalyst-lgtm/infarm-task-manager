@@ -8,7 +8,7 @@ import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Li
 import { AttachmentList, Avatar, LinkList, Modal } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf } from "../../data/boardModel";
+import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, usesCategory } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -360,7 +360,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
           </div>
         </div>
         <h2 id="cd-title" style={{ fontSize: 18, fontWeight: 700 }}>{card.title}</h2>
-        <p className="muted">{card.category || "Tanpa kategori"}{creator ? ` · dibuat ${creator}` : ""} · {fmtDateTime(card.createdAt)}</p>
+        <p className="muted">{[usesCategory(board) || card.category ? card.category || "Tanpa kategori" : null, creator ? `dibuat ${creator}` : null, fmtDateTime(card.createdAt)].filter(Boolean).join(" · ")}</p>
         {card.sourceTask && <span className="small muted">Salinan uji coba dari board Desain. <Link to={`/tim/task/${card.sourceTask}`}>Buka task aslinya</Link></span>}
       </div>
 

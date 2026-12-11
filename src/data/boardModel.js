@@ -99,6 +99,14 @@ export function boardAccess(board, member) {
   return null;
 }
 
+// Kategori kartu (11 Des 2026, masukan pemilik proyek): hanya untuk board yang memakainya (mis. Prodev: kategori produk = template subtask).
+// Fitur board "kategori" (Atur board); bila belum diatur, aktif hanya untuk board yang punya template subtask. Board pribadi tanpa kategori.
+export function usesCategory(board) {
+  if (!board || board.kind === "pribadi") return false;
+  if (typeof board.features?.kategori === "boolean") return board.features.kategori;
+  return (board.templates || []).length > 0;
+}
+
 // Padanan private_access() di SQL (dipakai mode uji coba untuk menyaring board pribadi). members = semua akun (dengan peran);
 // boards = semua board (untuk mencari tim Anggota pemilik); divisions = divisi dengan spvEmail.
 export function privateVisible(board, member, members, boards, divisions) {
