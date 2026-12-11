@@ -10,9 +10,10 @@ import { useBoards } from "../../data/useBoards";
 import { myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
 import { CalendarView } from "../../components/Schedule";
-import { CalendarDays, List } from "lucide-react";
+import { CalendarDays, List, Plus } from "lucide-react";
 import { boardAccess, canCheckSubtask, columnOf, groupOf, HELP_STATUS } from "../../data/boardModel";
-import { helpStatus, updateSubtask } from "../../data/boardStore";
+import { ensurePrivateBoard, helpStatus, updateSubtask } from "../../data/boardStore";
+import { CardFormDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
 
 const FILTERS = [["semua", "Semua"], ["hari", "Hari ini"], ["minggu", "Minggu ini"], ["telat", "Terlambat"]];
@@ -32,7 +33,9 @@ const BUCKETS = [["telat", "Terlambat"], ["hari", "Hari ini"], ["minggu", "7 har
 
 export default function MyTasksPage() {
   const { member, tasks, colorOf, showToast } = useOutletContext();
-  const { boards, cards, loading } = useBoards();
+  // allBoards/allCards: termasuk board pribadi (11 Des 2026: tugas pribadi tampil di sini dengan label "Pribadi").
+  const { allBoards: boards, allCards: cards, privateBoards = [], loading } = useBoards();
+  const [privForm, setPrivForm] = useState(null); // board pribadi saat dialog "Tugas pribadi baru" terbuka
   const [run, busy] = useAction(showToast);
   const [filter, setFilter] = useState("semua");
   const [groupBy, setGroupBy] = useState("deadline");
@@ -41,6 +44,12 @@ export default function MyTasksPage() {
   const [help, setHelp] = useState([]);
   const [expanded, setExpanded] = useState({});
   const me = member.name;
+  // Tugas pribadi (11 Des 2026, mockup Page 10): board pribadi dibuat otomatis saat pertama dipakai; PIC = akun ini.
+  const myPrivate = privateBoards.find((b) => b.ownerEmail === member.email);
+  const newPrivate = async () => {
+    const b = myPrivate || (await run(() => ensurePrivateBoard()));
+    if (b) setPrivForm(b);
+  };
 
   const items = useMemo(() => {
     const out = [];
@@ -49,12 +58,15 @@ export default function MyTasksPage() {
       if (!b || c.closed) return;
       const col = columnOf(b, c);
       const canEdit = boardAccess(b, member) === "edit";
+      const priv = b.kind === "pribadi";
+      const label = priv ? "Pribadi" : b.name;
+      const slug = priv ? "pribadi" : b.slug;
       if (c.pic === me && groupOf(b, c) !== "selesai") {
-        out.push({ key: `k-${c.id}`, kind: "Kartu", title: c.title, crumb: b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: c.pic });
+        out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", title: c.title, crumb: priv ? "papan pribadi" : b.name, column: col?.name, due: c.targetDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: label, slug, who: c.pic });
       }
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
-        key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${b.name} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
-        due: s.dueDate, start: s.startDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: b.name, slug: b.slug, who: s.pic, sub: s, card: c, canEdit,
+        key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${label} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
+        due: s.dueDate, start: s.startDate, href: `/tim/board/${b.slug}/kartu/${c.id}`, board: label, slug, who: s.pic, sub: s, card: c, canEdit,
         // Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore).
         stageOk: canCheckSubtask(b, c, s), stageName: b.columns.find((x) => x.id === s.columnId)?.name,
       }));
@@ -83,7 +95,7 @@ export default function MyTasksPage() {
     const slugs = [...new Set([...myTeams(member).map((t) => t.slug), ...items.map((it) => it.slug)])];
     return slugs.map((slug, i) => {
       const b = boards.find((x) => x.slug === slug);
-      return { slug, name: (b?.name || "Tim Desain").replace(/^Tim /, ""), color: TEAM_COLORS[i % TEAM_COLORS.length] };
+      return { slug, name: slug === "pribadi" ? "Pribadi" : (b?.name || "Tim Desain").replace(/^Tim /, ""), color: slug === "pribadi" ? "#6b4e3d" : TEAM_COLORS[i % TEAM_COLORS.length] };
     });
   }, [member, items, boards]);
   const multiTeam = teamList.length > 1;
@@ -103,6 +115,8 @@ export default function MyTasksPage() {
           <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => `Tim ${t.name}`).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
         </div>
         <span className="row" style={{ gap: 8 }}>
+          {myPrivate && <Link to={`/tim/board/${myPrivate.slug}`} className="btn btn-outline">Papan pribadi</Link>}
+          <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
           <span className="segmented" role="group" aria-label="Tampilan">
             <button type="button" aria-pressed={mode === "daftar"} onClick={() => setMode("daftar")}><List size={15} aria-hidden="true" /> Daftar</button>
             <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
@@ -213,6 +227,10 @@ export default function MyTasksPage() {
           </section>
         </aside>
       </div>
+      )}
+      {privForm && (
+        <CardFormDialog board={privForm} card={null} people={[{ email: member.email, name: member.name, color: member.color }]} me={member} run={run} busy={busy}
+          onClose={() => setPrivForm(null)} onSaved={() => setPrivForm(null)} />
       )}
     </>
   );

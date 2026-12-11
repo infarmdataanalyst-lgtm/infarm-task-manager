@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -199,7 +199,10 @@ const toCache = (raw) => {
   const c = shape(raw.divisions, raw.boards, raw.cards.filter((x) => !x.deleted_at));
   const m = localMember();
   if (!m) return c;
-  return { ...c, cards: c.cards.filter((k) => cardVisibleTo(c.boards.find((b) => b.id === k.boardId), k, m)) };
+  // Board pribadi orang lain hanya untuk yang berhak (padanan private_access()).
+  const members = readLocalMembers();
+  const boards = c.boards.filter((b) => b.kind !== "pribadi" || privateVisible(b, m, members, c.boards, c.divisions));
+  return { ...c, boards, cards: c.cards.filter((k) => { const b = boards.find((x) => x.id === k.boardId); return !!b && cardVisibleTo(b, k, m); }) };
 };
 function writeLocal(raw) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(raw));
@@ -314,6 +317,32 @@ export async function createCard(board, fields, templateName) {
   if (subs.length) must(await db().from("subtasks").insert(subs.map((s) => ({ ...s, card_id: row.id }))));
   await reload();
   return row.id;
+}
+
+// Board tugas pribadi akun ini (11 Des 2026): dibuat sekali bila belum ada (papan_pribadi() di SQL), lalu dikembalikan.
+export async function ensurePrivateBoard() {
+  if (!remote) {
+    const m = localMember();
+    if (!m) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    const raw = readLocalRaw();
+    let b = raw.boards.find((x) => x.kind === "pribadi" && x.owner_email === m.email);
+    if (!b) {
+      const id = newId();
+      b = {
+        id, slug: `pribadi-${id.slice(0, 8).toLowerCase().replace(/[^a-z0-9]/g, "")}`, kind: "pribadi", owner_email: m.email, division_id: null, name: "Tugas pribadi",
+        description: "Tugas pribadi pemiliknya.", role_default: null, card_label: "Tugas", first_label: "Tugas baru", features: { subtask: true }, position: 9999,
+        columns: [["Belum mulai", "belum", false], ["Dikerjakan", "berjalan", false], ["Tertahan", "tertahan", true], ["Selesai", "selesai", false]]
+          .map(([n, g, r], i) => ({ id: newId(), board_id: id, name: n, position: i + 1, status_group: g, reason_required: r })),
+        templates: [], members: [{ email: m.email, access: "anggota" }],
+      };
+      raw.boards.push(b);
+      writeLocal(raw);
+    }
+    return cache.boards.find((x) => x.id === b.id);
+  }
+  const id = must(await db().rpc("papan_pribadi"));
+  await reload();
+  return cache.boards.find((x) => x.id === id);
 }
 
 export async function updateCard(card, fields) {

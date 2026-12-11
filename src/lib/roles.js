@@ -22,7 +22,8 @@ export const roleTeam = (role) => ROLES[role]?.team || "";
 // teams: [{ boardId, slug, kind, name, divisionId, access: "anggota" | "tamu" }]
 export function withAccess(member, boards = [], divisions = []) {
   if (!member) return member;
-  const teams = boards.flatMap((b) => {
+  // Board pribadi (11 Des 2026) bukan tim.
+  const teams = boards.filter((b) => b.kind !== "pribadi").flatMap((b) => {
     const m = (b.members || []).find((x) => x.email === member.email);
     return m ? [{ boardId: b.id, slug: b.slug, kind: b.kind, name: b.name, divisionId: b.divisionId, access: m.access }] : [];
   });
@@ -61,7 +62,8 @@ export const canAudit = isDesignLead;
 export const canManageDivision = (m) => isAdmin(m) || isSpv(m);
 // Akun Gmail semua peran: hanya Admin. SPV menambah Anggota lewat Divisi & tim.
 export const canManageMembers = isAdmin;
-export const canSeeMyTasks = (m) => !!m && m.role !== "bod";
+// Tugas saya untuk semua peran (11 Des 2026: Direksi juga mencatat tugas pribadi).
+export const canSeeMyTasks = (m) => !!m;
 
 // Halaman pertama setelah login.
 // Halaman pertama (10 Des 2026, keputusan pemilik proyek): SPV, Direksi, Admin = Dashboard; Anggota = langsung ke board timnya

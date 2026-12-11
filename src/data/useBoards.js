@@ -33,14 +33,27 @@ export function useBoards() {
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // 10 Des 2026: board salinan "Desain (uji coba)" (slug desain-uji, kartu salinan task) tidak dipakai lagi; uji coba Desain kini
   // tampilan baru atas data task Desain yang sama (/tim/desain-uji). Board salinan disembunyikan dari semua halaman.
+  // 11 Des 2026: board pribadi (tugas pribadi satu akun) bukan tim: tidak ikut di boards/cards (menu Kanban, Dashboard, Atur board, notifikasi),
+  // tersedia terpisah di privateBoards/privateCards dan allBoards/allCards (Tugas saya, halaman board, kinerja pegawai).
   const shown = useMemo(() => {
     const hidden = new Set((data?.boards || []).filter((b) => b.slug === "desain-uji").map((b) => b.id));
-    return { boards: (data?.boards || []).filter((b) => !hidden.has(b.id)), cards: (data?.cards || []).filter((c) => !hidden.has(c.boardId)) };
+    const allBoards = (data?.boards || []).filter((b) => !hidden.has(b.id));
+    const allCards = (data?.cards || []).filter((c) => !hidden.has(c.boardId));
+    const priv = new Set(allBoards.filter((b) => b.kind === "pribadi").map((b) => b.id));
+    return {
+      allBoards, allCards,
+      boards: allBoards.filter((b) => !priv.has(b.id)), cards: allCards.filter((c) => !priv.has(c.boardId)),
+      privateBoards: allBoards.filter((b) => priv.has(b.id)), privateCards: allCards.filter((c) => priv.has(c.boardId)),
+    };
   }, [data]);
   return {
     divisions: data?.divisions || [],
     boards: shown.boards,
     cards: shown.cards,
+    privateBoards: shown.privateBoards,
+    privateCards: shown.privateCards,
+    allBoards: shown.allBoards,
+    allCards: shown.allCards,
     loading: data === null,
     error,
     retry,

@@ -28,7 +28,8 @@ export function normalizeBoard(b) {
     divisionId: b.divisionId ?? b.division_id,
     name: b.name,
     description: b.description || "",
-    kind: b.kind || "umum", // "desain" = Tim Desain (board lama, task di tabel tasks); hanya untuk divisi dan keanggotaan
+    kind: b.kind || "umum", // "desain" = Tim Desain (board lama, task di tabel tasks); hanya untuk divisi dan keanggotaan; "pribadi" = tugas pribadi satu akun
+    ownerEmail: b.ownerEmail ?? b.owner_email ?? null,
     cardLabel: b.cardLabel ?? b.card_label ?? "Kartu",
     firstLabel: b.firstLabel ?? b.first_label ?? "Kartu baru",
     features: b.features || {},
@@ -86,6 +87,9 @@ export function normalizeCard(c) {
 // Hak akses (padanan board_access() di SQL; database yang menegakkan).
 export function boardAccess(board, member) {
   if (!member) return null;
+  // Board pribadi (11 Des 2026): pemilik dan Admin mengubah; yang lain hanya melihat. Siapa yang boleh melihat sudah disaring saat
+  // memuat (RLS private_access() di Supabase, privateVisible() di mode uji coba), jadi board yang sampai ke sini memang boleh dilihat.
+  if (board.kind === "pribadi") return board.ownerEmail === member.email || member.role === "admin" ? "edit" : "view";
   if (member.role === "admin") return "edit";
   if (board.spvEmail && board.spvEmail === member.email) return "edit";
   const m = board.members.find((x) => x.email === member.email);
@@ -93,6 +97,19 @@ export function boardAccess(board, member) {
   if (m?.access === "tamu") return "comment";
   if (member.role === "bod") return "view";
   return null;
+}
+
+// Padanan private_access() di SQL (dipakai mode uji coba untuk menyaring board pribadi). members = semua akun (dengan peran);
+// boards = semua board (untuk mencari tim Anggota pemilik); divisions = divisi dengan spvEmail.
+export function privateVisible(board, member, members, boards, divisions) {
+  if (!member) return false;
+  if (board.ownerEmail === member.email || member.role === "admin") return true;
+  const owner = members.find((m) => m.email === board.ownerEmail);
+  if (!owner) return false;
+  if (member.role === "bod") return owner.role === "anggota" || owner.role === "spv";
+  if (owner.role !== "anggota") return false;
+  const mine = new Set(divisions.filter((d) => d.spvEmail === member.email).map((d) => d.id));
+  return boards.some((b) => b.kind !== "pribadi" && mine.has(b.divisionId) && b.members.some((x) => x.email === owner.email && x.access === "anggota"));
 }
 
 // Tamu board hanya melihat kartu yang terkait (padanan card_access() di SQL): diundang, PIC kartu/subtask, pernah berkomentar.

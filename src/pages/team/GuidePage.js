@@ -136,7 +136,7 @@ const SECTIONS = [
     ),
   },
   {
-    id: "tugas", title: "Tugas saya", roles: TEAM,
+    id: "tugas", title: "Tugas saya", roles: [...TEAM, "bod"],
     body: (
       <>
         <p>Halaman Tugas saya mengumpulkan semua pekerjaan dengan PIC kamu dari semua tim: kartu, subtask, dan task desain.</p>
@@ -147,6 +147,9 @@ const SECTIONS = [
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
             "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
+            "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri tanpa memilih board. Papan pribadimu dibuat otomatis saat pertama dipakai (Belum mulai → Dikerjakan → Tertahan → Selesai) dan bisa dibuka lewat tombol Papan pribadi. Tugas pribadi tampil di daftar dengan label Pribadi.",
+            "Siapa yang melihat tugas pribadi: hanya kamu yang bisa mengubahnya (dan Admin). Tugas pribadi Anggota terlihat oleh SPV divisinya dan Direksi; milik SPV terlihat oleh Direksi; milik Direksi hanya oleh Direksi itu dan Admin. Tugas pribadi Anggota dan SPV ikut dihitung di Kinerja pegawai.",
+            "Pekerjaan bersama SPV dan Direksi: Admin bisa membuat divisi Manajemen dengan tim SPV (Admin › Divisi & tim), lalu memasukkan semua SPV dan Direksi sebagai anggota. Isinya terlihat semua anggotanya.",
           ]}
         />
       </>

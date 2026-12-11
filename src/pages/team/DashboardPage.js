@@ -45,7 +45,7 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
 
 export default function DashboardPage() {
   const { tasks, member, members = [], showToast } = useOutletContext();
-  const { boards, cards, divisions } = useBoards();
+  const { boards, cards, divisions, privateBoards = [], allCards = [] } = useBoards();
   const now = useNow(60000);
   const phone = useIsPhone();
   const [params, setParams] = useSearchParams();
@@ -71,9 +71,9 @@ export default function DashboardPage() {
   const showPeople = canSeePeople(member);
   const stats = useMemo(() => {
     if (!showPeople) return [];
-    return withTeamContext(visiblePeople(teams, { boards, members, member }).map((p) => personStats(p, { tasks, cards, range: cmp.current, now })))
+    return withTeamContext(visiblePeople(teams, { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards: allCards, range: cmp.current, now })))
       .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || b.late - a.late || a.person.name.localeCompare(b.person.name));
-  }, [showPeople, teams, boards, members, member, tasks, cards, cmp, now]);
+  }, [showPeople, teams, boards, members, member, privateBoards, divisions, tasks, allCards, cmp, now]);
   const viewKey = `infarm_dash_view_${member.email}`;
   const [chosen, setChosen] = useState(() => {
     try {
