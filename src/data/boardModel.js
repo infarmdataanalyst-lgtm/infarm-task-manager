@@ -39,7 +39,9 @@ export function normalizeBoard(b) {
       id: c.id, boardId: c.boardId ?? c.board_id, name: c.name, position: c.position ?? 0,
       group: c.group ?? c.status_group, reasonRequired: !!(c.reasonRequired ?? c.reason_required),
     })).sort(byPos),
-    templates: arr(b.templates).map((t) => ({ id: t.id, name: t.name, items: arr(t.items) })).sort((a, b2) => a.name.localeCompare(b2.name, "id")),
+    // Daftar kategori kartu board ini (11 Des 2026): nama + subtask per tahap (boleh kosong), urutan = position.
+    templates: arr(b.templates).map((t) => ({ id: t.id, name: t.name, items: arr(t.items), position: t.position ?? 0 }))
+      .sort((a, b2) => a.position - b2.position || a.name.localeCompare(b2.name, "id")),
     members: arr(b.members).map((m) => ({ email: m.email, access: m.access })),
   };
 }
@@ -97,6 +99,27 @@ export function boardAccess(board, member) {
   if (m?.access === "tamu") return "comment";
   if (member.role === "bod") return "view";
   return null;
+}
+
+// Kategori kartu per board (11 Des 2026, mockup Page 11): daftar kategori = board.templates (diatur Admin/SPV di Atur board; board pribadi
+// oleh pemiliknya). Tahap = kolom board, sama untuk semua kategori; kategori hanya menentukan subtask yang otomatis muncul di tiap tahap.
+// Board tanpa kategori tidak menampilkan isian Kategori. Padanan aturan SQL di cards_before (kategori_tidak_ada, kategori_wajib).
+export function usesCategory(board) {
+  return (board?.templates || []).length > 0;
+}
+export function categoryRequired(board) {
+  return !!board && board.kind !== "pribadi" && board.features?.kategori_wajib === true && usesCategory(board);
+}
+// Nama kategori sesuai daftar board (huruf besar/kecil disamakan); "" bila kosong. Melempar pesan yang sama dengan database.
+export function resolveCategory(board, value, { help = false } = {}) {
+  const v = (value || "").trim();
+  if (!v) {
+    if (!help && categoryRequired(board)) throw new Error("Pilih kategori: board ini mewajibkan kategori.");
+    return "";
+  }
+  const t = (board?.templates || []).find((x) => x.name.toLowerCase() === v.toLowerCase());
+  if (!t) throw new Error("Kategori itu tidak ada di daftar board ini. Admin atau SPV bisa menambahkannya di Atur board.");
+  return t.name;
 }
 
 // Padanan private_access() di SQL (dipakai mode uji coba untuk menyaring board pribadi). members = semua akun (dengan peran);

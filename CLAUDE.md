@@ -34,7 +34,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > ("Sel, 8 Des 2026 · 10.06.16 WIB", `HeaderClock`; disembunyikan < 1100px).
 > **Board umum (8 Des 2026 siang, mockup Page 2 di canvas yang sama):** semua tim memakai satu mesin board seperti board Desain (patokan ClickUp).
 > Divisi › Board tim › Kolom › Kartu › **Subtask** (PIC + deadline). Tabel `divisions`, `boards`, `board_columns` (`status_group`: belum/berjalan/tertahan/selesai,
-> `reason_required`), `board_members` (anggota/tamu), `board_templates` (subtask per kategori), `cards`, `subtasks`, `card_comments`, `card_history` (trigger),
+> `reason_required`), `board_members` (anggota/tamu), `board_templates` (daftar kategori board + subtask per tahap), `cards`, `subtasks`, `card_comments`, `card_history` (trigger),
 > `card_help`. Akses `board_access()` = padanan `boardAccess()` di `boardModel.js` (admin/anggota/peran default board = edit, tamu = komentar, BOD = lihat).
 > Kartu ditutup (`closed` dihentikan/gagal + alasan) keluar dari board → Arsip. Kolom Tertahan mewajibkan `hold_reason` (`alasan_wajib`). "Minta bantuan"
 > (`minta_bantuan()`): ke Tim Desain = request baru di `tasks` (brief diawali "[Bantuan untuk …]"), status lewat `status_bantuan()`. Board pertama: **Tim Prodev**
@@ -196,6 +196,17 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > semua peran** (`canSeeMyTasks`, termasuk Direksi). Kinerja pegawai: `visiblePeople(…, { privateBoards, divisions })` menambahkan board pribadi sebagai "tim" Tugas pribadi pemiliknya
 > (Anggota dan SPV; Direksi/Admin tidak diukur), jadi SPV terukur walau tidak menjadi anggota tim. **Board kepemimpinan** tanpa kode baru: Admin membuat divisi Manajemen + tim SPV,
 > anggotanya semua SPV dan Direksi (Direksi anggota board = edit, sudah diuji di Postgres lokal).
+> **11 Des 2026 sore, kategori per board (mockup Page 11, keputusan pemilik proyek; menggantikan toggle `features.kategori` di versi awal PR #59):** kategori kartu = **daftar per board**,
+> disimpan di `board_templates` (nama + subtask per tahap, `items` boleh kosong; kolom baru **`position`** = urutan; index unik `board_templates_nama_unik` (board, lower(nama))). Tahap = kolom board,
+> sama untuk semua kategori; kategori hanya menentukan subtask bawaan di tiap tahap. Diatur **Admin dan SPV divisinya** di Atur board › Kategori kartu (`CategoriesEditor.js`: tambah, ganti nama,
+> naik/turun, hapus, subtask per tahap selain Tertahan, switch **Kategori wajib diisi** = `features.kategori_wajib`). Kategori **board pribadi** diatur pemiliknya (tombol Kategori di papan pribadi,
+> atau "+ Kategori baru…" di dialog tugas pribadi; policy "Pemilik mengatur kategori pribadi"; kategori pribadi hanya terbaca oleh yang boleh melihat papan itu). Dialog kartu: Kategori = dropdown
+> dari daftar (tidak tampil bila board belum punya kategori; label "(opsional)" hilang bila wajib) + centang "Pakai subtask bawaan" bila kategori punya subtask. SQL (`cards_before`, hanya saat
+> kategori diisi/diubah, kecuali `infarm.sistem`): `kategori_tidak_ada` (huruf besar/kecil disamakan ke nama di daftar) dan `kategori_wajib` (kecuali kartu bantuan `help_for_card`);
+> `board_templates_after_update` = ganti nama ikut mengubah kartu (termasuk arsip; `kartu_terhapus` kini mengecualikan `infarm.sistem`); `board_templates_before_delete` = `kategori_dipakai`.
+> Padanan JS: `usesCategory()` (= board punya kategori), `categoryRequired()`, `resolveCategory()` di `boardModel.js`; `saveCategory`, `deleteCategory`, `moveCategory` di `boardStore.js` (dulu
+> `saveTemplate`/`deleteTemplate`). Migrasi `schema.sql`: kategori yang sudah diketik di kartu masuk ke daftar board-nya, tulisan kartu disamakan, urutan abjad, Prodev `kategori_wajib = true`
+> (mode uji coba: `migrateLocalCategories`, `raw.kat1`). Filter Kategori board = daftar board (aria-label "Filter kategori"); Tugas saya: "Tugas pribadi · <kategori>". `buat_board()` menyalin urutan kategori.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -312,7 +323,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/desain-uji` (+ `/task/:id`) | yang boleh melihat Desain | Desain (uji coba): tampilan baru atas data task Desain yang sama |
 | `/tim/board/:slug/kartu/:id/minta-desain` | edit di board itu (fitur bantuan aktif) | Form request desain untuk bantuan dari kartu; kembali ke kartu setelah kirim |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
-| `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, template subtask, fitur, anggota/tamu, hapus board kosong |
+| `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, kategori kartu (+ subtask per tahap, wajib/tidak), fitur, anggota/tamu, hapus board kosong |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/board/prodev` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.

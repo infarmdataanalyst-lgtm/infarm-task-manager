@@ -91,7 +91,7 @@ const SECTIONS = [
           rows={[
             ["Peminta", "Divisi lain, tanpa login", "Mengisi form request desain saja."],
             ["Anggota", "Anggota tim (mis. desainer, Prodev, Content Creator)", "Melihat dan mengerjakan board tim tempat dia menjadi anggota, plus Tugas saya. Di board tim lain yang mengundangnya sebagai tamu: melihat kartu terkait dan berkomentar."],
-            ["SPV", "Satu orang per divisi", "Semua yang bisa dilakukan Admin, tetapi hanya di divisinya: board, kolom, template, anggota tim, akun Anggota baru, Dashboard divisi, dan Audit bila Tim Desain ada di divisinya. Tidak melihat divisi lain."],
+            ["SPV", "Satu orang per divisi", "Semua yang bisa dilakukan Admin, tetapi hanya di divisinya: board, kolom, kategori kartu, anggota tim, akun Anggota baru, Dashboard divisi, dan Audit bila Tim Desain ada di divisinya. Tidak melihat divisi lain."],
             ["Direksi", "Akun direksi", "Melihat semua divisi, tim, dashboard, dan analitik. Tidak bisa mengubah apa pun."],
             ["Admin", "Pengelola aplikasi", "Semua, termasuk membuat divisi, menunjuk SPV, dan mengelola akun SPV, Direksi, dan Admin."],
           ]}
@@ -147,7 +147,8 @@ const SECTIONS = [
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
             "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
-            "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri tanpa memilih board. Papan pribadimu dibuat otomatis saat pertama dipakai (Belum mulai → Dikerjakan → Tertahan → Selesai) dan bisa dibuka lewat tombol Papan pribadi. Tugas pribadi tampil di daftar dengan label Pribadi.",
+            "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri tanpa memilih board atau PIC (cukup judul, deadline, catatan, dan kategori bila mau). Papan pribadimu dibuat otomatis saat pertama dipakai (Belum mulai → Dikerjakan → Tertahan → Selesai) dan bisa dibuka lewat tombol Papan pribadi. Tugas pribadi tampil di daftar dengan label Pribadi dan kategorinya.",
+            "Kategori tugas pribadi (opsional): kategorinya milikmu sendiri, mis. Rapat, Laporan, Rekrutmen. Buat langsung dari dialog lewat pilihan + Kategori baru…, atau atur di papan pribadi lewat tombol Kategori (ganti nama, urutkan, hapus, dan subtask bawaan per tahap). Kategori yang sudah dipakai tugas tidak bisa dihapus; ganti namanya saja.",
             "Siapa yang melihat tugas pribadi: hanya kamu yang bisa mengubahnya (dan Admin). Tugas pribadi Anggota terlihat oleh SPV divisinya dan Direksi; milik SPV terlihat oleh Direksi; milik Direksi hanya oleh Direksi itu dan Admin. Tugas pribadi Anggota dan SPV ikut dihitung di Kinerja pegawai.",
             "Pekerjaan bersama SPV dan Direksi: Admin bisa membuat divisi Manajemen dengan tim SPV (Admin › Divisi & tim), lalu memasukkan semua SPV dan Direksi sebagai anggota. Isinya terlihat semua anggotanya.",
           ]}
@@ -222,7 +223,8 @@ const SECTIONS = [
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
           items={[
-            "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, kategori, PIC, target, dan deskripsi. Pilih template bila ingin subtask terisi otomatis.",
+            "Klik tombol tambah kartu (namanya mengikuti board, mis. Usulan produk). Isi nama, PIC, target, dan deskripsi. Kategori dipilih dari daftar kategori board itu (mis. Prodev: Fertilizer, Benih BCA; Content Creator: Reels, Feed, Story); isian ini tidak muncul di board yang belum punya kategori. Di board yang mewajibkan kategori (mis. Prodev) kartu tidak bisa disimpan tanpa kategori. Kategori baru hanya ditambahkan Admin atau SPV di Atur board.",
+            "Bila kategori yang dipilih punya subtask bawaan, kotak Pakai subtask bawaan tercentang: subtask dibuat otomatis di tahapnya masing-masing dengan PIC kartu. Hilangkan centangnya bila tidak perlu.",
             "Buka kartu untuk menambah subtask (tombol + Subtask). Setiap subtask wajib punya tahap: pilihannya semua tahap kartu (Tertahan tidak termasuk) dan tahap kartu sekarang terpilih lebih dulu; tombol Tambah baru aktif setelah tahap dipilih. PIC juga wajib dipilih (tombol Tambah nonaktif sampai PIC dipilih, dan PIC subtask tidak bisa dikosongkan). Subtask juga punya tanggal mulai (opsional) dan deadline. Template subtask memakai PIC kartu, jadi pilih PIC kartu dulu bila memakai template. Klik subtask untuk mengubahnya langsung.",
             "Pindahkan kartu dengan menggeser, tombol hijau di bawah detail kartu (ke kolom berikutnya, atau Lanjutkan bila kartu tertahan), atau Pindah ke…. Kolom bertanda alasan wajib (biasanya Tertahan) meminta alasan sebelum kartu dipindah. Kartu baru bisa pindah ke tahap berikutnya setelah semua subtask di tahap sekarang selesai. Bila masih ada yang belum, Pindah ke… menampilkan daftarnya dengan tombol Selesai dan Hapus; selesaikan atau hapus dulu, lalu pindahkan. Pindah ke Tertahan, mundur ke tahap sebelumnya, dan menutup kartu tetap bisa kapan saja.",
             "Kartu angka di atas board (Belum mulai, Berjalan, Tertahan, Subtask terlambat, Selesai) bisa diklik untuk menyaring kartu; semua kolom tetap tampil, kartu hasil saringan tetap di tahapnya dan kolom lain kosong. Klik lagi kartu angka itu atau Reset filter untuk melepas.",
@@ -354,7 +356,7 @@ const SECTIONS = [
         <Steps
           items={[
             "Divisi baru dan SPV divisi: hanya Admin. Pilih SPV di baris divisi.",
-            "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan template dari board lain.",
+            "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan kategori dari board lain.",
             "Anggota baru: isi Gmail, nama, dan warna, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
             "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang.",
             "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
@@ -371,8 +373,10 @@ const SECTIONS = [
         <Points
           items={[
             "Info board: nama, deskripsi, divisi, sebutan kartu (mis. Produk), dan nama tombol tambah (mis. Usulan produk).",
-            "Kolom: tambah, ganti nama, ubah urutan, pilih kelompok status, dan centang alasan wajib. Kolom yang masih berisi kartu (termasuk arsip) tidak bisa dihapus. Ganti nama kolom ikut mengubah template.",
-            "Template subtask: daftar subtask per kategori yang otomatis dibuat saat kartu baru memakai template itu.",
+            "Kolom: tambah, ganti nama, ubah urutan, pilih kelompok status, dan centang alasan wajib. Kolom yang masih berisi kartu (termasuk arsip) tidak bisa dihapus. Ganti nama kolom ikut mengubah subtask bawaan di semua kategori.",
+            "Kategori kartu: daftar kategori board ini (tiap tim punya daftarnya sendiri, mis. Content Creator: Reels, Feed, Story). Tambah, ganti nama, urutkan dengan panah, dan hapus. Ganti nama ikut mengubah kartu yang memakainya; kategori yang sudah dipakai kartu (termasuk arsip) tidak bisa dihapus.",
+            "Subtask bawaan per kategori (opsional): klik Ubah pada kategori, lalu isi subtask di tiap tahap. Tahap = kolom board, sama untuk semua kategori; yang berbeda hanya subtasknya (mis. Reels punya subtask di Ide dan Dikerjakan, Story tanpa subtask).",
+            "Kategori wajib diisi: bila dinyalakan, kartu baru harus berkategori (kecuali permintaan bantuan dari tim lain). Bawaannya mati; Prodev menyala.",
             "Fitur: subtask, tamu, dan minta bantuan bisa dinyalakan atau dimatikan per board.",
             "Anggota dan tamu: anggota mengerjakan board; tamu hanya melihat kartu terkait dan berkomentar. PIC hanya bisa dipilih dari anggota board.",
             "Hapus board: hanya board yang belum pernah berisi kartu.",
