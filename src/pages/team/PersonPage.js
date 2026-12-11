@@ -20,7 +20,7 @@ export default function PersonPage() {
   const { nama } = useParams();
   const name = decodeURIComponent(nama || "");
   const { tasks, member, members = [] } = useOutletContext();
-  const { boards, cards, divisions, loading } = useBoards();
+  const { boards, divisions, privateBoards = [], allCards: cards = [], loading } = useBoards();
   const now = useNow(60000);
   const [params, setParams] = useSearchParams();
   const periodKey = params.get("periode") === "minggu" ? "this_week" : "this_month";
@@ -28,9 +28,9 @@ export default function PersonPage() {
   const weeks = useMemo(() => lastWeeks(now), [now]);
   // Semua orang yang terlihat dihitung supaya label status memakai pembanding rekan setim (withTeamContext), sama dengan Dashboard.
   const s = useMemo(() => {
-    const all = visiblePeople(visibleTeams({ boards, divisions, member }), { boards, members, member }).map((p) => personStats(p, { tasks, cards, range: cmp.current, now }));
+    const all = visiblePeople(visibleTeams({ boards, divisions, member }), { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards, range: cmp.current, now }));
     return withTeamContext(all).find((x) => x.person.name === name) || null;
-  }, [boards, divisions, member, members, name, tasks, cards, cmp, now]);
+  }, [boards, divisions, member, members, privateBoards, name, tasks, cards, cmp, now]);
   const person = s?.person;
 
   const back = <Link to="/tim/dashboard" className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Dashboard</Link>;

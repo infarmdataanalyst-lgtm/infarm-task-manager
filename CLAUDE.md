@@ -186,6 +186,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Profil orang** `/tim/dashboard/orang/:nama` (`PersonPage`, 10.A: dibuka dari kartu/baris Dashboard dan nama di tab Kinerja dan Sekarang, `.person-link`; hanya `canSeePeople`, SPV hanya orang
 > di divisinya): angka periode, kinerja per tim (median On Progress untuk Desain, median hari kerja per kartu untuk board), selesai per minggu bertumpuk per tim, perlu perhatian. Header "Dashboard › <nama>".
 > Subtask kini membawa `createdAt` (`normalizeCard`). Ukuran kinerja Tahap 1 di tab Kinerja (9.1) belum diubah.
+> **11 Des 2026, tugas pribadi + board kepemimpinan (pilihan C, mockup Page 10):** jenis board baru **`pribadi`** (`boards.kind`, kolom `owner_email`, `division_id` boleh kosong hanya
+> untuk pribadi, satu per akun `boards_pribadi_satu`). Dibuat otomatis lewat **`papan_pribadi()`** (security definer; kolom Belum mulai → Dikerjakan → Tertahan (alasan wajib) → Selesai; pemilik
+> jadi anggota) dari tombol **+ Tugas pribadi** di Tugas saya (`ensurePrivateBoard()` di `boardStore.js`, dialog `CardFormDialog` dengan PIC = akun itu) + tombol **Papan pribadi**
+> (`/tim/board/pribadi-…`, header "Tugas saya › Tugas pribadi"). Akses **`private_access()`** (dipanggil `board_access()` paling awal; padanan JS `boardAccess()` + `privateVisible()` di
+> `boardModel.js`): pemilik dan Admin = edit; Direksi = lihat milik Anggota/SPV; SPV = lihat milik Anggota yang menjadi anggota tim di divisinya; milik Direksi/Admin hanya pemilik + Admin.
+> Policy `"Anggota melihat boards"` kini menyembunyikan board pribadi yang tidak boleh dilihat. Board pribadi **bukan tim**: `useBoards()` memisahkannya (`boards`/`cards` tanpa pribadi;
+> `privateBoards`, `privateCards`, `allBoards`, `allCards`), `withAccess()` tidak menghitungnya sebagai tim; tidak muncul di menu Kanban, Kondisi tim, Atur board, notifikasi. **Tugas saya untuk
+> semua peran** (`canSeeMyTasks`, termasuk Direksi). Kinerja pegawai: `visiblePeople(…, { privateBoards, divisions })` menambahkan board pribadi sebagai "tim" Tugas pribadi pemiliknya
+> (Anggota dan SPV; Direksi/Admin tidak diukur), jadi SPV terukur walau tidak menjadi anggota tim. **Board kepemimpinan** tanpa kode baru: Admin membuat divisi Manajemen + tim SPV,
+> anggotanya semua SPV dan Direksi (Direksi anggota board = edit, sudah diuji di Postgres lokal).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -198,7 +208,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | Requester | divisi lain, tanpa login | Mengisi form request desain saja. |
 | `anggota` (Anggota) | Denny, Arum, Prodev 1/2, Content Creator, … | Melihat dan mengerjakan tim tempat dia anggota (boleh > 1 tim) + Tugas saya. Tamu di board lain: lihat + komentar. |
 | `spv` (SPV) | satu per divisi (`divisions.spv_email`) | Semua yang bisa dilakukan Admin, terbatas di divisinya: board, task desain (memulai task PIC lain, pulihkan, Audit), buat tim, atur board/kolom/template, anggota tim, tambah akun **Anggota** baru (`tambah_anggota_tim()`), aktif/nonaktif Anggota (`atur_aktif_anggota()`). Tidak melihat divisi lain (hanya status bantuan yang dimintanya). |
-| `bod` (Direksi) | 1 akun | Melihat semua divisi, **tanpa mengubah apa pun** (RLS). Tanpa Tugas saya. |
+| `bod` (Direksi) | 1 akun | Melihat semua divisi, **tanpa mengubah apa pun** (RLS), kecuali tugas pribadinya dan board tempat ia anggota (11 Des 2026). Punya Tugas saya. |
 | `admin` (Admin) | developer | Semua, termasuk divisi baru, akun SPV/Direksi/Admin (halaman Anggota), SPV tiap divisi. |
 
 - Peran lama dipindah otomatis oleh `schema.sql`: `designer` → `anggota` + anggota board `desain`; `prodev` → `anggota` + anggota board `prodev`;

@@ -1341,7 +1341,17 @@ create table if not exists public.boards (
 -- Board 'desain' hanya dipakai untuk divisi dan keanggotaan tim, tanpa kolom/kartu.
 alter table public.boards add column if not exists kind text not null default 'umum';
 alter table public.boards drop constraint if exists boards_kind_check;
-alter table public.boards add constraint boards_kind_check check (kind in ('umum', 'desain'));
+alter table public.boards add constraint boards_kind_check check (kind in ('umum', 'desain', 'pribadi'));
+-- Tugas pribadi (11 Des 2026, pilihan C): satu board 'pribadi' per akun, dibuat otomatis lewat papan_pribadi() dari Tugas saya.
+-- Tanpa divisi (bukan tim). Akses lewat private_access(): pemilik dan Admin mengubah; Direksi melihat milik SPV/Anggota;
+-- SPV melihat milik Anggota di divisinya. Milik Direksi/Admin hanya untuk pemiliknya (dan Admin).
+alter table public.boards add column if not exists owner_email text;
+alter table public.boards alter column division_id drop not null;
+alter table public.boards drop constraint if exists boards_divisi_wajib;
+alter table public.boards add constraint boards_divisi_wajib check (kind = 'pribadi' or division_id is not null);
+alter table public.boards drop constraint if exists boards_pribadi_pemilik;
+alter table public.boards add constraint boards_pribadi_pemilik check (kind <> 'pribadi' or owner_email is not null);
+create unique index if not exists boards_pribadi_satu on public.boards (owner_email) where kind = 'pribadi';
 
 create table if not exists public.board_columns (
   id uuid primary key default gen_random_uuid(),
@@ -1457,6 +1467,28 @@ create index if not exists card_help_card_idx on public.card_help (card_id);
 
 -- ─── Hak akses board ────────────────────────────────────────────
 -- 'edit' (anggota board / peran default board / admin), 'comment' (tamu), 'view' (BOD), null (tidak ada akses).
+-- Akses board 'pribadi' (11 Des 2026). Padanan JS: privateVisible() + boardAccess() di boardModel.js.
+create or replace function public.private_access(p_board uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when public.my_role() is null then null
+    when b.owner_email = public.current_email() then 'edit'
+    when public.my_role() = 'admin' then 'edit'
+    when public.my_role() = 'bod' and o.role in ('anggota', 'spv') then 'view'
+    when o.role = 'anggota' and exists (
+      select 1 from public.board_members m join public.boards tb on tb.id = m.board_id join public.divisions d on d.id = tb.division_id
+      where m.email = b.owner_email and m.access = 'anggota' and tb.kind <> 'pribadi' and d.spv_email = public.current_email()) then 'view'
+    else null
+  end
+  from public.boards b left join public.team_members o on o.email = b.owner_email
+  where b.id = p_board;
+$$;
+
 create or replace function public.board_access(p_board uuid)
 returns text
 language sql
@@ -1466,6 +1498,7 @@ set search_path = public
 as $$
   select case
     when public.my_role() is null then null
+    when exists (select 1 from public.boards b where b.id = p_board and b.kind = 'pribadi') then public.private_access(p_board)
     when public.my_role() = 'admin' then 'edit'
     when exists (select 1 from public.boards b join public.divisions d on d.id = b.division_id
                  where b.id = p_board and d.spv_email = public.current_email()) then 'edit'
@@ -1992,6 +2025,39 @@ begin
   end loop;
 end;
 $$;
+
+-- Board pribadi orang lain tidak terlihat sama sekali (11 Des 2026); board lain tetap terbaca semua anggota.
+drop policy if exists "Anggota melihat boards" on public.boards;
+create policy "Anggota melihat boards" on public.boards for select to authenticated
+  using (public.is_member() and (kind <> 'pribadi' or public.private_access(id) is not null));
+
+-- Board tugas pribadi akun ini: dibuat sekali bila belum ada (kolom Belum mulai → Dikerjakan → Tertahan → Selesai), lalu id-nya dikembalikan.
+create or replace function public.papan_pribadi()
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me text := public.current_email();
+  v uuid;
+begin
+  if public.my_role() is null or me is null then raise exception 'tidak_boleh'; end if;
+  select id into v from public.boards where kind = 'pribadi' and owner_email = me;
+  if v is not null then return v; end if;
+  insert into public.boards (slug, division_id, name, description, card_label, first_label, features, position, kind, owner_email)
+  values ('pribadi-' || substr(md5(me), 1, 12), null, 'Tugas pribadi', 'Tugas pribadi pemiliknya.', 'Tugas', 'Tugas baru',
+          '{"subtask": true}'::jsonb, 9999, 'pribadi', me)
+  returning id into v;
+  insert into public.board_columns (board_id, name, position, status_group, reason_required) values
+    (v, 'Belum mulai', 1, 'belum', false), (v, 'Dikerjakan', 2, 'berjalan', false),
+    (v, 'Tertahan', 3, 'tertahan', true), (v, 'Selesai', 4, 'selesai', false);
+  insert into public.board_members (board_id, email, access) values (v, me, 'anggota') on conflict do nothing;
+  return v;
+end;
+$$;
+revoke all on function public.papan_pribadi() from public, anon;
+grant execute on function public.papan_pribadi() to authenticated;
 
 drop policy if exists "Melihat kartu" on public.cards;
 -- Baca kartu: edit/lihat ditentukan dari kolom baris itu sendiri (board_access), baru card_access() untuk tamu.

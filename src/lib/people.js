@@ -25,8 +25,10 @@ export const STATUS = {
 
 export const personPath = (name) => `/tim/dashboard/orang/${encodeURIComponent(name)}`;
 
-// Orang yang terlihat: anggota tim-tim dari visibleTeams(). SPV hanya tim di divisinya. members = anggota aktif (nama, warna).
-export function visiblePeople(teams, { boards, members, member }) {
+// Orang yang terlihat: anggota tim-tim dari visibleTeams(). SPV hanya tim di divisinya. members = anggota aktif (nama, warna, peran).
+// privateBoards (11 Des 2026): board tugas pribadi yang boleh dilihat akun ini (sudah disaring RLS / privateVisible); ikut sebagai "tim"
+// Tugas pribadi pemiliknya, sehingga SPV yang tidak menjadi anggota tim mana pun tetap terukur. Direksi dan Admin tidak diukur.
+export function visiblePeople(teams, { boards, members, member, privateBoards = [], divisions = [] }) {
   const scoped = member?.role === "admin" || member?.role === "bod" ? teams : teams.filter((t) => (member?.spvDivisions || []).includes(t.division));
   const byEmail = new Map();
   scoped.forEach((t) => {
@@ -39,7 +41,16 @@ export function visiblePeople(teams, { boards, members, member }) {
       byEmail.set(m.email, p);
     });
   });
-  return [...byEmail.values()];
+  privateBoards.forEach((b) => {
+    const m = members.find((y) => y.email === b.ownerEmail);
+    if (!m || !["anggota", "spv"].includes(m.role) || m.email === member?.email) return;
+    const p = byEmail.get(m.email) || { email: m.email, name: m.name, color: m.color, teams: [] };
+    const divId = m.role === "spv" ? divisions.find((d) => d.spvEmail === m.email)?.id : p.teams[0]?.division;
+    p.teams.push({ key: `pribadi:${b.id}`, kind: "board", board: b, name: "Tugas pribadi", division: divId || null,
+      divisionName: divisions.find((d) => d.id === divId)?.name || "Tanpa divisi", summary: `/tim/board/${b.slug}` });
+    byEmail.set(m.email, p);
+  });
+  return [...byEmail.values()].filter((p) => !["bod", "admin"].includes(members.find((y) => y.email === p.email)?.role));
 }
 
 // Senin pukul 00.00 dari minggu tanggal d.

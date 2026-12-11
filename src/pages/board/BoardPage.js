@@ -272,7 +272,8 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 
 export default function BoardPage() {
   const { member, members, colorOf, showToast, copyRequestLink, tasks: designTasks = [], query: q, helpByCard = {}, cardReads } = useOutletContext();
-  const { boards, cards: allCards, divisions = [], loading, error, retry } = useBoards();
+  // allBoards/allCards: termasuk board pribadi (11 Des 2026, dibuka dari Tugas saya › Papan pribadi).
+  const { allBoards: boards, allCards, divisions = [], loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
