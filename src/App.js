@@ -61,6 +61,7 @@ export default function App() {
           <Route path="dashboard/:slug/kinerja" element={<TeamSummaryPage tab="kinerja" />} />
           <Route path="kanban-semua" element={<AllTeamsPage />} />
           <Route path="tugas" element={<MyTasksPage />} />
+          <Route path="tugas/kartu/:cardId" element={<MyTasksPage />} />
           <Route path="panduan" element={<GuidePage />} />
           <Route path="board/:slug" element={<BoardPage2 />} />
           <Route path="board/:slug/kartu/:cardId" element={<BoardPage2 />} />

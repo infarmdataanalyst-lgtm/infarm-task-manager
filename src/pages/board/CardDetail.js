@@ -347,6 +347,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
     <Modal labelledBy="cd-title" onClose={() => !dialog && !planOpen && onClose()} className="detail">
       <div className="detail-head">
         <div className="detail-topline">
+          {card.privateOwner && <span className="tag priv-tag">Pribadi</span>}
           <span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{col?.name}</span>
           {card.closed ? <span className={`cond-badge cond-${card.closed === "gagal" ? "gagal" : "batal"}`}>{CLOSED[card.closed].label}</span>
             : GROUPS[col?.group]?.label !== col?.name && <span className="cond-badge" style={{ background: "#fff", border: `1px solid ${GROUPS[col?.group]?.dot}`, color: GROUPS[col?.group]?.dot }}>{GROUPS[col?.group]?.label}</span>}
@@ -361,6 +362,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
         </div>
         <h2 id="cd-title" style={{ fontSize: 18, fontWeight: 700 }}>{card.title}</h2>
         <p className="muted">{[usesCategory(board) || card.category ? card.category || "Tanpa kategori" : null, creator ? `dibuat ${creator}` : null, fmtDateTime(card.createdAt)].filter(Boolean).join(" · ")}</p>
+        {card.privateOwner && <span className="small muted">Tugas pribadi{board.kind === "pribadi" ? " tanpa board" : ""}: hanya pemiliknya, Direksi, dan Admin yang melihat ini.</span>}
         {card.sourceTask && <span className="small muted">Salinan uji coba dari board Desain. <Link to={`/tim/task/${card.sourceTask}`}>Buka task aslinya</Link></span>}
       </div>
 
@@ -373,7 +375,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
             <dt>PIC</dt>
             <dd>
               {card.pic && <Avatar name={card.pic} color={colorOf(card.pic)} size={22} />}
-              {canEdit ? (
+              {canEdit && !card.privateOwner ? (
                 <Select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={card.pic ? "Ganti PIC" : "Tentukan PIC"} value={card.pic || ""}
                   onChange={(e) => run(() => updateCard(card, { ...card, pic: e.target.value || null }), e.target.value ? `PIC diganti ke ${e.target.value}.` : "PIC dikosongkan.")}>
                   <option value="">{card.pic ? "Tanpa PIC" : "Belum ada, pilih…"}</option>
@@ -449,7 +451,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
 
         <GuestPanel card={card} guestPeople={guestPeople} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy} />
 
-        {(board.features?.bantuan || help.length > 0) && (
+        {!card.privateOwner && (board.features?.bantuan || help.length > 0) && (
           <section className="stack" aria-labelledby="cd-help">
             <h3 id="cd-help" className="eyebrow">Bantuan tim lain</h3>
             {help.length === 0 && <p className="small muted" style={{ margin: 0 }}>Belum ada permintaan bantuan.</p>}

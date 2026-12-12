@@ -215,6 +215,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > kiri Daftar | Kalender + dropdown tim "Semua timku (n)" (menggantikan baris "Tim:"), kanan kontrol tampilan (Daftar: saring + Kelompokkan; Kalender: bilah periode); angka Terlambat lebar tetap (`.mt-count`).
 > (2) **Bilah periode bersama** `PeriodBar` di `Schedule.js` untuk Timeline dan Kalender: selalu di kanan, urutan Skala → Hari ini → ‹ periode › (label lebar tetap 200px); `CalendarView` kini
 > punya prop `toolbar` (kiri) seperti `Timeline`. (3) **Semua tim**: "Hanya yang perlu perhatian" pindah ke baris kedua kiri (hanya di Ringkas), baris judul sama di Ringkas/Timeline/Kalender.
+> **12 Des 2026, tugas pribadi digabung ke kanban tim (mockup Page 13, keputusan pemilik proyek; menggantikan papan pribadi 11 Des 2026):** kartu pribadi = **`cards.private_owner`**
+> (email pemilik). Tempat: board tim tempat pemilik menjadi **anggota** (`privatePlaces()`), atau **Tanpa board** (tetap disimpan di board `pribadi` miliknya, tidak lagi tampil sebagai kanban:
+> `/tim/board/pribadi-…` dialihkan ke `/tim/tugas`, pop-up di **`/tim/tugas/kartu/:id`**). Tombol Papan pribadi dan Kategori papan pribadi dihapus; dialog `CardFormDialog` dengan prop `places`
+> menampilkan **Tempat** + **Tahap awal** (Ubah › Tempat = `movePrivateCard()` / RPC **`pindah_tempat_pribadi()`**: kolom pertama kelompok yang sama, subtask ke kolom bernama sama, kategori yang tidak ada
+> dikosongkan, rencana tahap dikosongkan, riwayat `pindah_tempat`). Akses **`private_card_access()`** (padanan `privateCardAccess()`/`cardAccess()` di `boardModel.js`): pemilik dan Admin = edit,
+> Direksi = view (milik Anggota/SPV), selain itu tidak ada, di board mana pun; policy kartu memakai `case when private_owner …`, `card_access()` ikut sehingga subtask/komentar/riwayat tersembunyi.
+> **SPV tidak lagi melihat tugas pribadi Anggota** (`private_access()` tanpa cabang SPV). Aturan `cards_before`: `pribadi_pemilik` (hanya untuk diri sendiri), `pribadi_tetap` (status pribadi tidak bisa
+> diubah), `pribadi_tamu`, PIC dipaksa pemilik, kategori tidak wajib, `board_tetap` dikecualikan untuk `infarm.sistem`; `subtasks_before`: `pribadi_pic`; `minta_bantuan(_desain)`: `pribadi_bantuan`.
+> Migrasi: kartu di board `pribadi` diberi `private_owner` = pemilik board. `useBoards().cards` tanpa kartu pribadi (Kondisi tim, Kinerja tim, notifikasi, cari header); `allCards` dan `privateCards` memuatnya.
+> Kartu di board: label Pribadi + garis putus-putus soil (`.bd-card.is-private`).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

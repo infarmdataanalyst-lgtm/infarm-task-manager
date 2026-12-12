@@ -4,13 +4,13 @@
 
 import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, Tags } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
 import { AttachmentStrip, Avatar, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
-  boardAccess, CLOSED, columnOf, DESAIN_DOT, DESAIN_NOTE, isDesainLook, isPastPlan, recentlyDone, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard, moveBlockers,
+  boardAccess, cardAccess, CLOSED, privatePlaces, columnOf, DESAIN_DOT, DESAIN_NOTE, isDesainLook, isPastPlan, recentlyDone, columnTint, currentSubtask, daysInColumn, GROUPS, groupOf, helpOrigin, helpSummary, isCardLate, isHelpCard, isSubtaskLate, matchesCard, moveBlockers,
 } from "../../data/boardModel";
 import { moveCard, reopenCard, updateCard } from "../../data/boardStore";
 import { unreadComments } from "../../lib/notifications";
@@ -19,7 +19,6 @@ import { toYmd } from "../../lib/periods";
 import { teamName } from "../../lib/teamOverview";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
-import CategoriesEditor from "./CategoriesEditor";
 import { Select } from "../../components/Controls";
 
 const NEW_DAYS = 3;
@@ -46,10 +45,11 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
   const lateCard = isCardLate(board, card);
   return (
-    <article className={`task-card bd-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""}`} draggable={canEdit} onClick={onOpen}
+    <article className={`task-card bd-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""} ${card.privateOwner ? "is-private" : ""}`} draggable={canEdit} onClick={onOpen}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
       <div className="card-top">
-        {isNew && <span className="badge badge-new">Baru</span>}
+        {card.privateOwner && <span className="tag priv-tag" title="Tugas pribadi: hanya pemiliknya, Direksi, dan Admin yang melihat kartu ini">Pribadi</span>}
+        {isNew && !card.privateOwner && <span className="badge badge-new">Baru</span>}
         {col?.group === "tertahan" && !look && <span className="badge" style={{ background: "#fff7ed", color: "#c2410c" }}>Tertahan {days} hari</span>}
         {lateSubs > 0 && <span className="badge badge-late">{lateSubs} subtask terlambat</span>}
         {lateCard && <span className="badge badge-late">{look ? `Terlambat ${daysBetween(card.targetDate, now)} hari` : "Lewat target"}</span>}
@@ -273,7 +273,7 @@ function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
 
 export default function BoardPage() {
   const { member, members, colorOf, showToast, copyRequestLink, tasks: designTasks = [], query: q, helpByCard = {}, cardReads } = useOutletContext();
-  // allBoards/allCards: termasuk board pribadi (11 Des 2026, dibuka dari Tugas saya › Papan pribadi).
+  // allBoards/allCards: termasuk tugas pribadi (12 Des 2026: kartu pribadi di board tim; papan pribadi dialihkan ke Tugas saya).
   const { allBoards: boards, allCards, divisions = [], loading, error, retry } = useBoards();
   const { slug, cardId } = useParams();
   const navigate = useNavigate();
@@ -288,7 +288,6 @@ export default function BoardPage() {
   const [stat, setStat] = useState("");
   const [due, setDue] = useState("all"); // gaya Desain: Semua deadline / hari ini / 7 hari / terlambat // kartu angka yang dipilih (10 Des 2026): belum | berjalan | tertahan | terlambat | selesai
   const [form, setForm] = useState(null); // { card } | { card: null }
-  const [catOpen, setCatOpen] = useState(false); // papan pribadi: atur kategori sendiri (11 Des 2026)
   const [move, setMove] = useState(null); // { card, columnId }
   const [archive, setArchive] = useState(false);
   const [dragId, setDragId] = useState(null);
@@ -335,6 +334,8 @@ export default function BoardPage() {
 
   if (loading) return <p className="muted">Memuat board…</p>;
   if (board?.kind === "desain") return <Navigate to="/tim" replace />; // Tim Desain memakai board lama
+  // 12 Des 2026 (mockup Page 13): papan pribadi tidak lagi tampil sebagai kanban; tugas "Tanpa board" dibuka di Tugas saya.
+  if (board?.kind === "pribadi") return <Navigate to={cardId ? `/tim/tugas/kartu/${cardId}` : "/tim/tugas"} replace />;
   if (!board) return <p className="empty-box">Board tidak ditemukan. {error && <>({error}) <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button></>}</p>;
   if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
 
@@ -442,7 +443,6 @@ export default function BoardPage() {
         {look ? (
           <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
         ) : null}
-        {board.kind === "pribadi" && canEdit && <button type="button" className="btn btn-secondary" onClick={() => setCatOpen(true)}><Tags size={16} aria-hidden="true" /> Kategori</button>}
         {!look && canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
 
@@ -460,7 +460,7 @@ export default function BoardPage() {
                   <div className="column-head"><span className="dot" style={{ width: 10, height: 10, borderRadius: 999, background: look ? DESAIN_DOT[col.group] : GROUPS[col.group].dot }} /><strong>{col.name}</strong>{look && DESAIN_NOTE[col.group] && <span className="small muted">{DESAIN_NOTE[col.group]}</span>}<span className="count">{items.length}</span></div>
                   <div className="column-body">
                     {items.map((c) => (
-                      <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={canEdit} now={now} dragging={dragId === c.id}
+                      <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={cardAccess(board, c, member) === "edit"} now={now} dragging={dragId === c.id}
                         help={helpByCard[c.id]} unread={cardReads?.ready ? unreadComments(c, member, cardReads.readAt(c.id)).length : 0}
                         look={look} people={people} me={member} canLead={canLead} onSetPic={setCardPic} onStart={startCard} source={sourceOf(c)}
                         onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
@@ -489,8 +489,9 @@ export default function BoardPage() {
       </div>
 
       {selected && (
-        <CardDetail key={selected.id} source={sourceOf(selected)} board={board} boards={boards} card={selected} access={access} people={people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
-          guestPeople={members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
+        <CardDetail key={selected.id} source={sourceOf(selected)} board={board} boards={boards} card={selected} access={cardAccess(board, selected, member)}
+          people={selected.privateOwner ? members.filter((m) => m.email === selected.privateOwner) : people} allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
+          guestPeople={selected.privateOwner ? [] : members.filter((m) => board.members.some((x) => x.email === m.email && x.access === "tamu"))}
           onClose={closeCardView} onEdit={() => setForm({ card: selected })} />
       )}
       {cardId && !selected && !loading && (
@@ -498,13 +499,14 @@ export default function BoardPage() {
       )}
       {form && (
         <CardFormDialog board={board} card={form.card} people={people} me={member} run={run} busy={busy} onClose={() => setForm(null)}
-          onSaved={(id) => { setForm(null); if (id) navigate(`/tim/board/${slug}/kartu/${id}`); else closeCardView(); }} />
-      )}
-      {catOpen && (
-        <Modal labelledBy={`cat-h-${board.id}`} className="cat-modal" onClose={() => setCatOpen(false)}>
-          <CategoriesEditor board={board} cards={boardCards} run={run} busy={busy} title="Kategori tugas pribadi" />
-          <div className="modal-actions"><button type="button" className="btn btn-neutral" onClick={() => setCatOpen(false)}>Tutup</button></div>
-        </Modal>
+          {...(form.card?.privateOwner === member.email ? { places: privatePlaces(boards, member), privateBoard: boards.find((b) => b.kind === "pribadi" && b.ownerEmail === member.email) || null } : {})}
+          onSaved={(id, place) => {
+            setForm(null);
+            if (!id) return closeCardView();
+            if (place === "__tanpa_board") return navigate(`/tim/tugas/kartu/${id}`);
+            const target = place ? boards.find((b) => b.id === place) : null;
+            navigate(`/tim/board/${target?.slug || slug}/kartu/${id}`);
+          }} />
       )}
       {move && <MoveDialog board={board} card={boardCards.find((c) => c.id === move.card.id) || move.card} presetColumnId={move.columnId} run={run} busy={busy} onClose={() => setMove(null)} />}
       {archive && <ArchiveDialog board={board} cards={closed} canEdit={canEdit} run={run} busy={busy} onOpen={(c) => { setArchive(false); openCard(c); }} onClose={() => setArchive(false)} />}

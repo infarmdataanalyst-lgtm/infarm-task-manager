@@ -6,11 +6,24 @@ import { Modal } from "../../components/ui";
 import { activeStageId, categoryRequired, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
-import { archiveCard, closeCard, createCard, deleteSubtask, moveCard, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
+import { archiveCard, closeCard, createCard, deleteSubtask, ensurePrivateBoard, movePrivateCard, moveCard, peekBoards, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
 import { Select, DateInput } from "../../components/Controls";
 
-export function CardFormDialog({ board, card, people, me, run, busy, onClose, onSaved }) {
+// Kolom papan "Tanpa board" sebelum papannya dibuat (sama dengan papan_pribadi() di SQL).
+const PRIVATE_COLUMNS = [["Belum mulai", "belum"], ["Dikerjakan", "berjalan"], ["Tertahan", "tertahan"], ["Selesai", "selesai"]].map(([name, group]) => ({ id: `baru-${group}`, name, group }));
+export const PRIVATE_PLACE = "__tanpa_board";
+
+// Tugas pribadi (12 Des 2026, mockup Page 13 nomor 13.2): places = board tim tempat akun ini menjadi anggota; privateBoard = papan "Tanpa board"
+// miliknya (boleh null, dibuat saat menyimpan). Dengan places, dialog menampilkan Tempat + Tahap awal, PIC selalu akun ini, kartu bertanda pribadi.
+export function CardFormDialog({ board: boardProp, card, people, me, run, busy, onClose, onSaved, places = null, privateBoard = null, defaultPlace = "" }) {
   const editing = !!card;
+  const privMode = !!places;
+  const startPlace = card ? (boardProp.kind === "pribadi" ? PRIVATE_PLACE : boardProp.id) : defaultPlace || places?.[0]?.id || PRIVATE_PLACE;
+  const [place, setPlace] = useState(startPlace);
+  const fallbackPrivate = { id: PRIVATE_PLACE, kind: "pribadi", columns: PRIVATE_COLUMNS, templates: [], cardLabel: "Tugas", features: {} };
+  const board = !privMode ? boardProp : place === PRIVATE_PLACE ? privateBoard || fallbackPrivate : places.find((b) => b.id === place) || boardProp;
+  const stageCols = board.columns.filter((c) => c.group !== "tertahan");
+  const [stage, setStage] = useState("");
   const [f, setF] = useState(() => ({
     title: card?.title || "",
     category: card?.category || "",
@@ -23,10 +36,11 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   const [newCat, setNewCat] = useState(null); // nama kategori baru (tugas pribadi) saat isian terbuka
   // Kategori per board (11 Des 2026, mockup Page 11): pilihan dari daftar board (board.templates). Board tanpa kategori tidak menampilkan isian ini;
   // tugas pribadi selalu menampilkannya karena pemiliknya bisa membuat kategori langsung dari sini ("+ Kategori baru…").
-  const priv = board.kind === "pribadi";
+  const priv = privMode || board.kind === "pribadi";
+  const onPrivateBoard = board.kind === "pribadi";
   const cats = board.templates;
-  const withCategory = priv || usesCategory(board);
-  const required = categoryRequired(board);
+  const withCategory = onPrivateBoard || usesCategory(board);
+  const required = !priv && categoryRequired(board);
   const namePlaceholder = priv ? "Contoh: Siapkan bahan rapat mingguan" : board.slug === "prodev" ? "Contoh: Pupuk organik cair 1 L" : "";
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const tpl = cats.find((t) => t.name === f.category);
@@ -38,7 +52,8 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   const addCategory = async () => {
     const n = (newCat || "").trim();
     if (!n) return;
-    if (await run(() => saveCategory(board, { name: n, items: [] }), `Kategori ${n} ditambahkan.`)) {
+    // Papan "Tanpa board" belum ada: dibuat dulu supaya kategorinya punya tempat.
+    if (await run(async () => saveCategory(board.id === PRIVATE_PLACE ? await ensurePrivateBoard() : board, { name: n, items: [] }), `Kategori ${n} ditambahkan.`)) {
       setF({ ...f, category: cats.find((t) => t.name.toLowerCase() === n.toLowerCase())?.name || n });
       setNewCat(null);
     }
@@ -46,8 +61,31 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
   const submit = async (e) => {
     e.preventDefault();
     const fields = { title: f.title, category: f.category, pic: f.pic || null, targetDate: f.targetDate || null, description: f.description };
+    if (privMode) {
+      const saved = await run(async () => {
+        const target = place === PRIVATE_PLACE ? privateBoard || (await ensurePrivateBoard()) : board;
+        if (!editing) {
+          const col = target.columns.find((c) => c.name === (stageCols.find((x) => x.id === stage) || stageCols[0])?.name);
+          return createCard(target, { ...fields, pic: me.name, privateOwner: me.email, columnId: col?.id }, withTpl ? tpl.name : "");
+        }
+        await movePrivateCard(card, target);
+        const fresh = peekBoards()?.cards.find((c) => c.id === card.id) || card;
+        await updateCard(fresh, fields);
+        return card.id;
+      }, editing ? "Tugas pribadi diperbarui." : `Tugas pribadi ditambahkan${place === PRIVATE_PLACE ? "" : ` ke ${board.name}`}.`);
+      if (saved) onSaved(typeof saved === "string" ? saved : card?.id, place);
+      return;
+    }
     const saved = await run(() => (editing ? updateCard(card, fields) : createCard(board, fields, withTpl ? tpl.name : "")), editing ? "Kartu diperbarui." : `${board.cardLabel} ditambahkan ke ${board.columns[0]?.name}.`);
     if (saved) onSaved(typeof saved === "string" ? saved : card?.id);
+  };
+  const changePlace = (e) => {
+    const v = e.target.value;
+    const nb = v === PRIVATE_PLACE ? privateBoard || fallbackPrivate : places.find((b) => b.id === v);
+    setPlace(v);
+    setStage("");
+    // Kategori dan subtask bawaan mengikuti board tempatnya.
+    if (f.category && !(nb?.templates || []).some((t) => t.name === f.category)) setF({ ...f, category: "" });
   };
   return (
     <Modal labelledBy="cf-title" onClose={() => !confirmDelete && onClose()}>
@@ -57,6 +95,25 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
           <label className="label" htmlFor="cf-name">{priv ? "Judul" : `Nama ${board.cardLabel.toLowerCase()}`}</label>
           <input id="cf-name" className="input" required value={f.title} onChange={set("title")} placeholder={namePlaceholder} />
         </div>
+        {privMode && (
+          <div className="pf-grid">
+            <div className="field">
+              <label className="label" htmlFor="cf-place">Tempat</label>
+              <Select id="cf-place" className="select" value={place} onChange={changePlace}>
+                {places.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                <option value={PRIVATE_PLACE}>Tanpa board (hanya di Tugas saya)</option>
+              </Select>
+            </div>
+            {!editing && (
+              <div className="field">
+                <label className="label" htmlFor="cf-stage">Tahap awal</label>
+                <Select id="cf-stage" className="select" value={stage || stageCols[0]?.id || ""} onChange={(e) => setStage(e.target.value)}>
+                  {stageCols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </Select>
+              </div>
+            )}
+          </div>
+        )}
         <div className="pf-grid">
           {withCategory && (
             <div className="field">
@@ -66,7 +123,7 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
                   <option value="">{required ? "Pilih kategori" : "Tanpa kategori"}</option>
                   {cats.map((t) => <option key={t.id} value={t.name}>{t.items.length ? `${t.name} · ${t.items.length} subtask` : t.name}</option>)}
                   {f.category && !cats.some((t) => t.name === f.category) && <option value={f.category}>{f.category}</option>}
-                  {priv && <option value="__baru">+ Kategori baru…</option>}
+                  {onPrivateBoard && <option value="__baru">+ Kategori baru…</option>}
                 </Select>
               ) : (
                 <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
@@ -108,12 +165,17 @@ export function CardFormDialog({ board, card, people, me, run, busy, onClose, on
           <label className="label" htmlFor="cf-desc">{priv ? "Catatan (opsional)" : "Deskripsi (opsional)"}</label>
           <textarea id="cf-desc" className="textarea" rows={3} value={f.description} onChange={set("description")} />
         </div>
-        {priv && <p className="small muted" style={{ margin: 0 }}>PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat dan mengubahnya." : "Hanya kamu dan Admin yang bisa mengubahnya; atasanmu bisa melihatnya."}</p>}
+        {priv && (
+          <p className="callout-cream small" role="note" style={{ margin: 0 }}>
+            {privMode && !places.length && !editing ? "Kamu belum menjadi anggota tim mana pun, jadi tugas ini tampil di Tugas saya saja. " : ""}
+            PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat tugas ini." : "Hanya kamu, Direksi, dan Admin yang bisa melihat tugas ini."}
+          </p>
+        )}
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
           {editing ? <button type="button" className="btn btn-text" style={{ color: "var(--rose-700)" }} onClick={() => setConfirmDelete(true)}>Hapus kartu</button> : <span />}
           <span className="row" style={{ gap: 8 }}>
             <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-            <button type="submit" className="btn btn-primary" disabled={busy || newCat !== null}>{editing ? "Simpan" : `Tambah ke ${board.columns[0]?.name}`}</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || newCat !== null}>{editing ? "Simpan" : privMode ? "Tambah tugas pribadi" : `Tambah ke ${board.columns[0]?.name}`}</button>
           </span>
         </div>
       </form>

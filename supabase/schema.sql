@@ -1352,6 +1352,9 @@ alter table public.boards add constraint boards_divisi_wajib check (kind = 'prib
 alter table public.boards drop constraint if exists boards_pribadi_pemilik;
 alter table public.boards add constraint boards_pribadi_pemilik check (kind <> 'pribadi' or owner_email is not null);
 create unique index if not exists boards_pribadi_satu on public.boards (owner_email) where kind = 'pribadi';
+-- 12 Des 2026 (mockup Page 13): papan pribadi tidak lagi tampil sebagai kanban. Tugas pribadi = kartu dengan cards.private_owner (email pemilik),
+-- di board tim tempat pemiliknya menjadi anggota, atau "Tanpa board" (tetap disimpan di board 'pribadi' miliknya, hanya tampil di Tugas saya).
+-- Hanya pemilik, Direksi, dan Admin yang melihatnya (private_card_access()). SPV tidak lagi melihat tugas pribadi Anggota.
 
 create table if not exists public.board_columns (
   id uuid primary key default gen_random_uuid(),
@@ -1404,6 +1407,8 @@ create table if not exists public.cards (
   deleted_at timestamptz,
   constraint cards_tutup_beralasan check (closed is null or length(trim(coalesce(closed_reason, ''))) > 0)
 );
+alter table public.cards add column if not exists private_owner text;
+create index if not exists cards_private_owner_idx on public.cards (private_owner) where private_owner is not null;
 create index if not exists cards_board_idx on public.cards (board_id, column_id);
 
 create table if not exists public.subtasks (
@@ -1469,7 +1474,25 @@ create index if not exists card_help_card_idx on public.card_help (card_id);
 
 -- ─── Hak akses board ────────────────────────────────────────────
 -- 'edit' (anggota board / peran default board / admin), 'comment' (tamu), 'view' (BOD), null (tidak ada akses).
--- Akses board 'pribadi' (11 Des 2026). Padanan JS: privateVisible() + boardAccess() di boardModel.js.
+-- Akses board 'pribadi' (11 Des 2026; 12 Des 2026: SPV tidak lagi melihat). Padanan JS: privateVisible() + boardAccess() di boardModel.js.
+-- Akses kartu pribadi (12 Des 2026): pemilik dan Admin = edit, Direksi = view (milik Anggota/SPV), selain itu tidak ada.
+-- Padanan JS: privateCardAccess() di boardModel.js.
+create or replace function public.private_card_access(p_owner text)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when public.my_role() is null or p_owner is null then null
+    when p_owner = public.current_email() then 'edit'
+    when public.my_role() = 'admin' then 'edit'
+    when public.my_role() = 'bod' and exists (select 1 from public.team_members o where o.email = p_owner and o.role in ('anggota', 'spv')) then 'view'
+    else null
+  end;
+$$;
+
 create or replace function public.private_access(p_board uuid)
 returns text
 language sql
@@ -1482,9 +1505,6 @@ as $$
     when b.owner_email = public.current_email() then 'edit'
     when public.my_role() = 'admin' then 'edit'
     when public.my_role() = 'bod' and o.role in ('anggota', 'spv') then 'view'
-    when o.role = 'anggota' and exists (
-      select 1 from public.board_members m join public.boards tb on tb.id = m.board_id join public.divisions d on d.id = tb.division_id
-      where m.email = b.owner_email and m.access = 'anggota' and tb.kind <> 'pribadi' and d.spv_email = public.current_email()) then 'view'
     else null
   end
   from public.boards b left join public.team_members o on o.email = b.owner_email
@@ -1527,6 +1547,7 @@ declare
 begin
   select * into k from public.cards where id = p_card;
   if k.id is null then return null; end if;
+  if k.private_owner is not null then return public.private_card_access(k.private_owner); end if;
   a := public.board_access(k.board_id);
   if a is distinct from 'comment' then return a; end if;
   select name into nm from public.team_members where email = me;
@@ -1552,19 +1573,39 @@ declare
   v_from_pos int;
   v_open int;
   v_cat text;
+  v_owner text;
+  v_owner_name text;
 begin
   if tg_op = 'INSERT' then
     new.created_at := now();
     new.created_by := nullif(public.current_email(), '');
     new.column_since := now();
     new.closed := null; new.closed_reason := null; new.closed_at := null; new.deleted_at := null;
+    -- Kartu di board 'pribadi' selalu milik pemilik board itu.
+    select owner_email into v_owner from public.boards where id = new.board_id and kind = 'pribadi';
+    if v_owner is not null then new.private_owner := v_owner; end if;
+    -- 12 Des 2026: kartu pribadi hanya dibuat untuk diri sendiri.
+    if new.private_owner is not null and new.private_owner is distinct from public.current_email()
+       and coalesce(current_setting('infarm.sistem', true), '') <> '1' then
+      raise exception 'pribadi_pemilik' using hint = 'Tugas pribadi hanya bisa dibuat untuk dirimu sendiri.';
+    end if;
+  elsif new.private_owner is distinct from old.private_owner and coalesce(current_setting('infarm.sistem', true), '') <> '1' then
+    raise exception 'pribadi_tetap' using hint = 'Status pribadi kartu tidak bisa diubah.';
+  end if;
+  -- Kartu pribadi: PIC selalu pemiliknya, tanpa tamu (padanan JS di boardStore createCard/updateCard).
+  if new.private_owner is not null then
+    select name into v_owner_name from public.team_members where email = new.private_owner;
+    if v_owner_name is not null then new.pic := v_owner_name; end if;
+    if coalesce(array_length(new.guests, 1), 0) > 0 then
+      raise exception 'pribadi_tamu' using hint = 'Tugas pribadi tidak bisa diberi tamu.';
+    end if;
   end if;
   select * into col from public.board_columns where id = new.column_id;
   if col.id is null or col.board_id <> new.board_id then
     raise exception 'kolom_salah' using hint = 'Kolom tidak ada di board ini.';
   end if;
   if tg_op = 'UPDATE' then
-    if new.board_id <> old.board_id then
+    if new.board_id <> old.board_id and coalesce(current_setting('infarm.sistem', true), '') <> '1' then
       raise exception 'board_tetap' using hint = 'Kartu tidak bisa dipindah ke board lain.';
     end if;
     if old.deleted_at is not null and new.deleted_at is not null and not public.is_admin()
@@ -1613,7 +1654,7 @@ begin
         raise exception 'kategori_tidak_ada' using hint = 'Kategori itu tidak ada di daftar board ini.';
       end if;
       new.category := v_cat;
-    elsif new.help_for_card is null
+    elsif new.help_for_card is null and new.private_owner is null
       and exists (select 1 from public.boards where id = new.board_id and kind <> 'pribadi' and coalesce(features ->> 'kategori_wajib', '') = 'true')
       and exists (select 1 from public.board_templates where board_id = new.board_id) then
       raise exception 'kategori_wajib' using hint = 'Pilih kategori.';
@@ -1729,6 +1770,12 @@ begin
      and (tg_op = 'INSERT' or length(trim(coalesce(old.pic, ''))) > 0) then
     raise exception 'pic_wajib' using hint = 'Pilih PIC subtask.';
   end if;
+  -- 12 Des 2026: subtask kartu pribadi hanya untuk pemiliknya (orang lain tidak bisa melihat kartunya).
+  if coalesce(current_setting('infarm.sistem', true), '') <> '1' and exists (
+    select 1 from public.cards k join public.team_members o on o.email = k.private_owner
+    where k.id = new.card_id and o.name is distinct from new.pic) then
+    raise exception 'pribadi_pic' using hint = 'PIC subtask tugas pribadi hanya pemiliknya.';
+  end if;
   -- 9 Des 2026 sore: subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (padanan JS: canCheckSubtask()).
   -- Hanya UPDATE belum → selesai: salinan sistem (salin_desain_ke_uji) boleh memasukkan subtask yang sudah selesai; membuka lagi selalu boleh.
   if tg_op = 'UPDATE' and new.done and not old.done and new.column_id is not null then
@@ -1815,6 +1862,9 @@ begin
   if k.id is null or public.board_access(k.board_id) is distinct from 'edit' then
     raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
   end if;
+  if k.private_owner is not null then
+    raise exception 'pribadi_bantuan' using hint = 'Tugas pribadi tidak bisa meminta bantuan tim lain.';
+  end if;
   if length(trim(coalesce(p_title, ''))) = 0 then
     raise exception 'judul_wajib' using hint = 'Isi butuh bantuan apa.';
   end if;
@@ -1864,6 +1914,9 @@ begin
   select * into k from public.cards where id = p_card and deleted_at is null;
   if k.id is null or public.board_access(k.board_id) is distinct from 'edit' then
     raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  if k.private_owner is not null then
+    raise exception 'pribadi_bantuan' using hint = 'Tugas pribadi tidak bisa meminta bantuan tim lain.';
   end if;
   if length(v_title) = 0 then
     raise exception 'judul_wajib' using hint = 'Isi judul request.';
@@ -2078,6 +2131,62 @@ begin
   return v;
 end;
 $$;
+-- Pindah tempat tugas pribadi (12 Des 2026, mockup Page 13 nomor 13.2): ke board tim tempat pemiliknya menjadi anggota (akses edit),
+-- atau ke board 'pribadi' miliknya ("Tanpa board"). Kolom tujuan = kolom pertama kelompok yang sama (bila tidak ada, kolom pertama);
+-- subtask dipetakan ke kolom bernama sama (selain itu tanpa tahap); kategori dikosongkan bila tidak ada di daftar board tujuan.
+create or replace function public.pindah_tempat_pribadi(p_card uuid, p_board uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  k public.cards;
+  tb public.boards;
+  g text;
+  v_col uuid;
+begin
+  select * into k from public.cards where id = p_card and deleted_at is null;
+  if k.id is null or k.private_owner is null or public.private_card_access(k.private_owner) is distinct from 'edit' then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  select * into tb from public.boards where id = p_board;
+  if tb.id is null or tb.kind = 'desain'
+     or (tb.kind = 'pribadi' and tb.owner_email is distinct from k.private_owner)
+     or (tb.kind <> 'pribadi' and not exists (select 1 from public.board_members m where m.board_id = tb.id and m.email = k.private_owner and m.access = 'anggota')) then
+    raise exception 'tempat_salah' using hint = 'Pilih board tim tempat pemilik tugas menjadi anggota.';
+  end if;
+  if tb.id = k.board_id then return; end if;
+  select status_group into g from public.board_columns where id = k.column_id;
+  select id into v_col from public.board_columns where board_id = tb.id and status_group = g order by position limit 1;
+  if v_col is null then select id into v_col from public.board_columns where board_id = tb.id and status_group <> 'tertahan' order by position limit 1; end if;
+  perform set_config('infarm.sistem', '1', true);
+  update public.cards set board_id = tb.id, column_id = v_col, hold_reason = case when (select reason_required from public.board_columns where id = v_col) then hold_reason end,
+    stage_plan = '{}'::jsonb, column_since = now(),
+    category = case when exists (select 1 from public.board_templates t where t.board_id = tb.id and lower(t.name) = lower(k.category)) then k.category else '' end
+    where id = k.id;
+  -- Subtask sesudah kartu pindah (subtasks_before memeriksa kolom terhadap board kartu sekarang).
+  update public.subtasks s set column_id = (select c2.id from public.board_columns c1 join public.board_columns c2 on lower(c2.name) = lower(c1.name)
+                                             where c1.id = s.column_id and c2.board_id = tb.id and c2.status_group <> 'tertahan' limit 1)
+    where s.card_id = k.id;
+  perform public.card_log(k.id, 'pindah_tempat', jsonb_build_object('ke', case when tb.kind = 'pribadi' then 'Tanpa board' else tb.name end));
+  perform set_config('infarm.sistem', '', true);
+end;
+$$;
+revoke all on function public.pindah_tempat_pribadi(uuid, uuid) from public, anon;
+grant execute on function public.pindah_tempat_pribadi(uuid, uuid) to authenticated;
+revoke all on function public.private_card_access(text) from public, anon;
+grant execute on function public.private_card_access(text) to authenticated;
+
+-- Migrasi 12 Des 2026: kartu yang sudah ada di board 'pribadi' ditandai milik pemilik board itu (aman dijalankan ulang).
+do $$
+begin
+  perform set_config('infarm.sistem', '1', true);
+  update public.cards k set private_owner = b.owner_email from public.boards b
+    where b.id = k.board_id and b.kind = 'pribadi' and k.private_owner is distinct from b.owner_email;
+  perform set_config('infarm.sistem', '', true);
+end $$;
+
 revoke all on function public.papan_pribadi() from public, anon;
 grant execute on function public.papan_pribadi() to authenticated;
 
@@ -2085,13 +2194,17 @@ drop policy if exists "Melihat kartu" on public.cards;
 -- Baca kartu: edit/lihat ditentukan dari kolom baris itu sendiri (board_access), baru card_access() untuk tamu.
 -- Jangan hanya card_access(id): fungsi itu mencari kartu lewat id, dan kartu yang baru ditambah belum terlihat olehnya,
 -- sehingga INSERT ... RETURNING (tambah kartu) ditolak RLS untuk semua orang (9 Des 2026).
+-- 12 Des 2026: kartu pribadi (private_owner) hanya terbaca/terubah lewat private_card_access(), di board mana pun ia berada.
 create policy "Melihat kartu" on public.cards for select to authenticated
-  using (public.board_access(board_id) in ('edit', 'view') or public.card_access(id) is not null);
+  using (case when private_owner is not null then public.private_card_access(private_owner) is not null
+              else public.board_access(board_id) in ('edit', 'view') or public.card_access(id) is not null end);
 drop policy if exists "Menambah kartu" on public.cards;
-create policy "Menambah kartu" on public.cards for insert to authenticated with check (public.board_access(board_id) = 'edit');
+create policy "Menambah kartu" on public.cards for insert to authenticated
+  with check (public.board_access(board_id) = 'edit' and (private_owner is null or private_owner = public.current_email()));
 drop policy if exists "Mengubah kartu" on public.cards;
 create policy "Mengubah kartu" on public.cards for update to authenticated
-  using (public.board_access(board_id) = 'edit') with check (public.board_access(board_id) = 'edit');
+  using (case when private_owner is not null then public.private_card_access(private_owner) = 'edit' else public.board_access(board_id) = 'edit' end)
+  with check (case when private_owner is not null then public.private_card_access(private_owner) = 'edit' else public.board_access(board_id) = 'edit' end);
 
 drop policy if exists "Melihat subtask" on public.subtasks;
 create policy "Melihat subtask" on public.subtasks for select to authenticated using (public.card_access(card_id) is not null);
