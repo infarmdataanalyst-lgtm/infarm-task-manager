@@ -3,9 +3,10 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BookOpen, ChevronDown, Copy, Download, Inbox, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, ChevronDown, Copy, Download, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
+import { computeIdentity, personColor, setIdentity } from "../../lib/identity";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
 import { useTasks } from "../../data/useTasks";
 import { useReads } from "../../data/useReads";
@@ -127,31 +128,6 @@ export default function TeamLayout() {
 }
 
 // Hanya dirender setelah login sebagai anggota, jadi data task baru dimuat saat aksesnya ada.
-// Banner "request baru": tetap tampil sampai "Lihat" diklik. Waktu klik terakhir disimpan per akun di perangkat ini;
-// banner muncul lagi bila ada request baru yang masuk setelahnya.
-const bannerKey = (email) => `infarm_banner_seen_${email}`;
-const readBannerSeen = (email) => {
-  try {
-    return localStorage.getItem(bannerKey(email));
-  } catch {
-    return null;
-  }
-};
-
-function NewRequestBanner({ items, onSee }) {
-  if (!items.length) return null;
-  return (
-    <div className="new-banner" role="status">
-      <span className="icon"><Inbox size={18} aria-hidden="true" /></span>
-      <p className="grow">
-        <strong>{items.length} request baru masuk</strong>
-        <span className="hide-mobile"> · {items.slice(0, 3).map((t) => `${t.title} (${t.division})`).join(", ")}{items.length > 3 ? ", …" : ""}</span>
-      </p>
-      <button type="button" className="btn" onClick={onSee}>Lihat</button>
-    </div>
-  );
-}
-
 // Semua halaman di /tim beserta siapa yang boleh membukanya.
 // Board umum (/tim/board/:slug) ditambahkan saat jalan dari daftar board yang boleh dilihat (lihat boardPagesFor).
 const STATUSES_LABEL = { request: "Request", on_progress: "On Progress", delay: "Delay", finish: "Finish" };
@@ -225,7 +201,6 @@ function TeamApp({ auth }) {
   const { tasks: allTasks, error: loadError, retry } = useTasks();
   const { isNew, markRead } = useReads(auth.email);
   const navigate = useNavigate();
-  const [bannerSeenAt, setBannerSeenAt] = useState(() => readBannerSeen(auth.email));
   const [toast, showToast] = useToast();
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
@@ -240,9 +215,11 @@ function TeamApp({ auth }) {
   // Notifikasi (9 Des 2026): dari kartu yang terlihat akun ini + status bantuan; dibaca per akun (card_reads).
   const cardReads = useCardReads(auth.member?.email);
   const help = useHelpStatus(boardCards);
+  // Request desain baru (16.1, menggantikan banner hijau): hanya untuk yang mengerjakan Desain (anggota Tim Desain, SPV Marketing, Admin).
+  const requestTasks = useMemo(() => (canEditDesign(member) ? allTasks.filter((t) => !t.deletedAt) : []), [allTasks, member]);
   const notifications = useMemo(
-    () => (cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list }) : []),
-    [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list]
+    () => (cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list, requests: requestTasks, isNewTask: isNew }) : []),
+    [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list, requestTasks, isNew]
   );
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
   const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
@@ -348,7 +325,11 @@ function TeamApp({ auth }) {
     return () => document.removeEventListener("mousedown", close);
   }, [menuOpen]);
 
-  const members = useMemo(() => (auth.members || []).filter((m) => m.active), [auth.members]);
+  // Identitas orang (16.2): warna otomatis berbeda di dalam satu tim + inisial dua huruf + foto Google. Warna pilihan lama di team_members tidak dipakai.
+  const identity = useMemo(() => computeIdentity(auth.members || [], boards.map((b) => (b.members || []).filter((x) => x.access === "anggota").map((x) => x.email))), [auth.members, boards]);
+  setIdentity(identity);
+  const allMembers = useMemo(() => (auth.members || []).map((m) => ({ ...m, color: identity.get(m.name)?.color || m.color })), [auth.members, identity]);
+  const members = useMemo(() => allMembers.filter((m) => m.active), [allMembers]);
   setInactiveNames((auth.members || []).filter((m) => !m.active).map((m) => m.name));
   // PIC board desain = anggota Tim Desain (board "desain").
   const designers = useMemo(() => {
@@ -358,20 +339,7 @@ function TeamApp({ auth }) {
   // Export CSV hanya untuk yang mengerjakan board desain (BOD tidak).
   const accountAuth = { ...auth, designTools, canExport: true };
   const tasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
-  const freshRequests = tasks
-    .filter((t) => isNew(t) && (!bannerSeenAt || new Date(t.createdAt) > new Date(bannerSeenAt)))
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-  const seeNewRequests = () => {
-    const now = new Date().toISOString();
-    setBannerSeenAt(now);
-    try {
-      localStorage.setItem(bannerKey(auth.email), now);
-    } catch {}
-    navigate(section === "desainUji" ? "/tim/desain-uji" : "/tim", { state: { focus: "request", at: now } });
-  };
-
-  const colorOf = (name) => members.find((m) => m.name === name)?.color || "#6b7280";
+  const colorOf = (name) => personColor(name);
 
   // Salin link form sekaligus membukanya di tab baru (window.open harus sebelum await supaya tidak diblokir browser).
   const copyRequestLink = async () => {
@@ -441,8 +409,13 @@ function TeamApp({ auth }) {
         )}
         <HeaderClock />
         <NotificationBell items={notifications}
-          onOpen={(n) => n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } })}
-          onMarkAll={(list) => cardReads.mark(list.map((n) => n.card.id))} />
+          onOpen={(n) => (n.kind === "request"
+            ? navigate(`${section === "desainUji" ? "/tim/desain-uji" : "/tim"}/task/${n.card.id}`)
+            : n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } }))}
+          onMarkAll={(list) => {
+            list.filter((n) => n.kind === "request").forEach((n) => markRead(n.card.id));
+            cardReads.mark(list.filter((n) => n.kind !== "request").map((n) => n.card.id));
+          }} />
         <div ref={menuRef} style={{ position: "relative" }}>
           <button
             type="button"
@@ -460,7 +433,6 @@ function TeamApp({ auth }) {
       </AppHeader>
       <main className="container page">
         <LocalModeBanner />
-        {designTools && <NewRequestBanner items={freshRequests} onSee={seeNewRequests} />}
         {loadError && designTools && (
           <div className="load-error" role="alert">
             <span><strong>Daftar task gagal dimuat.</strong> {loadError}</span>
@@ -492,7 +464,7 @@ function TeamApp({ auth }) {
         {boardsLoading ? (
           <p className="muted">Memuat…</p>
         ) : allowedHere ? (
-          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers: auth.members || [], designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
+          <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers, designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
           <p className="empty-box">
             Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>

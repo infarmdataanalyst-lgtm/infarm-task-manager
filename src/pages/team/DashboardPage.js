@@ -5,19 +5,26 @@
 
 import React, { useMemo, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
-import { useNow } from "../../components/ui";
+import { Pager, useNow } from "../../components/ui";
+import { Select } from "../../components/Controls";
 import { canSeePeople } from "../../lib/roles";
 import { lastWeeks, personStats, PETA_FROM, STATUS, visiblePeople, withTeamContext } from "../../lib/people";
 import { GROUP_COLOR, GROUP_LEGEND, PeopleCards, PeopleMap, Spark, StackBar, useIsPhone } from "./PeopleViews";
 import { useBoards } from "../../data/useBoards";
 import { teamAttention, teamFlow, teamNumbers, visibleTeams } from "../../lib/teamOverview";
-import { Download } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { cardRow, downloadText, taskRow, unifiedCsv } from "../../lib/csv";
 import { comparePeriods, toYmd } from "../../lib/periods";
 
+const PEOPLE_PAGE = 15;
+
 export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tidak ada yang perlu perhatian." }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, limit);
+  const [page, setPage] = useState(0);
+  // "Tampilkan semua" dibagi 15 per halaman supaya daftar tetap pendek walau ada ratusan kartu (16.4).
+  const pages = Math.max(1, Math.ceil(items.length / PEOPLE_PAGE));
+  const pageNow = Math.min(page, pages - 1);
+  const shown = all ? items.slice(pageNow * PEOPLE_PAGE, (pageNow + 1) * PEOPLE_PAGE) : items.slice(0, limit);
   return (
     <>
       {items.length === 0 && <p className="muted" style={{ margin: 0 }}>{empty}</p>}
@@ -34,13 +41,21 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
           </span>
         </Link>
       ))}
+      {all && pages > 1 && <Pager label="perlu perhatian" unit="baris" pageSize={PEOPLE_PAGE} page={pageNow} pages={pages} total={items.length} onPage={setPage} />}
       {items.length > limit && (
-        <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAll(!all)}>
+        <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => { setAll(!all); setPage(0); }}>
           {all ? "Tampilkan lebih sedikit" : `Tampilkan semua (${items.length})`}
         </button>
       )}
     </>
   );
+}
+
+// Kelompok divisi berurutan seperti visibleTeams (urutan divisi).
+function divGroups(rows) {
+  const m = new Map();
+  rows.forEach((r) => { if (!m.has(r.divisionName)) m.set(r.divisionName, []); m.get(r.divisionName).push(r); });
+  return [...m.entries()];
 }
 
 export default function DashboardPage() {
@@ -89,6 +104,31 @@ export default function DashboardPage() {
     } catch {}
   };
   const view = phone ? "kartu" : chosen || (stats.length > PETA_FROM ? "peta" : "kartu");
+  // Banyak pegawai (16.4): saring divisi, tim, status, cari nama; 15 orang per halaman. Saringan diingat per akun.
+  const pfKey = `infarm_dash_people_${member.email}`;
+  const [pf, setPfRaw] = useState(() => { try { const saved = JSON.parse(localStorage.getItem(pfKey) || "{}"); return { div: saved.div || "", team: saved.team || "", status: saved.status || "", q: "" }; } catch { return { div: "", team: "", status: "", q: "" }; } });
+  const [pPage, setPPage] = useState(0);
+  const setPf = (patch) => {
+    const next = { ...pf, ...patch };
+    setPfRaw(next);
+    setPPage(0);
+    try { localStorage.setItem(pfKey, JSON.stringify({ div: next.div, team: next.team, status: next.status })); } catch {}
+  };
+  const peopleDivs = [...new Map(stats.flatMap((s) => s.person.teams).filter((t) => t.division).map((t) => [t.division, t.divisionName])).entries()];
+  const peopleTeams = [...new Map(stats.flatMap((s) => s.person.teams).filter((t) => !pf.div || t.division === pf.div).map((t) => [t.key, `${t.divisionName} › ${t.name}`])).entries()];
+  const pNeedle = pf.q.trim().toLowerCase();
+  const baseStats = stats.filter((s) => (!pf.div || s.person.teams.some((t) => t.division === pf.div)) && (!pf.team || s.person.teams.some((t) => t.key === pf.team))
+    && (!pNeedle || s.person.name.toLowerCase().includes(pNeedle)));
+  const shownStats = baseStats.filter((s) => !pf.status || s.status === pf.status);
+  const pPages = Math.max(1, Math.ceil(shownStats.length / PEOPLE_PAGE));
+  const pNow = Math.min(pPage, pPages - 1);
+  const pageStats = shownStats.slice(pNow * PEOPLE_PAGE, (pNow + 1) * PEOPLE_PAGE);
+  const [showFilter, setShowFilter] = useState(false);
+  const filterCount = [pf.div, pf.team, pf.status].filter(Boolean).length;
+
+  // Kondisi tim per divisi (16.4): divisi yang punya tim perlu perhatian terbuka, lainnya dilipat (bisa dibuka). 2 divisi atau kurang: semua terbuka.
+  const [divOpen, setDivOpen] = useState({});
+  const attentionTeams = new Set(attention.map((a) => a.teamKey || a.team));
 
   // Export CSV semua tim yang terlihat (10 Des 2026, format gabungan): task Desain yang dimuat (aktif + Finish terbaru) dan semua kartu
   // board tim (termasuk yang ditutup), satu baris per task/kartu, urut per divisi › tim.
@@ -140,8 +180,22 @@ export default function DashboardPage() {
           <h2 id="db-teams" className="h-section" style={{ margin: 0 }}>Kondisi tim</h2>
           <span className="row pg-legend" aria-hidden="true">{GROUP_LEGEND.map((g) => <span key={g.group}><i style={{ background: GROUP_COLOR[g.group] }} />{g.group === "tertahan" ? "Tertahan / Delay" : g.group === "selesai" ? `Selesai ${periodWord}` : g.label}</span>)}</span>
         </div>
+        {divGroups(rows).map(([divName, list], gi, arr) => {
+          const warn = list.filter((r) => r.late > 0 || r.held > 0 || attentionTeams.has(r.key) || attentionTeams.has(r.name));
+          const isOpen = divOpen[divName] ?? (arr.length <= 2 || warn.length > 0);
+          return (
+          <div key={divName} className={arr.length > 1 ? `card pg-div ${isOpen ? "open" : ""}` : "pg-div-plain"}>
+            {arr.length > 1 && (
+              <button type="button" className="pg-div-head" aria-expanded={isOpen} onClick={() => setDivOpen({ ...divOpen, [divName]: !isOpen })}>
+                <ChevronRight size={16} aria-hidden="true" className={isOpen ? "open" : ""} />
+                <strong>{divName || "Tanpa divisi"}</strong>
+                <span className="small muted">{list.length} tim</span>
+                <span className={`small ${warn.length ? "bad" : "muted"}`} style={{ marginLeft: "auto" }}>{warn.length ? `${warn.length} tim perlu perhatian` : "aman"}</span>
+              </button>
+            )}
+            {isOpen && (
         <div className="pg-teams-grid">
-          {rows.map((r) => {
+          {list.map((r) => {
             const parts = [...r.flow.counts, { group: "selesai", label: `Selesai ${periodWord}`, n: r.flow.done }];
             const empty = !parts.some((p) => p.n) && !r.flow.weekly.some(Boolean);
             return (
@@ -162,8 +216,12 @@ export default function DashboardPage() {
               </Link>
             );
           })}
-          {!rows.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
         </div>
+            )}
+          </div>
+          );
+        })}
+        {!rows.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
       </section>
 
       {showPeople && (
@@ -171,7 +229,7 @@ export default function DashboardPage() {
           <div className="row-between">
             <span className="row" style={{ gap: 10 }}>
               <h2 id="db-people" className="h-section" style={{ margin: 0 }}>Kinerja pegawai</h2>
-              <span className="small muted">{stats.length} orang · {periodWord} · urut yang perlu perhatian dulu</span>
+              <span className="small muted">{shownStats.length === stats.length ? `${stats.length} orang` : `${shownStats.length} dari ${stats.length} orang`} · {periodWord} · urut yang perlu perhatian dulu</span>
             </span>
             {!phone && stats.length > 0 && (
               <div className="segmented" role="group" aria-label="Tampilan kinerja pegawai">
@@ -180,9 +238,41 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+          {stats.length > 0 && (
+            <>
+              <div className={`pg-filter ${phone && !showFilter ? "collapsed" : ""}`}>
+                <input className="input" type="search" placeholder="Cari nama" aria-label="Cari pegawai" value={pf.q} onChange={(e) => setPf({ q: e.target.value })} />
+                {phone && <button type="button" className="btn btn-outline" aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>Saring{filterCount ? ` (${filterCount})` : ""}</button>}
+                {(!phone || showFilter) && (
+                  <>
+                    {peopleDivs.length > 1 && (
+                      <Select className="select" aria-label="Saring divisi" value={pf.div} onChange={(e) => setPf({ div: e.target.value, team: "" })}>
+                        <option value="">Semua divisi</option>
+                        {peopleDivs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                      </Select>
+                    )}
+                    <Select className="select" aria-label="Saring tim" value={pf.team} onChange={(e) => setPf({ team: e.target.value })}>
+                      <option value="">Semua tim</option>
+                      {peopleTeams.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                    </Select>
+                  </>
+                )}
+              </div>
+              <div className="member-chips" role="group" aria-label="Saring status">
+                {Object.entries(STATUS).map(([k, st]) => {
+                  const n = baseStats.filter((x) => x.status === k).length;
+                  if (!n && pf.status !== k) return null;
+                  return <button key={k} type="button" className={`chip-filter ${k === "beban" ? "red" : k === "perhatian" ? "warn" : ""} ${pf.status === k ? "on" : ""}`} aria-pressed={pf.status === k} onClick={() => setPf({ status: pf.status === k ? "" : k })}>{st.label} {n}</button>;
+                })}
+                {(filterCount > 0 || pf.q) && <button type="button" className="btn btn-text btn-sm" onClick={() => setPf({ div: "", team: "", status: "", q: "" })}>Reset</button>}
+              </div>
+            </>
+          )}
           {!stats.length ? <p className="empty-box">Belum ada anggota tim yang bisa diukur.</p>
-            : view === "peta" ? <div className="card card-pad-lg"><PeopleMap stats={stats} weeks={weeks} /><p className="small muted" style={{ margin: "8px 0 0" }}>Kotak per minggu = pekerjaan selesai (task Desain, kartu, dan subtask); makin gelap makin banyak. Bandingkan orang di dalam timnya, bukan antartim.</p></div>
-            : <PeopleCards stats={stats} />}
+            : !shownStats.length ? <p className="empty-box">Tidak ada pegawai yang cocok dengan saringan ini.</p>
+            : view === "peta" ? <div className="card card-pad-lg"><PeopleMap stats={pageStats} weeks={weeks} /><p className="small muted" style={{ margin: "8px 0 0" }}>Kotak per minggu = pekerjaan selesai (task Desain, kartu, dan subtask); makin gelap makin banyak. Bandingkan orang di dalam timnya, bukan antartim.</p></div>
+            : <PeopleCards stats={pageStats} />}
+          {pPages > 1 && <Pager label="kinerja pegawai" unit="orang" pageSize={PEOPLE_PAGE} page={pNow} pages={pPages} total={shownStats.length} onPage={setPPage} />}
         </section>
       )}
 

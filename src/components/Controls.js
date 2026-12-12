@@ -84,12 +84,24 @@ function NativeShadow({ value, required, name }) {
   return <input className="ctl-shadow" tabIndex={-1} aria-hidden="true" name={name} required={required} value={value || ""} onChange={() => {}} />;
 }
 
-export function Select({ value, onChange, children, className = "select", style, disabled, id, required, name, title, "aria-label": ariaLabel, "aria-describedby": describedBy }) {
+// Lebih dari SEARCH_FROM pilihan (mis. 60+ pegawai): daftar mendapat kotak cari di atasnya (12 Des 2026, 16.5).
+const SEARCH_FROM = 10;
+export function Select({ value, onChange, children, className = "select", style, disabled, id, required, name, title, searchable, "aria-label": ariaLabel, "aria-describedby": describedBy }) {
   const options = useMemo(() => readOptions(children), [children]);
-  const choices = options.filter((o) => !o.group);
-  const current = choices.find((o) => o.value === String(value ?? ""));
+  const all = options.filter((o) => !o.group);
+  const current = all.find((o) => o.value === String(value ?? ""));
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [q, setQ] = useState("");
+  const canSearch = searchable ?? all.length > SEARCH_FROM;
+  const needle = q.trim().toLowerCase();
+  const choices = needle ? all.filter((o) => o.label.toLowerCase().includes(needle)) : all;
+  const searchRef = useRef(null);
+  // Judul kelompok tampil saat mencari hanya bila ada pilihan di bawahnya yang cocok.
+  const groupHasMatch = (i) => {
+    for (let j = i + 1; j < options.length && !options[j].group; j += 1) if (choices.includes(options[j])) return true;
+    return false;
+  };
   const btnRef = useRef(null);
   const popRef = useRef(null);
   const listId = useId();
@@ -97,9 +109,14 @@ export function Select({ value, onChange, children, className = "select", style,
 
   const openList = () => {
     if (disabled) return;
-    setActive(Math.max(0, choices.findIndex((o) => o.value === String(value ?? ""))));
+    setQ("");
+    setActive(Math.max(0, all.findIndex((o) => o.value === String(value ?? ""))));
     setOpen(true);
   };
+  // Fokus ke kotak cari setelah daftar diletakkan (sebelum itu daftar masih tersembunyi dan tidak bisa difokus).
+  useEffect(() => {
+    if (open && canSearch && pos) searchRef.current?.focus({ preventScroll: true });
+  }, [open, canSearch, pos]);
   const pick = (o) => {
     if (!o || o.disabled) return;
     setOpen(false);
@@ -128,9 +145,9 @@ export function Select({ value, onChange, children, className = "select", style,
     else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
     else if (e.key === "Home") { e.preventDefault(); setActive(0); }
     else if (e.key === "End") { e.preventDefault(); setActive(choices.length - 1); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(choices[active]); }
-    else if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); } setOpen(false); }
-    else if (e.key.length === 1) {
+    else if (e.key === "Enter" || (e.key === " " && e.target !== searchRef.current)) { e.preventDefault(); pick(choices[active]); }
+    else if (e.key === "Escape" || e.key === "Tab") { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); btnRef.current?.focus({ preventScroll: true }); } setOpen(false); }
+    else if (e.key.length === 1 && !canSearch) {
       const k = e.key.toLowerCase();
       const i = choices.findIndex((o, idx) => idx > active && o.label.toLowerCase().startsWith(k));
       const j = i >= 0 ? i : choices.findIndex((o) => o.label.toLowerCase().startsWith(k));
@@ -158,9 +175,17 @@ export function Select({ value, onChange, children, className = "select", style,
       {open && createPortal(
         <div ref={popRef} id={listId} role="listbox" className="ctl-pop ctl-list" aria-label={ariaLabel}
           style={pos ? { left: pos.left, top: pos.top, minWidth: pos.minWidth } : { visibility: "hidden", left: 0, top: 0 }}>
+          {canSearch && (
+            <div className="ctl-search" role="presentation">
+              <input ref={searchRef} className="input" type="search" placeholder="Ketik untuk mencari" aria-label={`Cari ${ariaLabel || "pilihan"}`} value={q}
+                onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKey} />
+            </div>
+          )}
+          {canSearch && !choices.length && <div className="ctl-empty small muted">Tidak ada yang cocok.</div>}
           {options.map((o, i) => (o.group ? (
-            <div key={`g${i}`} className="ctl-group" role="presentation">{o.group}</div>
-          ) : (
+            (!needle || groupHasMatch(i))
+              ? <div key={`g${i}`} className="ctl-group" role="presentation">{o.group}</div> : null
+          ) : !choices.includes(o) ? null : (
             <div key={`${o.value}-${i}`} role="option" aria-selected={o.value === String(value ?? "")} aria-disabled={o.disabled || undefined}
               data-active={choices[active] === o} className={`ctl-opt ${o.inGroup ? "in-group" : ""} ${o.disabled ? "disabled" : ""}`}
               onMouseEnter={() => setActive(choices.indexOf(o))} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(o)}>

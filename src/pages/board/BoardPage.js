@@ -2,11 +2,11 @@
 // chip angka → filter → kolom kanban (geser kartu di desktop) atau tampilan List (tabel, subtask bisa dibuka).
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2: board Prodev, detail kartu, List).
 
-import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { AttachmentStrip, Avatar, InactiveTag, Modal, useAction, useNow } from "../../components/ui";
+import { AttachmentStrip, Avatar, InactiveTag, Modal, Pager, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -125,6 +125,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
 // Lebar kolom (9 Des 2026): sampai 4 kolom membagi rata lebar halaman (selebar kolom board Desain); lebih dari 4 kolom
 // = 4 kolom terlihat, kolom kelima mengintip ±60px di tepi kanan, sisanya digeser (ColumnPager). HP: kolom 272px, digeser.
 const MAX_FIT = 4;
+const COL_PAGE = 10;
 const GAP = 12;
 // Lebar satu langkah geser = lebar kolom + jarak, dihitung dari board yang tampil.
 const colStep = (el, n) => (n ? (el.scrollWidth + GAP) / n : 272 + GAP);
@@ -293,6 +294,10 @@ export default function BoardPage() {
   const [dragId, setDragId] = useState(null);
   const [dropCol, setDropCol] = useState(null);
   const [scrollEl, setScrollEl] = useState(null);
+  // Banyak kartu (16.5): 10 kartu per kolom, halaman tiap kolom berdiri sendiri, kembali ke halaman 1 saat saringan berubah.
+  const [colPage, setColPage] = useState({});
+  const [oldDone, setOldDone] = useState(false);
+  useEffect(() => { setColPage({}); }, [q, stat, pic, cat, due, mine, slug]);
 
   const board = boards.find((b) => b.slug === slug);
   const access = board ? boardAccess(board, member) : null;
@@ -321,6 +326,8 @@ export default function BoardPage() {
     && (!pic || (look ? involves(c, pic) : c.pic === pic)) && (!cat || c.category === cat) && matchesCard(c, q, board)
     // Gaya Desain: kolom Finish hanya 30 hari terakhir (kecuali saat mencari), seperti board Desain.
     && (!look || q.trim() || groupOf(board, c) !== "selesai" || recentlyDone(board, c)));
+  // Kolom selesai memuat kartu 30 hari terakhir saja (16.5); yang lebih lama tetap bisa dicari, disaring lewat kartu angka, atau dibuka dengan tautan di kolom.
+  const hideOldDone = (c) => !q.trim() && stat !== "selesai" && !oldDone && groupOf(board, c) === "selesai" && !recentlyDone(board, c);
   const exportCards = () => {
     const list = shown.concat(q.trim() || archive ? closed : []);
     if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
@@ -340,13 +347,17 @@ export default function BoardPage() {
   if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
 
   const count = (fn) => open.filter(fn).length;
+  const pageOf = (colId, items) => Math.min(colPage[colId] || 0, Math.max(0, Math.ceil(items.length / COL_PAGE) - 1));
+  const pageItems = (colId, items) => { const p = pageOf(colId, items); return items.slice(p * COL_PAGE, (p + 1) * COL_PAGE); };
   // Kartu angka dipilih (10 Des 2026): semua kolom tetap tampil; kartu hasil saringan tetap di tahapnya, kolom lain kosong.
   const boardCols = board.columns;
   const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
   const done = doneThisYear;
   // Filter kategori = daftar kategori board (urutan Atur board), ditambah kategori lama di kartu yang belum masuk daftar.
   const cats = [...new Set([...board.templates.map((t) => t.name), ...open.map((c) => c.category).filter(Boolean)])].filter((n) => open.some((c) => c.category === n));
-  const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort();
+  // Filter PIC (16.5): urut dari kartu aktif terbanyak; daftar mendapat kotak cari bila lebih dari 10 orang (Select).
+  const picCount = (n) => open.filter((c) => c.pic === n).length;
+  const pics = [...new Set(open.map((c) => c.pic).filter(Boolean))].sort((a, b) => picCount(b) - picCount(a) || a.localeCompare(b));
   const drop = async (col) => {
     const card = boardCards.find((c) => c.id === dragId);
     setDragId(null);
@@ -416,7 +427,7 @@ export default function BoardPage() {
         {pics.length > 0 && (
           <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
             <option value="">Semua PIC</option>
-            {pics.map((n) => <option key={n} value={n}>{n} ({open.filter((c) => c.pic === n).length})</option>)}
+            {pics.map((n) => <option key={n} value={n}>{n} ({picCount(n)})</option>)}
           </Select>
         )}
         {cats.length > 0 && (
@@ -453,19 +464,27 @@ export default function BoardPage() {
           <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
             {boardCols.map((col) => {
               const i = board.columns.indexOf(col);
-              const items = shown.filter((c) => c.columnId === col.id).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
+              const inCol = shown.filter((c) => c.columnId === col.id);
+              const older = inCol.filter(hideOldDone).length;
+              const items = inCol.filter((c) => !hideOldDone(c)).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
               return (
                 <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
                   onDragOver={(e) => { if (canEdit && dragId) { e.preventDefault(); setDropCol(col.id); } }} onDragLeave={() => setDropCol(null)} onDrop={(e) => { e.preventDefault(); drop(col); }}>
                   <div className="column-head"><span className="dot" style={{ width: 10, height: 10, borderRadius: 999, background: look ? DESAIN_DOT[col.group] : GROUPS[col.group].dot }} /><strong>{col.name}</strong>{look && DESAIN_NOTE[col.group] && <span className="small muted">{DESAIN_NOTE[col.group]}</span>}<span className="count">{items.length}</span></div>
                   <div className="column-body">
-                    {items.map((c) => (
+                    {pageItems(col.id, items).map((c) => (
                       <BoardCard key={c.id} board={board} card={c} colorOf={colorOf} canEdit={cardAccess(board, c, member) === "edit"} now={now} dragging={dragId === c.id}
                         help={helpByCard[c.id]} unread={cardReads?.ready ? unreadComments(c, member, cardReads.readAt(c.id)).length : 0}
                         look={look} people={people} me={member} canLead={canLead} onSetPic={setCardPic} onStart={startCard} source={sourceOf(c)}
                         onOpen={() => openCard(c)} onMove={() => setMove({ card: c })} onDragStart={() => setDragId(c.id)} onDragEnd={() => { setDragId(null); setDropCol(null); }} />
                     ))}
                     {!items.length && <div className="column-empty">{col.reasonRequired ? "Tidak ada yang tertahan" : "Kosong"}</div>}
+                    {items.length > COL_PAGE && (
+                      <Pager label={`kolom ${col.name}`} unit="kartu" pageSize={COL_PAGE} page={pageOf(col.id, items)} pages={Math.ceil(items.length / COL_PAGE)} total={items.length}
+                        onPage={(n) => setColPage((p) => ({ ...p, [col.id]: n }))} />
+                    )}
+                    {older > 0 && <button type="button" className="btn btn-text btn-sm col-older" onClick={() => setOldDone(true)}>Tampilkan {older} kartu yang selesai lebih dari 30 hari</button>}
+                    {oldDone && col.group === "selesai" && !q.trim() && <button type="button" className="btn btn-text btn-sm col-older" onClick={() => { setOldDone(false); setColPage((p) => ({ ...p, [col.id]: 0 })); }}>Tampilkan 30 hari terakhir saja</button>}
                   </div>
                 </section>
               );

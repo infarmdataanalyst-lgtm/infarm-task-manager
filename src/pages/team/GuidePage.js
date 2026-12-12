@@ -59,6 +59,8 @@ const SECTIONS = [
             "Menu utama ada di header hijau: Tugas saya · Dashboard · Board · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Board: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
+            "Avatar orang: foto akun Google setelah orang itu pernah masuk; sebelum itu inisial dua huruf (Prodev 1 = P1, Arum = AR) dengan warna yang dipilih otomatis. Di dalam satu tim warnanya selalu berbeda; antartim boleh sama karena nama dan tim selalu tertulis. Hanya alamat fotonya yang disimpan, gambarnya tetap di Google.",
+            "Daftar pilihan (dropdown) yang berisi lebih dari 10 pilihan, misalnya daftar orang, punya kotak cari di atasnya: ketik sebagian nama untuk menyaring.",
             "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar). Board Desain memakai header lamanya. Lihat bagian Mencari task dan kartu.",
           ]}
         />
@@ -142,7 +144,8 @@ const SECTIONS = [
         <p>Halaman Tugas saya mengumpulkan semua pekerjaan dengan PIC kamu dari semua tim: kartu, subtask, dan task desain.</p>
         <Points
           items={[
-            "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline.",
+            "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline. Tiap kelompok menampilkan 10 baris lalu Tampilkan N lainnya. Bila tugasmu lebih dari 30, kelompok selain Terlambat dan Hari ini dilipat; klik judul kelompok untuk membuka atau melipatnya (pilihanmu diingat).",
+            "Kotak Cari di tugasku menyaring judul, tim, dan tahap.",
             "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim. Daftar punya judul kolom Tugas, Tim, Tahap sekarang, dan Deadline. Klik tugas membuka pop-up di halaman ini; tautan \"Buka di board\" membawamu ke board timnya.",
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
@@ -165,12 +168,12 @@ const SECTIONS = [
         <p>Lonceng di header (di sebelah nama akun) menampilkan notifikasi yang menyangkut kamu. Angka merah = jumlah yang belum dibaca.</p>
         <Points
           items={[
-            "Isinya dari kartu yang kamu ikuti (kamu PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindah atau ditutup, kamu dijadikan PIC kartu atau subtask, dan bantuan yang kamu minta sudah selesai (beserta jumlah link hasil).",
-            "Pilih Belum dibaca, Semua, Komentar, atau Bantuan. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca menghapus angka merah.",
+            "Isinya dari kartu yang kamu ikuti (kamu PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindah atau ditutup, kamu dijadikan PIC kartu atau subtask, dan bantuan yang kamu minta sudah selesai (beserta jumlah link hasil). Beberapa komentar atau penugasan di kartu yang sama digabung menjadi satu baris (mis. \"menulis 5 komentar baru\").",
+            "Request desain baru: anggota Tim Desain, SPV Marketing, dan Admin menerima notifikasi setiap request yang masuk dari form (tab Request desain). Klik untuk membuka task di board Desain; notifikasi itu terbaca setelah task dibuka. Direksi tidak menerimanya.",
+            "Pilih Belum dibaca, Semua, Request desain, Komentar, atau Bantuan. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca menghapus angka merah. Panel memuat 30 hari terakhir, 20 baris pertama lalu Muat lebih banyak.",
             "Di board, kartu dengan komentar yang belum kamu baca diberi garis biru dan label N komentar baru. Di detail kartu, komentar itu disorot biru di bawah pemisah Belum dibaca.",
             "Bagian Komentar dan feedback di detail kartu menampilkan 3 komentar terbaru (ditambah semua yang belum kamu baca). Klik Tampilkan N komentar sebelumnya untuk melihat semuanya.",
             "Status dibaca dicatat per akun: kamu membuka kartu tidak menghilangkan tanda untuk orang lain. Kartu dianggap dibaca saat detailnya dibuka.",
-            "Banner request baru di board Desain tetap ada seperti sebelumnya.",
           ]}
         />
       </>
@@ -193,7 +196,7 @@ const SECTIONS = [
         <p>Alur kerja harian:</p>
         <Steps
           items={[
-            "Banner hijau di atas board memberi tahu request baru. Klik Lihat untuk membuka kolom Request. Kartu yang belum pernah kamu buka diberi tanda Baru.",
+            "Request baru masuk ke lonceng notifikasi (tab Request desain). Kartu yang belum pernah kamu buka diberi tanda Baru di kolom Request.",
             "Tentukan PIC dengan tombol nama desainer di kartu. PIC bisa diganti selama kartu masih di Request.",
             "PIC klik Mulai kerjakan untuk memindah kartu ke On Progress. Hanya PIC sendiri atau SPV/Admin yang bisa memulai task milik orang lain.",
             "Pindahkan kartu dengan menggeser (desktop) atau tombol Pindah ke… (desktop dan HP). Saat ke Delay, alasan boleh ditulis. Saat ke Finish, isi link hasil bila ada.",
@@ -221,7 +224,8 @@ const SECTIONS = [
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
         <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, geser board dengan jari.</p>
-        <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender.</p>
+        <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu filter (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender. Filter PIC diurutkan dari yang memegang kartu aktif terbanyak.</p>
+        <p>Setiap kolom menampilkan 10 kartu; kolom yang lebih banyak punya tombol ‹ › dan keterangan "1–10 dari 23" di bawah kartu ke-10 (angka di kepala kolom tetap total). Kolom selesai hanya memuat kartu yang selesai 30 hari terakhir; tautan di bawah kolom menampilkan yang lebih lama, dan pencarian selalu menemukannya.</p>
         <p>Membuat dan mengerjakan kartu:</p>
         <Steps
           items={[
@@ -277,8 +281,9 @@ const SECTIONS = [
         <Points
           items={[
             "Ringkas: setiap tim dengan jumlah kartu per kolom dan kartu yang paling perlu dilihat.",
-            "Hanya yang perlu perhatian (baris kedua, tampilan Ringkas): menyembunyikan yang berjalan normal, menampilkan yang terlambat dan tertahan.",
-            "Timeline dan Kalender: semua pekerjaan lintas tim, dikelompokkan Tim › PIC atau Tim.",
+            "Hanya yang perlu perhatian (baris kedua, tampilan Ringkas): menyembunyikan tim yang berjalan normal, menampilkan tim dan kartu yang terlambat dan tertahan. Bila tim lebih dari 6, pilihan ini aktif saat halaman dibuka; di bawahnya tertulis jumlah tim lain tanpa masalah dengan tombol Tampilkan semua tim.",
+            "Saringan divisi dan kotak Cari tim (bila tim lebih dari 6) untuk mempersempit daftar.",
+            "Timeline dan Kalender: semua pekerjaan lintas tim, dikelompokkan Tim › PIC atau Tim. Di Timeline ada saringan tim dan kotak Cari orang; baris dibagi 10 per halaman.",
             "Klik Buka board untuk masuk ke board tim tersebut.",
           ]}
         />
@@ -293,12 +298,12 @@ const SECTIONS = [
         <Points
           items={[
             "Bagian atas: pilihan Minggu ini atau Bulan ini, lalu angka utama (pekerjaan aktif, selesai dengan tren 8 minggu, tepat waktu dari yang punya deadline/target, terlambat sekarang, tertahan/delay).",
-            "Kondisi tim: satu kartu per tim dengan batang status (belum mulai, berjalan, tertahan/delay, selesai di periode), jumlah terlambat, dan tren selesai per minggu. Klik kartu untuk Ringkasan tim.",
-            "Kinerja pegawai (hanya SPV untuk divisinya, Direksi, dan Admin): semua orang dari tim yang terlihat. Tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu.",
+            "Kondisi tim: satu kartu per tim dengan batang status (belum mulai, berjalan, tertahan/delay, selesai di periode), jumlah terlambat, dan tren selesai per minggu, dikelompokkan per divisi. Divisi yang punya tim terlambat atau tertahan terbuka; divisi lain dilipat menjadi satu baris (klik untuk membuka). Klik kartu untuk Ringkasan tim.",
+            "Kinerja pegawai (hanya SPV untuk divisinya, Direksi, dan Admin): semua orang dari tim yang terlihat. Tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu. Saring dengan kotak Cari nama, Divisi, Tim, dan tombol status (Kelebihan beban, Perlu perhatian, Normal, Belum ada data); saringan diingat. Daftar dibagi 15 orang per halaman. Di HP, saringan Divisi dan Tim dibuka lewat tombol Saring.",
             "Tugas pribadi di profil orang (SPV untuk Anggota di divisinya, Direksi, dan Admin): klik nama orang untuk membuka profilnya. Bagian Tugas pribadi berisi semua tugas pribadi orang itu, di board tim maupun Tanpa board, dengan saringan Belum selesai dan Selesai 30 hari. Klik judul untuk membukanya: tugas di board tim dibuka di board-nya, tugas Tanpa board dibuka sebagai pop-up. SPV dan Direksi hanya melihat; Admin bisa mengubah, tetapi tempatnya hanya bisa diganti pemiliknya.",
             "Label status orang: Kelebihan beban (memegang 5 pekerjaan atau lebih bersamaan dan jauh di atas rekan setimnya), Perlu perhatian (3 atau lebih terlambat), Normal, atau Belum ada data. Pegangan sekarang menghitung task, kartu, dan subtask yang belum selesai.",
             "Klik nama atau kartu orang (juga di tab Kinerja tim) untuk membuka profilnya: angka periode, pegangan per tim, kinerja per tim, selesai per minggu, dan pekerjaan yang perlu perhatian.",
-            "Perlu perhatian: 5 teratas dari kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim (Tampilkan semua untuk sisanya). Klik untuk membukanya.",
+            "Perlu perhatian: 5 teratas dari kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim (Tampilkan semua untuk sisanya, 15 per halaman). Klik untuk membukanya.",
             "Klik nama tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
             "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
             "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim).",
@@ -360,8 +365,8 @@ const SECTIONS = [
           items={[
             "Divisi baru dan SPV divisi: hanya Admin. Pilih SPV di baris divisi.",
             "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan kategori dari board lain.",
-            "Anggota baru: isi Gmail, nama, dan warna, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
-            "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang.",
+            "Anggota baru: isi Gmail dan nama, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
+            "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang. Daftar orang punya kotak cari dan dibagi 20 orang per halaman.",
             "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
           ]}
         />
@@ -381,7 +386,7 @@ const SECTIONS = [
             "Subtask bawaan per kategori (opsional): klik Ubah pada kategori, lalu isi subtask di tiap tahap. Tahap = kolom board, sama untuk semua kategori; yang berbeda hanya subtasknya (mis. Reels punya subtask di Ide dan Dikerjakan, Story tanpa subtask).",
             "Kategori wajib diisi: bila dinyalakan, kartu baru harus berkategori (kecuali permintaan bantuan dari tim lain). Bawaannya mati; Prodev menyala.",
             "Fitur: subtask, tamu, dan minta bantuan bisa dinyalakan atau dimatikan per board.",
-            "Anggota dan tamu: anggota mengerjakan board; tamu hanya melihat kartu terkait dan berkomentar. PIC hanya bisa dipilih dari anggota board.",
+            "Anggota dan tamu: anggota mengerjakan board; tamu hanya melihat kartu terkait dan berkomentar. PIC hanya bisa dipilih dari anggota board. Tambah orang lewat daftar Pilih orang (ketik nama atau email untuk mencari); daftar anggota menampilkan 10 orang lalu Tampilkan N lainnya.",
             "Hapus board: hanya board yang belum pernah berisi kartu.",
           ]}
         />
@@ -401,7 +406,7 @@ const SECTIONS = [
     id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin"],
     body: (
       <>
-        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama, peran, dan warna; ubah peran atau warna; nonaktifkan; hapus hanya untuk akun nonaktif. Di bawah email setiap akun tertulis perannya dan tim tempat dia berada (mis. "Anggota tim Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama tidak bisa diubah karena dipakai sebagai PIC. Database selalu menyisakan minimal satu Admin aktif.</p>
+        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama dan peran; ubah peran; nonaktifkan; hapus hanya untuk akun nonaktif. Di bawah email setiap akun tertulis perannya dan tim tempat dia berada (mis. "Anggota tim Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama tidak bisa diubah karena dipakai sebagai PIC. Database selalu menyisakan minimal satu Admin aktif. Di atas daftar ada kotak cari, saringan peran, divisi, dan status, serta tombol jumlah per peran dan Belum masuk tim; daftar dibagi 20 orang per halaman.</p>
         <p><strong>Audit</strong> (Admin dan SPV divisi Tim Desain): semua perubahan task desain dengan filter judul, pelaku, aksi, dan rentang tanggal; perubahan yang tidak biasa diberi tanda. Tab Task terhapus untuk memulihkan task yang dihapus.</p>
         <Note>Lebih aman menonaktifkan akun daripada menghapusnya: task dan kartu menyimpan nama PIC, jadi nama lama tetap tampil walau akunnya dihapus.</Note>
       </>

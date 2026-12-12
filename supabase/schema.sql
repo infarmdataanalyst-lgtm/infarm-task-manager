@@ -2611,3 +2611,28 @@ $$;
 -- Prodev: tiap produk punya jenis, jadi kategori wajib diisi (hanya bila belum pernah diatur).
 update public.boards set features = features || '{"kategori_wajib": true}'::jsonb
   where slug = 'prodev' and not (features ? 'kategori_wajib');
+
+-- ─── Foto akun Google (12 Des 2026, mockup Page 16 nomor 16.2) ──────────
+-- Hanya ALAMAT foto (teks) yang disimpan; gambarnya dimuat dari server Google, tidak memakai Storage.
+-- Diperbarui oleh akun itu sendiri setiap kali masuk (perbarui_foto); hanya alamat googleusercontent.com yang diterima.
+alter table public.team_members add column if not exists avatar_url text;
+
+create or replace function public.perbarui_foto(url text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if url is not null and url !~* '^https://[a-z0-9-]+\.googleusercontent\.com/' then
+    raise exception 'foto_tidak_valid' using errcode = '22023';
+  end if;
+  if length(coalesce(url, '')) > 1000 then
+    raise exception 'foto_tidak_valid' using errcode = '22023';
+  end if;
+  update public.team_members set avatar_url = url
+    where email = public.current_email() and active and avatar_url is distinct from url;
+end;
+$$;
+revoke all on function public.perbarui_foto(text) from public;
+grant execute on function public.perbarui_foto(text) to authenticated;

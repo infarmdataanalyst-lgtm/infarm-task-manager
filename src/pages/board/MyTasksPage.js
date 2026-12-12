@@ -10,13 +10,16 @@ import { useBoards } from "../../data/useBoards";
 import { myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
 import { CalendarView } from "../../components/Schedule";
-import { CalendarDays, List, Plus } from "lucide-react";
+import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
 import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, privatePlaces } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 import { CardFormDialog } from "./CardDialogs";
 import CardDetail from "./CardDetail";
 import { Select } from "../../components/Controls";
 
+// Banyak tugas (16.6): 10 baris per kelompok lalu "Tampilkan N lainnya"; kelompok jauh dilipat bila tugas lebih dari 30.
+const GROUP_ROWS = 10;
+const FOLD_FROM = 30;
 const FILTERS = [["semua", "Semua"], ["hari", "Hari ini"], ["minggu", "Minggu ini"], ["telat", "Terlambat"]];
 
 // Warna label tim di Tugas saya (urutan tim akun ini).
@@ -48,6 +51,15 @@ export default function MyTasksPage() {
   const [mode, setMode] = useState("daftar"); // daftar | kalender
   const [help, setHelp] = useState([]);
   const [expanded, setExpanded] = useState({});
+  const [search, setSearch] = useState("");
+  // Banyak tugas (16.6): kelompok jauh dilipat bila tugas > FOLD_FROM; pilihan buka/lipat diingat per akun.
+  const foldKey = `infarm_mt_fold_${member.email}`;
+  const [foldPref, setFoldPref] = useState(() => { try { return JSON.parse(localStorage.getItem(foldKey) || "{}"); } catch { return {}; } });
+  const toggleFold = (k, now) => {
+    const next = { ...foldPref, [k]: !now };
+    setFoldPref(next);
+    try { localStorage.setItem(foldKey, JSON.stringify(next)); } catch {}
+  };
   const me = member.name;
   // Tugas pribadi (11 Des 2026, mockup Page 10): board pribadi dibuat otomatis saat pertama dipakai; PIC = akun ini.
   const myPrivate = privateBoards.find((b) => b.ownerEmail === member.email);
@@ -112,7 +124,9 @@ export default function MyTasksPage() {
   }, [member, items, boards]);
   const multiTeam = teamList.length > 1;
   const teamOf = (slug) => teamList.find((t) => t.slug === slug);
-  const inTeamFilter = (it) => team === "semua" || it.slug === team;
+  const needle = search.trim().toLowerCase();
+  const inTeamFilter = (it) => (team === "semua" || it.slug === team)
+    && (!needle || `${it.title} ${it.crumb} ${it.column} ${it.board || ""} ${teamOf(it.slug)?.name || ""}`.toLowerCase().includes(needle));
   const shown = items.filter(inTeamFilter).filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
   const groups = groupBy === "deadline"
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
@@ -129,6 +143,7 @@ export default function MyTasksPage() {
         <option value="semua">Semua timku ({items.length})</option>
         {teamList.map((t) => <option key={t.slug} value={t.slug}>{t.name} ({items.filter((it) => it.slug === t.slug).length})</option>)}
       </Select>
+      <input className="input mt-search" type="search" placeholder="Cari di tugasku" aria-label="Cari di tugasku" value={search} onChange={(e) => setSearch(e.target.value)} />
     </>
   );
 
@@ -167,12 +182,24 @@ export default function MyTasksPage() {
         <div className="stack" style={{ minWidth: 0 }}>
           {loading && <p className="muted">Memuat…</p>}
           {!loading && !shown.length && <p className="empty-box">{items.length ? "Tidak ada tugas untuk saringan ini." : "Belum ada kartu atau subtask dengan PIC kamu."}</p>}
-          {groups.filter((g) => g.items.length).map((g) => (
+          {groups.filter((g) => g.items.length).map((g) => {
+            // Terlambat dan Hari ini selalu terbuka; kelompok lain dilipat bila tugas banyak (kecuali saat mencari).
+            const foldable = !["telat", "hari"].includes(g.key);
+            const folded = foldable && !needle && (foldPref[g.key] ?? shown.length > FOLD_FROM);
+            return (
             <section key={g.key} className="card bd-mt-group" aria-label={g.label}>
-              <div className="bd-mt-head"><strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span></div>
+              {foldable ? (
+                <button type="button" className="bd-mt-head bd-mt-fold" aria-expanded={!folded} onClick={() => toggleFold(g.key, folded)}>
+                  <ChevronRight size={16} className={folded ? "" : "open"} aria-hidden="true" />
+                  <strong>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span>
+                </button>
+              ) : (
+                <div className="bd-mt-head"><strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span></div>
+              )}
+              {!folded && <>
               {/* 12 Des 2026: judul kolom supaya label di kanan jelas artinya. */}
               <div className="bd-mt-row bd-mt-colhead" aria-hidden="true"><span /><span>Tugas</span><span>Tim</span><span>Tahap sekarang</span><span>Deadline</span></div>
-              {(["nanti", "tanpa"].includes(g.key) && !expanded[g.key] ? g.items.slice(0, 5) : g.items).map((it) => {
+              {(!expanded[g.key] ? g.items.slice(0, GROUP_ROWS) : g.items).map((it) => {
                 const b = bucket(it.due);
                 return (
                   <div key={it.key} className="bd-mt-row" style={multiTeam ? { boxShadow: `inset 3px 0 0 ${teamOf(it.slug)?.color}` } : undefined}>
@@ -200,15 +227,17 @@ export default function MyTasksPage() {
                   </div>
                 );
               })}
-              {["nanti", "tanpa"].includes(g.key) && g.items.length > 5 && (
+              {g.items.length > GROUP_ROWS && (
                 <div className="bd-mt-more">
                   <button type="button" className="btn btn-text btn-sm" onClick={() => setExpanded({ ...expanded, [g.key]: !expanded[g.key] })}>
-                    {expanded[g.key] ? "Tampilkan lebih sedikit" : `Tampilkan ${g.items.length - 5} lainnya`}
+                    {expanded[g.key] ? "Tampilkan lebih sedikit" : `Tampilkan ${g.items.length - GROUP_ROWS} lainnya`}
                   </button>
                 </div>
               )}
+              </>}
             </section>
-          ))}
+            );
+          })}
         </div>
         <aside className="stack" style={{ minWidth: 0 }}>
           <section className="card card-pad-lg stack" aria-labelledby="mt-help">

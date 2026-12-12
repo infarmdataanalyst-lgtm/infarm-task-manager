@@ -239,8 +239,9 @@ export default function BoardPage({ variant = "classic" }) {
           <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
         </div>
-        {uji ? (
+        {uji || designers.length > 6 ? (
           // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
+          // Board Desain: tombol nama selama timnya kecil; lebih dari 6 desainer = dropdown dengan kotak cari (16.5).
           <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
             <option value="all">Semua PIC</option>
             {designers.map((d) => (

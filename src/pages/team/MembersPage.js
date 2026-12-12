@@ -1,12 +1,12 @@
 // /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lib/roles.js).
 // Nama tidak bisa diubah setelah dibuat karena PIC dan pengerja checklist disimpan dengan nama.
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
-import { addMember, MEMBER_COLORS, removeMember, updateMember } from "../../data/members";
-import { Avatar, Modal, useAction } from "../../components/ui";
+import { addMember, removeMember, updateMember } from "../../data/members";
+import { Avatar, Modal, Pager, useAction } from "../../components/ui";
 import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
 import { Select } from "../../components/Controls";
@@ -44,21 +44,34 @@ function MemberScope({ m, boards, divisions }) {
   );
 }
 
-function ColorPicker({ value, onChange, label }) {
-  return (
-    <div className="color-picker" role="radiogroup" aria-label={label}>
-      {MEMBER_COLORS.map((c) => (
-        <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={`Warna ${c}`} style={{ background: c }} onClick={() => onChange(c)} />
-      ))}
-    </div>
-  );
-}
+const PAGE_SIZE = 20;
+// Belum diatur: Anggota tanpa tim, SPV tanpa divisi (sama dengan peringatan di MemberScope).
+const unassigned = (a) => (a.role === "anggota" && !a.teams.some((t) => t.access === "anggota")) || (a.role === "spv" && !a.spvDivisions.length);
 
 export default function MembersPage() {
   const { allMembers, member: me, tasks, showToast } = useOutletContext();
   const [run, busy] = useAction(showToast);
   const { boards, divisions } = useBoards();
-  const [form, setForm] = useState({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
+  const [form, setForm] = useState({ email: "", name: "", role: "anggota" });
+  // Saring + halaman (16.8): cari nama/email, peran, divisi, status; 20 per halaman.
+  const [filter, setFilter] = useState({ q: "", role: "", div: "", status: "", unset: false });
+  const [page, setPage] = useState(0);
+  const setF = (patch) => { setFilter((f) => ({ ...f, ...patch })); setPage(0); };
+  const rows = useMemo(() => allMembers.map((m) => ({ m, a: withAccess(m, boards, divisions) })), [allMembers, boards, divisions]);
+  const inDiv = (a, id) => a.spvDivisions.includes(id) || a.teams.some((t) => t.divisionId === id);
+  const filtered = rows.filter(({ m, a }) => {
+    const q = filter.q.trim().toLowerCase();
+    if (q && !`${m.name} ${m.email}`.toLowerCase().includes(q)) return false;
+    if (filter.role && m.role !== filter.role) return false;
+    if (filter.div && !inDiv(a, filter.div)) return false;
+    if (filter.status && (filter.status === "aktif") !== m.active) return false;
+    if (filter.unset && !unassigned(a)) return false;
+    return true;
+  });
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageNow = Math.min(page, pages - 1);
+  const shown = filtered.slice(pageNow * PAGE_SIZE, (pageNow + 1) * PAGE_SIZE);
+  const unsetCount = rows.filter(({ a }) => unassigned(a)).length;
   const [confirmRemove, setConfirmRemove] = useState(null);
 
   const change = (m, fields, message) => run(async () => {
@@ -72,7 +85,7 @@ export default function MembersPage() {
       await addMember(form);
       refreshAuth();
     }, `${form.name.trim()} ditambahkan.`);
-    if (ok) setForm({ email: "", name: "", role: "anggota", color: MEMBER_COLORS[0] });
+    if (ok) setForm({ email: "", name: "", role: "anggota" });
   };
 
   const activeTasks = (name) => tasks.filter((t) => t.pic === name && t.status !== "finish").length;
@@ -86,8 +99,34 @@ export default function MembersPage() {
         Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
       </p>
 
+      <div className="member-filter">
+        <input className="input" type="search" placeholder="Cari nama atau email" aria-label="Cari anggota" value={filter.q} onChange={(e) => setF({ q: e.target.value })} />
+        <Select className="select" aria-label="Saring peran" value={filter.role} onChange={(e) => setF({ role: e.target.value })}>
+          <option value="">Semua peran</option>
+          {roleOptions()}
+        </Select>
+        <Select className="select" aria-label="Saring divisi" value={filter.div} onChange={(e) => setF({ div: e.target.value })}>
+          <option value="">Semua divisi</option>
+          {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </Select>
+        <Select className="select" aria-label="Saring status" value={filter.status} onChange={(e) => setF({ status: e.target.value })}>
+          <option value="">Semua status</option>
+          <option value="aktif">Aktif</option>
+          <option value="nonaktif">Nonaktif</option>
+        </Select>
+      </div>
+      <div className="member-chips" role="group" aria-label="Jumlah per peran">
+        {ROLE_ORDER.map((r) => {
+          const n = allMembers.filter((m) => m.role === r).length;
+          return <button key={r} type="button" className={`chip-filter ${filter.role === r ? "on" : ""}`} aria-pressed={filter.role === r} onClick={() => setF({ role: filter.role === r ? "" : r })}>{roleLabel(r)} {n}</button>;
+        })}
+        {unsetCount > 0 && <button type="button" className={`chip-filter warn ${filter.unset ? "on" : ""}`} aria-pressed={filter.unset} onClick={() => setF({ unset: !filter.unset })}>Belum masuk tim {unsetCount}</button>}
+        <span className="small muted">{filtered.length} dari {allMembers.length} orang</span>
+      </div>
+
       <section className="card member-list" aria-label="Daftar anggota">
-        {allMembers.map((m) => {
+        {!shown.length && <p className="muted card-pad">Tidak ada anggota yang cocok dengan saringan ini.</p>}
+        {shown.map(({ m }) => {
           const self = m.email === me.email;
           return (
             <div key={m.email} className={`member-row ${m.active ? "" : "inactive"}`}>
@@ -103,7 +142,6 @@ export default function MembersPage() {
                 onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
                 {roleOptions()}
               </Select>
-              <ColorPicker value={m.color} label={`Warna ${m.name}`} onChange={(color) => change(m, { color })} />
               <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
                 <input type="checkbox" className="checkbox" checked={m.active} disabled={busy || self}
                   onChange={(e) => change(m, { active: e.target.checked }, `${m.name} ${e.target.checked ? "diaktifkan" : "dinonaktifkan"}.`)} />
@@ -117,6 +155,7 @@ export default function MembersPage() {
             </div>
           );
         })}
+        {pages > 1 && <Pager label="daftar anggota" unit="orang" pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={filtered.length} onPage={setPage} />}
       </section>
 
       <form className="card card-pad stack" onSubmit={add} aria-labelledby="tambah-anggota">
@@ -136,17 +175,13 @@ export default function MembersPage() {
               {roleOptions()}
             </Select>
           </div>
-          <div className="field">
-            <span className="label">Warna</span>
-            <ColorPicker value={form.color} label="Warna anggota baru" onChange={(color) => setForm({ ...form, color })} />
-          </div>
         </div>
         <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
           <UserPlus size={16} aria-hidden="true" /> Tambah
         </button>
         <p className="hint">
           Bila Google Cloud (Google Auth Platform → Audience) masih berstatus Testing, tambahkan juga Gmail ini di Test users.
-          Nama tidak bisa diubah setelah dibuat karena dipakai sebagai PIC di task.
+          Nama tidak bisa diubah setelah dibuat karena dipakai sebagai PIC di task. Avatar memakai foto akun Google setelah orang itu masuk; sebelum itu inisial dua huruf dengan warna otomatis.
         </p>
       </form>
 

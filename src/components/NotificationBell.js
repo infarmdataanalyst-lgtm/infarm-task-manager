@@ -1,7 +1,7 @@
 // Lonceng notifikasi di header (9 Des 2026, mockup Page 6 nomor 4): angka merah = belum dibaca, panel berisi kumpulan
 // notifikasi (Belum dibaca · Semua · Komentar · Bantuan). Klik satu notifikasi membuka kartunya (dan menandai dibaca).
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, CircleAlert, Hand, MessageSquare, ArrowLeftRight, UserRound, X } from "lucide-react";
+import { Bell, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, UserRound, X } from "lucide-react";
 
 const KIND = {
   komentar: { icon: MessageSquare, bg: "#2563eb" },
@@ -9,8 +9,10 @@ const KIND = {
   pic: { icon: UserRound, bg: "#7c3aed" },
   pindah: { icon: ArrowLeftRight, bg: "#71717a" },
   tutup: { icon: CircleAlert, bg: "#e11d48" },
+  request: { icon: Inbox, bg: "#00843b" },
 };
-const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["komentar", "Komentar"], ["bantuan", "Bantuan"]];
+const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["request", "Request desain"], ["komentar", "Komentar"], ["bantuan", "Bantuan"]];
+const STEP = 20;
 
 const dayLabel = (iso) => {
   const d = new Date(iso);
@@ -29,6 +31,7 @@ const timeLabel = (iso) => {
 export default function NotificationBell({ items, onOpen, onMarkAll }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("unread");
+  const [limit, setLimit] = useState(STEP);
   const ref = useRef(null);
   const unread = items.filter((n) => n.unread).length;
   useEffect(() => {
@@ -39,7 +42,10 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const shown = items.filter((n) => (tab === "unread" ? n.unread : tab === "all" ? true : n.kind === tab)).slice(0, 60);
+  // 30 hari terakhir (disaring di buildNotifications), 20 baris pertama lalu "Muat lebih banyak" (16.9).
+  const filtered = items.filter((n) => (tab === "unread" ? n.unread : tab === "all" ? true : n.kind === tab));
+  const shown = filtered.slice(0, limit);
+  const tabs = TABS.filter(([k]) => k !== "request" || items.some((n) => n.kind === "request"));
   let lastGroup = null;
   return (
     <div ref={ref} className="notif-wrap">
@@ -55,11 +61,14 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
             <button type="button" className="icon-btn icon-btn-plain show-mobile" aria-label="Tutup notifikasi" onClick={() => setOpen(false)}><X size={16} /></button>
           </div>
           <div className="notif-tabs" role="tablist">
-            {TABS.map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-                {label}{k === "unread" && unread ? ` ${unread}` : ""}
+            {tabs.map(([k, label]) => {
+              const n = k === "unread" ? unread : k === "request" ? items.filter((x) => x.kind === "request" && x.unread).length : 0;
+              return (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setLimit(STEP); }}>
+                {label}{n ? ` ${n}` : ""}
               </button>
-            ))}
+              );
+            })}
           </div>
           <div className="notif-list">
             {!shown.length && <p className="small muted" style={{ padding: 16, margin: 0 }}>{tab === "unread" ? "Tidak ada notifikasi baru." : "Belum ada notifikasi."}</p>}
@@ -76,7 +85,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
                     <span className="notif-icon" style={{ background: k.bg }} aria-hidden="true"><Icon size={15} /></span>
                     <span className="notif-body">
                       <span><strong>{n.actor || "Seseorang"}</strong> {n.text}</span>
-                      <span className="small"><strong>{n.card.title}</strong>{n.board ? ` · ${n.board.name}` : ""}</span>
+                      <span className="small"><strong>{n.card.title}</strong>{n.board?.name ? ` · ${n.board.name}` : ""}</span>
                       {n.quote && <span className="notif-quote">"{n.quote.length > 140 ? `${n.quote.slice(0, 140)}…` : n.quote}"</span>}
                       <span className="notif-time">{timeLabel(n.createdAt)}</span>
                     </span>
@@ -85,6 +94,10 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
                 </React.Fragment>
               );
             })}
+          </div>
+          <div className="notif-foot small muted">
+            <span>30 hari terakhir</span>
+            {filtered.length > shown.length && <button type="button" className="btn btn-text btn-sm" onClick={() => setLimit(limit + STEP)}>Muat lebih banyak ({filtered.length - shown.length})</button>}
           </div>
         </div>
       )}
