@@ -225,6 +225,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > diubah), `pribadi_tamu`, PIC dipaksa pemilik, kategori tidak wajib, `board_tetap` dikecualikan untuk `infarm.sistem`; `subtasks_before`: `pribadi_pic`; `minta_bantuan(_desain)`: `pribadi_bantuan`.
 > Migrasi: kartu di board `pribadi` diberi `private_owner` = pemilik board. `useBoards().cards` tanpa kartu pribadi (Kondisi tim, Kinerja tim, notifikasi, cari header); `allCards` dan `privateCards` memuatnya.
 > Kartu di board: label Pribadi + garis putus-putus soil (`.bd-card.is-private`).
+> **12 Des 2026 siang, tugas pribadi di profil orang (mockup Page 14, pilihan nomor 1):** Direksi dan Admin melihat tugas pribadi orang lain di **Dashboard › profil orang**
+> (`PersonPage`, komponen `PrivateTasks`): tabel Judul · Tempat · Kategori · Tahap · Subtask · Deadline, saringan Belum selesai / Selesai 30 hari, 10 baris + "Tampilkan semua". Klik judul: di board tim =
+> buka di board-nya; Tanpa board = pop-up `CardDetail` di halaman profil (Direksi lihat saja lewat `cardAccess()`, Admin bisa mengubah tanpa pilihan Tempat). SPV tidak melihat bagian ini (dan RLS tidak
+> mengirim datanya). Tugas saya: label tim tidak ditampilkan lagi untuk tugas Tanpa board (cukup label Pribadi).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

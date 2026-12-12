@@ -2,10 +2,10 @@
 // di Dashboard dan di tab Kinerja). Hanya SPV (orang di divisinya), Direksi, dan Admin (canSeePeople).
 // Isi: angka periode (selesai, tepat waktu, dikerjakan bersamaan, terlambat sekarang), pegangan sekarang per tim, kinerja per tim, selesai per minggu, perlu perhatian.
 
-import React, { useMemo } from "react";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import React, { useMemo, useState } from "react";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
-import { Avatar, useNow } from "../../components/ui";
+import { Avatar, useAction, useNow } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { canSeePeople, roleLabel } from "../../lib/roles";
 import { comparePeriods, rangeLabel } from "../../lib/periods";
@@ -13,14 +13,81 @@ import { visibleTeams } from "../../lib/teamOverview";
 import { doneText, fmtLoad, lastWeeks, personStats, visiblePeople, withTeamContext } from "../../lib/people";
 import { fmtDuration } from "../../lib/worktime";
 import { StatusPill } from "./PeopleViews";
+import { cardAccess, columnOf, groupOf } from "../../data/boardModel";
+import { daysBetween, fmtDayShort, parseDay, today } from "../../lib/dates";
+import CardDetail from "../board/CardDetail";
+import { CardFormDialog } from "../board/CardDialogs";
+
+// Tugas pribadi orang ini (12 Des 2026, mockup Page 14 nomor 14.1): hanya Direksi dan Admin (database juga hanya mengirim datanya ke mereka,
+// private_card_access()). Di board tim dibuka di board-nya; Tanpa board dibuka sebagai pop-up di halaman ini (Direksi lihat saja, Admin bisa mengubah).
+const PRIV_LIMIT = 10;
+function PrivateTasks({ person, cards, boards, member, members, colorOf, showToast, cardReads }) {
+  const [tab, setTab] = useState("belum");
+  const [all, setAll] = useState(false);
+  const [openId, setOpenId] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [run, busy] = useAction(showToast);
+  const navigate = useNavigate();
+  const rows = cards.filter((c) => c.privateOwner === person.email && !c.closed).map((c) => {
+    const b = boards.find((x) => x.id === c.boardId);
+    return b ? { c, b, done: groupOf(b, c) === "selesai" } : null;
+  }).filter(Boolean);
+  const open = rows.filter((r) => !r.done).sort((a, b2) => (a.c.targetDate || "9999").localeCompare(b2.c.targetDate || "9999"));
+  const done = rows.filter((r) => r.done && r.c.columnSince && daysBetween(r.c.columnSince, new Date()) <= 30)
+    .sort((a, b2) => new Date(b2.c.columnSince) - new Date(a.c.columnSince));
+  const list = tab === "belum" ? open : done;
+  const shown = all ? list : list.slice(0, PRIV_LIMIT);
+  const openRow = (r) => (r.b.kind === "pribadi" ? setOpenId(r.c.id) : navigate(`/tim/board/${r.b.slug}/kartu/${r.c.id}`));
+  const sel = openId ? rows.find((r) => r.c.id === openId) : null;
+  const owner = members.filter((m) => m.email === person.email);
+  return (
+    <section className="card stack pp-priv" aria-labelledby="pp-priv" style={{ padding: 0, gap: 0, overflow: "hidden" }}>
+      <div className="row pp-priv-head">
+        <h2 id="pp-priv" className="h-section" style={{ margin: 0 }}>Tugas pribadi</h2>
+        <span className="tag priv-tag">Hanya terlihat oleh {person.name}, Direksi, dan Admin</span>
+        <span className="segmented" role="group" aria-label="Saring tugas pribadi" style={{ marginLeft: "auto" }}>
+          <button type="button" aria-pressed={tab === "belum"} onClick={() => { setTab("belum"); setAll(false); }}>Belum selesai <span className="mt-count">{open.length}</span></button>
+          <button type="button" aria-pressed={tab === "selesai"} onClick={() => { setTab("selesai"); setAll(false); }}>Selesai 30 hari <span className="mt-count">{done.length}</span></button>
+        </span>
+      </div>
+      {!shown.length ? <p className="muted pp-priv-empty">{tab === "belum" ? "Tidak ada tugas pribadi yang belum selesai." : "Tidak ada tugas pribadi yang selesai 30 hari terakhir."}</p> : (
+        <div className="pp-priv-table" role="table" aria-label="Daftar tugas pribadi">
+          <div className="pp-priv-row pp-priv-th" role="row"><span role="columnheader">Judul</span><span role="columnheader">Tempat</span><span role="columnheader">Kategori</span><span role="columnheader">Tahap</span><span role="columnheader">Subtask</span><span role="columnheader">Deadline</span></div>
+          {shown.map((r) => {
+            const late = !r.done && r.c.targetDate && parseDay(r.c.targetDate) < today();
+            return (
+              <div key={r.c.id} className="pp-priv-row" role="row">
+                <span role="cell"><button type="button" className="btn-link-plain" onClick={() => openRow(r)}><strong>{r.c.title}</strong></button></span>
+                <span role="cell" className="small">{r.b.kind === "pribadi" ? "Tanpa board" : `${r.b.divisionName || ""}${r.b.divisionName ? " › " : ""}${r.b.name.replace(/^Tim /, "")}`}</span>
+                <span role="cell" className="small muted">{r.c.category || "-"}</span>
+                <span role="cell"><span className="tag" style={r.done ? { background: "var(--brand-primary)", color: "#fff" } : { background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{columnOf(r.b, r.c)?.name}</span></span>
+                <span role="cell" className="small">{r.c.subtasks.filter((x) => x.done).length}/{r.c.subtasks.length}</span>
+                <span role="cell" style={{ textAlign: "right" }}>{late ? <span className="badge badge-late">Lewat {fmtDayShort(r.c.targetDate)}</span> : <span className="small muted">{r.c.targetDate ? fmtDayShort(r.c.targetDate) : "-"}</span>}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {list.length > PRIV_LIMIT && <div className="pp-priv-foot"><button type="button" className="btn btn-text btn-sm" onClick={() => setAll(!all)}>{all ? "Tampilkan 10 saja" : `Tampilkan semua (${list.length})`}</button></div>}
+      {sel && (
+        <CardDetail key={sel.c.id} board={sel.b} boards={boards} card={sel.c} access={cardAccess(sel.b, sel.c, member)} people={owner} allMembers={members}
+          colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads} onClose={() => setOpenId(null)} onEdit={() => setEditing(sel)} />
+      )}
+      {editing && (
+        <CardFormDialog board={editing.b} card={editing.c} people={owner} me={member} run={run} busy={busy} onClose={() => setEditing(null)}
+          onSaved={(id) => { setEditing(null); if (!id) setOpenId(null); }} />
+      )}
+    </section>
+  );
+}
 
 const TEAM_COLORS = ["#6b4e3d", "#86c99a", "#0e7490", "#be185d", "#4d7c0f", "#b45309"];
 
 export default function PersonPage() {
   const { nama } = useParams();
   const name = decodeURIComponent(nama || "");
-  const { tasks, member, members = [] } = useOutletContext();
-  const { boards, divisions, privateBoards = [], allCards: cards = [], loading } = useBoards();
+  const { tasks, member, members = [], colorOf, showToast, cardReads } = useOutletContext();
+  const { boards, allBoards = [], divisions, privateBoards = [], allCards: cards = [], loading } = useBoards();
   const now = useNow(60000);
   const [params, setParams] = useSearchParams();
   const periodKey = params.get("periode") === "minggu" ? "this_week" : "this_month";
@@ -109,6 +176,11 @@ export default function PersonPage() {
           })}
         </div>
       </section>
+
+      {["bod", "admin"].includes(member.role) && (
+        <PrivateTasks person={person} cards={cards} member={member} members={members} colorOf={colorOf} showToast={showToast} cardReads={cardReads}
+          boards={allBoards.map((b) => ({ ...b, divisionName: divisions.find((d) => d.id === b.divisionId)?.name || "" }))} />
+      )}
 
       <section className="card card-pad-lg stack" aria-labelledby="pp-attn">
         <h2 id="pp-attn" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2>

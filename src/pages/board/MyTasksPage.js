@@ -186,7 +186,8 @@ export default function MyTasksPage() {
                       <span className="small muted">{it.kind} · {it.crumb}</span>
                     </Link>
                     {it.priv && <span className="tag mt-priv-tag">Pribadi</span>}
-                    {multiTeam && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name}</span>}
+                    {/* 12 Des 2026 (14.3): tugas Tanpa board cukup berlabel Pribadi. */}
+                    {multiTeam && it.slug !== "pribadi" && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name}</span>}
                     <span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{it.column}</span>
                     <span style={{ minWidth: 96, textAlign: "right" }}>
                       {b === "telat" ? <span className="badge badge-late">Lewat {daysBetween(parseDay(it.due), today())} hari</span>
