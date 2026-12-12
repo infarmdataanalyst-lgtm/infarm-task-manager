@@ -34,6 +34,7 @@ function friendly(error) {
   if (msg.includes("pribadi_pic")) return new Error("PIC subtask tugas pribadi hanya pemiliknya.");
   if (msg.includes("pribadi_bantuan")) return new Error("Tugas pribadi tidak bisa meminta bantuan tim lain.");
   if (msg.includes("tempat_salah")) return new Error("Pilih board tim tempat kamu menjadi anggota.");
+  if (msg.includes("sudah_anggota")) return new Error("Email ini sudah terdaftar dan sudah menjadi anggota tim yang dipilih.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
   if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
   if (msg.includes("kolom_berisi")) return new Error("Kolom yang dihapus masih berisi kartu. Pindahkan kartunya dulu (termasuk kartu di Arsip).");
@@ -892,6 +893,9 @@ export async function addTeamMember({ email, name, color }, boardIds) {
         if (!name?.trim()) throw new Error("Isi nama.");
         addLocalAnggota({ email: e, name: name.trim(), color });
       } else if (existing.role !== "anggota") throw new Error("Email ini sudah terdaftar dengan peran lain. Hubungi Admin.");
+      else if (boardIds.every((id) => r.boards.find((x) => x.id === id)?.members.some((m) => m.email === e && m.access === "anggota"))) {
+        throw new Error(`Email ini sudah terdaftar atas nama ${existing.name} dan sudah menjadi anggota tim yang dipilih.`);
+      }
       boardIds.forEach((id) => {
         const b = r.boards.find((x) => x.id === id);
         b.members = b.members.filter((m) => m.email !== e).concat({ email: e, access: "anggota" });

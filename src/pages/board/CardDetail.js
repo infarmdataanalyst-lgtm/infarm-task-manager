@@ -275,7 +275,7 @@ function TimeSection({ board, card, col }) {
   );
 }
 
-export default function CardDetail({ source = null, board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null }) {
+export default function CardDetail({ source = null, board, boards, card, access, people, guestPeople = [], allMembers = [], colorOf, run, busy, onClose, onEdit, me = null, cardReads = null, boardHref = null }) {
   // Penanda baca (9 Des 2026): batas "belum dibaca" diambil saat pop-up dibuka, lalu kartu ditandai dibaca (juga saat ditutup).
   const location = useLocation();
   const navigate = useNavigate();
@@ -362,6 +362,8 @@ export default function CardDetail({ source = null, board, boards, card, access,
         </div>
         <h2 id="cd-title" style={{ fontSize: 18, fontWeight: 700 }}>{card.title}</h2>
         <p className="muted">{[usesCategory(board) || card.category ? card.category || "Tanpa kategori" : null, creator ? `dibuat ${creator}` : null, fmtDateTime(card.createdAt)].filter(Boolean).join(" · ")}</p>
+        {/* Dibuka dari Tugas saya (12 Des 2026, catatan uji F3): pop-up tetap di halaman itu, board-nya lewat tautan ini. */}
+        {boardHref && <Link to={boardHref} className="small cd-board-link">Buka di board {board.name} ›</Link>}
         {card.privateOwner && <span className="small muted">Tugas pribadi{board.kind === "pribadi" ? " tanpa board" : ""}: hanya pemiliknya, Direksi, dan Admin yang melihat ini.</span>}
         {card.sourceTask && <span className="small muted">Salinan uji coba dari board Desain. <Link to={`/tim/task/${card.sourceTask}`}>Buka task aslinya</Link></span>}
       </div>

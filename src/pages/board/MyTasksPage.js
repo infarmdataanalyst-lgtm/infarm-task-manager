@@ -54,9 +54,7 @@ export default function MyTasksPage() {
   // Pop-up tugas tanpa board (/tim/tugas/kartu/:id). Kartu pribadi di board tim dialihkan ke board-nya.
   const openCard = cardId ? cards.find((c) => c.id === cardId) : null;
   const openBoard = openCard ? boards.find((b) => b.id === openCard.boardId) : null;
-  useEffect(() => {
-    if (openBoard && openBoard.kind !== "pribadi") navigate(`/tim/board/${openBoard.slug}/kartu/${openCard.id}`, { replace: true });
-  }, [openBoard, openCard, navigate]);
+  const [editCard, setEditCard] = useState(null); // ubah kartu tim dari pop-up Tugas saya
   const places = useMemo(() => privatePlaces(teamBoards, member), [teamBoards, member]);
   const newPrivate = () => setPrivForm({ card: null });
   const people = [{ email: member.email, name: member.name, color: member.color }];
@@ -72,7 +70,8 @@ export default function MyTasksPage() {
       const priv = !!c.privateOwner;
       const label = noBoard ? "Pribadi" : b.name;
       const slug = noBoard ? "pribadi" : b.slug;
-      const href = noBoard ? `/tim/tugas/kartu/${c.id}` : `/tim/board/${b.slug}/kartu/${c.id}`;
+      // Semua kartu dibuka sebagai pop-up di Tugas saya (12 Des 2026, catatan uji F3); board-nya lewat "Buka di board".
+      const href = `/tim/tugas/kartu/${c.id}`;
       if (c.pic === me && groupOf(b, c) !== "selesai") {
         out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", title: c.title, crumb: [noBoard ? "tanpa board" : b.name, priv ? c.category : null].filter(Boolean).join(" · "),
           column: col?.name, due: c.targetDate, href, board: label, slug, who: c.pic, priv });
@@ -171,6 +170,8 @@ export default function MyTasksPage() {
           {groups.filter((g) => g.items.length).map((g) => (
             <section key={g.key} className="card bd-mt-group" aria-label={g.label}>
               <div className="bd-mt-head"><strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span></div>
+              {/* 12 Des 2026: judul kolom supaya label di kanan jelas artinya. */}
+              <div className="bd-mt-row bd-mt-colhead" aria-hidden="true"><span /><span>Tugas</span><span>Tim</span><span>Tahap sekarang</span><span>Deadline</span></div>
               {(["nanti", "tanpa"].includes(g.key) && !expanded[g.key] ? g.items.slice(0, 5) : g.items).map((it) => {
                 const b = bucket(it.due);
                 return (
@@ -185,11 +186,13 @@ export default function MyTasksPage() {
                       <strong>{it.title}</strong>
                       <span className="small muted">{it.kind} · {it.crumb}</span>
                     </Link>
-                    {it.priv && <span className="tag mt-priv-tag">Pribadi</span>}
-                    {/* 12 Des 2026 (14.3): tugas Tanpa board cukup berlabel Pribadi. */}
-                    {multiTeam && it.slug !== "pribadi" && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name}</span>}
-                    <span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{it.column}</span>
-                    <span style={{ minWidth: 96, textAlign: "right" }}>
+                    <span className="bd-mt-cell" aria-label="Tim">
+                      {it.priv && <span className="tag mt-priv-tag">Pribadi</span>}
+                      {/* 12 Des 2026 (14.3): tugas Tanpa board cukup berlabel Pribadi. */}
+                      {it.slug !== "pribadi" && <span className="tag mt-team-tag" style={{ color: teamOf(it.slug)?.color, borderColor: teamOf(it.slug)?.color }}>{teamOf(it.slug)?.name || it.board}</span>}
+                    </span>
+                    <span className="bd-mt-cell" aria-label="Tahap sekarang"><span className="tag" style={{ background: "var(--zinc-100)", color: "var(--zinc-700)" }}>{it.column}</span></span>
+                    <span className="bd-mt-due" aria-label="Deadline">
                       {b === "telat" ? <span className="badge badge-late">Lewat {daysBetween(parseDay(it.due), today())} hari</span>
                         : b === "hari" ? <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Hari ini</span>
                         : <span className="small muted">{it.due ? fmtDayShort(it.due) : "–"}</span>}
@@ -198,7 +201,7 @@ export default function MyTasksPage() {
                 );
               })}
               {["nanti", "tanpa"].includes(g.key) && g.items.length > 5 && (
-                <div className="bd-mt-row">
+                <div className="bd-mt-more">
                   <button type="button" className="btn btn-text btn-sm" onClick={() => setExpanded({ ...expanded, [g.key]: !expanded[g.key] })}>
                     {expanded[g.key] ? "Tampilkan lebih sedikit" : `Tampilkan ${g.items.length - 5} lainnya`}
                   </button>
@@ -245,8 +248,18 @@ export default function MyTasksPage() {
       </>
       )}
       {openCard && openBoard && (
-        <CardDetail key={openCard.id} board={openBoard} boards={teamBoards} card={openCard} access={cardAccess(openBoard, openCard, member)} people={people} allMembers={members}
-          colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads} onClose={() => navigate("/tim/tugas")} onEdit={() => setPrivForm({ card: openCard })} />
+        <CardDetail key={openCard.id} board={openBoard} boards={teamBoards} card={openCard} access={cardAccess(openBoard, openCard, member)}
+          people={openCard.privateOwner ? people : members.filter((m) => openBoard.members.some((x) => x.email === m.email && x.access === "anggota"))}
+          guestPeople={openCard.privateOwner ? [] : members.filter((m) => openBoard.members.some((x) => x.email === m.email && x.access === "tamu"))}
+          allMembers={members} colorOf={colorOf} run={run} busy={busy} me={member} cardReads={cardReads}
+          boardHref={openBoard.kind === "pribadi" ? null : `/tim/board/${openBoard.slug}/kartu/${openCard.id}`}
+          onClose={() => navigate("/tim/tugas")}
+          onEdit={() => (openCard.privateOwner === member.email ? setPrivForm({ card: openCard }) : setEditCard(openCard))} />
+      )}
+      {editCard && (
+        <CardFormDialog board={boards.find((b) => b.id === editCard.boardId)} card={editCard} me={member} run={run} busy={busy}
+          people={members.filter((m) => boards.find((b) => b.id === editCard.boardId)?.members.some((x) => x.email === m.email && x.access === "anggota"))}
+          onClose={() => setEditCard(null)} onSaved={(id) => { setEditCard(null); if (!id) navigate("/tim/tugas"); }} />
       )}
       {cardId && !openCard && !loading && (
         <Modal labelledBy="mt-nf" onClose={() => navigate("/tim/tugas")}><h2 id="mt-nf" className="h-section">Tugas tidak ditemukan</h2><p>Tugas mungkin sudah dihapus atau bukan milikmu. <Link to="/tim/tugas">Kembali ke Tugas saya</Link></p></Modal>

@@ -2362,6 +2362,10 @@ begin
     insert into public.team_members (email, name, role, color, active) values (e, trim(p_name), 'anggota', coalesce(nullif(p_color, ''), '#00843b'), true);
   elsif existing.role <> 'anggota' then
     raise exception 'sudah_terdaftar' using hint = 'Email ini sudah terdaftar dengan peran lain. Hubungi Admin.';
+  -- 12 Des 2026 (catatan uji B2): email yang sudah terdaftar dan sudah anggota semua tim yang dipilih tidak diam-diam "berhasil".
+  elsif not exists (select 1 from unnest(p_boards) x where not exists (
+      select 1 from public.board_members m where m.board_id = x and m.email = e and m.access = 'anggota')) then
+    raise exception 'sudah_anggota' using hint = 'Email ini sudah terdaftar dan sudah menjadi anggota tim yang dipilih.';
   end if;
   insert into public.board_members (board_id, email, access) select x, e, 'anggota' from unnest(p_boards) x
     on conflict (board_id, email) do update set access = 'anggota';

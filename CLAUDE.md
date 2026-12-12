@@ -229,6 +229,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`PersonPage`, komponen `PrivateTasks`): tabel Judul · Tempat · Kategori · Tahap · Subtask · Deadline, saringan Belum selesai / Selesai 30 hari, 10 baris + "Tampilkan semua". Klik judul: di board tim =
 > buka di board-nya; Tanpa board = pop-up `CardDetail` di halaman profil (Direksi lihat saja lewat `cardAccess()`, Admin bisa mengubah tanpa pilihan Tempat). SPV tidak melihat bagian ini (dan RLS tidak
 > mengirim datanya). Tugas saya: label tim tidak ditampilkan lagi untuk tugas Tanpa board (cukup label Pribadi).
+> **12 Des 2026 sore (masukan pemilik proyek + hasil uji end-to-end):** (1) **Timeline**: garis bayang putus-putus antar tanggal (`.tl-daysep`; Kuartal tiap Senin) dan batang
+> berbentuk blok persegi dari tanggal mulai sampai akhir (radius 2px, termasuk ringkasan dan rencana tahap). (2) **Tugas saya › Daftar**: judul kolom Tugas · Tim · Tahap sekarang · Deadline di tiap
+> kelompok (`.bd-mt-colhead`, baris = grid), label tim selalu tampil. (3) **Pop-up kartu dari Tugas saya tetap di Tugas saya** (`/tim/tugas/kartu/:id` untuk semua kartu, catatan uji F3; tautan
+> "Buka di board …" = prop `boardHref` di `CardDetail`; Ubah kartu tim memakai `CardFormDialog` biasa). (4) **Kartu Kinerja pegawai**: empat kotak berjudul (Sedang dipegang, Terlambat, Dikerjakan
+> bersamaan, Selesai di periode) dengan angka besar + keterangan satu baris (`.pg-fact`). (5) `tambah_anggota_tim()` menolak email yang sudah anggota semua tim yang dipilih (`sudah_anggota`, catatan uji B2).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

@@ -292,6 +292,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                 <div className="tl-body">
                   <div className="tl-overlay" style={{ left: LABEL_W, width }} aria-hidden="true">
                     {days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6 ? <span key={i} className="tl-weekend" style={{ left: i * dw, width: dw }} /> : null))}
+                    {/* 12 Des 2026: garis bayang putus-putus antar tanggal (Kuartal: tiap Senin supaya tidak terlalu rapat). */}
+                    {days.map((d, i) => (i > 0 && (dw >= 14 || d.getDay() === 1) ? <span key={`s${i}`} className="tl-daysep" style={{ left: i * dw }} /> : null))}
                     {months.slice(1).map((m) => <span key={m.i} className="tl-monthline" style={{ left: m.i * dw }} />)}
                     {todayX >= 0 && todayX < width && <span className="tl-today" style={{ left: todayX + dw / 2 }} />}
                   </div>
