@@ -2,7 +2,7 @@
 // dikelompokkan per deadline. Samping: bantuan yang diminta dan komentar baru di kartu miliknya.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { Avatar, useAction } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
@@ -37,6 +37,7 @@ export default function MyTasksPage() {
   const { allBoards: boards, allCards: cards, privateBoards = [], loading } = useBoards();
   const [privForm, setPrivForm] = useState(null); // board pribadi saat dialog "Tugas pribadi baru" terbuka
   const [run, busy] = useAction(showToast);
+  const navigate = useNavigate();
   const [filter, setFilter] = useState("semua");
   const [groupBy, setGroupBy] = useState("deadline");
   const [team, setTeam] = useState("semua");
@@ -46,6 +47,11 @@ export default function MyTasksPage() {
   const me = member.name;
   // Tugas pribadi (11 Des 2026, mockup Page 10): board pribadi dibuat otomatis saat pertama dipakai; PIC = akun ini.
   const myPrivate = privateBoards.find((b) => b.ownerEmail === member.email);
+  // Papan pribadi selalu tampil; bila belum ada, papannya dibuat dulu lalu dibuka.
+  const openPrivateBoard = async () => {
+    const b = myPrivate || (await run(() => ensurePrivateBoard()));
+    if (b?.slug) navigate(`/tim/board/${b.slug}`);
+  };
   const newPrivate = async () => {
     const b = myPrivate || (await run(() => ensurePrivateBoard()));
     if (b) setPrivForm(b);
@@ -106,51 +112,52 @@ export default function MyTasksPage() {
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
     : [...new Set(shown.map((it) => it.board))].map((b) => ({ key: b, label: b, items: shown.filter((it) => it.board === b) }));
   const lateN = items.filter(inTeamFilter).filter((it) => bucket(it.due) === "telat").length;
+  // Kiri baris alat: sama persis di Daftar dan Kalender (posisi tidak berubah saat berganti tampilan).
+  const toolbarLeft = (
+    <>
+      <span className="segmented" role="group" aria-label="Tampilan">
+        <button type="button" aria-pressed={mode === "daftar"} onClick={() => setMode("daftar")}><List size={15} aria-hidden="true" /> Daftar</button>
+        <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
+      </span>
+      <Select className="select mt-team-select" aria-label="Saring tim" value={team} onChange={(e) => setTeam(e.target.value)}>
+        <option value="semua">Semua timku ({items.length})</option>
+        {teamList.map((t) => <option key={t.slug} value={t.slug}>{t.name} ({items.filter((it) => it.slug === t.slug).length})</option>)}
+      </Select>
+    </>
+  );
 
   return (
     <>
-      <div className="pd-title-row">
+      {/* Tata letak tetap (12 Des 2026, mockup Page 12 nomor 12.2): tombol aksi selalu dua di kanan atas; baris alat selalu ada dengan
+          Daftar | Kalender + saringan tim di kiri, kontrol khusus tampilan di kanan. Tidak ada tombol yang muncul/hilang menggeser tombol lain. */}
+      <div className="pd-title-row mt-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
-          <p className="small muted" style={{ margin: 0 }}>{multiTeam ? `Semua pekerjaanku dari ${teamList.map((t) => (t.slug === "pribadi" ? "tugas pribadi" : `Tim ${t.name}`)).join(" dan ")}, diurutkan dari deadline terdekat.` : "Kartu, subtask, dan task milikmu, diurutkan dari deadline terdekat."}</p>
+          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, task Desain, dan tugas pribadimu, diurutkan dari deadline terdekat.</p>
         </div>
-        <span className="row" style={{ gap: 8 }}>
-          {myPrivate && <Link to={`/tim/board/${myPrivate.slug}`} className="btn btn-outline">Papan pribadi</Link>}
+        <span className="row mt-actions" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-outline" disabled={busy} onClick={openPrivateBoard}>Papan pribadi</button>
           <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
-          <span className="segmented" role="group" aria-label="Tampilan">
-            <button type="button" aria-pressed={mode === "daftar"} onClick={() => setMode("daftar")}><List size={15} aria-hidden="true" /> Daftar</button>
-            <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
-          </span>
-          {mode === "daftar" && <>
-          <span className="segmented" role="group" aria-label="Saring">
-            {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN ? ` (${lateN})` : ""}</button>)}
-          </span>
-          <label className="pd-filter">Kelompokkan
-            <Select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></Select>
-          </label>
-          </>}
         </span>
       </div>
-      {multiTeam && (
-        <div className="row" style={{ gap: 8 }}>
-          <span className="subnav-label">Tim:</span>
-          <span className="segmented" role="group" aria-label="Saring tim">
-            <button type="button" aria-pressed={team === "semua"} onClick={() => setTeam("semua")}>Semua timku ({items.length})</button>
-            {teamList.map((t) => (
-              <button key={t.slug} type="button" aria-pressed={team === t.slug} onClick={() => setTeam(t.slug)}>
-                <span className="mt-team-dot" style={{ background: t.color }} aria-hidden="true" />{t.name} ({items.filter((it) => it.slug === t.slug).length})
-              </button>
-            ))}
-          </span>
-        </div>
-      )}
-
       {mode === "kalender" ? (
-        <CalendarView items={items.filter(inTeamFilter).map((it) => ({
+        <CalendarView toolbar={toolbarLeft} items={items.filter(inTeamFilter).map((it) => ({
           id: it.key, title: it.title, sub: it.crumb, start: it.start || null, end: it.due || null,
           color: multiTeam ? teamOf(it.slug)?.color : colorOf(it.who), late: bucket(it.due) === "telat", href: it.href,
         })).filter((it) => it.start || it.end)} />
       ) : (
+      <>
+      <div className="tl-toolbar">
+        <div className="row tl-toolbar-left" style={{ gap: 8 }}>{toolbarLeft}</div>
+        <div className="row tl-toolbar-right" style={{ gap: 8 }}>
+          <span className="segmented" role="group" aria-label="Saring">
+            {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && <span className="mt-count">{lateN}</span>}</button>)}
+          </span>
+          <label className="pd-filter">Kelompokkan
+            <Select className="select" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></Select>
+          </label>
+        </div>
+      </div>
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
           {loading && <p className="muted">Memuat…</p>}
@@ -227,6 +234,7 @@ export default function MyTasksPage() {
           </section>
         </aside>
       </div>
+      </>
       )}
       {privForm && (
         <CardFormDialog board={boards.find((b) => b.id === privForm.id) || privForm} card={null} people={[{ email: member.email, name: member.name, color: member.color }]} me={member} run={run} busy={busy}

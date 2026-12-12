@@ -175,7 +175,28 @@ function Bar({ p, top, tip }) {
 // rows: [{ key, label, items, head?, sub?, onToggle?, open?, href?, scan? }]
 // head = judul kelompok (tanpa item); sub = baris anak dari baris sebelumnya; onToggle = baris bisa dibuka (klik label);
 // href = link "buka" saat terbuka; scan = item untuk menilai "ada jadwal di periode ini" (default: items).
-// toolbar = kontrol di kiri baris atas (mis. Kelompokkan); kontrol periode selalu di kanan.
+// Bilah periode bersama Timeline dan Kalender (12 Des 2026, mockup Page 12 nomor 12.3): kiri = kontrol halaman (prop toolbar),
+// kanan selalu Skala → Hari ini → ‹ periode › dengan lebar label tetap, supaya tombol tidak bergeser saat berganti tampilan atau periode.
+export function PeriodBar({ toolbar = null, scales, scale, onScale, label, unit, onPrev, onNext, onToday, todayDisabled = false }) {
+  return (
+    <div className="tl-toolbar">
+      <div className="row tl-toolbar-left" style={{ gap: 8 }}>{toolbar}</div>
+      <div className="row tl-period" style={{ gap: 6 }}>
+        <span className="segmented" role="group" aria-label="Skala">
+          {scales.map(([k, l]) => <button key={k} type="button" aria-pressed={scale === k} onClick={() => onScale(k)}>{l}</button>)}
+        </span>
+        <button type="button" className="btn btn-neutral btn-sm" disabled={todayDisabled} onClick={onToday}>Hari ini</button>
+        <span className="tl-nav">
+          <button type="button" className="btn btn-neutral btn-sm" aria-label={`${unit} sebelumnya`} onClick={onPrev}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <strong className="tl-period-label" aria-live="polite">{label}</strong>
+          <button type="button" className="btn btn-neutral btn-sm" aria-label={`${unit} berikutnya`} onClick={onNext}><ChevronRight size={16} aria-hidden="true" /></button>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// toolbar = kontrol di kiri baris atas (mis. Kelompokkan); kontrol periode selalu di kanan (PeriodBar).
 export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal.", toolbar = null, unit = "baris" }) {
   const [scale, setScale] = useState(defaultScale);
   const [shift, setShift] = useState(0);
@@ -245,20 +266,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <div className="tl-toolbar">
-        <div className="row" style={{ gap: 8 }}>{toolbar}</div>
-        <div className="row tl-period" style={{ gap: 6 }}>
-          <span className="segmented" role="group" aria-label="Skala">
-            {Object.entries(SCALES).map(([k, s]) => <button key={k} type="button" aria-pressed={scale === k} onClick={() => { setScale(k); setShift(0); }}>{s.label}</button>)}
-          </span>
-          <span className="tl-nav">
-            <button type="button" className="btn btn-neutral btn-sm" aria-label={`${SCALES[scale].label} sebelumnya`} onClick={() => setShift(shift - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-            <strong className="tl-period-label" aria-live="polite">{period.label}</strong>
-            <button type="button" className="btn btn-neutral btn-sm" aria-label={`${SCALES[scale].label} berikutnya`} onClick={() => setShift(shift + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
-          </span>
-          <button type="button" className="btn btn-neutral btn-sm" disabled={shift === 0} onClick={() => setShift(0)}>Hari ini</button>
-        </div>
-      </div>
+      <PeriodBar toolbar={toolbar} scales={Object.entries(SCALES).map(([k, x]) => [k, x.label])} scale={scale} onScale={(k) => { setScale(k); setShift(0); }}
+        label={period.label} unit={SCALES[scale].label} onPrev={() => setShift(shift - 1)} onNext={() => setShift(shift + 1)} onToday={() => setShift(0)} todayDisabled={shift === 0} />
       <div className={unscheduled.length ? "tl-layout" : ""}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
           <div className="card tl-card" ref={boxRef}>
@@ -347,7 +356,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 }
 
 // Kalender bulan / minggu. Item rentang tampil sebagai bar melintasi hari; item satu tanggal sebagai chip di harinya.
-export function CalendarView({ items, sidebar = null }) {
+export function CalendarView({ items, sidebar = null, toolbar = null }) {
   const [view, setView] = useState("bulan");
   const [shift, setShift] = useState(0);
   const now = new Date();
@@ -373,19 +382,12 @@ export function CalendarView({ items, sidebar = null }) {
   const chipCap = view === "minggu" ? 12 : 3;
 
   return (
+    <div className="stack" style={{ gap: 10 }}>
+    <PeriodBar toolbar={toolbar} scales={[["minggu", "Minggu"], ["bulan", "Bulan"]]} scale={view} onScale={(k) => { setView(k); setShift(0); }}
+      label={title} unit={view === "bulan" ? "Bulan" : "Minggu"} onPrev={() => setShift(shift - 1)} onNext={() => setShift(shift + 1)}
+      onToday={() => { setShift(0); setSelected(today); }} />
     <div className={sidebar !== false ? "cal-layout" : ""}>
       <div className="stack" style={{ gap: 10, minWidth: 0 }}>
-        <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-          <span className="row" style={{ gap: 4 }}>
-            <button type="button" className="btn btn-neutral btn-sm" aria-label="Sebelumnya" onClick={() => setShift(shift - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-            <strong style={{ minWidth: 150, textAlign: "center" }}>{title}</strong>
-            <button type="button" className="btn btn-neutral btn-sm" aria-label="Berikutnya" onClick={() => setShift(shift + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
-            <button type="button" className="btn btn-neutral btn-sm" onClick={() => { setShift(0); setSelected(today); }}>Hari ini</button>
-          </span>
-          <span className="segmented" role="group" aria-label="Tampilan kalender">
-            {[["bulan", "Bulan"], ["minggu", "Minggu"]].map(([k, l]) => <button key={k} type="button" aria-pressed={view === k} onClick={() => { setView(k); setShift(0); }}>{l}</button>)}
-          </span>
-        </div>
         <div className="card cal-card">
           <div className="cal-head">{DAYS_SHORT.map((d) => <span key={d}>{d}</span>)}</div>
           {weeks.map((w) => {
@@ -448,6 +450,7 @@ export function CalendarView({ items, sidebar = null }) {
         </aside>
       )}
       {tipNode}
+    </div>
     </div>
   );
 }

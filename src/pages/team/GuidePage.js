@@ -143,7 +143,7 @@ const SECTIONS = [
         <Points
           items={[
             "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline.",
-            "Saring dengan Semua, Hari ini, Minggu ini, atau Terlambat. Bila kamu anggota beberapa tim, setiap baris punya label warna tim dan ada pilihan tim (Semua timku atau satu tim).",
+            "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim.",
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
             "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
@@ -255,7 +255,7 @@ const SECTIONS = [
         <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Kanban semua tim.</p>
         <Points
           items={[
-            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah.",
+            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah. Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
             "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan ringkasan (mis. 3/7 subtask) dan rencana tahap. Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu.",
             "Arahkan kursor ke bar atau titik untuk melihat rinciannya: jadwal, lama, PIC, dan status (mis. 12 hari lagi atau lewat deadline). Klik untuk membuka detail.",
             "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Baris tanpa jadwal di periode yang dipilih bisa disembunyikan dengan centang di bawah timeline.",
@@ -275,7 +275,7 @@ const SECTIONS = [
         <Points
           items={[
             "Ringkas: setiap tim dengan jumlah kartu per kolom dan kartu yang paling perlu dilihat.",
-            "Hanya yang perlu perhatian: menyembunyikan yang berjalan normal, menampilkan yang terlambat dan tertahan.",
+            "Hanya yang perlu perhatian (baris kedua, tampilan Ringkas): menyembunyikan yang berjalan normal, menampilkan yang terlambat dan tertahan.",
             "Timeline dan Kalender: semua pekerjaan lintas tim, dikelompokkan Tim › PIC atau Tim.",
             "Klik Buka board untuk masuk ke board tim tersebut.",
           ]}
