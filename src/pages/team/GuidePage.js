@@ -143,7 +143,7 @@ const SECTIONS = [
         <Points
           items={[
             "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline.",
-            "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim.",
+            "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim. Daftar punya judul kolom Tugas, Tim, Tahap sekarang, dan Deadline. Klik tugas membuka pop-up di halaman ini; tautan \"Buka di board\" membawamu ke board timnya.",
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai.",
             "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",

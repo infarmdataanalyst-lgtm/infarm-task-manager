@@ -71,17 +71,31 @@ export function PeopleCards({ stats }) {
             </span>
             <StatusPill status={s.status} />
           </span>
+          {/* 12 Des 2026 (masukan pemilik proyek): empat kotak dengan judul, angka besar, dan keterangan satu baris supaya tiap angka jelas artinya. */}
           <span className="pg-facts">
-            <span title={doneText(s.activeParts, "tidak ada")}><span className="small muted">Pegangan sekarang</span><strong>{s.active}</strong> <span className="small muted">· terlambat</span> <strong className={s.late ? "pg-late" : ""}>{s.late}</strong><span className="small muted pg-teams">{doneText(s.activeParts, "tidak ada")}</span></span>
-            <span>
-              <span className="small muted">Dikerjakan bersamaan</span>
-              <span className="pg-gauge"><span><span style={{ width: `${Math.min(100, (s.concurrentNow / (OVERLOAD + 1)) * 100)}%`, background: s.status === "beban" ? "#b91c1c" : s.concurrentNow >= OVERLOAD - 1 ? "#d97706" : "#00843b" }} /></span><strong>{s.concurrentNow}</strong></span>
+            <span className="pg-fact" title={doneText(s.activeParts, "tidak ada")}>
+              <span className="pg-fact-label">Sedang dipegang</span>
+              <strong className="pg-fact-num">{s.active}</strong>
+              <span className="pg-fact-sub">{s.active ? doneText(s.activeParts, "tidak ada") : "tidak ada"}</span>
             </span>
-            <span><span className="small muted">Selesai di periode</span><strong className="pg-small">{doneText(s.done)}</strong></span>
-            <span><span className="small muted">Tepat waktu</span><strong>{s.onTimePct === null ? "–" : `${s.onTimePct}%`}</strong> <span className="small muted">{s.withDeadline ? `dari ${s.withDeadline}` : ""}</span></span>
+            <span className="pg-fact">
+              <span className="pg-fact-label">Terlambat</span>
+              <strong className={`pg-fact-num ${s.late ? "pg-late" : ""}`}>{s.late}</strong>
+              <span className="pg-fact-sub">lewat deadline/target</span>
+            </span>
+            <span className="pg-fact">
+              <span className="pg-fact-label">Dikerjakan bersamaan</span>
+              <span className="pg-gauge"><strong className="pg-fact-num">{s.concurrentNow}</strong><span><span style={{ width: `${Math.min(100, (s.concurrentNow / (OVERLOAD + 1)) * 100)}%`, background: s.status === "beban" ? "#b91c1c" : s.concurrentNow >= OVERLOAD - 1 ? "#d97706" : "#00843b" }} /></span></span>
+              <span className="pg-fact-sub" title="Rata-rata pekerjaan yang dipegang bersamaan per hari kerja di periode ini">rata-rata {fmtLoad(s.loadAvg)} per hari</span>
+            </span>
+            <span className="pg-fact" title={doneText(s.done)}>
+              <span className="pg-fact-label">Selesai di periode</span>
+              <strong className="pg-fact-num">{s.done.task + s.done.kartu + s.done.subtask}</strong>
+              <span className="pg-fact-sub" title={s.withDeadline ? `${s.onTime} dari ${s.withDeadline} yang punya deadline selesai tepat waktu` : undefined}>{s.withDeadline ? `${s.onTimePct}% tepat waktu` : "tanpa deadline"}</span>
+            </span>
           </span>
           <span className="row-between pg-foot">
-            <span className="small muted">Selesai per minggu · rata-rata bersamaan {fmtLoad(s.loadAvg)}</span>
+            <span className="small muted">Selesai per minggu, 8 minggu terakhir</span>
             <Spark values={s.weekly} color={s.person.color} width={120} height={26} />
           </span>
         </Link>
