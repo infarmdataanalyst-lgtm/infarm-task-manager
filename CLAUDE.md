@@ -234,6 +234,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > kelompok (`.bd-mt-colhead`, baris = grid), label tim selalu tampil. (3) **Pop-up kartu dari Tugas saya tetap di Tugas saya** (`/tim/tugas/kartu/:id` untuk semua kartu, catatan uji F3; tautan
 > "Buka di board …" = prop `boardHref` di `CardDetail`; Ubah kartu tim memakai `CardFormDialog` biasa). (4) **Kartu Kinerja pegawai**: empat kotak berjudul (Sedang dipegang, Terlambat, Dikerjakan
 > bersamaan, Selesai di periode) dengan angka besar + keterangan satu baris (`.pg-fact`). (5) `tambah_anggota_tim()` menolak email yang sudah anggota semua tim yang dipilih (`sudah_anggota`, catatan uji B2).
+> **12 Des 2026 sore (lanjutan, keputusan pemilik proyek):** (1) Menu utama **"Kanban" → "Board"** (label `GROUPS` di `TeamLayout.js`; kunci tetap `kanban`). (2) **SPV melihat tugas pribadi
+> Anggota di divisinya** (lihat saja; membatalkan aturan siang): `spv_sees_owner()` dipakai `private_access()` dan `private_card_access()`, padanan JS `spvSeesOwner()`; profil orang menampilkan bagian
+> Tugas pribadi juga untuk SPV. (3) **Akun nonaktif ditandai** (catatan uji G5): `setInactiveNames()` di `TeamLayout`, `InactiveTag` + `nameLabel()` di `ui.js` (label "nonaktif" di kartu board, List,
+> detail kartu/task, subtask, pilihan PIC). (4) **Tanda selesai di Kalender/Timeline (mockup Page 15 nomor 1):** hijau muda #dcfce7 + teks #166534 + ikon centang (`Done` di `Schedule.js`, kelas `.done`), tanpa coret/pudar; label baris subtask selesai di Timeline ikut hijau + centang. Warna itu **khusus yang selesai**: warna tim/PIC/kelompok yang kehijauan diganti `scheduleColor()` (palet `NOT_GREEN`) di Timeline dan Kalender; keterangan "Selesai" ditambah di legenda.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

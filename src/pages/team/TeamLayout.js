@@ -18,7 +18,7 @@ import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
-import { AppHeader, Avatar, LocalModeBanner, Modal, useNow, useToast } from "../../components/ui";
+import { AppHeader, Avatar, LocalModeBanner, Modal, setInactiveNames, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
   return (
@@ -181,7 +181,7 @@ const searchHint = (section) => (section === "kanban" || section === "desainUji"
 const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
-  { key: "kanban", label: "Kanban", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
+  { key: "kanban", label: "Board", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
@@ -349,6 +349,7 @@ function TeamApp({ auth }) {
   }, [menuOpen]);
 
   const members = useMemo(() => (auth.members || []).filter((m) => m.active), [auth.members]);
+  setInactiveNames((auth.members || []).filter((m) => !m.active).map((m) => m.name));
   // PIC board desain = anggota Tim Desain (board "desain").
   const designers = useMemo(() => {
     const team = boards.find((b) => b.slug === "desain");

@@ -56,7 +56,7 @@ const SECTIONS = [
         <Points
           items={[
             "Header hijau: logo, nama aplikasi dengan peran atau tim kamu (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
-            "Menu utama ada di header hijau: Tugas saya · Dashboard · Kanban · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Kanban: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
+            "Menu utama ada di header hijau: Tugas saya · Dashboard · Board · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Board: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
             "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar). Board Desain memakai header lamanya. Lihat bagian Mencari task dan kartu.",
@@ -150,7 +150,8 @@ const SECTIONS = [
             "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri (judul, tempat, tahap awal, deadline, catatan, dan kategori bila mau). PIC otomatis kamu, dan kartunya diberi label Pribadi.",
             "Tempat tugas pribadi: pilih board tim tempat kamu menjadi anggota (tugas tampil sebagai kartu di board itu, memakai kolom dan kategorinya), atau Tanpa board (hanya tampil di daftar dan kalender Tugas saya, dengan tahap Belum mulai → Dikerjakan → Tertahan → Selesai). Bila kamu belum menjadi anggota tim mana pun, pilihannya hanya Tanpa board. Tempat bisa diganti kapan saja lewat Ubah › Tempat.",
             "Tugas tanpa board dibuka sebagai pop-up dari Tugas saya: di sana kamu bisa menambah subtask, memindah tahap, berkomentar, dan mengubahnya. Kategori tugas tanpa board milikmu sendiri; buat langsung dari dialog lewat pilihan + Kategori baru….",
-            "Siapa yang melihat tugas pribadi: hanya kamu, Direksi, dan Admin, di board mana pun tugas itu berada. Anggota lain, SPV, dan tamu board tidak melihatnya (termasuk di angka kolom, Timeline, Kalender, pencarian, dan notifikasi). Tugas pribadi tidak bisa diberi tamu atau meminta bantuan tim lain, PIC subtasknya hanya kamu, dan tidak dihitung di Kondisi tim maupun Kinerja tim.",
+            "Akun yang dinonaktifkan tetap tercatat sebagai PIC di kartu dan task lamanya, dengan label nonaktif di samping namanya. Ganti PIC bila pekerjaan itu masih berjalan.",
+            "Siapa yang melihat tugas pribadi: kamu, SPV divisimu, Direksi, dan Admin, di board mana pun tugas itu berada. Hanya kamu (dan Admin bila perlu perbaikan) yang bisa mengubahnya. Anggota lain dan tamu board tidak melihatnya (termasuk di angka kolom, Timeline, Kalender, pencarian, dan notifikasi). Tugas pribadi tidak bisa diberi tamu atau meminta bantuan tim lain, PIC subtasknya hanya kamu, dan tidak dihitung di Kondisi tim maupun Kinerja tim.",
             "Pekerjaan bersama SPV dan Direksi: Admin bisa membuat divisi Manajemen dengan tim SPV (Admin › Divisi & tim), lalu memasukkan semua SPV dan Direksi sebagai anggota. Isinya terlihat semua anggotanya.",
           ]}
         />
@@ -253,10 +254,10 @@ const SECTIONS = [
     id: "jadwal", title: "Timeline dan Kalender", roles: ["anggota", "spv", "bod", "admin"],
     body: (
       <>
-        <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Kanban semua tim.</p>
+        <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Board semua tim.</p>
         <Points
           items={[
-            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah. Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
+            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah. Pekerjaan yang sudah selesai tampil hijau muda dengan centang; warna itu tidak dipakai untuk pekerjaan yang belum selesai. Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
             "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan ringkasan (mis. 3/7 subtask) dan rencana tahap. Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu.",
             "Arahkan kursor ke bar atau titik untuk melihat rinciannya: jadwal, lama, PIC, dan status (mis. 12 hari lagi atau lewat deadline). Klik untuk membuka detail.",
             "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Baris tanpa jadwal di periode yang dipilih bisa disembunyikan dengan centang di bawah timeline.",
@@ -269,10 +270,10 @@ const SECTIONS = [
     ),
   },
   {
-    id: "semua-tim", title: "Kanban semua tim", roles: SEE_ALL,
+    id: "semua-tim", title: "Board semua tim", roles: SEE_ALL,
     body: (
       <>
-        <p>Menu Kanban → Semua tim menampilkan ringkasan semua board yang bisa kamu lihat dalam satu halaman. Direksi dan Admin melihat semua divisi; SPV melihat divisinya.</p>
+        <p>Menu Board → Semua tim menampilkan ringkasan semua board yang bisa kamu lihat dalam satu halaman. Direksi dan Admin melihat semua divisi; SPV melihat divisinya.</p>
         <Points
           items={[
             "Ringkas: setiap tim dengan jumlah kartu per kolom dan kartu yang paling perlu dilihat.",
@@ -294,7 +295,7 @@ const SECTIONS = [
             "Bagian atas: pilihan Minggu ini atau Bulan ini, lalu angka utama (pekerjaan aktif, selesai dengan tren 8 minggu, tepat waktu dari yang punya deadline/target, terlambat sekarang, tertahan/delay).",
             "Kondisi tim: satu kartu per tim dengan batang status (belum mulai, berjalan, tertahan/delay, selesai di periode), jumlah terlambat, dan tren selesai per minggu. Klik kartu untuk Ringkasan tim.",
             "Kinerja pegawai (hanya SPV untuk divisinya, Direksi, dan Admin): semua orang dari tim yang terlihat. Tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu.",
-            "Tugas pribadi di profil orang (hanya Direksi dan Admin): klik nama orang untuk membuka profilnya. Bagian Tugas pribadi berisi semua tugas pribadi orang itu, di board tim maupun Tanpa board, dengan saringan Belum selesai dan Selesai 30 hari. Klik judul untuk membukanya: tugas di board tim dibuka di board-nya, tugas Tanpa board dibuka sebagai pop-up. Direksi hanya melihat; Admin bisa mengubah, tetapi tempatnya hanya bisa diganti pemiliknya. SPV tidak melihat bagian ini.",
+            "Tugas pribadi di profil orang (SPV untuk Anggota di divisinya, Direksi, dan Admin): klik nama orang untuk membuka profilnya. Bagian Tugas pribadi berisi semua tugas pribadi orang itu, di board tim maupun Tanpa board, dengan saringan Belum selesai dan Selesai 30 hari. Klik judul untuk membukanya: tugas di board tim dibuka di board-nya, tugas Tanpa board dibuka sebagai pop-up. SPV dan Direksi hanya melihat; Admin bisa mengubah, tetapi tempatnya hanya bisa diganti pemiliknya.",
             "Label status orang: Kelebihan beban (memegang 5 pekerjaan atau lebih bersamaan dan jauh di atas rekan setimnya), Perlu perhatian (3 atau lebih terlambat), Normal, atau Belum ada data. Pegangan sekarang menghitung task, kartu, dan subtask yang belum selesai.",
             "Klik nama atau kartu orang (juga di tab Kinerja tim) untuk membuka profilnya: angka periode, pegangan per tim, kinerja per tim, selesai per minggu, dan pekerjaan yang perlu perhatian.",
             "Perlu perhatian: 5 teratas dari kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim (Tampilkan semua untuk sisanya). Klik untuk membukanya.",
@@ -384,7 +385,7 @@ const SECTIONS = [
             "Hapus board: hanya board yang belum pernah berisi kartu.",
           ]}
         />
-        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Untuk mencoba tampilan baru, buka <strong>Kanban › Desain (uji coba)</strong> (atau tombol Buka Desain (uji coba) di Atur board › Desain):</p>
+        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Untuk mencoba tampilan baru, buka <strong>Board › Desain (uji coba)</strong> (atau tombol Buka Desain (uji coba) di Atur board › Desain):</p>
         <Steps
           items={[
             "Desain (uji coba) menampilkan task Desain yang sama dengan board Desain, hanya tampilannya yang baru: header sama dengan halaman lain, kartu ringkas (progres checklist satu baris, Ditunda satu baris, Pindah ke… berupa ikon), dan kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari yang bisa diklik untuk menyaring, serta filter PIC berupa dropdown \"Semua PIC\".",
@@ -411,7 +412,7 @@ const SECTIONS = [
     body: (
       <Points
         items={[
-          "Mulai dari Dashboard untuk gambaran semua divisi, lalu Kanban → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
+          "Mulai dari Dashboard untuk gambaran semua divisi, lalu Board → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
           "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
           "Laporan Desain bisa dicetak dari Dashboard → Desain → Kinerja → Cetak / simpan PDF.",
         ]}

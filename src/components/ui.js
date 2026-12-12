@@ -93,6 +93,17 @@ export function LocalModeBanner() {
 
 export const StatusBadge = ({ status }) => <span className={`badge badge-${status}`}>{STATUS[status]?.label}</span>;
 
+// Akun nonaktif (12 Des 2026, catatan uji G5): nama PIC disimpan sebagai teks, jadi kartu milik akun nonaktif tetap ada.
+// TeamLayout mengisi daftar nama nonaktif setiap render; InactiveTag dan nameLabel menandainya di kartu, detail, dan pilihan PIC.
+let INACTIVE = new Set();
+export function setInactiveNames(names) { INACTIVE = new Set(names); }
+export const isInactiveName = (name) => !!name && INACTIVE.has(name);
+export const nameLabel = (name) => (isInactiveName(name) ? `${name} (nonaktif)` : name);
+export function InactiveTag({ name }) {
+  if (!isInactiveName(name)) return null;
+  return <span className="tag inactive-tag" title="Akun ini sudah dinonaktifkan dan tidak bisa masuk. Ganti PIC bila pekerjaan masih berjalan.">nonaktif</span>;
+}
+
 export const Avatar = ({ name, color, size = 24 }) => (
   <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.45), background: color || "#6b7280" }} aria-hidden="true">
     {name?.[0]}

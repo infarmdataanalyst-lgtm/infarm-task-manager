@@ -6,9 +6,31 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
 import { Pager } from "./ui";
 import { addDays, dayDiff, inRange, itemSpan, parseYmd, startOfWeek, todayYmd, ymd } from "../lib/schedule";
+
+// Tanda selesai (12 Des 2026, mockup Page 15 nomor 1): yang selesai = hijau muda + centang + teks hijau tua (.done di styles.css).
+// Warna itu khusus untuk yang selesai, jadi warna tim/PIC/kelompok yang kehijauan diganti warna lain di Timeline dan Kalender
+// supaya pekerjaan yang belum selesai tidak pernah tampak hijau.
+const NOT_GREEN = ["#0e7490", "#7c3aed", "#be185d", "#b45309", "#4338ca", "#a16207"];
+function hueOf(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return null;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < 0.12) return null; // abu-abu: aman
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+export function scheduleColor(c) {
+  const h = hueOf(c);
+  if (h === null || h < 75 || h > 170) return c;
+  const key = parseInt(String(c).replace("#", ""), 16) || 0;
+  return NOT_GREEN[key % NOT_GREEN.length];
+}
+const fill = (it) => (it.late || it.done ? undefined : scheduleColor(it.color));
+const Done = ({ it }) => (it.done ? <Check size={12} strokeWidth={3} aria-hidden="true" className="sch-check" /> : null);
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const MONTHS_LONG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -131,7 +153,7 @@ function useTip() {
         <span className="tip-grid tl-tip-grid">
           {tipRows(it).map(([k, v], i) => (
             <React.Fragment key={k}>
-              <i style={{ background: i === 0 ? (it.late && !it.plan ? "#e11d48" : it.color) : "transparent" }} />
+              <i style={{ background: i === 0 ? (it.late && !it.plan ? "#e11d48" : it.done ? "#00843b" : scheduleColor(it.color)) : "transparent" }} />
               <span className="muted-light">{k}</span>
               <b>{v}</b>
             </React.Fragment>
@@ -153,11 +175,11 @@ function Bar({ p, top, tip }) {
   const outStyle = p.point
     ? (p.left ? { right: `calc(100% - ${p.cx - 12}px)`, top: top + 4 } : { left: p.cx + 12, top: top + 4 })
     : (p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + p.barW + 6, top: top + 4 });
-  const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}>{it.title}</span>;
+  const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}><Done it={it} />{it.title}</span>;
   if (p.point) {
     return (
       <Link to={it.href || "#"} className="tl-link" {...h}>
-        <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.cx - 5, top: top + 7, background: it.late ? undefined : it.color }} aria-hidden="true" />
+        <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.cx - 5, top: top + 7, background: fill(it) }} aria-hidden="true" />
         {label}
         <span className="sr-only">{title}</span>
       </Link>
@@ -165,7 +187,7 @@ function Bar({ p, top, tip }) {
   }
   return (
     <Link to={it.href || "#"} className="tl-link" {...h}>
-      <span className={cls} style={{ left: p.L, width: p.barW, top, background: it.late ? undefined : it.color }}>{p.inside ? it.title : ""}</span>
+      <span className={cls} style={{ left: p.L, width: p.barW, top, background: fill(it) }}>{p.inside ? <><Done it={it} />{it.title}</> : <Done it={it} />}</span>
       {!p.inside && label}
       <span className="sr-only">{title}</span>
     </Link>
@@ -310,7 +332,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                         <div className="tl-label" style={{ minHeight: h }}>{r.label}</div>
                       )}
                       <div className="tl-area" style={{ width, height: h }}>
-                        {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} className="tl-link" {...tip(p.it)}><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: p.it.color }} /></Link>)}
+                        {pPlan.map((p) => <Link key={p.it.id} to={p.it.href || "#"} className="tl-link" {...tip(p.it)}><span className="tl-plan" style={{ left: p.L, width: p.barW, top: 6, background: scheduleColor(p.it.color) }} /></Link>)}
                         {pWork.map((p) => <Bar key={p.it.id} p={p} tip={tip} top={6 + planH + p.lane * LANE} />)}
                       </div>
                     </div>
@@ -351,6 +373,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
         <span><i className="lg-point" /> Hanya deadline</span>
         <span><i className="lg-plan" /> Rencana tahap</span>
         <span><i className="lg-late" /> Lewat deadline</span>
+        <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai</span>
         {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask</span>}
       </div>
     </div>
@@ -418,7 +441,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                 })}
                 {spans.filter((sp) => sp.lane < shownLanes).map((sp) => (
                   <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""}`}
-                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, background: sp.it.late ? undefined : sp.it.color }}>{sp.it.title}</Link>
+                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, background: fill(sp.it) }}><Done it={sp.it} />{sp.it.title}</Link>
                 ))}
                 {wDays.map((d, i) => {
                   const list = dayItems(d);
@@ -426,7 +449,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   return (
                     <div key={d} className="cal-cell" style={{ gridColumn: i + 1, gridRow: shownLanes + 2 }}>
                       {list.slice(0, chipCap).map((it) => (
-                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ borderLeftColor: it.late ? undefined : it.color }}>{it.title}</Link>
+                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{it.title}</Link>
                       ))}
                       {list.length + hidden > chipCap && <button type="button" className="cal-more" onClick={() => setSelected(d)}>+{list.length - Math.min(list.length, chipCap) + hidden} lainnya</button>}
                     </div>
@@ -436,15 +459,15 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
             );
           })}
         </div>
-        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Klik untuk membuka detailnya.</span>
+        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai. Klik untuk membuka detailnya.</span>
       </div>
       {sidebar !== false && (
         <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>
           <strong>{parseYmd(selected).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</strong>
           {onDay(selected).length === 0 && <span className="small muted">Tidak ada pekerjaan di tanggal ini.</span>}
           {onDay(selected).map((it) => (
-            <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.color }}>
-              <strong className={it.done ? "done" : ""}>{it.title}</strong>
+            <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : scheduleColor(it.color) }}>
+              <strong className={it.done ? "done" : ""}><Done it={it} />{it.title}</strong>
               <span className="small muted">{it.sub}{it.start && it.end && it.start !== it.end ? ` · ${fmtShort(parseYmd(it.start))} – ${fmtShort(parseYmd(it.end))}` : " · deadline"}{it.late ? " · lewat deadline" : ""}</span>
             </Link>
           ))}

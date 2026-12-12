@@ -168,7 +168,7 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
         {priv && (
           <p className="callout-cream small" role="note" style={{ margin: 0 }}>
             {privMode && !places.length && !editing ? "Kamu belum menjadi anggota tim mana pun, jadi tugas ini tampil di Tugas saya saja. " : ""}
-            PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat tugas ini." : "Hanya kamu, Direksi, dan Admin yang bisa melihat tugas ini."}
+            PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat tugas ini." : "Hanya kamu, SPV divisimu, Direksi, dan Admin yang bisa melihat tugas ini; mereka tidak bisa mengubahnya."}
           </p>
         )}
         <div className="modal-actions" style={{ justifyContent: "space-between" }}>
