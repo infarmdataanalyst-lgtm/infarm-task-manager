@@ -1253,10 +1253,13 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 }
 
 /* Timeline (diubah 8 Des 2026 sore): toolbar sebaris, periode kalender penuh, baris bisa diklik, halaman */
-.tl-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.tl-period { margin-left: auto; flex-wrap: wrap; }
+/* Baris alat tetap (12 Des 2026, mockup Page 12): tinggi minimum sama di semua tampilan, kiri = kontrol halaman, kanan = kontrol tampilan. */
+.tl-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 40px; }
+.tl-toolbar-left { flex-wrap: nowrap; }
+.tl-toolbar-right { margin-left: auto; flex-wrap: nowrap; }
+.tl-period { margin-left: auto; flex-wrap: nowrap; }
 .tl-nav { display: inline-flex; align-items: center; gap: 4px; }
-.tl-period-label { min-width: 150px; text-align: center; font-size: 14px; }
+.tl-period-label { width: 200px; text-align: center; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-tick.full { text-align: center; border-left: 0; padding: 0; }
 .tl-tick.wk { color: var(--zinc-400, #a1a1aa); }
 .tl-tick.today { color: #e11d48; font-weight: 700; }
@@ -1272,7 +1275,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tl-bar.summary { opacity: 0.85; height: 18px; margin-top: 2px; border-radius: 9px; }
 .tl-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .tl-footer .pager { margin: 0; }
-@media (max-width: 720px) { .tl-period { margin-left: 0; } .tl-period-label { min-width: 0; } }
+@media (max-width: 720px) { .tl-period { margin-left: 0; flex-wrap: wrap; } .tl-period-label { width: auto; min-width: 0; } .tl-toolbar-left, .tl-toolbar-right { flex-wrap: wrap; } .tl-toolbar-right { margin-left: 0; } }
 
 /* Tooltip Timeline / Kalender (gaya tooltip Analitik) */
 .chart-tip.tl-tip { position: fixed; bottom: auto; z-index: 60; }
@@ -1539,3 +1542,11 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .cat-add .input { max-width: none; flex-basis: 100%; }
   .cat-modal { max-width: none; }
 }
+
+/* Tugas saya, tata letak tetap (12 Des 2026, mockup Page 12 nomor 12.2). */
+.mt-actions { flex-wrap: nowrap; }
+.mt-count { display: inline-block; min-width: 2.2ch; margin-left: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.mt-team-select .ctl-btn, .mt-team-select { min-width: 190px; }
+@media (max-width: 720px) { .mt-actions { flex-wrap: wrap; } .mt-team-select .ctl-btn, .mt-team-select { min-width: 0; } }
+.tl-toolbar-left > *, .tl-period > * { flex: none; }
+.tl-toolbar .segmented button { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }

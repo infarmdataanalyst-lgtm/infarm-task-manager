@@ -59,12 +59,6 @@ export default function AllTeamsPage() {
           <p className="small muted" style={{ margin: 0 }}>Ringkas per tim. Klik kartu atau "Buka board" untuk kanban lengkap.</p>
         </div>
         <span className="row" style={{ gap: 8 }}>
-          {mode === "ringkas" && (
-            <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
-              style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
-              Hanya yang perlu perhatian
-            </button>
-          )}
           <span className="segmented" role="group" aria-label="Tampilan">
             {[["ringkas", "Ringkas"], ["timeline", "Timeline"], ["kalender", "Kalender"]].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
           </span>
@@ -75,6 +69,15 @@ export default function AllTeamsPage() {
           designBoard={showDesign ? boards.find((b) => b.slug === "desain") : null} divisions={divisions} allMembers={allMembers} colorOf={colorOf} />
       ) : (
       <>
+      {/* 12 Des 2026 (mockup Page 12): saringan khusus Ringkas di baris kedua kiri (setara Kelompokkan di Timeline), supaya baris judul tidak berubah. */}
+      <div className="tl-toolbar">
+        <div className="row tl-toolbar-left" style={{ gap: 8 }}>
+          <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
+            style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
+            Hanya yang perlu perhatian
+          </button>
+        </div>
+      </div>
 
       {showDesign && (
       <section className="card card-pad-lg ks-section" aria-labelledby="ks-desain">

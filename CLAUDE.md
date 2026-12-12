@@ -210,6 +210,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **11 Des 2026 sore, kosongkan database dev:** `supabase/reset-dev.sql` (konfirmasi teks `KOSONGKAN DEV`; menolak bila tidak ada Admin aktif) mengosongkan semua tabel aplikasi lewat
 > `TRUNCATE … CASCADE` (riwayat tidak mencatat apa pun) dan menghapus akun selain Admin; lalu `schema.sql` dijalankan ulang untuk data bawaan, dan bucket `references` dikosongkan lewat Storage.
 > Hanya untuk Supabase dev; langkahnya di `docs/PANDUAN-DEV.md`.
+> **12 Des 2026, tata letak tetap (mockup Page 12, keputusan pemilik proyek):** tombol tidak boleh berpindah saat fitur di halaman diklik. (1) **Tugas saya**: kanan atas selalu
+> **Papan pribadi** (selalu tampil; belum ada papan = dibuat dulu lewat `ensurePrivateBoard()` lalu dibuka) + **+ Tugas pribadi**; baris alat tetap (`.tl-toolbar`, tinggi minimum 40px) dengan
+> kiri Daftar | Kalender + dropdown tim "Semua timku (n)" (menggantikan baris "Tim:"), kanan kontrol tampilan (Daftar: saring + Kelompokkan; Kalender: bilah periode); angka Terlambat lebar tetap (`.mt-count`).
+> (2) **Bilah periode bersama** `PeriodBar` di `Schedule.js` untuk Timeline dan Kalender: selalu di kanan, urutan Skala → Hari ini → ‹ periode › (label lebar tetap 200px); `CalendarView` kini
+> punya prop `toolbar` (kiri) seperti `Timeline`. (3) **Semua tim**: "Hanya yang perlu perhatian" pindah ke baris kedua kiri (hanya di Ringkas), baris judul sama di Ringkas/Timeline/Kalender.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
