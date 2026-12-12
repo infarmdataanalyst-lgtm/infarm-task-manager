@@ -1550,3 +1550,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 720px) { .mt-actions { flex-wrap: wrap; } .mt-team-select .ctl-btn, .mt-team-select { min-width: 0; } }
 .tl-toolbar-left > *, .tl-period > * { flex: none; }
 .tl-toolbar .segmented button { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+
+/* Tugas pribadi (12 Des 2026, mockup Page 13): label Pribadi + kartu bergaris putus-putus warna soil. */
+.mt-priv-tag, .priv-tag { background: var(--brand-cream); color: var(--brand-soil); border: 0; font-weight: 700; }
+.bd-card.is-private { border: 1.5px dashed var(--brand-soil); background: #fffdf8; }

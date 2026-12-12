@@ -68,6 +68,8 @@ export function normalizeCard(c) {
     closedReason: c.closedReason ?? c.closed_reason ?? null,
     closedAt: c.closedAt ?? c.closed_at ?? null,
     helpForCard: c.helpForCard ?? c.help_for_card ?? null,
+    // Tugas pribadi (12 Des 2026, mockup Page 13): email pemilik; null = kartu biasa. Hanya pemilik, Direksi, dan Admin yang melihatnya.
+    privateOwner: c.privateOwner ?? c.private_owner ?? null,
     // Hasil bantuan (9 Des 2026): diisi penolong saat kartu bantuan masuk kolom selesai.
     resultLinks: arr(c.resultLinks ?? c.result_links),
     resultNote: c.resultNote ?? c.result_note ?? null,
@@ -130,13 +132,26 @@ export function privateVisible(board, member, members, boards, divisions) {
   const owner = members.find((m) => m.email === board.ownerEmail);
   if (!owner) return false;
   if (member.role === "bod") return owner.role === "anggota" || owner.role === "spv";
-  if (owner.role !== "anggota") return false;
-  const mine = new Set(divisions.filter((d) => d.spvEmail === member.email).map((d) => d.id));
-  return boards.some((b) => b.kind !== "pribadi" && mine.has(b.divisionId) && b.members.some((x) => x.email === owner.email && x.access === "anggota"));
+  return false; // 12 Des 2026: SPV tidak lagi melihat tugas pribadi Anggota.
 }
 
+// Tugas pribadi (12 Des 2026, mockup Page 13). Padanan private_card_access() di SQL: pemilik dan Admin = edit,
+// Direksi = view (milik Anggota/SPV), selain itu tidak ada. ownerRole hanya dipakai mode uji coba (Supabase sudah menyaring lewat RLS).
+export const isPrivateCard = (card) => !!card?.privateOwner;
+export function privateCardAccess(card, member, ownerRole = null) {
+  if (!member || !card?.privateOwner) return null;
+  if (card.privateOwner === member.email || member.role === "admin") return "edit";
+  if (member.role === "bod" && (ownerRole === null || ["anggota", "spv"].includes(ownerRole))) return "view";
+  return null;
+}
+// Hak atas satu kartu: kartu pribadi mengikuti privateCardAccess, selain itu board-nya.
+export const cardAccess = (board, card, member) => (isPrivateCard(card) ? privateCardAccess(card, member) : boardAccess(board, member));
+// Board tim tempat akun ini boleh menaruh tugas pribadi: board umum tempat ia menjadi anggota (padanan pindah_tempat_pribadi()).
+export const privatePlaces = (boards, member) => boards.filter((b) => b.kind === "umum" && b.members.some((x) => x.email === member?.email && x.access === "anggota"));
+
 // Tamu board hanya melihat kartu yang terkait (padanan card_access() di SQL): diundang, PIC kartu/subtask, pernah berkomentar.
-export function cardVisibleTo(board, card, member) {
+export function cardVisibleTo(board, card, member, ownerRole = null) {
+  if (isPrivateCard(card)) return !!privateCardAccess(card, member, ownerRole);
   const a = boardAccess(board, member);
   if (a !== "comment") return !!a;
   return card.guests.includes(member.email) || card.createdBy === member.email || card.pic === member.name
@@ -324,6 +339,7 @@ export function describeHistory(h) {
     case "subtask_dibuka": return `membuka lagi subtask "${d.title}"`;
     case "subtask_dihapus": return `menghapus subtask "${d.title}"`;
     case "subtask_diubah": return `mengubah subtask "${d.title}"${subtaskChange(d)}`;
+    case "pindah_tempat": return `memindah tugas pribadi ke ${d.ke}`;
     case "bantuan_diminta": return `meminta bantuan ${d.target === "desain" ? "Tim Desain" : d.target}: ${d.title}`;
     case "diubah": return "mengubah " + (d.changes || []).map((c) => FIELD[c.field] || c.field).join(", ");
     default: return h.action;

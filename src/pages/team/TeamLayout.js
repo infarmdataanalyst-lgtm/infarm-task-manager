@@ -296,8 +296,6 @@ function TeamApp({ auth }) {
   // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
   const pageHeading = heading || (() => {
     const g = group;
-    // Papan tugas pribadi (11 Des 2026): "Tugas saya › Tugas pribadi".
-    if (pathname.startsWith("/tim/board/pribadi-")) return { division: "Tugas saya", team: "Tugas pribadi", switcher: [] };
     // Ringkasan tim di Dashboard (10 Des 2026): "Dashboard › Desain".
     const sum = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/([^/]+)/);
     // Profil orang (10 Des 2026): "Dashboard › Arum".

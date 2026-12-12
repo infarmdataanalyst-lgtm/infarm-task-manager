@@ -42,8 +42,9 @@ export function useBoards() {
     const priv = new Set(allBoards.filter((b) => b.kind === "pribadi").map((b) => b.id));
     return {
       allBoards, allCards,
-      boards: allBoards.filter((b) => !priv.has(b.id)), cards: allCards.filter((c) => !priv.has(c.boardId)),
-      privateBoards: allBoards.filter((b) => priv.has(b.id)), privateCards: allCards.filter((c) => priv.has(c.boardId)),
+      // 12 Des 2026: tugas pribadi di board tim (cards.private_owner) juga bukan bagian angka tim; hanya allCards/privateCards.
+      boards: allBoards.filter((b) => !priv.has(b.id)), cards: allCards.filter((c) => !priv.has(c.boardId) && !c.privateOwner),
+      privateBoards: allBoards.filter((b) => priv.has(b.id)), privateCards: allCards.filter((c) => priv.has(c.boardId) || c.privateOwner),
     };
   }, [data]);
   return {

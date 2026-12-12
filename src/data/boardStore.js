@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, canCheckSubtask, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible, resolveCategory } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardAccess, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible, resolveCategory } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -28,6 +28,12 @@ function friendly(error) {
   if (msg.includes("subtask_belum_selesai")) return new Error("Masih ada subtask di tahap ini yang belum selesai. Selesaikan atau hapus dulu sebelum pindah.");
   if (msg.includes("pic_wajib")) return new Error("Pilih PIC subtask.");
   if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
+  if (msg.includes("pribadi_pemilik")) return new Error("Tugas pribadi hanya bisa dibuat untuk dirimu sendiri.");
+  if (msg.includes("pribadi_tetap")) return new Error("Status pribadi kartu tidak bisa diubah.");
+  if (msg.includes("pribadi_tamu")) return new Error("Tugas pribadi tidak bisa diberi tamu.");
+  if (msg.includes("pribadi_pic")) return new Error("PIC subtask tugas pribadi hanya pemiliknya.");
+  if (msg.includes("pribadi_bantuan")) return new Error("Tugas pribadi tidak bisa meminta bantuan tim lain.");
+  if (msg.includes("tempat_salah")) return new Error("Pilih board tim tempat kamu menjadi anggota.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
   if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
   if (msg.includes("kolom_berisi")) return new Error("Kolom yang dihapus masih berisi kartu. Pindahkan kartunya dulu (termasuk kartu di Arsip).");
@@ -198,6 +204,8 @@ const readLocalRaw = () => {
         localStorage.setItem(LOCAL_KEY, JSON.stringify(next));
         return next;
       }
+      // 12 Des 2026: kartu di board 'pribadi' ditandai milik pemiliknya (padanan migrasi schema.sql).
+      raw.boards.filter((b) => b.kind === "pribadi").forEach((b) => raw.cards.forEach((c) => { if (c.board_id === b.id && !c.private_owner) c.private_owner = b.owner_email; }));
       return { help: [], ...raw };
     }
   } catch {}
@@ -233,7 +241,13 @@ const toCache = (raw) => {
   // Board pribadi orang lain hanya untuk yang berhak (padanan private_access()).
   const members = readLocalMembers();
   const boards = c.boards.filter((b) => b.kind !== "pribadi" || privateVisible(b, m, members, c.boards, c.divisions));
-  return { ...c, boards, cards: c.cards.filter((k) => { const b = boards.find((x) => x.id === k.boardId); return !!b && cardVisibleTo(b, k, m); }) };
+  // Kartu pribadi (12 Des 2026) terlihat walau board-nya tidak (pemilik yang sudah keluar dari tim); padanan policy "Melihat kartu".
+  const roleOf = (email) => members.find((x) => x.email === email)?.role || null;
+  return { ...c, boards, cards: c.cards.filter((k) => {
+    const b = c.boards.find((x) => x.id === k.boardId);
+    if (k.privateOwner) return !!b && cardVisibleTo(b, k, m, roleOf(k.privateOwner));
+    return boards.includes(b) && cardVisibleTo(b, k, m);
+  }) };
 };
 function writeLocal(raw) {
   localStorage.setItem(LOCAL_KEY, JSON.stringify(raw));
@@ -245,7 +259,7 @@ function localEdit(cardId, fn) {
   const raw = readLocalRaw();
   const card = raw.cards.find((c) => c.id === cardId);
   const board = raw.boards.find((b) => b.id === card?.board_id);
-  if (!card || boardAccess(normLocalBoard(raw, board), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
   const log = (action, detail) => card.history.push({ id: newId(), action, actor_name: m.name, detail, created_at: new Date().toISOString() });
   const result = fn(card, board, log, m, raw);
   card.updated_at = new Date().toISOString();
@@ -324,10 +338,12 @@ const cardRow = (f) => ({
 });
 
 // Kartu baru di kolom pertama; subtask diisi dari template (kolom dicocokkan dari nama), PIC = PIC kartu.
+// Tugas pribadi (12 Des 2026): input.privateOwner = email akun sendiri; PIC = akun itu, kategori tidak wajib, input.columnId = tahap awal.
 export async function createCard(board, input, templateName) {
   if (!input.title?.trim()) throw new Error("Isi nama kartu.");
-  const fields = { ...input, category: resolveCategory(board, input.category) };
-  const first = board.columns[0];
+  const priv = !!input.privateOwner || board.kind === "pribadi";
+  const fields = { ...input, category: resolveCategory(board, input.category, { help: priv }) };
+  const first = board.columns.find((c) => c.id === input.columnId) || board.columns[0];
   const tpl = board.templates.find((t) => t.name === templateName);
   if (tpl?.items.length && !fields.pic) throw new Error("Pilih PIC kartu dulu: subtask dari template memakai PIC kartu.");
   const subs = (tpl?.items || []).map((it, i) => ({ column_id: board.columns.find((c) => c.name === it.column)?.id || null, title: it.title, pic: fields.pic || null, position: i + 1 }));
@@ -337,15 +353,19 @@ export async function createCard(board, input, templateName) {
     const raw = readLocalRaw();
     const now = new Date().toISOString();
     const id = newId();
+    const owner = board.kind === "pribadi" ? board.ownerEmail : input.privateOwner || null;
+    if (owner && owner !== m.email) throw friendly({ message: "pribadi_pemilik" });
     raw.cards.push({
-      id, board_id: board.id, column_id: first.id, ...cardRow(fields), position: Date.now(), column_since: now, created_at: now, updated_at: now, created_by: m.email,
+      id, board_id: board.id, column_id: first.id, ...cardRow(fields), ...(owner ? { private_owner: owner, pic: m.name, guests: [] } : {}),
+      position: Date.now(), column_since: now, created_at: now, updated_at: now, created_by: m.email,
       subtasks: subs.map((s) => ({ ...s, id: newId(), done: false })), comments: [],
       history: [{ id: newId(), action: "dibuat", actor_name: m.name, detail: { column: first.name }, created_at: now }],
     });
     writeLocal(raw);
     return id;
   }
-  const row = must(await db().from("cards").insert({ board_id: board.id, column_id: first.id, position: Date.now() / 1000, ...cardRow(fields) }).select("id").single());
+  const row = must(await db().from("cards").insert({ board_id: board.id, column_id: first.id, position: Date.now() / 1000, ...cardRow(fields),
+    ...(input.privateOwner ? { private_owner: input.privateOwner } : {}) }).select("id").single());
   if (subs.length) must(await db().from("subtasks").insert(subs.map((s) => ({ ...s, card_id: row.id }))));
   await reload();
   return row.id;
@@ -382,7 +402,8 @@ export async function updateCard(card, input) {
   // Kategori hanya diperiksa bila diubah (kartu lama tidak terkunci), sama dengan cards_before di SQL.
   const cb = cache?.boards.find((b) => b.id === card.boardId);
   const changed = (input.category || "").trim() !== (card.category || "");
-  const fields = { ...input, category: changed && cb ? resolveCategory(cb, input.category, { help: !!card.helpForCard }) : (input.category || "").trim() };
+  const fields = { ...input, category: changed && cb ? resolveCategory(cb, input.category, { help: !!card.helpForCard || !!card.privateOwner }) : (input.category || "").trim() };
+  if (card.privateOwner) fields.pic = card.pic; // PIC tugas pribadi selalu pemiliknya (cards_before)
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
       const row = cardRow(fields);
@@ -395,8 +416,40 @@ export async function updateCard(card, input) {
   await reload();
 }
 
+// Pindah tempat tugas pribadi (12 Des 2026): ke board tim tempat pemiliknya menjadi anggota, atau ke board 'pribadi' miliknya ("Tanpa board").
+// Padanan pindah_tempat_pribadi() di SQL: kolom tujuan = kolom pertama kelompok yang sama, subtask ke kolom bernama sama, kategori dikosongkan
+// bila tidak ada di board tujuan, rencana tahap dikosongkan.
+export async function movePrivateCard(card, target) {
+  if (!card.privateOwner) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (target.id === card.boardId) return;
+  if (!remote) {
+    return localEdit(card.id, (c, b, log, m, raw) => {
+      const tb = raw.boards.find((x) => x.id === target.id);
+      const okPlace = tb && (tb.kind === "pribadi" ? tb.owner_email === c.private_owner
+        : tb.kind === "umum" && (tb.members || []).some((x) => x.email === c.private_owner && x.access === "anggota"));
+      if (!okPlace) throw friendly({ message: "tempat_salah" });
+      const colsOf = (id) => raw.boards.find((x) => x.id === id).columns;
+      const from = colsOf(c.board_id);
+      const to = colsOf(tb.id).slice().sort((x, y) => x.position - y.position);
+      const g = from.find((x) => x.id === c.column_id)?.status_group;
+      const col = to.find((x) => x.status_group === g) || to.find((x) => x.status_group !== "tertahan");
+      c.subtasks.forEach((s) => {
+        const nm = from.find((x) => x.id === s.column_id)?.name?.toLowerCase();
+        s.column_id = to.find((x) => x.name.toLowerCase() === nm && x.status_group !== "tertahan")?.id || null;
+      });
+      if (c.category && !(tb.templates || []).some((t) => t.name.toLowerCase() === c.category.toLowerCase())) c.category = "";
+      if (!col.reason_required) c.hold_reason = null;
+      Object.assign(c, { board_id: tb.id, column_id: col.id, stage_plan: {}, column_since: new Date().toISOString() });
+      log("pindah_tempat", { ke: tb.kind === "pribadi" ? "Tanpa board" : tb.name });
+    });
+  }
+  must(await db().rpc("pindah_tempat_pribadi", { p_card: card.id, p_board: target.id }));
+  await reload();
+}
+
 // Tamu yang diundang ke kartu (email tamu board). Hanya yang bisa mengubah kartu.
 export async function setCardGuests(card, emails) {
+  if (card.privateOwner) throw friendly({ message: "pribadi_tamu" });
   const list = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
@@ -493,6 +546,7 @@ const subRow = (f) => {
 export async function addSubtask(card, fields) {
   if (!fields.title?.trim()) throw new Error("Isi nama subtask.");
   if (!fields.pic) throw new Error("Pilih PIC subtask.");
+  if (card.privateOwner && fields.pic !== card.pic) throw friendly({ message: "pribadi_pic" });
   const position = Math.max(0, ...card.subtasks.map((s) => s.position)) + 1;
   if (!remote) {
     return localEdit(card.id, (c, b, log) => {
@@ -507,6 +561,7 @@ export async function addSubtask(card, fields) {
 export async function updateSubtask(card, sub, fields) {
   // Padanan subtasks_before (pic_wajib): PIC yang sudah ada tidak bisa dikosongkan.
   if ("pic" in fields && !fields.pic && sub.pic) throw new Error("Pilih PIC subtask.");
+  if (card.privateOwner && fields.pic && fields.pic !== card.pic) throw friendly({ message: "pribadi_pic" });
   if (!remote) {
     return localEdit(card.id, (c, b, log, m, raw) => {
       const s = c.subtasks.find((x) => x.id === sub.id);
@@ -551,7 +606,7 @@ export async function addComment(card, body) {
     const raw = readLocalRaw();
     const c = raw.cards.find((x) => x.id === card.id);
     const board = normLocalBoard(raw, raw.boards.find((b) => b.id === c.board_id));
-    if (!["edit", "comment"].includes(boardAccess(board, m))) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (!["edit", "comment"].includes(cardAccess(board, normalizeCard(c), m))) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
     c.comments.push({ id: newId(), author_email: m.email, author_name: m.name, body: body.trim(), created_at: new Date().toISOString() });
     writeLocal(raw);
     return;
@@ -563,6 +618,7 @@ export async function addComment(card, body) {
 // target: "desain" (request di board Tim Desain) atau slug board lain.
 export async function requestHelp(card, { target, title, detail, dueDate }) {
   if (!title?.trim()) throw new Error("Isi butuh bantuan apa.");
+  if (card.privateOwner) throw friendly({ message: "pribadi_bantuan" });
   if (!remote) {
     localEdit(card.id, (c, b, log, m, raw) => {
       raw.help.push({ id: newId(), card_id: c.id, target, title: title.trim(), due_date: dueDate || null, created_by_name: m.name, created_at: new Date().toISOString(), status: "request", status_group: "belum", pic: null });
@@ -578,6 +634,7 @@ export async function requestHelp(card, { target, title, detail, dueDate }) {
 // Hasil: task di kolom Request board Desain (brief diawali "[Bantuan untuk <tim> · <kartu>]") + catatan bantuan di kartu ini.
 export async function requestDesignHelp(card, input) {
   if (!input.title?.trim()) throw new Error("Isi judul request.");
+  if (card.privateOwner) throw friendly({ message: "pribadi_bantuan" });
   if (!input.dueDate) throw new Error("Isi deadline request.");
   if (!remote) {
     const m = localMember();
