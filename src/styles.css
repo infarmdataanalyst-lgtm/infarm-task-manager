@@ -1183,14 +1183,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tl-row .tl-area { z-index: 1; }
 .tl-link { color: inherit; text-decoration: none; }
 .tl-bar { position: absolute; height: 22px; border-radius: 2px; color: #fff; font-size: 11px; font-weight: 600; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
-.tl-bar.done { opacity: 0.4; }
+
 .tl-bar.late { background: #fff1f2; border: 2px solid #e11d48; color: #be123c; }
 .tl-point { position: absolute; width: 10px; height: 10px; transform: rotate(45deg); }
 .tl-point.late { background: #e11d48; }
-.tl-point.done { opacity: 0.4; }
+
 .tl-out { position: absolute; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--zinc-700); }
 .tl-out.late { color: #be123c; }
-.tl-out.done { color: var(--zinc-400, #a1a1aa); text-decoration: line-through; }
+
 .tl-plan { position: absolute; height: 8px; border-radius: 1px; opacity: 0.35; font-size: 0; }
 .tl-link:hover .tl-bar, .tl-link:focus-visible .tl-bar { filter: brightness(0.92); }
 .tl-link:focus-visible { outline: none; }
@@ -1223,14 +1223,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .cal-today { background: #e11d48; color: #fff; border-radius: 999px; padding: 2px 7px; }
 .cal-span { margin: 0 3px 3px; padding: 2px 8px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .cal-span.late { background: #fff1f2; color: #be123c; border: 1px solid #e11d48; }
-.cal-span.done { opacity: 0.45; }
+
 .cal-cell { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; min-width: 0; }
 .cal-chip { display: block; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; border-left: 3px solid #0e7490; background: var(--zinc-50, #fafafa); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .cal-chip.late { background: #fff1f2; color: #be123c; border-left-color: #e11d48; }
-.cal-chip.done { color: var(--zinc-400, #a1a1aa); text-decoration: line-through; }
+
 .cal-more { all: unset; cursor: pointer; font-size: 11px; color: var(--brand-primary); font-weight: 600; padding: 0 4px; }
 .cal-agenda { display: flex; flex-direction: column; gap: 2px; border-left: 3px solid #0e7490; padding: 4px 0 4px 10px; color: inherit; text-decoration: none; }
-.cal-agenda .done { text-decoration: line-through; color: var(--zinc-500, #71717a); }
+
 @media (max-width: 1100px) { .tl-layout, .cal-layout { grid-template-columns: minmax(0, 1fr); } .tl-side { position: static; } }
 @media (max-width: 720px) {
   .cal-week { min-height: 70px; }
@@ -1589,3 +1589,15 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 
 /* Akun nonaktif (12 Des 2026, catatan uji G5). */
 .inactive-tag { margin-left: 6px; background: var(--zinc-100); color: var(--zinc-700); border: 1px dashed var(--zinc-300, #d4d4d8); font-weight: 700; }
+
+/* Tanda selesai di Timeline dan Kalender (12 Des 2026, mockup Page 15 nomor 1). Hijau muda + centang HANYA untuk yang selesai;
+   warna tim/PIC kehijauan diganti scheduleColor() di Schedule.js. */
+.sch-check { flex: none; margin-right: 3px; vertical-align: -1px; }
+.tl-bar.done { background: #dcfce7; color: #166534; border: 1px solid #86efac; opacity: 1; }
+.tl-point.done { background: #00843b; opacity: 1; }
+.tl-out.done { color: #166534; text-decoration: none; display: inline-flex; align-items: center; }
+.cal-span.done { background: #dcfce7; color: #166534; border: 1px solid #86efac; opacity: 1; }
+.cal-chip.done { background: #dcfce7; color: #166534; border-left-color: #00843b; text-decoration: none; }
+.cal-agenda .done { color: #166534; text-decoration: none; }
+.tl-legend .lg-done { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 10px; border-radius: 2px; background: #dcfce7; border: 1px solid #86efac; color: #166534; vertical-align: -1px; }
+.tl-label-done { color: #166534; font-weight: 600; }

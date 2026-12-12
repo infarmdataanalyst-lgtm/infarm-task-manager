@@ -237,7 +237,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **12 Des 2026 sore (lanjutan, keputusan pemilik proyek):** (1) Menu utama **"Kanban" → "Board"** (label `GROUPS` di `TeamLayout.js`; kunci tetap `kanban`). (2) **SPV melihat tugas pribadi
 > Anggota di divisinya** (lihat saja; membatalkan aturan siang): `spv_sees_owner()` dipakai `private_access()` dan `private_card_access()`, padanan JS `spvSeesOwner()`; profil orang menampilkan bagian
 > Tugas pribadi juga untuk SPV. (3) **Akun nonaktif ditandai** (catatan uji G5): `setInactiveNames()` di `TeamLayout`, `InactiveTag` + `nameLabel()` di `ui.js` (label "nonaktif" di kartu board, List,
-> detail kartu/task, subtask, pilihan PIC). (4) Mockup tanda selesai di Kalender/Timeline: Page 15 (belum dipilih).
+> detail kartu/task, subtask, pilihan PIC). (4) **Tanda selesai di Kalender/Timeline (mockup Page 15 nomor 1):** hijau muda #dcfce7 + teks #166534 + ikon centang (`Done` di `Schedule.js`, kelas `.done`), tanpa coret/pudar; label baris subtask selesai di Timeline ikut hijau + centang. Warna itu **khusus yang selesai**: warna tim/PIC/kelompok yang kehijauan diganti `scheduleColor()` (palet `NOT_GREEN`) di Timeline dan Kalender; keterangan "Selesai" ditambah di legenda.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

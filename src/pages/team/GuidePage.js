@@ -257,7 +257,7 @@ const SECTIONS = [
         <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Board semua tim.</p>
         <Points
           items={[
-            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah. Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
+            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah. Pekerjaan yang sudah selesai tampil hijau muda dengan centang; warna itu tidak dipakai untuk pekerjaan yang belum selesai. Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
             "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan ringkasan (mis. 3/7 subtask) dan rencana tahap. Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu.",
             "Arahkan kursor ke bar atau titik untuk melihat rinciannya: jadwal, lama, PIC, dan status (mis. 12 hari lagi atau lewat deadline). Klik untuk membuka detail.",
             "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Baris tanpa jadwal di periode yang dipilih bisa disembunyikan dengan centang di bawah timeline.",

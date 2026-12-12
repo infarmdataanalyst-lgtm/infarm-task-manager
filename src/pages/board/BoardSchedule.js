@@ -1,6 +1,7 @@
 // Tampilan Timeline dan Kalender board umum (8 Des 2026): rencana tahap, target kartu, dan subtask berjadwal.
 // Kelompokkan per kartu (bisa dibuka per subtask) atau per PIC (beban kerja). Mockup Page 2 nomor 17–19.
 
+import { Check } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { Avatar } from "../../components/ui";
 import { CalendarView, Timeline } from "../../components/Schedule";
@@ -91,7 +92,7 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
         if (!isOpen) return [head];
         const subRows = subs.map((it) => ({
           key: it.id, sub: true,
-          label: <span className="tl-rowlabel"><span className={`small ${it.done ? "muted" : ""}`} style={it.done ? { textDecoration: "line-through" } : undefined}>{it.title}</span><span className="small muted">{it.pic || "Tanpa PIC"}</span></span>,
+          label: <span className="tl-rowlabel"><span className={`small ${it.done ? "tl-label-done" : ""}`}>{it.done && <Check size={12} strokeWidth={3} aria-hidden="true" className="sch-check" />}{it.title}</span><span className="small muted">{it.pic || "Tanpa PIC"}</span></span>,
           items: [{ ...it, sub: c.title }],
         }));
         if (!subRows.length) subRows.push({ key: `${c.id}-empty`, sub: true, label: <span className="small muted">Belum ada subtask berjadwal</span>, items: [] });
