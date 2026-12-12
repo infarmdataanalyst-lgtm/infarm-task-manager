@@ -96,7 +96,7 @@ export function PeopleCards({ stats }) {
           </span>
           <span className="row-between pg-foot">
             <span className="small muted">Selesai per minggu, 8 minggu terakhir</span>
-            <Spark values={s.weekly} color={s.person.color} width={120} height={26} />
+            <Spark values={s.weekly} width={120} height={26} />
           </span>
         </Link>
       ))}

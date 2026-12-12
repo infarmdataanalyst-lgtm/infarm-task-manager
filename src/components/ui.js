@@ -8,6 +8,7 @@ import { displayUrl } from "../lib/links";
 import { fmtBytes } from "../lib/images";
 import { fmtLongDate } from "../lib/dates";
 import { driveLink } from "../data/taskModel";
+import { identityOf, initialsOf } from "../lib/identity";
 
 // heading (opsional): judul halaman board { division, team, switcher } menggantikan subjudul; "Infarm Task Manager" mengecil di atasnya.
 // 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) deskripsi board dihapus; klik judul = ganti tim (switcher = [{ label, items: [{ to, label, active }] }]).
@@ -104,11 +105,19 @@ export function InactiveTag({ name }) {
   return <span className="tag inactive-tag" title="Akun ini sudah dinonaktifkan dan tidak bisa masuk. Ganti PIC bila pekerjaan masih berjalan.">nonaktif</span>;
 }
 
-export const Avatar = ({ name, color, size = 24 }) => (
-  <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.45), background: color || "#6b7280" }} aria-hidden="true">
-    {name?.[0]}
-  </span>
-);
+// Avatar (16.2): foto akun Google bila ada (gagal dimuat = inisial), selain itu inisial dua huruf dengan warna otomatis dari identityOf().
+// Prop color hanya cadangan untuk nama yang bukan anggota (mis. "+3").
+export function Avatar({ name, color, size = 24, label }) {
+  const id = identityOf(name);
+  const [broken, setBroken] = useState(false);
+  const photo = id?.photo && !broken ? id.photo : null;
+  const text = label ?? (id?.initials || initialsOf(name));
+  const style = { width: size, height: size, fontSize: Math.round(size * (text.length > 2 ? 0.32 : text.length > 1 ? 0.38 : 0.45)), background: id?.color || color || "#6b7280" };
+  if (photo) {
+    return <img className="avatar avatar-photo" src={photo} alt="" width={size} height={size} style={{ width: size, height: size }} referrerPolicy="no-referrer" loading="lazy" onError={() => setBroken(true)} aria-hidden="true" />;
+  }
+  return <span className="avatar" style={style} aria-hidden="true">{text}</span>;
+}
 
 export function useToast() {
   const [toast, setToast] = useState(null);

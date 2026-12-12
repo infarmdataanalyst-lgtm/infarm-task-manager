@@ -123,6 +123,7 @@ function ColumnsSection({ board, cards, run, busy }) {
 function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
   const [email, setEmail] = useState("");
   const [access, setAccess] = useState("anggota");
+  const [allShown, setAllShown] = useState(false);
   const auto = [];
   const listed = board.members.filter((m) => !auto.some((a) => a.email === m.email));
   const candidates = people.filter((m) => !["admin", "bod"].includes(m.role) && !auto.some((a) => a.email === m.email) && !board.members.some((x) => x.email === m.email));
@@ -139,7 +140,7 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
         {auto.map((m) => (
           <li key={m.email}><Avatar name={m.name} color={colorOf(m.name)} size={24} /><strong>{m.name}</strong><span className="muted small grow">anggota (peran {roleLabel(m.role)})</span></li>
         ))}
-        {listed.map((m) => (
+        {(allShown ? listed : listed.slice(0, 10)).map((m) => (
           <li key={m.email}>
             <Avatar name={nameOf(m.email)} color={colorOf(nameOf(m.email))} size={24} /><strong>{nameOf(m.email)}</strong>
             <Select className="select select-sm grow" value={m.access} disabled={busy} aria-label={`Akses ${nameOf(m.email)}`} onChange={(e) => run(() => setBoardMember(board, m.email, e.target.value), "Akses diubah.")}>
@@ -151,11 +152,13 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
         ))}
         {!board.spvEmail && !auto.length && !listed.length && <li className="muted small">Belum ada anggota.</li>}
       </ul>
+      {/* Banyak orang (16.8): 10 pertama lalu "Tampilkan N lainnya"; daftar Tambah punya kotak cari (Select, > 10 pilihan). */}
+      {listed.length > 10 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllShown(!allShown)}>{allShown ? "Tampilkan 10 saja" : `Tampilkan ${listed.length - 10} lainnya`}</button>}
       <form className="ab-add" onSubmit={async (e) => { e.preventDefault(); if (await run(() => setBoardMember(board, email, access), `${nameOf(email)} ditambahkan sebagai ${access}.`)) setEmail(""); }}>
         <label className="sr-only" htmlFor="ab-add-who">Orang</label>
         <Select id="ab-add-who" className="select" value={email} onChange={(e) => setEmail(e.target.value)} required>
           <option value="">Pilih orang…</option>
-          {candidates.map((m) => <option key={m.email} value={m.email}>{m.name} ({roleLabel(m.role)})</option>)}
+          {candidates.map((m) => <option key={m.email} value={m.email}>{`${m.name} (${roleLabel(m.role)}) · ${m.email}`}</option>)}
         </Select>
         <label className="sr-only" htmlFor="ab-add-acc">Akses</label>
         <Select id="ab-add-acc" className="select" value={access} onChange={(e) => setAccess(e.target.value)}>

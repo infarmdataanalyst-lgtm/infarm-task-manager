@@ -6,6 +6,7 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { Avatar, useNow } from "../../components/ui";
+import { Select } from "../../components/Controls";
 import { STATUS } from "../../config";
 import { daysBetween, daysLate, fmtDayShort, fmtShort, isOverdue } from "../../lib/dates";
 import { canSeeDesign, isSpv } from "../../lib/roles";
@@ -35,7 +36,13 @@ export default function AllTeamsPage() {
     : "Semua divisi";
   const navigate = useNavigate();
   const now = useNow(60000);
-  const [attention, setAttention] = useState(false);
+  // Banyak tim (16.7): bawaan "Hanya yang perlu perhatian" bila lebih dari 6 tim; saring divisi + cari tim; kelompok per divisi.
+  const teamBoards = boards.filter((b) => b.kind !== "desain" && boardAccess(b, member));
+  const teamCount = teamBoards.length + (showDesign ? 1 : 0);
+  const [attentionPick, setAttention] = useState(null);
+  const attention = attentionPick ?? teamCount > 6;
+  const [divFilter, setDivFilter] = useState("");
+  const [teamQ, setTeamQ] = useState("");
 
   const design = useMemo(() => COLS.map((c) => {
     let list = tasks.filter((t) => t.status === c.key);
@@ -50,6 +57,21 @@ export default function AllTeamsPage() {
   }), [tasks, attention, now]);
   const active = tasks.filter((t) => t.status !== "finish").length;
   const late = tasks.filter(isOverdue).length;
+
+  const needsOf = (b) => (c) => groupOf(b, c) === "tertahan" || c.subtasks.some(isSubtaskLate) || (groupOf(b, c) === "berjalan" && daysInColumn(c, now) > STUCK_DAYS);
+  const divName = (id) => divisions.find((d) => d.id === id)?.name || "";
+  const designBoard = boards.find((b) => b.slug === "desain");
+  const allSections = [
+    ...(showDesign ? [{ key: "desain", division: designBoard?.divisionId || "marketing", name: "Desain", needs: late > 0 || tasks.some((t) => t.status === "delay"), render: designSection }] : []),
+    ...teamBoards.map((b) => ({ key: b.slug, division: b.divisionId, name: b.name.replace(/^Tim /, ""), needs: cards.some((c) => c.boardId === b.id && !c.closed && needsOf(b)(c)), render: () => boardSection(b) })),
+  ].map((x) => ({ ...x, divName: divName(x.division) }));
+  const order = divisions.map((d) => d.id);
+  const tq = teamQ.trim().toLowerCase();
+  const matched = allSections.filter((x) => (!divFilter || x.division === divFilter) && (!tq || `${x.divName} ${x.name}`.toLowerCase().includes(tq)))
+    .sort((a, b) => order.indexOf(a.division) - order.indexOf(b.division));
+  const sections = attention ? matched.filter((x) => x.needs) : matched;
+  const hiddenCalm = matched.length - sections.length;
+  const sectionDivs = [...new Set(allSections.map((x) => x.division))];
 
   return (
     <>
@@ -76,11 +98,36 @@ export default function AllTeamsPage() {
             style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
             Hanya yang perlu perhatian
           </button>
+          {sectionDivs.length > 1 && (
+            <Select className="select" aria-label="Saring divisi" value={divFilter} onChange={(e) => setDivFilter(e.target.value)}>
+              <option value="">Semua divisi ({sectionDivs.length})</option>
+              {divisions.filter((d) => sectionDivs.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </Select>
+          )}
+          {teamCount > 6 && <input className="input ks-search" type="search" placeholder="Cari tim" aria-label="Cari tim" value={teamQ} onChange={(e) => setTeamQ(e.target.value)} />}
+        </div>
+        <div className="row tl-toolbar-right">
+          <span className="small muted">{teamCount} tim</span>
         </div>
       </div>
 
-      {showDesign && (
-      <section className="card card-pad-lg ks-section" aria-labelledby="ks-desain">
+      {sections.map((sec) => (
+        <React.Fragment key={sec.key}>
+          {sec.render()}
+        </React.Fragment>
+      ))}
+      {!sections.length && <p className="empty-box">{attention && hiddenCalm ? "Tidak ada tim yang perlu perhatian." : "Tidak ada tim yang cocok dengan saringan ini."}</p>}
+      {attention && hiddenCalm > 0 && (
+        <p className="small muted ks-calm">{hiddenCalm} tim lain tanpa masalah · <button type="button" className="btn btn-text btn-sm" onClick={() => setAttention(false)}>Tampilkan semua tim</button></p>
+      )}
+      </>
+      )}
+    </>
+  );
+
+  function designSection() {
+    return (
+      <section key="desain" className="card card-pad-lg ks-section" aria-labelledby="ks-desain">
         <div className="ks-head">
           <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
             <h2 id="ks-desain" className="h-section div-team" style={{ margin: 0 }}>Marketing <span className="sep" aria-hidden="true">|</span> Desain</h2>
@@ -109,11 +156,12 @@ export default function AllTeamsPage() {
           ))}
         </div>
       </section>
-      )}
+    );
+  }
 
-      {boards.filter((b) => b.kind !== "desain" && boardAccess(b, member)).map((b) => {
+  function boardSection(b) {
         const open = cards.filter((c) => c.boardId === b.id && !c.closed);
-        const needs = (c) => groupOf(b, c) === "tertahan" || c.subtasks.some(isSubtaskLate) || (groupOf(b, c) === "berjalan" && daysInColumn(c, now) > STUCK_DAYS);
+        const needs = needsOf(b);
         const late = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
         return (
           <section key={b.id} className="card card-pad-lg ks-section" aria-labelledby={`ks-${b.slug}`}>
@@ -146,22 +194,22 @@ export default function AllTeamsPage() {
             </div>
           </section>
         );
-      })}
-
-      </>
-      )}
-    </>
-  );
+  }
 }
 
 // Timeline / Kalender semua tim yang boleh dilihat (SPV: divisinya; Direksi/Admin: semua). Mockup Page 2 nomor 24 dan 26.
 const TEAM_COLORS = ["#00843b", "#0e7490", "#b45309", "#7c3aed", "#be185d", "#4d7c0f"];
 function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, allMembers, colorOf }) {
   const [groupBy, setGroupBy] = useState("pic");
-  const teams = [
+  // Banyak orang (16.7): saring tim + cari orang; Timeline sudah 10 baris per halaman.
+  const [teamPick, setTeamPick] = useState("");
+  const [who, setWho] = useState("");
+  const allTeams = [
     ...(designBoard ? [{ key: "desain", name: "Desain", division: designBoard.divisionId, members: designBoard.members, items: tasks.filter((t) => t.dueDate && t.status !== "finish").map((t) => taskItem(t, colorOf(t.pic))) }] : []),
     ...boards.map((b) => ({ key: b.slug, name: b.name.replace(/^Tim /, ""), division: b.divisionId, members: b.members, items: scheduleItems(b, cards.filter((c) => c.boardId === b.id), colorOf).filter((it) => !it.done) })),
   ].map((t, i) => ({ ...t, color: TEAM_COLORS[i % TEAM_COLORS.length] }));
+  const teams = allTeams.filter((t) => !teamPick || t.key === teamPick);
+  const whoQ = who.trim().toLowerCase();
   const divName = (id) => divisions.find((d) => d.id === id)?.name || "";
   if (mode === "kalender") {
     return <CalendarView items={teams.flatMap((t) => t.items.map((it) => ({ ...it, color: t.color, sub: `${t.name} · ${it.sub || ""}` })))} />;
@@ -177,8 +225,9 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
       items: t.items.filter((it) => it.pic === n),
     }));
     const none = t.items.filter((it) => !it.pic);
-    if (none.length) people.push({ key: `${t.key}-none`, label: <span className="muted small">Tanpa PIC</span>, items: none });
-    return [head, ...people];
+    if (none.length && !whoQ) people.push({ key: `${t.key}-none`, label: <span className="muted small">Tanpa PIC</span>, items: none });
+    const hits = whoQ ? people.filter((p) => p.key.slice(t.key.length + 1).toLowerCase().includes(whoQ)) : people;
+    return hits.length ? [head, ...hits] : [];
   });
   const toolbar = (
     <>
@@ -187,6 +236,13 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
         <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
         <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>
       </span>
+      {allTeams.length > 1 && (
+        <Select className="select" aria-label="Saring tim" value={teamPick} onChange={(e) => setTeamPick(e.target.value)}>
+          <option value="">Semua tim ({allTeams.length})</option>
+          {allTeams.map((t) => <option key={t.key} value={t.key}>{divName(t.division)} › {t.name}</option>)}
+        </Select>
+      )}
+      {groupBy === "pic" && <input className="input ks-search" type="search" placeholder="Cari orang" aria-label="Cari orang" value={who} onChange={(e) => setWho(e.target.value)} />}
     </>
   );
   return <Timeline rows={rows} toolbar={toolbar} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;

@@ -3,16 +3,17 @@
 // Anggota diatur masuk ke tim mana lewat centang tim; Anggota baru (Gmail) bisa ditambah SPV langsung ke timnya.
 // Acuan: mockup https://claude.ai/artifact/6T3tgujeQNAvHDXkbDjte3 (Page 2 nomor 13 dan 25).
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { Plus, Search, UserPlus } from "lucide-react";
-import { Avatar, Modal, useAction } from "../../components/ui";
+import { Avatar, Modal, Pager, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
 import { refreshAuth } from "../../data/auth";
 import { MEMBER_COLORS } from "../../data/members";
 import { isAdmin, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
+const MEM_PAGE = 20;
 
 
 function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
@@ -137,6 +138,8 @@ export default function DivisionsPage() {
   const divisions = admin ? allDivisions : allDivisions.filter((d) => member.spvDivisions?.includes(d.id));
 
   const selId = params.get("divisi") || divisions[0]?.id;
+  const [memPage, setMemPage] = useState(0);
+  useEffect(() => { setMemPage(0); }, [selId]);
   const div = divisions.find((d) => d.id === selId) || divisions[0];
   const people = useMemo(() => [...allMembers].sort((a, b) => a.name.localeCompare(b.name, "id")), [allMembers]);
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
@@ -147,7 +150,11 @@ export default function DivisionsPage() {
   const divBoards = boards.filter((b) => b.divisionId === div.id);
   const inDivision = (m) => m.email === div.spvEmail || divBoards.some((b) => b.members.some((x) => x.email === m.email && x.access === "anggota"));
   const divPeople = people.filter(inDivision);
-  const shownMembers = divPeople.filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()));
+  const matchedMembers = divPeople.filter((m) => !q || `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()));
+  // Banyak orang (16.8): 20 orang per halaman; kembali ke halaman 1 saat mencari atau pindah divisi.
+  const memPages = Math.max(1, Math.ceil(matchedMembers.length / MEM_PAGE));
+  const memNow = Math.min(memPage, memPages - 1);
+  const shownMembers = matchedMembers.slice(memNow * MEM_PAGE, (memNow + 1) * MEM_PAGE);
   const subtitle = (d) => {
     const n = boards.filter((b) => b.divisionId === d.id).length;
     return [n ? `${n} tim` : "belum ada tim", d.spvEmail ? `SPV ${nameOf(d.spvEmail)}` : "SPV belum ditentukan"].join(" · ");
@@ -238,7 +245,7 @@ export default function DivisionsPage() {
               <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} ({divPeople.length})</h2>
               <label className="pd-search" style={{ width: 260 }}>
                 <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
-                <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => setQ(e.target.value)} />
+                <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => { setQ(e.target.value); setMemPage(0); }} />
               </label>
             </div>
             <div className="table-scroll">
@@ -279,6 +286,7 @@ export default function DivisionsPage() {
                 </tbody>
               </table>
             </div>
+            {memPages > 1 && <div style={{ padding: "8px 16px 12px" }}><Pager label={`anggota ${div.name}`} unit="orang" pageSize={MEM_PAGE} page={memNow} pages={memPages} total={matchedMembers.length} onPage={setMemPage} /></div>}
           </section>
 
           {divBoards.length > 0 && <NewMemberForm key={div.id} teams={divBoards} run={run} busy={busy} />}
