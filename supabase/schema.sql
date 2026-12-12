@@ -1475,8 +1475,27 @@ create index if not exists card_help_card_idx on public.card_help (card_id);
 -- ─── Hak akses board ────────────────────────────────────────────
 -- 'edit' (anggota board / peran default board / admin), 'comment' (tamu), 'view' (BOD), null (tidak ada akses).
 -- Akses board 'pribadi' (11 Des 2026; 12 Des 2026: SPV tidak lagi melihat). Padanan JS: privateVisible() + boardAccess() di boardModel.js.
--- Akses kartu pribadi (12 Des 2026): pemilik dan Admin = edit, Direksi = view (milik Anggota/SPV), selain itu tidak ada.
--- Padanan JS: privateCardAccess() di boardModel.js.
+-- 12 Des 2026 sore (keputusan pemilik proyek, membatalkan aturan siang): SPV melihat tugas pribadi Anggota yang menjadi anggota tim di divisinya.
+-- Padanan JS: spvSeesOwner() di boardModel.js.
+create or replace function public.spv_sees_owner(p_owner text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.my_role() = 'spv' and exists (
+    select 1 from public.team_members o
+    join public.board_members m on m.email = o.email and m.access = 'anggota'
+    join public.boards tb on tb.id = m.board_id and tb.kind <> 'pribadi'
+    join public.divisions d on d.id = tb.division_id
+    where o.email = p_owner and o.role = 'anggota' and d.spv_email = public.current_email());
+$$;
+revoke all on function public.spv_sees_owner(text) from public, anon;
+grant execute on function public.spv_sees_owner(text) to authenticated;
+
+-- Akses kartu pribadi (12 Des 2026): pemilik dan Admin = edit, Direksi = view (milik Anggota/SPV), SPV = view (milik Anggota di divisinya),
+-- selain itu tidak ada. Padanan JS: privateCardAccess() di boardModel.js.
 create or replace function public.private_card_access(p_owner text)
 returns text
 language sql
@@ -1489,6 +1508,7 @@ as $$
     when p_owner = public.current_email() then 'edit'
     when public.my_role() = 'admin' then 'edit'
     when public.my_role() = 'bod' and exists (select 1 from public.team_members o where o.email = p_owner and o.role in ('anggota', 'spv')) then 'view'
+    when public.spv_sees_owner(p_owner) then 'view'
     else null
   end;
 $$;
@@ -1505,6 +1525,7 @@ as $$
     when b.owner_email = public.current_email() then 'edit'
     when public.my_role() = 'admin' then 'edit'
     when public.my_role() = 'bod' and o.role in ('anggota', 'spv') then 'view'
+    when o.role = 'anggota' and public.spv_sees_owner(o.email) then 'view'
     else null
   end
   from public.boards b left join public.team_members o on o.email = b.owner_email

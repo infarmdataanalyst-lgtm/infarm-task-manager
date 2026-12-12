@@ -1586,3 +1586,6 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 
 .cd-board-link { color: var(--brand-primary); font-weight: 700; text-decoration: none; }
 .cd-board-link:hover { text-decoration: underline; }
+
+/* Akun nonaktif (12 Des 2026, catatan uji G5). */
+.inactive-tag { margin-left: 6px; background: var(--zinc-100); color: var(--zinc-700); border: 1px dashed var(--zinc-300, #d4d4d8); font-weight: 700; }

@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { AttachmentList, Avatar, LinkList, Modal } from "../../components/ui";
+import { AttachmentList, Avatar, InactiveTag, LinkList, Modal, nameLabel } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
 import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, usesCategory } from "../../data/boardModel";
@@ -40,7 +40,7 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
             <Select className="select" required value={edit.pic || ""} onChange={(e) => setEdit({ ...edit, pic: e.target.value })}>
               <option value="">Pilih PIC…</option>
               {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-              {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{edit.pic}</option>}
+              {edit.pic && !people.some((p) => p.name === edit.pic) && <option value={edit.pic}>{nameLabel(edit.pic)}</option>}
             </Select></label>
           <label className="field"><span className="label">Tahap <span className="required">*</span></span>
             <Select className="select" required value={stageIds(board).includes(edit.columnId) ? edit.columnId : ""} onChange={(e) => setEdit({ ...edit, columnId: e.target.value })}>
@@ -73,7 +73,7 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
         onChange={(e) => run(() => updateSubtask(card, s, { done: e.target.checked }))} />
       <span className={`grow ${s.done ? "done" : ""}`}>{s.title}</span>
       <span className="row small" style={{ gap: 6, flexWrap: "nowrap", minWidth: 110 }}>
-        {s.pic ? <><Avatar name={s.pic} color={colorOf(s.pic)} size={20} />{s.pic}</> : <span className="muted">Tanpa PIC</span>}
+        {s.pic ? <><Avatar name={s.pic} color={colorOf(s.pic)} size={20} />{s.pic}<InactiveTag name={s.pic} /></> : <span className="muted">Tanpa PIC</span>}
       </span>
       <span className="stack" style={{ minWidth: 104, gap: 1 }}>
         {s.startDate && <span className="small">{fmtRange(s.startDate, s.dueDate)}</span>}
@@ -364,7 +364,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
         <p className="muted">{[usesCategory(board) || card.category ? card.category || "Tanpa kategori" : null, creator ? `dibuat ${creator}` : null, fmtDateTime(card.createdAt)].filter(Boolean).join(" · ")}</p>
         {/* Dibuka dari Tugas saya (12 Des 2026, catatan uji F3): pop-up tetap di halaman itu, board-nya lewat tautan ini. */}
         {boardHref && <Link to={boardHref} className="small cd-board-link">Buka di board {board.name} ›</Link>}
-        {card.privateOwner && <span className="small muted">Tugas pribadi{board.kind === "pribadi" ? " tanpa board" : ""}: hanya pemiliknya, Direksi, dan Admin yang melihat ini.</span>}
+        {card.privateOwner && <span className="small muted">Tugas pribadi{board.kind === "pribadi" ? " tanpa board" : ""}: hanya pemiliknya, SPV divisinya, Direksi, dan Admin yang melihat ini; hanya pemiliknya yang mengubah.</span>}
         {card.sourceTask && <span className="small muted">Salinan uji coba dari board Desain. <Link to={`/tim/task/${card.sourceTask}`}>Buka task aslinya</Link></span>}
       </div>
 
@@ -382,14 +382,15 @@ export default function CardDetail({ source = null, board, boards, card, access,
                   onChange={(e) => run(() => updateCard(card, { ...card, pic: e.target.value || null }), e.target.value ? `PIC diganti ke ${e.target.value}.` : "PIC dikosongkan.")}>
                   <option value="">{card.pic ? "Tanpa PIC" : "Belum ada, pilih…"}</option>
                   {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-                  {card.pic && !people.some((p) => p.name === card.pic) && <option value={card.pic}>{card.pic}</option>}
+                  {card.pic && !people.some((p) => p.name === card.pic) && <option value={card.pic}>{nameLabel(card.pic)}</option>}
                 </Select>
               ) : (card.pic || "-")}
+              <InactiveTag name={card.pic} />
             </dd>
           </div>
           <div>
             <dt>PIC subtask lain</dt>
-            <dd style={{ flexWrap: "wrap" }}>{otherPics.length ? otherPics.map((n) => <span key={n} className="row" style={{ gap: 4 }}><Avatar name={n} color={colorOf(n)} size={22} />{n}</span>) : "-"}</dd>
+            <dd style={{ flexWrap: "wrap" }}>{otherPics.length ? otherPics.map((n) => <span key={n} className="row" style={{ gap: 4 }}><Avatar name={n} color={colorOf(n)} size={22} />{n}<InactiveTag name={n} /></span>) : "-"}</dd>
           </div>
           <div><dt>Target</dt><dd>{card.targetDate ? fmtDay(card.targetDate) : "-"}</dd></div>
           <div>

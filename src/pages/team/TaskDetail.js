@@ -13,7 +13,7 @@ import { daysLate, fmtDateTime, fmtDay, fmtLongDate, isOverdue } from "../../lib
 import { newId, prepareAttachment } from "../../lib/images";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, stageMinutes } from "../../lib/worktime";
-import { AttachmentList, Avatar, LinkList, Modal, StatusBadge } from "../../components/ui";
+import { AttachmentList, Avatar, InactiveTag, LinkList, Modal, StatusBadge, nameLabel } from "../../components/ui";
 import { Select, DateInput } from "../../components/Controls";
 
 function LinksEditor({ links, onChange, label }) {
@@ -283,12 +283,12 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
                   <dt>PIC</dt>
                   <dd>
                     {task.pic && <Avatar name={task.pic} color={colorOf(task.pic)} size={22} />}
-                    {readOnly ? (task.pic || "-") : (
+                    {readOnly ? <>{task.pic || "-"}<InactiveTag name={task.pic} /></> : (
                     <Select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={task.pic ? "Ganti PIC" : "Tentukan PIC"} value={task.pic || ""}
                       onChange={(e) => e.target.value && (task.status === "request" ? onAssign(task, e.target.value) : run(() => actions.changePic(task.id, e.target.value), `PIC diganti ke ${e.target.value}.`))}>
                       {!task.pic && <option value="">Belum ada, pilih…</option>}
                       {designers.map((d) => <option key={d.email} value={d.name}>{d.name}</option>)}
-                      {task.pic && !designers.some((d) => d.name === task.pic) && <option value={task.pic}>{task.pic}</option>}
+                      {task.pic && !designers.some((d) => d.name === task.pic) && <option value={task.pic}>{nameLabel(task.pic)}</option>}
                     </Select>
                     )}
                   </dd>

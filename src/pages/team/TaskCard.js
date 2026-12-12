@@ -13,7 +13,7 @@ import { ATTACHMENT_RETENTION_DAYS } from "../../config";
 import { daysLate, fmtDayShort, fmtLongDate, fmtShort, isOverdue } from "../../lib/dates";
 import { displayUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, taskTotalMinutes } from "../../lib/worktime";
-import { AttachmentStrip, Avatar } from "../../components/ui";
+import { AttachmentStrip, Avatar, InactiveTag } from "../../components/ui";
 
 // compact (10 Des 2026): tampilan Desain (uji coba) = gaya kartu board baru (progres satu baris, "Ditunda" satu baris, Pindah ke… berupa ikon
 // di desktop). Data dan aksinya sama persis; base = alamat board (/tim atau /tim/desain-uji) untuk membuka detail.
@@ -63,7 +63,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
       {t.attachmentsDeletedAt && !t.attachments.length && !drive && <span className="small muted">Lampiran dihapus otomatis</span>}
       {deleteOn && <span className="attach-expiry">Lampiran dipindah ke Google Drive {fmtLongDate(deleteOn)}</span>}
       <div className="task-meta">
-        {t.pic && <span className="pic"><Avatar name={t.pic} color={colorOf(t.pic)} size={20} />{t.pic}</span>}
+        {t.pic && <span className="pic"><Avatar name={t.pic} color={colorOf(t.pic)} size={20} />{t.pic}<InactiveTag name={t.pic} /></span>}
         {others.length > 0 && <span>· bersama {others.join(", ")}</span>}
         <span className={`time ${running ? "running" : ""}`} title={`Total waktu sejak request masuk (jam kerja)${running ? ", masih berjalan" : ""}`}>
           <Timer size={13} aria-hidden="true" />{fmtDuration(minutes)}

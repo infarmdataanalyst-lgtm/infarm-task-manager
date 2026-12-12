@@ -6,7 +6,7 @@ import React, { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { AttachmentStrip, Avatar, Modal, useAction, useNow } from "../../components/ui";
+import { AttachmentStrip, Avatar, InactiveTag, Modal, useAction, useNow } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -48,7 +48,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
     <article className={`task-card bd-card ${dragging ? "dragging" : ""} ${unread ? "has-unread" : ""} ${card.privateOwner ? "is-private" : ""}`} draggable={canEdit} onClick={onOpen}
       onDragStart={(e) => { e.dataTransfer.setData("text/plain", card.id); e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd}>
       <div className="card-top">
-        {card.privateOwner && <span className="tag priv-tag" title="Tugas pribadi: hanya pemiliknya, Direksi, dan Admin yang melihat kartu ini">Pribadi</span>}
+        {card.privateOwner && <span className="tag priv-tag" title="Tugas pribadi: hanya pemiliknya, SPV divisinya, Direksi, dan Admin yang melihat kartu ini">Pribadi</span>}
         {isNew && !card.privateOwner && <span className="badge badge-new">Baru</span>}
         {col?.group === "tertahan" && !look && <span className="badge" style={{ background: "#fff7ed", color: "#c2410c" }}>Tertahan {days} hari</span>}
         {lateSubs > 0 && <span className="badge badge-late">{lateSubs} subtask terlambat</span>}
@@ -77,7 +77,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
       {unread > 0 && <span className="unread-tag"><MessageSquare size={12} aria-hidden="true" /> {unread} komentar baru</span>}
       <HelpRow help={help} />
       <div className="task-meta">
-        {card.pic ? <span className="pic"><Avatar name={card.pic} color={colorOf(card.pic)} size={20} />{card.pic}</span> : <span className="muted">{look && canEdit && col?.group === "belum" ? "" : "PIC belum ditentukan"}</span>}
+        {card.pic ? <span className="pic"><Avatar name={card.pic} color={colorOf(card.pic)} size={20} />{card.pic}<InactiveTag name={card.pic} /></span> : <span className="muted">{look && canEdit && col?.group === "belum" ? "" : "PIC belum ditentukan"}</span>}
         <span className="time" style={{ fontWeight: 500, color: "var(--text-muted)" }}>
           {card.comments.length > 0 && <span className="row" style={{ gap: 3 }}><MessageSquare size={13} aria-hidden="true" />{card.comments.length}</span>}
           <span>{days} hari</span>
@@ -222,7 +222,7 @@ function ListView({ board, cards, colorOf, onOpen }) {
                               {c.subtasks.some(isSubtaskLate) && <span className="badge badge-late">{c.subtasks.filter(isSubtaskLate).length} terlambat</span>}
                             </span>
                           </td>
-                          <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}</span> : "-"}</td>
+                          <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}<InactiveTag name={c.pic} /></span> : "-"}</td>
                           <td>{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
                           <td>{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
                           <td className="small muted">{daysInColumn(c)} hari</td>
@@ -230,7 +230,7 @@ function ListView({ board, cards, colorOf, onOpen }) {
                         {isOpen && c.subtasks.map((s) => (
                           <tr key={s.id} className="bd-subrow">
                             <td><span className="row" style={{ gap: 8, paddingLeft: 34, flexWrap: "nowrap" }}><input type="checkbox" className="checkbox" checked={s.done} readOnly tabIndex={-1} aria-label={s.done ? "Selesai" : "Belum"} /><span className={s.done ? "muted" : ""} style={s.done ? { textDecoration: "line-through" } : undefined}>{s.title}</span></span></td>
-                            <td>{s.pic ? <span className="row small" style={{ gap: 6 }}><Avatar name={s.pic} color={colorOf(s.pic)} size={18} />{s.pic}</span> : "-"}</td>
+                            <td>{s.pic ? <span className="row small" style={{ gap: 6 }}><Avatar name={s.pic} color={colorOf(s.pic)} size={18} />{s.pic}<InactiveTag name={s.pic} /></span> : "-"}</td>
                             <td>{isSubtaskLate(s) ? <span className="badge badge-late">{fmtDayShort(s.dueDate)}</span> : <span className="small">{s.dueDate ? fmtDayShort(s.dueDate) : "-"}</span>}</td>
                             <td className="small muted">{board.columns.find((x) => x.id === s.columnId)?.name || ""}</td>
                             <td />

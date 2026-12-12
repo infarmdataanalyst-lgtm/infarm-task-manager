@@ -44,7 +44,7 @@ function PrivateTasks({ person, cards, boards, member, members, colorOf, showToa
     <section className="card stack pp-priv" aria-labelledby="pp-priv" style={{ padding: 0, gap: 0, overflow: "hidden" }}>
       <div className="row pp-priv-head">
         <h2 id="pp-priv" className="h-section" style={{ margin: 0 }}>Tugas pribadi</h2>
-        <span className="tag priv-tag">Hanya terlihat oleh {person.name}, Direksi, dan Admin</span>
+        <span className="tag priv-tag">Hanya terlihat oleh {person.name}, SPV divisinya, Direksi, dan Admin</span>
         <span className="segmented" role="group" aria-label="Saring tugas pribadi" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={tab === "belum"} onClick={() => { setTab("belum"); setAll(false); }}>Belum selesai <span className="mt-count">{open.length}</span></button>
           <button type="button" aria-pressed={tab === "selesai"} onClick={() => { setTab("selesai"); setAll(false); }}>Selesai 30 hari <span className="mt-count">{done.length}</span></button>
@@ -177,7 +177,8 @@ export default function PersonPage() {
         </div>
       </section>
 
-      {["bod", "admin"].includes(member.role) && (
+      {/* 12 Des 2026 sore: SPV ikut melihat (lihat saja) tugas pribadi Anggota di divisinya; database yang menyaring. */}
+      {["bod", "admin", "spv"].includes(member.role) && (
         <PrivateTasks person={person} cards={cards} member={member} members={members} colorOf={colorOf} showToast={showToast} cardReads={cardReads}
           boards={allBoards.map((b) => ({ ...b, divisionName: divisions.find((d) => d.id === b.divisionId)?.name || "" }))} />
       )}

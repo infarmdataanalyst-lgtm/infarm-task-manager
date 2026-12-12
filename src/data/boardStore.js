@@ -8,7 +8,7 @@ import { LOCAL_SPV, LOCAL_TEAMS, STORAGE_MODE } from "../config";
 import { addLocalAnggota, readLocalMembers, readLocalMembersRaw, setLocalActive } from "./members";
 import { newId } from "../lib/images";
 import { localMember } from "./auth";
-import { boardAccess, canCheckSubtask, cardAccess, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible, resolveCategory } from "./boardModel";
+import { boardAccess, canCheckSubtask, cardAccess, cardVisibleTo, moveBlockers, normalizeBoard, normalizeCard, privateVisible, resolveCategory, spvSeesOwner } from "./boardModel";
 import { withAccess } from "../lib/roles";
 import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
@@ -243,10 +243,12 @@ const toCache = (raw) => {
   const members = readLocalMembers();
   const boards = c.boards.filter((b) => b.kind !== "pribadi" || privateVisible(b, m, members, c.boards, c.divisions));
   // Kartu pribadi (12 Des 2026) terlihat walau board-nya tidak (pemilik yang sudah keluar dari tim); padanan policy "Melihat kartu".
-  const roleOf = (email) => members.find((x) => x.email === email)?.role || null;
   return { ...c, boards, cards: c.cards.filter((k) => {
     const b = c.boards.find((x) => x.id === k.boardId);
-    if (k.privateOwner) return !!b && cardVisibleTo(b, k, m, roleOf(k.privateOwner));
+    if (k.privateOwner) {
+      const owner = members.find((x) => x.email === k.privateOwner);
+      return !!b && cardVisibleTo(b, k, m, owner?.role || null, spvSeesOwner(m, owner, c.boards, c.divisions));
+    }
     return boards.includes(b) && cardVisibleTo(b, k, m);
   }) };
 };
