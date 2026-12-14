@@ -175,7 +175,7 @@ export default function DivisionsPage() {
           </p>
         </div>
         <span className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn btn-secondary" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
+          <button type="button" className="btn btn-secondary" data-tour="tim-baru" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
           {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
         </span>
       </div>

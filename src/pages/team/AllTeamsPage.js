@@ -94,7 +94,7 @@ export default function AllTeamsPage() {
       {/* 12 Des 2026 (mockup Page 12): saringan khusus Ringkas di baris kedua kiri (setara Kelompokkan di Timeline), supaya baris judul tidak berubah. */}
       <div className="tl-toolbar">
         <div className="row tl-toolbar-left" style={{ gap: 8 }}>
-          <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} aria-pressed={attention} onClick={() => setAttention(!attention)}
+          <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} data-tour="perhatian" aria-pressed={attention} onClick={() => setAttention(!attention)}
             style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
             Hanya yang perlu perhatian
           </button>

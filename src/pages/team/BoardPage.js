@@ -278,8 +278,8 @@ export default function BoardPage({ variant = "classic" }) {
         </span>
         {uji && (
           <>
-            <button type="button" className="btn btn-secondary" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>
-            <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+            <button type="button" className="btn btn-secondary" data-tour="form-csv" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>
+            <button type="button" className="btn btn-add" data-tour="form-csv" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
           </>
         )}
       </div>

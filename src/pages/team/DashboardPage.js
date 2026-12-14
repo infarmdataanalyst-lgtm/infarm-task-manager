@@ -175,7 +175,7 @@ export function DashTop({ crumbs, sub, period, onExport, exportLabel = "Export C
       <div className="row" style={{ gap: 8 }}>
         {extra}
         {period && <PeriodControl period={period} />}
-        {onExport && <button type="button" className="btn btn-outline" onClick={onExport}><Download size={16} aria-hidden="true" /> {exportLabel}</button>}
+        {onExport && <button type="button" className="btn btn-outline" data-tour="export" onClick={onExport}><Download size={16} aria-hidden="true" /> {exportLabel}</button>}
       </div>
     </div>
   );
