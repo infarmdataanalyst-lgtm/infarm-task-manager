@@ -64,7 +64,7 @@ export function PeopleCards({ stats }) {
       {stats.map((s) => (
         <Link key={s.person.email} to={personPath(s.person.name, window.location.search)} className="card pg-card">
           <span className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-            <Avatar name={s.person.name} color={s.person.color} size={34} />
+            <Avatar name={s.person.name} email={s.person.email} color={s.person.color} size={34} />
             <span className="grow" style={{ minWidth: 0 }}>
               <strong className="pg-name">{s.person.name}</strong>
               <span className="small muted pg-teams">{teamNames(s.person)}</span>
@@ -133,7 +133,7 @@ export function PeopleMap({ stats, weeks }) {
               <tr key={s.person.email}>
                 <th scope="row">
                   <Link to={personPath(s.person.name, window.location.search)} className="row pg-map-name" style={{ gap: 8, flexWrap: "nowrap" }}>
-                    <Avatar name={s.person.name} color={s.person.color} size={26} />
+                    <Avatar name={s.person.name} email={s.person.email} color={s.person.color} size={26} />
                     <span style={{ minWidth: 0 }}><strong>{s.person.name}</strong><span className="small muted pg-teams">{teamNames(s.person)}</span></span>
                   </Link>
                 </th>

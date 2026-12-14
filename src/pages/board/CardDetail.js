@@ -191,7 +191,7 @@ function GuestPanel({ card, guestPeople, canEdit, colorOf, run, busy }) {
       <span className="small muted">Tamu board hanya melihat kartu yang diundang, kartu tempat dia PIC, atau yang pernah dia komentari.</span>
       {invited.map((m) => (
         <span key={m.email} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
-          <Avatar name={m.name} color={colorOf(m.name)} size={22} /><span className="grow small">{m.name}</span>
+          <Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={22} /><span className="grow small">{m.name}</span>
           {canEdit && <button type="button" className="icon-btn icon-btn-plain" aria-label={`Keluarkan ${m.name} dari kartu ini`} disabled={busy}
             onClick={() => run(() => setCardGuests(card, card.guests.filter((e) => e !== m.email)), `${m.name} tidak lagi melihat kartu ini.`)}><X size={14} aria-hidden="true" /></button>}
         </span>

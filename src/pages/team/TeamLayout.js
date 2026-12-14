@@ -78,7 +78,7 @@ function LoginScreen({ auth }) {
             <LocalModeBanner />
             {readLocalMembers().filter((m) => m.active).map((m) => (
               <button key={m.email} type="button" className="google-btn" onClick={() => signInLocal(m.email)}>
-                <Avatar name={m.name} color={m.color} size={24} /> Masuk sebagai {m.name} ({roleLabel(m.role)})
+                <Avatar name={m.name} email={m.email} color={m.color} size={24} /> Masuk sebagai {m.name} ({roleLabel(m.role)})
               </button>
             ))}
           </div>
@@ -93,7 +93,7 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
   const content = (
     <>
       <div className="row" style={{ gap: 10, padding: "6px 10px 10px", borderBottom: "1px solid var(--zinc-100)", marginBottom: 4, flexWrap: "nowrap" }}>
-        <Avatar name={auth.member.name} color={auth.member.color} size={36} />
+        <Avatar name={auth.member.name} email={auth.member.email} color={auth.member.color} size={36} />
         <span style={{ minWidth: 0 }}>
           <strong style={{ display: "block" }}>{auth.member.name} · {roleLabel(auth.member.role)}</strong>
           <span className="small muted" style={{ overflowWrap: "anywhere" }}>{auth.email}</span>
@@ -427,7 +427,7 @@ function TeamApp({ auth }) {
             aria-expanded={menuOpen || sheetOpen}
             onClick={() => (window.matchMedia("(max-width: 720px)").matches ? setSheetOpen(true) : setMenuOpen(!menuOpen))}
           >
-            <Avatar name={auth.member.name} color={auth.member.color} size={32} />
+            <Avatar name={auth.member.name} email={auth.member.email} color={auth.member.color} size={32} />
             <span className="name">{auth.member.name}</span>
             <ChevronDown size={14} className="chev" aria-hidden="true" />
           </button>

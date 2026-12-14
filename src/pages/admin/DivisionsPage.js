@@ -258,7 +258,7 @@ export default function DivisionsPage() {
                     const canToggleActive = m.role === "anggota";
                     return (
                       <tr key={m.email} className={m.active ? "" : "inactive"}>
-                        <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
+                        <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
                         <td>{spvHere ? "SPV" : roleLabel(m.role)}</td>
                         <td>
                           {spvHere ? <span className="small muted">Semua tim {div.name} (otomatis)</span> : (

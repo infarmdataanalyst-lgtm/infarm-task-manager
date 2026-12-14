@@ -166,7 +166,7 @@ function Checklist({ task, designers, colorOf, run, readOnly }) {
       <div className="row" style={{ gap: 12 }}>
         <h3 className="eyebrow">Checklist{task.checklist.length ? ` (${done} dari ${task.checklist.length})` : ""}</h3>
         {people.map((p) => (
-          <span key={p.email} className="row small" style={{ gap: 4 }}><Avatar name={p.name} color={p.color} size={18} />{p.name} {p.done}/{p.total}</span>
+          <span key={p.email} className="row small" style={{ gap: 4 }}><Avatar name={p.name} email={p.email} color={p.color} size={18} />{p.name} {p.done}/{p.total}</span>
         ))}
       </div>
       {task.checklist.map((c) => (

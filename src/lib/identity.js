@@ -57,13 +57,21 @@ export function computeIdentity(members, teams) {
       }
     }
   }
+  // Kunci per nama (PIC disimpan sebagai nama) dan per email (`email:<alamat>`). Nama tidak unik di team_members: bila satu nama
+  // dipakai beberapa akun (mis. tiga akun bernama "Admin"), kunci nama tidak membawa foto, karena tidak jelas foto siapa
+  // (14 Des 2026: sebelumnya akun terakhir menimpa, sehingga semua akun bernama sama tampil dengan foto yang sama).
+  const count = new Map();
+  for (const m of members) count.set(m.name, (count.get(m.name) || 0) + 1);
   const out = new Map();
   for (const m of members) {
-    out.set(m.name, {
+    const id = {
       color: color.get(m.email) || PEOPLE_PALETTE[hash(m.email) % PEOPLE_PALETTE.length],
       initials: ini.get(m.email) || initialsOf(m.name),
       photo: m.avatarUrl || m.avatar_url || null,
-    });
+    };
+    out.set(`email:${m.email}`, id);
+    if (count.get(m.name) > 1) out.set(m.name, { ...id, photo: null, shared: true });
+    else out.set(m.name, id);
   }
   return out;
 }
@@ -71,7 +79,8 @@ export function computeIdentity(members, teams) {
 // Registri modul: TeamLayout mengisinya setiap render (seperti nama nonaktif) supaya Avatar dan grafik di mana pun memakai warna yang sama.
 let REG = new Map();
 export function setIdentity(map) { REG = map; }
-export const identityOf = (name) => REG.get(name) || null;
+// Dengan email: identitas akun itu persis (foto miliknya); tanpa email: menurut nama.
+export const identityOf = (name, email) => (email && REG.get(`email:${email}`)) || REG.get(name) || null;
 export const personColor = (name) => REG.get(name)?.color || PEOPLE_PALETTE[hash(name) % PEOPLE_PALETTE.length];
 
 // Foto Google: hanya alamat (teks) yang disimpan di team_members.avatar_url; gambarnya dimuat dari server Google.

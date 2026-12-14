@@ -72,6 +72,8 @@ export default function MembersPage() {
   const pageNow = Math.min(page, pages - 1);
   const shown = filtered.slice(pageNow * PAGE_SIZE, (pageNow + 1) * PAGE_SIZE);
   const unsetCount = rows.filter(({ a }) => unassigned(a)).length;
+  // Nama dipakai sebagai PIC, jadi nama yang sama di beberapa akun tidak bisa dibedakan (14 Des 2026).
+  const sameName = (name) => allMembers.filter((x) => x.name.trim().toLowerCase() === String(name || "").trim().toLowerCase()).length;
   const [confirmRemove, setConfirmRemove] = useState(null);
 
   const change = (m, fields, message) => run(async () => {
@@ -81,6 +83,7 @@ export default function MembersPage() {
 
   const add = async (e) => {
     e.preventDefault();
+    if (sameName(form.name) > 0) return showToast(`Nama ${form.name.trim()} sudah dipakai akun lain. Pakai nama yang berbeda, karena nama dipakai sebagai PIC.`, "error");
     const ok = await run(async () => {
       await addMember(form);
       refreshAuth();
@@ -130,11 +133,12 @@ export default function MembersPage() {
           const self = m.email === me.email;
           return (
             <div key={m.email} className={`member-row ${m.active ? "" : "inactive"}`}>
-              <Avatar name={m.name} color={m.color} size={36} />
+              <Avatar name={m.name} email={m.email} color={m.color} size={36} />
               <span className="grow member-who">
                 <strong>{m.name}{self ? " (kamu)" : ""}</strong>
                 <span className="small muted">{m.email}</span>
                 <MemberScope m={m} boards={boards} divisions={divisions} />
+                {sameName(m.name) > 1 && <span className="small" style={{ color: "var(--amber-700, #b45309)" }}>Nama sama dengan {sameName(m.name) - 1} akun lain: PIC dan foto dengan nama ini tidak bisa dibedakan.</span>}
                 {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
               <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
