@@ -14,6 +14,8 @@ import { useBoards } from "../../data/useBoards";
 import { useCardReads } from "../../data/useCardReads";
 import { useHelpStatus } from "../../data/useHelpStatus";
 import { buildNotifications } from "../../lib/notifications";
+import { listImportantSettings } from "../../data/auditStore";
+import { describeSetting } from "../../lib/audit";
 import NotificationBell from "../../components/NotificationBell";
 import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
@@ -145,7 +147,7 @@ const PAGES = {
   panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
 };
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
-const DESIGN_PAGES = ["kanban", "desainUji", "audit"];
+const DESIGN_PAGES = ["kanban", "desainUji"];
 
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
 // 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
@@ -162,7 +164,7 @@ const GROUPS = [
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
 // SPV: menu Admin = "Admin divisi" (hanya divisinya).
-const withAdminLabel = (g, member) => (g.key === "admin" && !isAdmin(member) ? { ...g, label: "Admin divisi" } : g);
+const withAdminLabel = (g, member) => (g.key === "admin" && !isAdmin(member) ? { ...g, label: member?.role === "bod" ? "Audit" : "Admin divisi" } : g);
 
 // Halaman board umum yang boleh dibuka akun ini (anggota, tamu, BOD, admin).
 function boardPagesFor(boards, member) {
@@ -217,10 +219,35 @@ function TeamApp({ auth }) {
   const help = useHelpStatus(boardCards);
   // Request desain baru (16.1, menggantikan banner hijau): hanya untuk yang mengerjakan Desain (anggota Tim Desain, SPV Marketing, Admin).
   const requestTasks = useMemo(() => (canEditDesign(member) ? allTasks.filter((t) => !t.deletedAt) : []), [allTasks, member]);
-  const notifications = useMemo(
-    () => (cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list, requests: requestTasks, isNewTask: isNew }) : []),
-    [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list, requestTasks, isNew]
-  );
+  // Perubahan penting pengaturan (14 Des 2026, Page 19): ke lonceng semua Admin. Dibaca = lebih lama dari waktu terakhir dilihat (per akun, di browser).
+  const settingsKey = `infarm_settings_seen_${auth.member?.email}`;
+  const [settingsSeen, setSettingsSeen] = useState(() => { try { return localStorage.getItem(settingsKey) || ""; } catch { return ""; } });
+  const [important, setImportant] = useState([]);
+  const adminBell = isAdmin(member);
+  useEffect(() => {
+    if (!adminBell) return undefined;
+    let alive = true;
+    const load = () => listImportantSettings().then((rows) => alive && setImportant(rows)).catch(() => {});
+    load();
+    const t = setInterval(load, 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [adminBell, pathname]);
+  const markSettingsSeen = () => {
+    const now = new Date().toISOString();
+    try { localStorage.setItem(settingsKey, now); } catch {}
+    setSettingsSeen(now);
+  };
+  const notifications = useMemo(() => {
+    const base = cardReads.ready ? buildNotifications({ cards: boardCards, boards, me: auth.member, readAt: cardReads.readAt, help: help.list, requests: requestTasks, isNewTask: isNew }) : [];
+    const settings = important.filter((r) => r.actorEmail !== auth.member?.email).map((r) => {
+      const d = describeSetting(r);
+      const ch = d.changes[0];
+      const val = ch ? (ch.only ? `: ${ch.after}` : `: ${ch.before} → ${ch.after}`) : "";
+      return { id: `p-${r.id}`, kind: "pengaturan", actor: r.actorName || "sistem", text: `${d.label.toLowerCase()}${val}`,
+        quote: null, card: { id: `p-${r.id}`, title: r.target }, board: { name: "Riwayat pengaturan" }, createdAt: r.createdAt, unread: !settingsSeen || r.createdAt > settingsSeen };
+    });
+    return [...base, ...settings].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }, [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list, requestTasks, isNew, important, settingsSeen]);
   // Bagian aktif: kanban (termasuk /tim/task/:id) atau halaman lain di PAGES.
   const ALL = useMemo(() => ({ ...PAGES, ...boardPagesFor(boards, member), "board:?": { to: "/tim", label: "Board", allowed: () => true } }), [boards, member]);
   const section = sectionOf(pathname, ALL);
@@ -412,10 +439,13 @@ function TeamApp({ auth }) {
         )}
         <HeaderClock />
         <NotificationBell items={notifications}
-          onOpen={(n) => (n.kind === "request"
+          onOpen={(n) => (n.kind === "pengaturan" ? (markSettingsSeen(), navigate("/tim/audit?tab=pengaturan&penting=1"))
+            : n.kind === "request"
             ? navigate(`${section === "desainUji" ? "/tim/desain-uji" : "/tim"}/task/${n.card.id}`)
             : n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } }))}
           onMarkAll={(list) => {
+            if (list.some((n) => n.kind === "pengaturan")) markSettingsSeen();
+            list = list.filter((n) => n.kind !== "pengaturan");
             list.filter((n) => n.kind === "request").forEach((n) => markRead(n.card.id));
             cardReads.mark(list.filter((n) => n.kind !== "request").map((n) => n.card.id));
           }} />

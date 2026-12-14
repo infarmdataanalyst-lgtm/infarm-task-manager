@@ -1,7 +1,7 @@
 // Lonceng notifikasi di header (9 Des 2026, mockup Page 6 nomor 4): angka merah = belum dibaca, panel berisi kumpulan
 // notifikasi (Belum dibaca · Semua · Komentar · Bantuan). Klik satu notifikasi membuka kartunya (dan menandai dibaca).
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, UserRound, X } from "lucide-react";
+import { Bell, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, ShieldAlert, UserRound, X } from "lucide-react";
 
 const KIND = {
   komentar: { icon: MessageSquare, bg: "#2563eb" },
@@ -10,8 +10,9 @@ const KIND = {
   pindah: { icon: ArrowLeftRight, bg: "#71717a" },
   tutup: { icon: CircleAlert, bg: "#e11d48" },
   request: { icon: Inbox, bg: "#00843b" },
+  pengaturan: { icon: ShieldAlert, bg: "#b45309" },
 };
-const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["request", "Request desain"], ["komentar", "Komentar"], ["bantuan", "Bantuan"]];
+const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["request", "Request desain"], ["komentar", "Komentar"], ["bantuan", "Bantuan"], ["pengaturan", "Pengaturan"]];
 const STEP = 20;
 
 const dayLabel = (iso) => {
@@ -45,7 +46,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
   // 30 hari terakhir (disaring di buildNotifications), 20 baris pertama lalu "Muat lebih banyak" (16.9).
   const filtered = items.filter((n) => (tab === "unread" ? n.unread : tab === "all" ? true : n.kind === tab));
   const shown = filtered.slice(0, limit);
-  const tabs = TABS.filter(([k]) => k !== "request" || items.some((n) => n.kind === "request"));
+  const tabs = TABS.filter(([k]) => (k !== "request" && k !== "pengaturan") || items.some((n) => n.kind === k));
   let lastGroup = null;
   return (
     <div ref={ref} className="notif-wrap">

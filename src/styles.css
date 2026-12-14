@@ -1713,3 +1713,39 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .dh-card .bad, .dh-kpi .bad { color: var(--rose-700); }
 .dh-card .good, .dh-kpi .good { color: var(--brand-primary); }
 .dh-two > *, .dh-grid > *, .dh-kpis > * { min-width: 0; }
+
+/* ─── Audit semua tim (14 Des 2026, mockup Page 19) ─── */
+.au-search { flex: 1 1 260px; gap: 8px; color: var(--text-muted); flex-wrap: nowrap; }
+.au-search input { border: 0; outline: none; flex: 1; min-width: 0; background: transparent; color: var(--text); }
+.au-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.au-export { margin-left: auto; }
+.au-list { overflow: hidden; }
+.au-head, .au-row { display: grid; grid-template-columns: 118px minmax(150px, 1.1fr) minmax(130px, 1fr) minmax(150px, 1.3fr) 128px minmax(200px, 2fr); gap: 12px; align-items: start; padding: 10px 14px; }
+.au-head { background: var(--zinc-50, #fafafa); font-size: 12px; font-weight: 700; color: var(--text-muted); border-bottom: 1px solid var(--zinc-100); }
+.au-row { border-top: 1px solid var(--zinc-100); font-size: 13px; }
+.au-head + .au-row, .au-head + p + .au-row { border-top: 0; }
+.au-row.flag { background: #fff8f8; }
+.au-when { font-size: 12.5px; color: var(--text-muted); }
+.au-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.au-who strong { overflow-wrap: anywhere; }
+.au-who .small { overflow-wrap: anywhere; }
+.au-item { overflow-wrap: anywhere; font-weight: 600; }
+.au-item a { color: var(--brand-primary); }
+.au-change { overflow-wrap: anywhere; }
+.au-flag { display: block; width: fit-content; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #fee2e2; color: #991b1b; font-size: 11.5px; font-weight: 700; }
+.au-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.au-pill.tone-n { background: #f4f4f5; color: #3f3f46; }
+.au-pill.tone-g { background: #dcfce7; color: #166534; }
+.au-pill.tone-a { background: #fef3c7; color: #92400e; }
+.au-pill.tone-r { background: #fee2e2; color: #991b1b; }
+.au-pill.tone-b { background: #e0e7ff; color: #3730a3; }
+@media (max-width: 1100px) {
+  .au-head { display: none; }
+  .au-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .au-row > .au-when { grid-column: 1 / -1; order: -1; }
+  .au-row > :nth-child(3) { grid-column: 1 / -1; color: var(--text-muted); }
+  .au-row > .au-item { grid-column: 1; }
+  .au-row > :nth-child(5) { grid-column: 2; grid-row: 3; justify-self: end; }
+  .au-row > .au-change { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) { .au-export { margin-left: 0; } }

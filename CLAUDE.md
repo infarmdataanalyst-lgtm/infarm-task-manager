@@ -284,6 +284,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > PIC kartu, PIC subtask, dan PIC produk Prodev yang memakai nama lama ikut diganti (lewat `infarm.sistem`, tercatat di riwayat task/kartu); riwayat, komentar, dan penulis update tidak diubah. Bila nama lama
 > dipakai beberapa akun, hanya nama akunnya yang diganti. `task_terhapus` kini mengecualikan `infarm.sistem` (task terarsip ikut diganti). `tambah_anggota_tim()` menolak nama yang sudah dipakai.
 > Mode uji coba: `renameLocalPic` (localStore) + `renameLocalBoardPic` (boardStore).
+> **14 Des 2026, Audit semua tim + riwayat pengaturan (mockup Page 19, keputusan pemilik proyek; menggantikan Audit khusus task Desain):** `/tim/audit` untuk **Admin, Direksi (lihat saja),
+> dan SPV (divisinya)** (`canAudit`; menu "Audit" untuk Direksi, di "Admin divisi" untuk SPV). Tab **Pekerjaan** = RPC **`audit_pekerjaan()`** (security invoker: RLS `task_history`/`card_history` berlaku;
+> task Desain + kartu semua board termasuk tugas pribadi yang boleh dilihat; saringan divisi, tim, aksi, cari, periode `useDashPeriod`/`PeriodControl`; per halaman 30 dari server, tidak lagi 500 terbaru;
+> penanda **Perlu dicek** dihitung di SQL: deadline/target dimundurkan setelah lewat, dihapus oleh bukan PIC, dibuka lagi ≥ 3 kali dalam 30 hari, di luar jam kerja WIB; padanan JS `localFlag()` di `lib/audit.js`).
+> Tab **Pengaturan** = tabel baru **`settings_history`** (ditulis trigger `team_members_audit`, `divisions_audit`, `boards_audit`, `board_columns_audit`, `board_members_audit`, `board_templates_audit`
+> lewat `settings_log()`; board pribadi tidak dicatat; kolom/kategori bawaan saat board dibuat tidak dicatat satu per satu; urutan kolom/kategori tidak dicatat; RLS: Admin/Direksi semua, SPV bila
+> `division_ids` berisi divisinya; tidak ada izin tulis) dibaca lewat **`audit_pengaturan()`**; **perubahan penting** (`important`: peran ke Admin/SPV/Direksi, akun Admin baru/dinonaktifkan/dihapus, SPV divisi)
+> masuk **lonceng semua Admin** (kind `pengaturan`, tab "Pengaturan", dibaca = `infarm_settings_seen_<email>`; klik = `/tim/audit?tab=pengaturan&penting=1`). Tab **Task dan kartu terhapus**: task Desain
+> (`restoreTask`, `is_design_lead`) + kartu (`listDeletedCards`, `restoreCard`; akses edit board). Data: `src/data/auditStore.js`; teks: `src/lib/audit.js`; mode uji coba: `settingsLog.js` (akun, divisi, anggota board).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -387,7 +396,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim` | tim + admin | Login Google, lalu board Kanban |
 | `/tim/task/:id` | tim + admin | Board dengan pop-up detail task terbuka (deep link) |
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
-| `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
+| `/tim/audit` | Admin, Direksi (lihat saja), SPV (divisinya) | Audit semua tim (14 Des 2026): Pekerjaan (task Desain + kartu, perlu dicek), Pengaturan (akun, divisi, board), Task dan kartu terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
 | `/tim/dashboard/divisi/:div` | yang melihat tim di divisi itu | Dashboard divisi (14 Des 2026): kartu per tim, aliran kerja, dumbbell, ritme harian, pegawai divisi, perlu perhatian |
 | `/tim/dashboard` | BOD, admin (semua divisi), SPV (divisinya) | Semua tim (per divisi | tim) + angka Prodev/Desain bila terlihat, Perlu perhatian, Launching terbaru, Kinerja per orang |

@@ -176,7 +176,7 @@ export async function markRead(taskId, email) {
 export async function listAllHistory(limit = 500) {
   const titles = new Map(getCache().map((t) => [t.id, t]));
   return Object.entries(readRaw(HISTORY_KEY) || {})
-    .flatMap(([taskId, list]) => arr(list).map((h) => ({ ...h, taskId, taskTitle: titles.get(taskId)?.title || "(task tidak ditemukan)", taskDeleted: !!titles.get(taskId)?.deletedAt })))
+    .flatMap(([taskId, list]) => arr(list).map((h) => ({ ...h, taskId, taskTitle: titles.get(taskId)?.title || "(task tidak ditemukan)", taskDeleted: !!titles.get(taskId)?.deletedAt, taskPic: titles.get(taskId)?.pic || null })))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, limit);
 }

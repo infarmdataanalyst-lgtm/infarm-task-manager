@@ -93,7 +93,7 @@ const SECTIONS = [
           rows={[
             ["Peminta", "Divisi lain, tanpa login", "Mengisi form request desain saja."],
             ["Anggota", "Anggota tim (mis. desainer, Prodev, Content Creator)", "Melihat dan mengerjakan board tim tempat dia menjadi anggota, plus Tugas saya. Di board tim lain yang mengundangnya sebagai tamu: melihat kartu terkait dan berkomentar."],
-            ["SPV", "Satu orang per divisi", "Semua yang bisa dilakukan Admin, tetapi hanya di divisinya: board, kolom, kategori kartu, anggota tim, akun Anggota baru, Dashboard divisi, dan Audit bila Tim Desain ada di divisinya. Tidak melihat divisi lain."],
+            ["SPV", "Satu orang per divisi", "Semua yang bisa dilakukan Admin, tetapi hanya di divisinya: board, kolom, kategori kartu, anggota tim, akun Anggota baru, Dashboard divisi, dan Audit divisinya. Tidak melihat divisi lain."],
             ["Direksi", "Akun direksi", "Melihat semua divisi, tim, dashboard, dan analitik. Tidak bisa mengubah apa pun."],
             ["Admin", "Pengelola aplikasi", "Semua, termasuk membuat divisi, menunjuk SPV, dan mengelola akun SPV, Direksi, dan Admin."],
           ]}
@@ -407,11 +407,17 @@ const SECTIONS = [
     ),
   },
   {
-    id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin"],
+    id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin", "bod"],
     body: (
       <>
         <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama dan peran; ubah peran; nonaktifkan; hapus hanya untuk akun nonaktif. Di bawah email setiap akun tertulis perannya dan tim tempat dia berada (mis. "Anggota tim Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama bisa diganti lewat ikon pensil di samping nama: PIC task, pengerja checklist, PIC kartu, dan PIC subtask yang memakai nama lama ikut diganti (riwayat dan komentar lama tetap). Setiap akun harus punya nama yang berbeda. Database selalu menyisakan minimal satu Admin aktif. Di atas daftar ada kotak cari, saringan peran, divisi, dan status, serta tombol jumlah per peran dan Belum masuk tim; daftar dibagi 20 orang per halaman.</p>
-        <p><strong>Audit</strong> (Admin dan SPV divisi Tim Desain): semua perubahan task desain dengan filter judul, pelaku, aksi, dan rentang tanggal; perubahan yang tidak biasa diberi tanda. Tab Task terhapus untuk memulihkan task yang dihapus.</p>
+        <p><strong>Audit</strong> (Admin dan Direksi untuk semua divisi, Direksi lihat saja; SPV untuk divisinya) punya tiga tab:</p>
+        <ul>
+          <li><strong>Pekerjaan</strong>: semua perubahan task Desain dan kartu semua board (termasuk subtask dan tugas pribadi yang boleh kamu lihat). Saring dengan kotak cari (judul atau pelaku), divisi, tim, jenis aksi, dan periode (Minggu ini, Bulan ini, Pilih tanggal). Baris merah muda bertanda <strong>Perlu dicek</strong>: deadline/target dimundurkan setelah lewat, dihapus oleh orang yang bukan PIC, selesai lalu dibuka lagi 3 kali atau lebih dalam 30 hari, atau diubah di luar jam kerja. Ini penanda, bukan tuduhan. Klik judul untuk membuka task atau kartunya. Export CSV mengikuti saringan.</li>
+          <li><strong>Pengaturan</strong>: perubahan akun (tambah, hapus, peran, aktif/nonaktif, nama), divisi (tambah, nama, SPV), board (tim baru, info, fitur, hapus), kolom, anggota dan tamu board, serta kategori. <strong>Perubahan penting</strong> (peran naik ke Admin, SPV, atau Direksi; akun Admin dinonaktifkan atau dihapus; SPV divisi baru) diberi tanda dan juga dikirim ke lonceng semua Admin.</li>
+          <li><strong>Task dan kartu terhapus</strong>: Pulihkan task Desain (SPV Marketing, Admin) atau kartu board (Admin, SPV divisinya).</li>
+        </ul>
+        <p>Semua riwayat ditulis otomatis oleh database dan tidak bisa diubah atau dihapus siapa pun, termasuk Admin. Riwayat pengaturan mulai dicatat sejak fitur ini dipasang.</p>
         <Note>Lebih aman menonaktifkan akun daripada menghapusnya: task dan kartu menyimpan nama PIC, jadi nama lama tetap tampil walau akunnya dihapus.</Note>
       </>
     ),

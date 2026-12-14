@@ -57,7 +57,8 @@ export const canSeeDashboard = () => true;
 export const canSeePeople = (m) => is(m, "bod", "admin") || isSpv(m);
 // Kanban semua tim: Direksi, Admin (semua divisi), SPV (divisinya).
 export const canSeeAllTeams = (m) => is(m, "bod", "admin") || isSpv(m);
-export const canAudit = isDesignLead;
+// Audit semua tim (14 Des 2026): Admin dan Direksi semua divisi (Direksi lihat saja), SPV divisinya (RLS audit_pekerjaan/settings_history).
+export const canAudit = (m) => !!m && ["admin", "bod", "spv"].includes(m.role);
 // Divisi & tim, Atur board: Admin (semua divisi) dan SPV (divisinya).
 export const canManageDivision = (m) => isAdmin(m) || isSpv(m);
 // Akun Gmail semua peran: hanya Admin. SPV menambah Anggota lewat Divisi & tim.

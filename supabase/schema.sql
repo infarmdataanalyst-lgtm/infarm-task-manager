@@ -2692,3 +2692,378 @@ end;
 $$;
 revoke all on function public.perbarui_foto(text) from public;
 grant execute on function public.perbarui_foto(text) to authenticated;
+
+-- ═══ Audit semua tim + riwayat pengaturan (14 Des 2026, mockup Page 19) ═══════════════════════════
+-- settings_history: perubahan akun (team_members), divisi, board, kolom, anggota board, dan kategori. Ditulis trigger
+-- (security definer) sehingga perubahan lewat aplikasi maupun SQL Editor tercatat; tidak ada izin tulis/ubah/hapus untuk siapa pun.
+-- Baca: Admin dan Direksi semua; SPV hanya baris yang menyangkut divisinya (division_ids). Anggota tidak.
+create table if not exists public.settings_history (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  actor_email text,
+  actor_name text not null default '',
+  area text not null check (area in ('akun', 'divisi', 'board')),
+  target text not null default '',          -- teks yang ditampilkan, mis. "Rina (rina@gmail.com)" atau "Sales › Key Account"
+  target_key text,                          -- email / id divisi / slug board
+  division_ids text[] not null default '{}',
+  action text not null,
+  changes jsonb not null default '[]'::jsonb, -- [{field, before, after}]
+  note text not null default '',
+  important boolean not null default false
+);
+create index if not exists settings_history_created_idx on public.settings_history (created_at desc);
+alter table public.settings_history enable row level security;
+grant select on public.settings_history to authenticated;
+drop policy if exists "Melihat riwayat pengaturan" on public.settings_history;
+create policy "Melihat riwayat pengaturan" on public.settings_history for select to authenticated
+  using (public.my_role() in ('admin', 'bod')
+         or (public.my_role() = 'spv' and division_ids && array(select id from public.divisions where spv_email = public.current_email())));
+
+create or replace function public.settings_log(p_area text, p_target text, p_key text, p_divs text[], p_action text,
+  p_changes jsonb default '[]'::jsonb, p_note text default '', p_important boolean default false)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  insert into public.settings_history (actor_email, actor_name, area, target, target_key, division_ids, action, changes, note, important)
+  values (nullif(public.current_email(), ''), public.actor_name(), p_area, coalesce(p_target, ''), p_key,
+          coalesce(p_divs, '{}'), p_action, coalesce(p_changes, '[]'::jsonb), coalesce(p_note, ''), coalesce(p_important, false));
+$$;
+revoke all on function public.settings_log(text, text, text, text[], text, jsonb, text, boolean) from public;
+
+-- Divisi tempat seseorang berada (anggota/tamu board tim + SPV divisi), untuk menentukan SPV mana yang boleh melihat barisnya.
+create or replace function public.member_divisions(p_email text)
+returns text[]
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(array_agg(distinct d), '{}') from (
+    select b.division_id d from public.board_members m join public.boards b on b.id = m.board_id
+      where m.email = p_email and b.kind <> 'pribadi' and b.division_id is not null
+    union select id from public.divisions where spv_email = p_email
+  ) x;
+$$;
+
+create or replace function public.team_members_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.team_members := coalesce(new, old);
+  v_target text := r.name || ' (' || r.email || ')';
+  v_divs text[] := public.member_divisions(r.email);
+  v_high text[] := array['admin', 'spv', 'bod'];
+begin
+  if tg_op = 'INSERT' then
+    perform public.settings_log('akun', v_target, new.email, v_divs, 'akun_ditambah',
+      jsonb_build_array(jsonb_build_object('field', 'role', 'before', null, 'after', new.role)), '', new.role = any(v_high));
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('akun', v_target, old.email, v_divs, 'akun_dihapus',
+      jsonb_build_array(jsonb_build_object('field', 'role', 'before', old.role, 'after', null)), '', old.role = 'admin');
+  else
+    if new.role is distinct from old.role then
+      perform public.settings_log('akun', v_target, new.email, v_divs, 'peran_diubah',
+        jsonb_build_array(jsonb_build_object('field', 'role', 'before', old.role, 'after', new.role)), '', new.role = any(v_high));
+    end if;
+    if new.active is distinct from old.active then
+      perform public.settings_log('akun', v_target, new.email, v_divs, case when new.active then 'diaktifkan' else 'dinonaktifkan' end,
+        jsonb_build_array(jsonb_build_object('field', 'active', 'before', old.active, 'after', new.active)), '', not new.active and new.role = 'admin');
+    end if;
+    if new.name is distinct from old.name then
+      perform public.settings_log('akun', new.name || ' (' || new.email || ')', new.email, v_divs, 'nama_diganti',
+        jsonb_build_array(jsonb_build_object('field', 'name', 'before', old.name, 'after', new.name)));
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists team_members_audit on public.team_members;
+create trigger team_members_audit after insert or update or delete on public.team_members
+  for each row execute function public.team_members_audit();
+
+create or replace function public.divisions_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.divisions := coalesce(new, old);
+begin
+  if tg_op = 'INSERT' then
+    perform public.settings_log('divisi', new.name, new.id, array[new.id], 'divisi_ditambah');
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('divisi', old.name, old.id, array[old.id], 'divisi_dihapus');
+  else
+    if new.name is distinct from old.name then
+      perform public.settings_log('divisi', new.name, new.id, array[new.id], 'divisi_diganti',
+        jsonb_build_array(jsonb_build_object('field', 'name', 'before', old.name, 'after', new.name)));
+    end if;
+    if new.spv_email is distinct from old.spv_email then
+      perform public.settings_log('divisi', new.name, new.id, array[new.id], 'spv_divisi',
+        jsonb_build_array(jsonb_build_object('field', 'spv',
+          'before', (select name from public.team_members where email = old.spv_email),
+          'after', (select name from public.team_members where email = new.spv_email))), '', new.spv_email is not null);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists divisions_audit on public.divisions;
+create trigger divisions_audit after insert or update or delete on public.divisions
+  for each row execute function public.divisions_audit();
+
+-- Nama board untuk riwayat: "Divisi › Tim". null = board pribadi atau sudah terhapus (baris anak ikut terhapus: tidak dicatat).
+create or replace function public.board_label(p_board uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(d.name || ' › ', '') || b.name from public.boards b left join public.divisions d on d.id = b.division_id
+  where b.id = p_board and b.kind <> 'pribadi';
+$$;
+
+create or replace function public.boards_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.boards := coalesce(new, old);
+  v_label text := coalesce((select name || ' › ' from public.divisions where id = r.division_id), '') || r.name;
+  v_ch jsonb;
+begin
+  if r.kind = 'pribadi' then return null; end if;
+  if tg_op = 'INSERT' then
+    perform public.settings_log('board', v_label, new.slug, array[new.division_id], 'board_dibuat');
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('board', v_label, old.slug, array[old.division_id], 'board_dihapus');
+  else
+    select coalesce(jsonb_agg(jsonb_build_object('field', f, 'before', b, 'after', a)), '[]'::jsonb) into v_ch
+    from (values ('name', to_jsonb(old.name), to_jsonb(new.name)), ('description', to_jsonb(old.description), to_jsonb(new.description)),
+                 ('card_label', to_jsonb(old.card_label), to_jsonb(new.card_label)), ('first_label', to_jsonb(old.first_label), to_jsonb(new.first_label)),
+                 ('features', old.features, new.features), ('division_id', to_jsonb(old.division_id), to_jsonb(new.division_id))) x(f, b, a)
+    where b is distinct from a;
+    if jsonb_array_length(v_ch) > 0 then
+      perform public.settings_log('board', v_label, new.slug, array_remove(array[new.division_id, old.division_id], null), 'board_diubah', v_ch);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists boards_audit on public.boards;
+create trigger boards_audit after insert or update or delete on public.boards
+  for each row execute function public.boards_audit();
+
+create or replace function public.board_columns_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.board_columns := coalesce(new, old);
+  v_label text := public.board_label(r.board_id);
+  v_div text := (select division_id from public.boards where id = r.board_id);
+  v_slug text := (select slug from public.boards where id = r.board_id);
+  v_ch jsonb;
+begin
+  if v_label is null then return null; end if;      -- board pribadi, atau ikut terhapus bersama board-nya
+  if tg_op = 'INSERT' then
+    -- Kolom bawaan saat board baru dibuat tidak dicatat satu per satu (sudah tercatat "board dibuat").
+    if exists (select 1 from public.settings_history where target_key = v_slug and action = 'board_dibuat'
+               and created_at > now() - interval '5 seconds') then return null; end if;
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'kolom_ditambah', '[]'::jsonb, new.name);
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'kolom_dihapus', '[]'::jsonb, old.name);
+  else
+    select coalesce(jsonb_agg(jsonb_build_object('field', f, 'before', b, 'after', a)), '[]'::jsonb) into v_ch
+    from (values ('name', to_jsonb(old.name), to_jsonb(new.name)), ('status_group', to_jsonb(old.status_group), to_jsonb(new.status_group)),
+                 ('reason_required', to_jsonb(old.reason_required), to_jsonb(new.reason_required))) x(f, b, a)
+    where b is distinct from a;
+    if jsonb_array_length(v_ch) > 0 then
+      perform public.settings_log('board', v_label, v_slug, array[v_div], 'kolom_diubah', v_ch, new.name);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists board_columns_audit on public.board_columns;
+create trigger board_columns_audit after insert or update or delete on public.board_columns
+  for each row execute function public.board_columns_audit();
+
+create or replace function public.board_members_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.board_members := coalesce(new, old);
+  v_label text := public.board_label(r.board_id);
+  v_div text := (select division_id from public.boards where id = r.board_id);
+  v_slug text := (select slug from public.boards where id = r.board_id);
+  v_who text := coalesce((select name from public.team_members where email = r.email), r.email);
+begin
+  if v_label is null then return null; end if;
+  if tg_op = 'INSERT' then
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'anggota_board_ditambah',
+      jsonb_build_array(jsonb_build_object('field', 'access', 'before', null, 'after', new.access)), v_who);
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'anggota_board_dikeluarkan',
+      jsonb_build_array(jsonb_build_object('field', 'access', 'before', old.access, 'after', null)), v_who);
+  elsif new.access is distinct from old.access then
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'anggota_board_diubah',
+      jsonb_build_array(jsonb_build_object('field', 'access', 'before', old.access, 'after', new.access)), v_who);
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists board_members_audit on public.board_members;
+create trigger board_members_audit after insert or update or delete on public.board_members
+  for each row execute function public.board_members_audit();
+
+create or replace function public.board_templates_audit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  r public.board_templates := coalesce(new, old);
+  v_label text := public.board_label(r.board_id);
+  v_div text := (select division_id from public.boards where id = r.board_id);
+  v_slug text := (select slug from public.boards where id = r.board_id);
+begin
+  if v_label is null then return null; end if;
+  if tg_op = 'INSERT' then
+    if exists (select 1 from public.settings_history where target_key = v_slug and action = 'board_dibuat'
+               and created_at > now() - interval '5 seconds') then return null; end if;
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'kategori_ditambah', '[]'::jsonb, new.name);
+  elsif tg_op = 'DELETE' then
+    perform public.settings_log('board', v_label, v_slug, array[v_div], 'kategori_dihapus', '[]'::jsonb, old.name);
+  else
+    if new.name is distinct from old.name then
+      perform public.settings_log('board', v_label, v_slug, array[v_div], 'kategori_diganti',
+        jsonb_build_array(jsonb_build_object('field', 'name', 'before', old.name, 'after', new.name)), new.name);
+    end if;
+    if new.items is distinct from old.items then
+      perform public.settings_log('board', v_label, v_slug, array[v_div], 'kategori_subtask', '[]'::jsonb, new.name);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+drop trigger if exists board_templates_audit on public.board_templates;
+create trigger board_templates_audit after insert or update or delete on public.board_templates
+  for each row execute function public.board_templates_audit();
+
+revoke all on function public.member_divisions(text), public.board_label(uuid) from public;
+
+-- Riwayat pengaturan per halaman (saringan di server).
+create or replace function public.audit_pengaturan(p_from timestamptz, p_to timestamptz, p_area text default null, p_q text default null,
+  p_actor text default null, p_important boolean default false, p_limit int default 30, p_offset int default 0)
+returns table (id bigint, created_at timestamptz, actor_email text, actor_name text, area text, target text, target_key text,
+  action text, changes jsonb, note text, important boolean, total bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select h.id, h.created_at, h.actor_email, h.actor_name, h.area, h.target, h.target_key, h.action, h.changes, h.note, h.important,
+         count(*) over () as total
+  from public.settings_history h
+  where (p_from is null or h.created_at >= p_from) and (p_to is null or h.created_at < p_to)
+    and (p_area is null or h.area = p_area)
+    and (p_actor is null or h.actor_name = p_actor)
+    and (not coalesce(p_important, false) or h.important)
+    and (p_q is null or h.target ilike '%' || p_q || '%' or h.actor_name ilike '%' || p_q || '%' or h.note ilike '%' || p_q || '%')
+  order by h.created_at desc, h.id desc
+  limit greatest(1, least(coalesce(p_limit, 30), 200)) offset greatest(0, coalesce(p_offset, 0));
+$$;
+
+-- Riwayat pekerjaan semua tim per halaman: task Desain (task_history) + kartu board (card_history). security invoker = RLS
+-- tabel riwayat tetap berlaku (Desain: can_see_design; kartu: card_access, termasuk tugas pribadi). Penanda "perlu dicek":
+-- deadline/target dimundurkan setelah lewat; dihapus oleh orang yang bukan PIC; selesai lalu dibuka lagi ≥ 3 kali dalam 30 hari;
+-- perubahan oleh akun di luar jam kerja (Senin–Jumat 08.00–17.00 WIB).
+create or replace function public.audit_pekerjaan(p_from timestamptz, p_to timestamptz, p_division text default null, p_board uuid default null,
+  p_action text default null, p_q text default null, p_flag boolean default false, p_limit int default 30, p_offset int default 0)
+returns table (kind text, id bigint, created_at timestamptz, actor_email text, actor_name text, action text, detail jsonb,
+  item_id uuid, item_title text, item_deleted boolean, board_id uuid, board_slug text, board_name text, division_id text,
+  division_name text, flag text, total bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  with dz as (select b.id, b.slug, b.name, b.division_id, d.name dname from public.boards b left join public.divisions d on d.id = b.division_id where b.kind = 'desain' limit 1),
+  rows as (
+    select 'task'::text kind, h.id, h.created_at, h.actor_email, h.actor_name, h.action, jsonb_build_object('changes', h.changes) detail,
+           t.id item_id, t.title item_title, t.deleted_at is not null item_deleted, dz.id board_id, dz.slug board_slug, dz.name board_name,
+           dz.division_id, dz.dname division_name, t.pic item_pic
+    from public.task_history h join public.tasks t on t.id = h.task_id left join dz on true
+    where (p_from is null or h.created_at >= p_from) and (p_to is null or h.created_at < p_to)
+    union all
+    select 'kartu', h.id, h.created_at, h.actor_email, h.actor_name, h.action, h.detail,
+           k.id, k.title, k.deleted_at is not null, b.id, b.slug, case when b.kind = 'pribadi' then 'Tugas pribadi' else b.name end,
+           b.division_id, d.name, k.pic
+    from public.card_history h join public.cards k on k.id = h.card_id join public.boards b on b.id = k.board_id
+    left join public.divisions d on d.id = b.division_id
+    where (p_from is null or h.created_at >= p_from) and (p_to is null or h.created_at < p_to)
+  ),
+  flagged as (
+    select r.*, (
+      case
+        -- deadline (task: due_date; kartu: target_date) dimundurkan padahal tanggal lama sudah lewat saat diubah
+        when r.action = 'diubah' and exists (
+          select 1 from jsonb_array_elements(coalesce(r.detail -> 'changes', '[]'::jsonb)) c
+          where c ->> 'field' in ('due_date', 'target_date') and nullif(c ->> 'before', '') is not null and nullif(c ->> 'after', '') is not null
+            and (c ->> 'after')::date > (c ->> 'before')::date
+            and (c ->> 'before')::date < (r.created_at at time zone 'Asia/Jakarta')::date)
+          then 'deadline dimundurkan setelah lewat'
+        when r.action = 'subtask_diubah' and nullif(r.detail #>> '{before,due}', '') is not null and nullif(r.detail ->> 'due', '') is not null
+          and (r.detail ->> 'due')::date > (r.detail #>> '{before,due}')::date
+          and (r.detail #>> '{before,due}')::date < (r.created_at at time zone 'Asia/Jakarta')::date
+          then 'deadline subtask dimundurkan setelah lewat'
+        when r.action = 'dihapus' and r.actor_email is not null and coalesce(r.item_pic, '') <> r.actor_name
+          then 'dihapus oleh bukan PIC'
+        when r.kind = 'task' and r.action = 'revisi' and (
+          select count(*) from public.task_history x where x.task_id = r.item_id and x.action = 'revisi'
+            and x.created_at > r.created_at - interval '30 days' and x.created_at <= r.created_at) >= 3
+          then 'selesai lalu dibuka lagi ' || (select count(*) from public.task_history x where x.task_id = r.item_id and x.action = 'revisi'
+            and x.created_at > r.created_at - interval '30 days' and x.created_at <= r.created_at) || ' kali'
+        when r.kind = 'kartu' and (r.action = 'dibuka_lagi' or (r.action = 'dipindah' and exists (
+            select 1 from public.board_columns c where c.id = nullif(r.detail ->> 'from_id', '')::uuid and c.status_group = 'selesai'))) and (
+          select count(*) from public.card_history x where x.card_id = r.item_id and x.created_at > r.created_at - interval '30 days' and x.created_at <= r.created_at
+            and (x.action = 'dibuka_lagi' or (x.action = 'dipindah' and exists (
+              select 1 from public.board_columns c where c.id = nullif(x.detail ->> 'from_id', '')::uuid and c.status_group = 'selesai')))) >= 3
+          then 'selesai lalu dibuka lagi berkali-kali'
+        when r.actor_email is not null and (extract(isodow from r.created_at at time zone 'Asia/Jakarta') > 5
+          or extract(hour from r.created_at at time zone 'Asia/Jakarta') < 8 or extract(hour from r.created_at at time zone 'Asia/Jakarta') >= 17)
+          then 'di luar jam kerja'
+      end) flag
+    from rows r
+    where (p_division is null or r.division_id = p_division)
+      and (p_board is null or r.board_id = p_board)
+      and (p_action is null or r.action = p_action)
+      and (p_q is null or r.item_title ilike '%' || p_q || '%' or r.actor_name ilike '%' || p_q || '%')
+  )
+  select f.kind, f.id, f.created_at, f.actor_email, f.actor_name, f.action, f.detail, f.item_id, f.item_title, f.item_deleted,
+         f.board_id, f.board_slug, f.board_name, f.division_id, f.division_name, f.flag, count(*) over () as total
+  from flagged f
+  where not coalesce(p_flag, false) or f.flag is not null
+  order by f.created_at desc, f.id desc
+  limit greatest(1, least(coalesce(p_limit, 30), 200)) offset greatest(0, coalesce(p_offset, 0));
+$$;
+revoke all on function public.audit_pekerjaan(timestamptz, timestamptz, text, uuid, text, text, boolean, int, int),
+  public.audit_pengaturan(timestamptz, timestamptz, text, text, text, boolean, int, int) from public;
+grant execute on function public.audit_pekerjaan(timestamptz, timestamptz, text, uuid, text, text, boolean, int, int),
+  public.audit_pengaturan(timestamptz, timestamptz, text, text, text, boolean, int, int) to authenticated;

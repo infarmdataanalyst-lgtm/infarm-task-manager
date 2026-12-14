@@ -41,6 +41,10 @@ begin
 
   -- Akun: hanya Admin yang tersisa (SPV, Direksi, dan Anggota ditambahkan lagi lewat aplikasi).
   delete from public.team_members where role <> 'admin';
+  -- Riwayat pengaturan (14 Des 2026) ikut dikosongkan, termasuk catatan penghapusan akun di atas.
+  if to_regclass('public.settings_history') is not null then
+    execute 'truncate table public.settings_history restart identity';
+  end if;
 end;
 $$;
 

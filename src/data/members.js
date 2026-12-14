@@ -5,6 +5,7 @@
 
 import { LOCAL_MEMBERS, STORAGE_MODE } from "../config";
 import { db } from "./supabaseClient";
+import { logMemberChange } from "./settingsLog";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_members_v8";
@@ -44,10 +45,13 @@ export function addLocalAnggota({ email, name, color }) {
   const list = readLocalMembers();
   const row = { email, name, role: "anggota", color: color || MEMBER_COLORS[0], active: true };
   localStorage.setItem(LOCAL_KEY, JSON.stringify([...list, row]));
+  logMemberChange(null, row);
   return row;
 }
 export function setLocalActive(email, active) {
+  const before = readLocalMembers().find((m) => m.email === email);
   localStorage.setItem(LOCAL_KEY, JSON.stringify(readLocalMembers().map((m) => (m.email === email ? { ...m, active } : m))));
+  if (before) logMemberChange(before, { ...before, active });
 }
 
 function writeLocal(next) {
@@ -71,6 +75,7 @@ export async function addMember({ email, name, role, color }) {
     const list = readLocalMembers();
     if (list.some((m) => m.email === row.email)) throw friendly({ code: "23505" });
     writeLocal([...list, row]);
+    logMemberChange(null, row);
     return row;
   }
   return must(await db().from("team_members").insert(row).select().single());
@@ -79,7 +84,9 @@ export async function addMember({ email, name, role, color }) {
 // fields: { active, role, color }. Nama diganti lewat renameMember (ikut mengganti PIC).
 export async function updateMember(email, fields) {
   if (!remote) {
+    const before = readLocalMembers().find((m) => m.email === email);
     writeLocal(readLocalMembers().map((m) => (m.email === email ? { ...m, ...fields } : m)));
+    if (before) logMemberChange(before, { ...before, ...fields });
     return;
   }
   must(await db().from("team_members").update(fields).eq("email", email).select().single());
@@ -99,6 +106,7 @@ export async function renameMember(email, name) {
     if (list.some((m) => m.email !== email && m.name.trim().toLowerCase() === next.toLowerCase())) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
     const shared = list.some((m) => m.email !== email && m.name === me.name);
     localStorage.setItem(LOCAL_KEY, JSON.stringify(list.map((m) => (m.email === email ? { ...m, name: next } : m))));
+    logMemberChange(me, { ...me, name: next });
     if (!shared) {
       // Dimuat saat dipakai supaya tidak ada impor melingkar (boardStore mengimpor file ini).
       const [{ renameLocalPic }, { renameLocalBoardPic }] = await Promise.all([import("./localStore"), import("./boardStore")]);
@@ -121,7 +129,9 @@ export async function renameMember(email, name) {
 
 export async function removeMember(email) {
   if (!remote) {
+    const before = readLocalMembers().find((m) => m.email === email);
     writeLocal(readLocalMembers().filter((m) => m.email !== email));
+    if (before) logMemberChange(before, null);
     return;
   }
   must(await db().from("team_members").delete().eq("email", email));
