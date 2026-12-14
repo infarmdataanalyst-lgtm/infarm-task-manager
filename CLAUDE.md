@@ -252,6 +252,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (7) **Semua tim**: "Hanya yang perlu perhatian" aktif bawaan bila tim > 6 (sisanya "N tim lain tanpa masalah · Tampilkan semua tim"), saring divisi, Cari tim; Timeline: saring tim + Cari orang.
 > (8) **Admin**: Anggota (cari, saring peran/divisi/status, chip per peran + Belum masuk tim, 20 per halaman), Divisi & tim (20 orang per halaman), Atur board › Anggota (10 + Tampilkan N lainnya, tambah lewat
 > daftar dengan cari nama/email). Belum: grafik pembanding banyak pegawai (usulan 16.10, menunggu mockup).
+> **14 Des 2026, Dashboard bertingkat + grafik baru (mockup Page 17 dan Page 18, keputusan pemilik proyek; menggantikan Dashboard satu layar 9.5 dan grafik 16.10):** **semua divisi › divisi › tim › orang**.
+> `/tim/dashboard` (`DashboardPage`) = angka utama (`DashKpis`: Selesai + `FlowChart` masuk vs selesai 8 minggu, Tepat waktu + `Meter`, Terlambat, Aktif/tertahan), kartu per divisi (`AreaCard`: angka, aliran,
+> `flowVerdict` "Antrean bertambah/stabil/berkurang", meter), **Posisi divisi** (`Bubble`: tepat waktu × rata-rata hari kerja per pekerjaan, besar = aktif, merah = ada terlambat), Perlu perhatian (`AttentionList bars`).
+> Akun yang hanya melihat satu divisi dialihkan ke divisinya; Anggota dengan satu tim ke ringkasan timnya. **`/tim/dashboard/divisi/:div`** (`DivisionPage`) = angka divisi, kartu per tim, **Aliran kerja 8 minggu**
+> (`CumulativeFlow`, `cumulativeFlow()`: jumlah per kelompok status di akhir tiap minggu dari sesi kerja/`columnSegments`), **Tim periode ini vs sebelumnya** (`Dumbbell` selesai + tepat waktu), **Ritme harian**
+> (`Heatmap`, `dailyDone()` 4 minggu), **Pegawai divisi ini** (`PeopleSection`, isi Kinerja pegawai lama, hanya `canSeePeople`), Perlu perhatian divisi. Ringkasan tim (`TeamSummaryPage`): jejak `DashTop`
+> (Dashboard › Divisi › Tim; tingkat yang dilewati tidak ditulis); tab Kinerja tim board: "Kinerja tiap PIC" 6 kartu + tombol, lalu **Perbandingan antar orang** (`PeopleCompare`, hanya `canSeePeople`, periode = pilihan tab
+> Kinerja termasuk Pilih tanggal): `Lollipop` selesai, `Dumbbell` tepat waktu, `Beeswarm` median hari kerja per kartu (merah > 1,5 × median), `Heatmap` per orang; 8 orang + tombol. Kinerja Desain tidak berubah.
+> Data di `src/lib/dashData.js` (`teamItems`, `teamPerf`, `cumulativeFlow`, `dailyDone`, `peopleInTeam`); grafik SVG sendiri di `src/pages/team/DashCharts.js` (tooltip hover/fokus); `rollup`, `useDashPeriod`,
+> `exportTeams`, `DashTop` di `DashboardPage.js`. Header "Dashboard › <divisi>" untuk halaman divisi.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -357,6 +367,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/analitik` | tim + admin | Analitik per orang + perbandingan periode |
 | `/tim/audit` | SPV Tim Desain, admin | Riwayat semua perubahan + task terhapus (pulihkan) |
 | `/tim/anggota` | admin | Kelola email yang boleh login dan perannya |
+| `/tim/dashboard/divisi/:div` | yang melihat tim di divisi itu | Dashboard divisi (14 Des 2026): kartu per tim, aliran kerja, dumbbell, ritme harian, pegawai divisi, perlu perhatian |
 | `/tim/dashboard` | BOD, admin (semua divisi), SPV (divisinya) | Semua tim (per divisi | tim) + angka Prodev/Desain bila terlihat, Perlu perhatian, Launching terbaru, Kinerja per orang |
 | `/tim/panduan` | semua anggota | Panduan penggunaan lengkap, disaring per peran ("Semua peran" untuk semuanya), cetak / simpan PDF |
 | `/tim/analitik-tim/:slug` | anggota board, SPV divisinya, BOD, admin | Analitik tim board umum (Prodev: launching; tim lain: selesai) |

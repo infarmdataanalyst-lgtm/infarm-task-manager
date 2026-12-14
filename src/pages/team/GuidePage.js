@@ -294,20 +294,22 @@ const SECTIONS = [
     id: "dashboard", title: "Dashboard", roles: null,
     body: (
       <>
-        <p>Dashboard memberi gambaran cepat tentang tim yang bisa kamu lihat: Direksi dan Admin semua divisi, SPV divisinya, Anggota timnya sendiri. Tampilannya sama untuk semua peran.</p>
+        <p>Dashboard bertingkat (14 Des 2026): <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan Minggu ini atau Bulan ini ikut terbawa. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
         <Points
           items={[
-            "Bagian atas: pilihan Minggu ini atau Bulan ini, lalu angka utama (pekerjaan aktif, selesai dengan tren 8 minggu, tepat waktu dari yang punya deadline/target, terlambat sekarang, tertahan/delay).",
-            "Kondisi tim: satu kartu per tim dengan batang status (belum mulai, berjalan, tertahan/delay, selesai di periode), jumlah terlambat, dan tren selesai per minggu, dikelompokkan per divisi. Divisi yang punya tim terlambat atau tertahan terbuka; divisi lain dilipat menjadi satu baris (klik untuk membuka). Klik kartu untuk Ringkasan tim.",
-            "Kinerja pegawai (hanya SPV untuk divisinya, Direksi, dan Admin): semua orang dari tim yang terlihat. Tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu. Saring dengan kotak Cari nama, Divisi, Tim, dan tombol status (Kelebihan beban, Perlu perhatian, Normal, Belum ada data); saringan diingat. Daftar dibagi 15 orang per halaman. Di HP, saringan Divisi dan Tim dibuka lewat tombol Saring.",
+            "Angka utama di setiap tingkat: Selesai di periode (dengan grafik masuk vs selesai 8 minggu), Tepat waktu (meter; hijau 80% ke atas), Terlambat sekarang, dan Aktif / tertahan.",
+            "Grafik masuk vs selesai: garis putus-putus cokelat = pekerjaan baru masuk per minggu, area hijau = selesai per minggu. Bila garis masuk terus di atas area selesai, antrean menumpuk; kalimat di bawahnya menyimpulkan 4 minggu terakhir (bertambah, stabil, atau berkurang). Arahkan kursor ke grafik untuk angka per minggu.",
+            "Semua divisi: satu kartu per divisi (selesai, terlambat, aktif, tertahan, grafik masuk vs selesai, tepat waktu). Klik kartu untuk membuka divisinya. Posisi divisi: tiap lingkaran = satu divisi; makin ke atas makin tepat waktu, makin ke kiri makin cepat (rata-rata hari kerja per pekerjaan), besar lingkaran = pekerjaan aktif, merah = ada yang terlambat. Perlu perhatian: 5 teratas dari semua divisi, dengan batang lama terlambat atau tertahan.",
+            "Divisi: kartu per tim (klik untuk ringkasan tim), Aliran kerja 8 minggu (jumlah pekerjaan per status di akhir tiap minggu: belum mulai, berjalan, tertahan/delay, selesai), Tim periode ini vs sebelumnya (titik kosong = lalu, titik penuh = sekarang; hijau membaik, merah memburuk) untuk Selesai dan Tepat waktu, Ritme harian (kotak per hari selama 4 minggu, makin gelap makin banyak selesai), Pegawai divisi ini, dan Perlu perhatian di divisi itu.",
+            "Pegawai divisi ini (hanya SPV untuk divisinya, Direksi, dan Admin): tampil sebagai Kartu bila 6 orang atau kurang, dan sebagai Peta (satu baris per orang, kotak per minggu) bila lebih dari 6. Tombol Kartu | Peta untuk mengganti; pilihanmu diingat. Di HP selalu Kartu. Urutan: yang perlu perhatian dulu. Saring dengan kotak Cari nama, Tim, dan tombol status (Kelebihan beban, Perlu perhatian, Normal, Belum ada data); daftar dibagi 15 orang per halaman.",
             "Tugas pribadi di profil orang (SPV untuk Anggota di divisinya, Direksi, dan Admin): klik nama orang untuk membuka profilnya. Bagian Tugas pribadi berisi semua tugas pribadi orang itu, di board tim maupun Tanpa board, dengan saringan Belum selesai dan Selesai 30 hari. Klik judul untuk membukanya: tugas di board tim dibuka di board-nya, tugas Tanpa board dibuka sebagai pop-up. SPV dan Direksi hanya melihat; Admin bisa mengubah, tetapi tempatnya hanya bisa diganti pemiliknya.",
             "Label status orang: Kelebihan beban (memegang 5 pekerjaan atau lebih bersamaan dan jauh di atas rekan setimnya), Perlu perhatian (3 atau lebih terlambat), Normal, atau Belum ada data. Pegangan sekarang menghitung task, kartu, dan subtask yang belum selesai.",
             "Klik nama atau kartu orang (juga di tab Kinerja tim) untuk membuka profilnya: angka periode, pegangan per tim, kinerja per tim, selesai per minggu, dan pekerjaan yang perlu perhatian.",
-            "Perlu perhatian: 5 teratas dari kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom, dari semua tim (Tampilkan semua untuk sisanya, 15 per halaman). Klik untuk membukanya.",
-            "Klik nama tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
+            "Perlu perhatian: kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom; 5 teratas, lalu Tampilkan semua (15 per halaman). Klik untuk membukanya.",
+            "Klik kartu tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
             "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
-            "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim).",
-            "Export CSV semua tim (di kanan judul Semua tim) mengunduh semua task dan kartu dari tim yang kamu lihat dalam satu file.",
+            "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim). Di tim selain Desain, SPV, Direksi, dan Admin juga melihat Perbandingan antar orang di bawahnya (lihat bagian Kinerja tim).",
+            "Export CSV di kanan atas mengunduh semua task dan kartu dari tingkat yang sedang dibuka (semua divisi, satu divisi) dalam satu file.",
           ]}
         />
       </>
@@ -334,6 +336,8 @@ const SECTIONS = [
           items={[
             "Periode Minggu ini, Bulan ini, atau Pilih tanggal (rentang sendiri, mis. untuk laporan), dibanding periode sebelumnya. Rentang tersimpan di alamat halaman sehingga link-nya bisa dibagikan.",
             "Kartu selesai (launching untuk Prodev), lama pengerjaan, tepat target, dan kartu baru (jumlah yang tertahan sekarang ada di tab Sekarang); hari per tahap; selesai per bulan; kinerja tiap PIC; per kategori.",
+            "Kinerja tiap PIC menampilkan 6 kartu pertama; tombol di bawahnya membuka sisanya.",
+            "Perbandingan antar orang (SPV, Direksi, Admin; periode sama dengan pilihan di atasnya): Selesai per orang (garis dengan titik, urut terbanyak, angka periode lalu di kanan), Tepat waktu periode lalu → sekarang (titik kosong = lalu, titik penuh = sekarang), Sebaran waktu per kartu (tiap titik = satu orang, garis putus-putus = median tim, merah = lebih dari 1,5 kali median), dan Ritme harian per orang. Daftar menampilkan 8 orang; tombol di bawahnya membuka sisanya.",
             "Export CSV (di samping pilihan periode) mengunduh kartu yang dibuat, selesai, atau ditutup di periode terpilih.",
           ]}
         />

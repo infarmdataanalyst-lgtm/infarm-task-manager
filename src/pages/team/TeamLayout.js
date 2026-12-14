@@ -278,6 +278,9 @@ function TeamApp({ auth }) {
     // Profil orang (10 Des 2026): "Dashboard › Arum".
     const orang = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/orang\/([^/]+)/);
     if (orang) return { division: "Dashboard", team: decodeURIComponent(orang[1]), switcher: [] };
+    // Dashboard divisi (14 Des 2026): "Dashboard › Marketing".
+    const divi = section === "dashboard" && pathname.match(/^\/tim\/dashboard\/divisi\/([^/]+)/);
+    if (divi) return { division: "Dashboard", team: divisions.find((d) => d.id === decodeURIComponent(divi[1]))?.name || "Divisi", switcher: [] };
     if (sum) {
       const b = boards.find((x) => x.slug === sum[1]);
       return { division: "Dashboard", team: sum[1] === "desain" ? "Desain" : b ? b.name.replace(/^Tim /, "") : "Tim", switcher: [] };
