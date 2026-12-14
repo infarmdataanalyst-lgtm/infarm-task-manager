@@ -267,15 +267,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `personPath(nama, search)`). Pembanding = rentang sama panjang tepat sebelumnya; aliran 8 minggu berakhir di akhir rentang (`lastWeeks(anchor)`, `personStats` menerima `weeks`); untuk rentang pilihan
 > task Desain di rentang itu diambil juga dari database (`listTasksBetween`, seperti Analitik). Angka "sekarang" (terlambat, aktif, tertahan, Perlu perhatian) tetap keadaan hari ini.
 > HP: baris Perlu perhatian menaruh hari + tim di baris sendiri (sebelumnya judul terjepit).
-> **14 Des 2026, foto per akun (masukan pemilik proyek):** identitas orang kini juga disimpan per email (`email:<alamat>` di `computeIdentity`, `identityOf(name, email)`,
-> `Avatar` prop `email`). Sebelumnya hanya per nama, padahal nama tidak unik: beberapa akun bernama sama (mis. "Admin") tampil dengan foto akun yang terakhir dimuat. Daftar orang (Anggota, Divisi & tim,
-> Atur board, menu akun, Kinerja pegawai, profil) memakai email; tempat yang hanya punya nama (PIC) memakai inisial bila nama itu dipakai beberapa akun. Halaman Anggota memberi peringatan nama ganda
-> dan menolak menambah akun dengan nama yang sudah dipakai.
 > **14 Des 2026, salin data production ke dev + cek backend:** `supabase/tools/ekspor-production.sql` (production, hanya membaca: satu baris `ringkasan` + `data` JSON berisi team_members, tasks,
 > task_checklist, work_sessions, task_history, task_reads), `supabase/tools/impor-production.sql` (dev saja: menolak bila tabel `boards` tidak ada; trigger task/checklist dimatikan selama impor;
 > designer → anggota + board Desain, admin tetap admin, anggota dev yang sudah ada tidak diubah; task ID sama diganti; sesi/riwayat diberi ID baru; lampiran tetap menunjuk Storage production),
 > `supabase/tools/ringkasan-task.sql` (pembanding di kedua database). Langkah + hasil pemeriksaan backend `main` vs `develop` (Edge Function, Apps Script, `work_minutes`, trigger task, form anon: identik;
 > Cron/secrets hanya di dashboard): `docs/PANDUAN-SALIN-PRODUCTION.md`.
+> **14 Des 2026, foto per akun (masukan pemilik proyek):** identitas orang kini juga disimpan per email (`email:<alamat>` di `computeIdentity`, `identityOf(name, email)`,
+> `Avatar` prop `email`). Sebelumnya hanya per nama, padahal nama tidak unik: beberapa akun bernama sama (mis. "Admin") tampil dengan foto akun yang terakhir dimuat. Daftar orang (Anggota, Divisi & tim,
+> Atur board, menu akun, Kinerja pegawai, profil) memakai email; tempat yang hanya punya nama (PIC) memakai inisial bila nama itu dipakai beberapa akun. Halaman Anggota memberi peringatan nama ganda
+> dan menolak menambah akun dengan nama yang sudah dipakai.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
