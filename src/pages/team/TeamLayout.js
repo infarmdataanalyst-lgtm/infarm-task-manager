@@ -141,8 +141,6 @@ const PAGES = {
   dashboard: { to: "/tim/dashboard", label: "Dashboard", allowed: canSeeDashboard },
   semua: { to: "/tim/kanban-semua", label: "Semua tim", allowed: canSeeAllTeams },
   kanban: { to: "/tim", label: "Desain", allowed: canSeeDesign },
-  // 10 Des 2026: Desain (uji coba) = tampilan baru atas data task Desain yang sama (aturan, lampiran, waktu kerja, arsip Drive tetap).
-  desainUji: { to: "/tim/desain-uji", label: "Desain (uji coba)", allowed: canSeeDesign },
   divisi: { to: "/tim/divisi", label: "Divisi & tim", allowed: canManageDivision },
   aturBoard: { to: "/tim/atur-board", label: "Atur board", allowed: canManageDivision },
   audit: { to: "/tim/audit", label: "Audit", allowed: canAudit },
@@ -150,11 +148,11 @@ const PAGES = {
   panduan: { to: "/tim/panduan", label: "Panduan", allowed: () => true },
 };
 // Halaman Tim Desain: header punya cari, salin link form, export CSV, dan banner request baru.
-const DESIGN_PAGES = ["kanban", "desainUji"];
+const DESIGN_PAGES = ["kanban"];
 
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
 // 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
-const searchHint = (section) => (section === "kanban" || section === "desainUji" ? "Cari judul, brief, requester, atau divisi"
+const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi"
   : section.startsWith("board:") ? "Cari kartu, subtask, PIC, deskripsi, atau komentar" : "Cari kartu atau task di semua board");
 
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
@@ -162,7 +160,7 @@ const searchHint = (section) => (section === "kanban" || section === "desainUji"
 const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
-  { key: "kanban", label: "Board", icon: LayoutDashboard, pages: ["semua", "kanban", "desainUji", "boards"] },
+  { key: "kanban", label: "Board", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
   { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
@@ -281,7 +279,7 @@ function TeamApp({ auth }) {
   const header = headerFor(member, divisions);
   // Judul halaman kanban di header hijau: "Divisi › Tim". 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) dihapus, klik judul = ganti tim
   // (pengganti baris "Kanban: Semua tim · Desain · …" di bawah header). Daftar tim dikelompokkan per divisi.
-  const boardOfPage = (k) => (k === "kanban" || k === "desainUji" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
+  const boardOfPage = (k) => (k === "kanban" ? boards.find((x) => x.slug === "desain") : k.startsWith("board:") ? boards.find((x) => x.slug === k.slice(6)) : null);
   const divisionName = (b) => divisions.find((d) => d.id === b?.divisionId)?.name || "";
   const kanbanGroup = groups.find((g) => g.key === "kanban");
   const heading = (() => {
@@ -297,7 +295,7 @@ function TeamApp({ auth }) {
     }
     return section === "semua"
       ? { division: "Semua divisi", team: "Semua tim", switcher }
-      : { division: divisionName(b), team: section === "desainUji" ? ALL.desainUji.label : b.name.replace(/^Tim /, ""), switcher };
+      : { division: divisionName(b), team: b.name.replace(/^Tim /, ""), switcher };
   })();
   // Halaman selain kanban (10 Des 2026): judul halaman di tempat yang sama dan dengan susunan yang sama ("Analitik › Desain",
   // "Admin › Divisi & tim", "Tugas saya"), supaya menu, cari, jam, lonceng, dan akun tidak bergeser antarhalaman.
@@ -323,7 +321,7 @@ function TeamApp({ auth }) {
   useEffect(() => {
     setQuery("");
   }, [section]);
-  const searchHere = section === "kanban" || section === "desainUji" || (section.startsWith("board:") && section !== "board:?");
+  const searchHere = section === "kanban" || (section.startsWith("board:") && section !== "board:?");
   // Cari di semua board (halaman selain kanban): kartu board tim yang terlihat + task Desain (bila boleh melihat Desain).
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -428,7 +426,8 @@ function TeamApp({ auth }) {
   // Board Desain (/tim, /tim/task/:id) tetap seperti production (9 Des 2026 sore, keputusan pemilik proyek): header lama
   // "Infarm Task Manager" + tombol berlabel, menu utama dan pilihan tim "Kanban: …" di bawah header. Tampilan 7.C (menu di header,
   // ganti tim lewat judul) hanya untuk board tim baru (Produk Baru, Content Creator, …) dan halaman lain.
-  const classic = section === "kanban";
+  // 14 Des 2026: board Desain memakai tampilan uji coba (header sama dengan halaman lain); header classic tidak dipakai lagi.
+  const classic = false;
   // Pilihan tim di bawah header: Analitik dan Admin; Kanban hanya di board Desain (di board tim memakai judul header).
   const showSubnav = group && group.pages.length > 1 && (group.key !== "kanban" || classic);
 
@@ -446,23 +445,13 @@ function TeamApp({ auth }) {
             <Search size={18} aria-hidden="true" />
           </button>
         )}
-        {/* Desain (uji coba): Salin & buka form dan Export CSV ada di baris filter halaman (header tetap sama dengan halaman lain). */}
-        {designTools && section !== "desainUji" && (
-          <>
-            <button type="button" className="btn btn-on-green hide-mobile" data-tour="form-csv" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
-              <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
-            </button>
-            <button type="button" className="btn btn-on-green hide-mobile" data-tour="form-csv" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
-              <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
-            </button>
-          </>
-        )}
+        {/* Board Desain (14 Des 2026): Salin & buka form dan Export CSV ada di baris saringan halaman, bukan di header. */}
         <HeaderClock />
         <HelpMenu getSteps={getTour} ctx={tourCtx} onStart={startTour} />
         <NotificationBell items={notifications}
           onOpen={(n) => (n.kind === "pengaturan" ? (markSettingsSeen(), navigate("/tim/audit?tab=pengaturan&penting=1"))
             : n.kind === "request"
-            ? navigate(`${section === "desainUji" ? "/tim/desain-uji" : "/tim"}/task/${n.card.id}`)
+            ? navigate(`/tim/task/${n.card.id}`)
             : n.board && navigate(`/tim/board/${n.board.slug}/kartu/${n.card.id}`, { state: { fromNotif: true } }))}
           onMarkAll={(list) => {
             if (list.some((n) => n.kind === "pengaturan")) markSettingsSeen();

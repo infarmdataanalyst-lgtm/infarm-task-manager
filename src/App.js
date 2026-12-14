@@ -37,6 +37,12 @@ function ToKinerja({ slug }) {
   return <Navigate to={`/tim/dashboard/${slug || params.slug}/kinerja${search}`} replace />;
 }
 
+// Link lama Desain (uji coba) ke task tertentu: /tim/desain-uji/task/:id → /tim/task/:id.
+function ToDesainTask() {
+  const { id } = useParams();
+  return <Navigate to={`/tim/task/${id}`} replace />;
+}
+
 export default function App() {
   return (
     <>
@@ -45,11 +51,12 @@ export default function App() {
         <Route path="/" element={<RequestPage />} />
         <Route path="/request" element={<Navigate to="/" replace />} />
         <Route path="/tim" element={<TeamLayout />}>
-          <Route index element={<BoardPage />} />
-          <Route path="task/:id" element={<BoardPage />} />
-          <Route path="desain-uji" element={<BoardPage variant="uji" />} />
-          <Route path="desain-uji/task/:id" element={<BoardPage variant="uji" />} />
-          <Route path="board/desain-uji/*" element={<Navigate to="/tim/desain-uji" replace />} />
+          {/* 14 Des 2026: board Desain memakai tampilan Desain (uji coba) sebagai satu-satunya tampilan; link uji coba lama dialihkan. */}
+          <Route index element={<BoardPage variant="uji" />} />
+          <Route path="task/:id" element={<BoardPage variant="uji" />} />
+          <Route path="desain-uji" element={<Navigate to="/tim" replace />} />
+          <Route path="desain-uji/task/:id" element={<ToDesainTask />} />
+          <Route path="board/desain-uji/*" element={<Navigate to="/tim" replace />} />
           <Route path="analitik" element={<ToKinerja slug="desain" />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="anggota" element={<MembersPage />} />
