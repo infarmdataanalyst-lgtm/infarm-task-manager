@@ -262,6 +262,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Kinerja termasuk Pilih tanggal): `Lollipop` selesai, `Dumbbell` tepat waktu, `Beeswarm` median hari kerja per kartu (merah > 1,5 × median), `Heatmap` per orang; 8 orang + tombol. Kinerja Desain tidak berubah.
 > Data di `src/lib/dashData.js` (`teamItems`, `teamPerf`, `cumulativeFlow`, `dailyDone`, `peopleInTeam`); grafik SVG sendiri di `src/pages/team/DashCharts.js` (tooltip hover/fokus); `rollup`, `useDashPeriod`,
 > `exportTeams`, `DashTop` di `DashboardPage.js`. Header "Dashboard › <divisi>" untuk halaman divisi.
+> **14 Des 2026, salin data production ke dev + cek backend:** `supabase/tools/ekspor-production.sql` (production, hanya membaca: satu baris `ringkasan` + `data` JSON berisi team_members, tasks,
+> task_checklist, work_sessions, task_history, task_reads), `supabase/tools/impor-production.sql` (dev saja: menolak bila tabel `boards` tidak ada; trigger task/checklist dimatikan selama impor;
+> designer → anggota + board Desain, admin tetap admin, anggota dev yang sudah ada tidak diubah; task ID sama diganti; sesi/riwayat diberi ID baru; lampiran tetap menunjuk Storage production),
+> `supabase/tools/ringkasan-task.sql` (pembanding di kedua database). Langkah + hasil pemeriksaan backend `main` vs `develop` (Edge Function, Apps Script, `work_minutes`, trigger task, form anon: identik;
+> Cron/secrets hanya di dashboard): `docs/PANDUAN-SALIN-PRODUCTION.md`.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -528,6 +533,7 @@ supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampira
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
 supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql
+supabase/tools/ekspor-production.sql / impor-production.sql / ringkasan-task.sql  salin task Desain production → dev (docs/PANDUAN-SALIN-PRODUCTION.md)
 supabase/reset-anggota.sql ganti SEMUA anggota (mis. akun uji coba → akun asli); opsional kosongkan task uji coba
 docs/PANDUAN-SUPABASE.md   panduan non-teknis menyiapkan Supabase + Google + Vercel
 src/data/
