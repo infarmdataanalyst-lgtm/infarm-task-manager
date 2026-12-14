@@ -251,7 +251,7 @@ export default function TeamAnalyticsPage() {
             <div key={p.name} className="card card-pad-lg stack">
               <span className="row" style={{ gap: 10 }}>
                 <Avatar name={p.name} color={colorOf(p.name)} size={32} />
-                <strong style={{ fontFamily: "var(--font-heading)", fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</strong>
+                <strong style={{ fontFamily: "var(--font-heading)", fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong>
                 <span className="small muted">{p.running} berjalan · {p.held} tertahan</span>
               </span>
               <div className="ap-stats">

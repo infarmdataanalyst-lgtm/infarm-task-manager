@@ -294,7 +294,7 @@ const SECTIONS = [
     id: "dashboard", title: "Dashboard", roles: null,
     body: (
       <>
-        <p>Dashboard bertingkat (14 Des 2026): <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan Minggu ini atau Bulan ini ikut terbawa. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
+        <p>Dashboard bertingkat (14 Des 2026): <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan periode ikut terbawa. Periode: <strong>Minggu ini</strong>, <strong>Bulan ini</strong>, atau <strong>Pilih tanggal</strong> untuk melihat tanggal-tanggal sebelumnya (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri); dibandingkan dengan rentang sama panjang tepat sebelumnya. Grafik aliran 8 minggu berakhir di akhir rentang itu. Angka &quot;Terlambat sekarang&quot;, &quot;Aktif / tertahan&quot;, dan Perlu perhatian selalu keadaan hari ini. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
         <Points
           items={[
             "Angka utama di setiap tingkat: Selesai di periode (dengan grafik masuk vs selesai 8 minggu), Tepat waktu (meter; hijau 80% ke atas), Terlambat sekarang, dan Aktif / tertahan.",

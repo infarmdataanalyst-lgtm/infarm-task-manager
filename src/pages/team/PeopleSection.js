@@ -12,17 +12,18 @@ import { useBoards } from "../../data/useBoards";
 
 const PEOPLE_PAGE = 15;
 
-export default function PeopleSection({ teams, cmp, now, periodWord, title = "Kinerja pegawai" }) {
-  const { tasks, member, members = [] } = useOutletContext();
+export default function PeopleSection({ teams, cmp, now, weeks: weeksProp, tasks: tasksProp, periodWord, title = "Kinerja pegawai" }) {
+  const { tasks: outletTasks, member, members = [] } = useOutletContext();
+  const tasks = tasksProp || outletTasks;
   const { boards, divisions, privateBoards = [], allCards = [] } = useBoards();
   const phone = useIsPhone();
-  const weeks = useMemo(() => lastWeeks(now), [now]);
+  const weeks = useMemo(() => weeksProp || lastWeeks(now), [weeksProp, now]);
   const showPeople = canSeePeople(member);
   const stats = useMemo(() => {
     if (!showPeople) return [];
-    return withTeamContext(visiblePeople(teams, { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards: allCards, range: cmp.current, now })))
+    return withTeamContext(visiblePeople(teams, { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards: allCards, range: cmp.current, now, weeks })))
       .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || b.late - a.late || a.person.name.localeCompare(b.person.name));
-  }, [showPeople, teams, boards, members, member, privateBoards, divisions, tasks, allCards, cmp, now]);
+  }, [showPeople, teams, boards, members, member, privateBoards, divisions, tasks, allCards, cmp, now, weeks]);
   const viewKey = `infarm_dash_view_${member.email}`;
   const [chosen, setChosen] = useState(() => {
     try {

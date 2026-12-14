@@ -1703,6 +1703,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .dc-cell { width: 9px; height: 12px; }
   .dc-cell.wk { margin-left: 3px; }
   .db-alert-bar { display: none; }
+  /* HP: hari + tim pindah ke baris sendiri supaya judul dan keterangan tidak terjepit jadi satu kata per baris. */
+  .db-alert { flex-wrap: wrap; }
+  .db-alert > .grow { flex: 1 1 calc(100% - 110px); }
+  .db-alert > .stack:last-child { flex: 1 1 100%; flex-direction: row; justify-content: space-between; align-items: baseline !important; padding-top: 4px; border-top: 1px dashed var(--zinc-100); }
 }
 .dh-card .bad, .dh-kpi .bad { color: var(--rose-700); }
 .dh-card .good, .dh-kpi .good { color: var(--brand-primary); }
