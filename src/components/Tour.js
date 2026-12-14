@@ -157,20 +157,21 @@ export function PageTour({ steps, onClose }) {
   );
 }
 
-// Tombol tanda tanya di header (1A) dengan menu kecil (3B). steps = langkah tur halaman ini (null = belum ada tur).
-export function HelpMenu({ steps, ctx, onStart }) {
+// Tombol tanda tanya di header (1A) dengan menu kecil (3B). getSteps() = langkah tur layar ini (null = belum ada tur).
+export function HelpMenu({ getSteps, ctx, onStart }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const ref = useRef(null);
   useEffect(() => {
     if (!open) return undefined;
+    const steps = getSteps();
     setCount(steps ? resolveSteps(steps, ctx).length : 0);
     const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     const esc = (e) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [open, steps, ctx]);
+  }, [open, getSteps, ctx]);
   return (
     <div ref={ref} className="help-wrap">
       <button type="button" className="notif-btn" data-tour="bantuan" aria-label="Bantuan halaman ini" title="Bantuan halaman ini"

@@ -87,6 +87,32 @@ export const TOURS = {
     { target: 'section[aria-labelledby="ab-del"]', title: "Hapus board", text: "Hanya board yang belum pernah berisi kartu yang bisa dihapus." },
     DONE,
   ],
+  // Tampilan Timeline (board tim, board Desain, Desain uji coba, Semua tim; 14 Des 2026 sore). Dipakai saat Timeline sedang terbuka.
+  timeline: [
+    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Timeline. Kembali ke tampilan lain kapan saja dari sini." },
+    { target: '[aria-label="Kelompokkan timeline"], [aria-label="Kelompokkan"]', first: true, title: "Kelompokkan", text: "Susun baris per kartu untuk melihat tahapnya, atau per orang untuk melihat beban kerja masing-masing." },
+    { target: ".tl-period", first: true, title: "Periode", text: "Pilih Minggu, Bulan, atau Kuartal, lalu geser dengan tombol panah. Hari ini kembali ke periode sekarang." },
+    { target: ".tl-card", first: true, title: "Baris dan batang", text: "Tiap baris satu kartu atau orang. Klik nama kartu untuk melihat subtask-nya; klik batang untuk membuka pekerjaannya." },
+    { target: ".tl-legend", first: true, title: "Keterangan", text: "Batang = tanggal mulai sampai deadline, wajik = hanya deadline, garis tipis = rencana tahap, bingkai merah = lewat deadline, hijau dengan centang = sudah selesai." },
+    { target: ".tl-footer", first: true, title: "Baris tanpa jadwal", text: "Baris yang tidak punya jadwal di periode ini disembunyikan. Hapus centang untuk menampilkan semuanya." },
+    { target: "aside.tl-side", first: true, title: "Belum dijadwalkan", text: "Pekerjaan tanpa tanggal. Buka untuk memberi deadline atau rencana tahap." },
+    DONE,
+  ],
+  // Tampilan Kalender (board, Tugas saya, Semua tim).
+  kalender: [
+    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Kalender. Kembali ke tampilan lain kapan saja dari sini." },
+    { target: ".tl-period", first: true, title: "Periode", text: "Pilih skala, lalu geser dengan tombol panah. Hari ini kembali ke tanggal sekarang." },
+    { target: ".cal-card", first: true, title: "Kalender", text: "Bar berarti pekerjaan dengan tanggal mulai, kotak kecil berarti hanya deadline, hijau dengan centang berarti sudah selesai. Klik angka tanggal untuk melihat daftarnya." },
+    { target: ".cal-layout > aside", first: true, title: "Pekerjaan di tanggal ini", text: "Daftar pekerjaan di tanggal yang dipilih. Klik untuk membukanya." },
+    DONE,
+  ],
+  anggota: [
+    { target: '[aria-label="Cari anggota"], [aria-label="Saring peran"], [aria-label="Saring divisi"], [aria-label="Saring status"]', title: "Cari dan saring", text: "Cari nama atau email, lalu saring per peran, divisi, atau status." },
+    { target: '[aria-label="Jumlah per peran"]', title: "Jumlah per peran", text: "Klik untuk menyaring. Belum masuk tim menandai Anggota yang belum punya tim." },
+    { target: 'section[aria-label="Daftar anggota"]', title: "Daftar anggota", text: "Peran dan tim tiap akun. Ubah peran, ganti nama lewat ikon pensil, atau nonaktifkan akun dari sini." },
+    { target: 'form[aria-labelledby="tambah-anggota"]', title: "Tambah anggota", text: "Tambahkan Gmail, nama, dan peran. Hanya email di daftar ini yang bisa masuk." },
+    DONE,
+  ],
   audit: [
     { target: '[aria-label="Bagian audit"]', title: "Bagian audit", text: "Perubahan pekerjaan, perubahan pengaturan, dan task atau kartu yang terhapus." },
     { target: '[aria-label="Periode"], [aria-label="Divisi"], [aria-label="Tim"], [aria-label="Jenis aksi"]', title: "Periode dan saringan", text: "Pilih periode, lalu saring per divisi, tim, atau jenis aksi." },
@@ -108,6 +134,16 @@ export function tourKeyFor(section, pathname) {
     if (pathname.startsWith("/tim/dashboard/orang/")) return null;
     return "tim";
   }
-  if (section === "divisi" || section === "aturBoard" || section === "audit") return section;
+  if (section === "divisi" || section === "aturBoard" || section === "audit" || section === "anggota") return section;
   return null;
+}
+
+// Langkah tur untuk layar saat ini: tampilan Timeline atau Kalender yang sedang terbuka punya tur sendiri,
+// selain itu tur halaman (tourKeyFor). Dibaca dari layar saat tombol ditekan karena tampilan disimpan di state halaman.
+export function pickTour(section, pathname) {
+  const key = tourKeyFor(section, pathname);
+  if (!key) return null;
+  if (document.querySelector(".tl-card")) return TOURS.timeline;
+  if (document.querySelector(".cal-card")) return TOURS.kalender;
+  return TOURS[key] || null;
 }

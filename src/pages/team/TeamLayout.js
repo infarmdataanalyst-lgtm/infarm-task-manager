@@ -18,7 +18,7 @@ import { listImportantSettings } from "../../data/auditStore";
 import { describeSetting } from "../../lib/audit";
 import NotificationBell from "../../components/NotificationBell";
 import { HelpMenu, PageTour, TourWelcome, resolveSteps } from "../../components/Tour";
-import { TOURS, tourKeyFor } from "../../lib/tours";
+import { pickTour, tourKeyFor } from "../../lib/tours";
 import { hasSeenTour, markTourSeen } from "../../data/tourSeen";
 import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
@@ -352,12 +352,13 @@ function TeamApp({ auth }) {
   }, [pathname, member, navigate, boardsLoading]);
 
   // Tur halaman (14 Des 2026, mockup Page 22): tombol tanda tanya di header + sambutan sekali per akun saat pertama masuk.
-  const tourSteps = TOURS[tourKeyFor(section, pathname)] || null;
+  const hasTour = !!tourKeyFor(section, pathname);
+  const getTour = () => pickTour(section, pathname);
   const tourCtx = useMemo(() => ({ member, readOnly }), [member, readOnly]);
   const [tour, setTour] = useState(null);
   const [welcome, setWelcome] = useState(false);
   const startTour = () => {
-    const steps = resolveSteps(tourSteps, tourCtx);
+    const steps = resolveSteps(getTour(), tourCtx);
     if (steps.length) setTour(steps);
   };
   useEffect(() => {
@@ -457,7 +458,7 @@ function TeamApp({ auth }) {
           </>
         )}
         <HeaderClock />
-        <HelpMenu steps={tourSteps} ctx={tourCtx} onStart={startTour} />
+        <HelpMenu getSteps={getTour} ctx={tourCtx} onStart={startTour} />
         <NotificationBell items={notifications}
           onOpen={(n) => (n.kind === "pengaturan" ? (markSettingsSeen(), navigate("/tim/audit?tab=pengaturan&penting=1"))
             : n.kind === "request"
@@ -534,7 +535,7 @@ function TeamApp({ auth }) {
       </nav>
       {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
       {welcome && (
-        <TourWelcome canTour={!!tourSteps}
+        <TourWelcome canTour={hasTour}
           onLater={() => { setWelcome(false); markTourSeen(auth.member); }}
           onStart={() => { setWelcome(false); markTourSeen(auth.member); setTimeout(startTour, 200); }} />
       )}

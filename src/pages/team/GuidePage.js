@@ -132,7 +132,7 @@ const SECTIONS = [
             "Klik Lewati tur atau tekan Esc untuk berhenti kapan saja.",
           ]}
         />
-        <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), Divisi &amp; tim, Atur board, dan Audit. Langkah yang tidak berlaku untuk peranmu, atau bagian yang tidak tampil di layar HP, dilewati otomatis. Menu yang sama juga membuka Panduan penggunaan ini.</p>
+        <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), Divisi &amp; tim, Atur board, Anggota, dan Audit. Saat tampilan Timeline atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu (periode, kelompok, arti batang dan warna, pekerjaan yang belum dijadwalkan). Langkah yang tidak berlaku untuk peranmu, atau bagian yang tidak tampil di layar HP, dilewati otomatis. Menu yang sama juga membuka Panduan penggunaan ini.</p>
       </>
     ),
   },
