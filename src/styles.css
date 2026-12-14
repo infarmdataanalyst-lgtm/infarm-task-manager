@@ -586,6 +586,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .modal { max-width: none; border-radius: 16px 16px 0 0; max-height: 92vh; max-height: 92dvh; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); }
   .modal-actions { flex-direction: column-reverse; }
   .modal-actions .btn { width: 100%; min-height: 48px; }
+  /* Tombol yang dikelompokkan (Batal + tombol utama) juga: tombol utama di atas (14 Des 2026). */
+  .modal-actions > .row { flex-direction: column-reverse; align-items: stretch; width: 100%; }
+  .modal-actions > span:empty { display: none; }
   /* Pop-up detail di HP: setinggi layar yang terlihat (100% dari .modal-wrap yang fixed), bukan 100vh
      yang di browser HP lebih tinggi dari layar sehingga tombol Tutup terdorong ke balik bilah alamat. */
   .modal-wrap:has(.detail) { align-items: stretch; }
@@ -610,8 +613,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .chart-with-legend { grid-template-columns: 1fr; }
   .chart-legend.vertical { flex-direction: row; }
   .chart-tip { max-width: 230px; }
-  .stats { display: flex; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; }
-  .stats > .stat { flex: 0 0 136px; }
+  /* 14 Des 2026: ringkasan Kinerja Desain jadi 2 kolom (dulu digeser ke samping, kartu ketiga terpotong). */
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .grid-2 { grid-template-columns: 1fr; }
   .grid-2.keep { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sent-actions .btn { flex: 1 1 100%; }
@@ -1018,6 +1021,22 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .bd-link:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; border-radius: 4px; }
 .bd-list-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
 .bd-list-head .dot { width: 10px; height: 10px; border-radius: 9999px; }
+/* 14 Des 2026: di HP tiap kartu di List jadi dua baris ringkas (judul, lalu PIC · target · subtask · hari), tanpa digeser. */
+@media (max-width: 720px) {
+  .bd-list .bd-table { min-width: 0; table-layout: auto; }
+  .bd-table colgroup, .bd-table thead { display: none; }
+  .bd-table, .bd-table tbody { display: block; }
+  .bd-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 12px 10px; border-top: 1px solid var(--zinc-100); }
+  .bd-table td { display: block; padding: 0; border: 0; font-size: 12.5px; }
+  .bd-table td:first-child { flex: 1 1 100%; font-size: 14px; }
+  .bd-table td:empty { display: none; }
+  .bd-table td[data-label] { display: flex; align-items: center; gap: 4px; }
+  .bd-table td[data-label]::before { content: attr(data-label); color: var(--text-muted); }
+  .bd-table .icon-btn { width: 40px !important; height: 40px !important; }
+  .bd-table .progress { width: 56px !important; }
+  .bd-table tr.bd-subrow { padding-left: 46px; background: var(--zinc-50, #fafafa); }
+  .bd-table tr.bd-subrow td:first-child > .row { padding-left: 0 !important; }
+}
 .bd-table { min-width: 760px; table-layout: fixed; width: 100%; }
 .bd-table td, .bd-table th { overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 .bd-subrow td { background: #fcfcfc; }
@@ -1155,6 +1174,19 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .ad-team-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; border: 1px solid var(--zinc-200); background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
 .ad-team-check.on { border-color: #96d296; background: var(--brand-surface); }
 .ad-table tr.inactive td { opacity: 0.55; }
+/* 14 Des 2026: di HP tiap orang jadi baris kartu (nama + peran, lalu tim, lalu status); tidak digeser ke samping. */
+@media (max-width: 720px) {
+  .ad-table { min-width: 0; table-layout: auto; }
+  .ad-table colgroup, .ad-table thead { display: none; }
+  .ad-table, .ad-table tbody { display: block; }
+  .ad-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; padding: 12px 16px; border-top: 1px solid var(--zinc-100); }
+  .ad-table td { display: block; padding: 0; border: 0; }
+  .ad-table td:nth-child(2) { align-self: center; color: var(--text-muted); font-size: 12.5px; }
+  .ad-table td:nth-child(n+3) { grid-column: 1 / -1; }
+  .ad-table td[colspan] { grid-column: 1 / -1; }
+  .ad-team-check { min-height: 40px; padding: 0 12px; font-size: 13px; font-weight: 600; gap: 8px; }
+  .ad-team-check input { width: 20px; height: 20px; }
+}
 
 /* Jadwal subtask dan rencana tahap (8 Des 2026). */
 .bd-sub-edit { list-style: none; padding: 8px 0; border-top: 1px solid var(--zinc-100); }
@@ -1176,7 +1208,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tl-grid { position: relative; }
 .tl-row { display: flex; border-top: 1px solid var(--zinc-100); }
 .tl-header { border-top: 0; background: var(--zinc-50, #fafafa); }
-.tl-label { position: sticky; left: 0; z-index: 3; width: 260px; flex: none; box-sizing: border-box; padding: 6px 12px; background: #fff; border-right: 1px solid var(--zinc-200); display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
+.tl-label { position: sticky; left: 0; z-index: 3; width: var(--tl-label-w, 260px); flex: none; box-sizing: border-box; padding: 6px 12px; background: #fff; border-right: 1px solid var(--zinc-200); display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; }
 .tl-label-head { background: var(--zinc-50, #fafafa); font-size: 12px; font-weight: 700; color: var(--text-muted); }
 .tl-subrow .tl-label { padding-left: 28px; background: #fcfcfc; }
 .tl-subrow .tl-area { background: rgba(250, 250, 250, 0.6); }
@@ -1267,6 +1299,15 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .guide-toc { position: static; }
   .guide-table td:first-child { white-space: normal; }
 }
+/* 14 Des 2026: di HP tabel Panduan ditumpuk (istilah tebal, penjelasan di bawahnya), tidak digeser ke samping. Cetak tetap tabel. */
+@media screen and (max-width: 720px) {
+  .guide-table { min-width: 0; }
+  .guide-table, .guide-table tbody, .guide-table tr, .guide-table td { display: block; width: auto; }
+  .guide-table thead { display: none; }
+  .guide-table tr { padding: 10px 0; border-top: 1px solid var(--zinc-100); }
+  .guide-table td { padding: 2px 0; border: 0; }
+  .guide-table.multi td:not(:first-child)::before { content: attr(data-label) ": "; font-weight: 600; color: var(--text-muted); }
+}
 @media print {
   .guide-layout { display: block; }
   .guide .guide-section { break-inside: auto; margin-bottom: 10px; box-shadow: none; }
@@ -1345,11 +1386,19 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 720px) {
   .brand-switcher { flex: 1 1 auto; }
 }
-/* Lebar kolom board tim: ≤4 kolom membagi rata; >4 kolom = 4 terlihat + kolom kelima mengintip 72px, sisanya digeser. HP: 272px, digeser. */
+/* Lebar kolom board tim: ≤4 kolom membagi rata; >4 kolom = 4 terlihat + kolom kelima mengintip 72px, sisanya digeser.
+   HP (14 Des 2026): tab nama kolom di atas, satu kolom selebar layar; penunjuk kolom tidak dipakai. */
 .bd-board.fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 36px - 72px) / 4 * var(--n) + (var(--n) - 1) * 12px); }
 @media (max-width: 720px) {
-  .bd-board.fit, .bd-board.wide { grid-template-columns: repeat(var(--n), 272px); width: max-content; }
+  .bd-board.fit, .bd-board.wide { grid-template-columns: minmax(0, 1fr); width: auto; }
+  .bd-board .column:not(.m-active) { display: none; }
+  .bd-board .column { background: transparent !important; border: 0; padding: 0; }
+  .bd-board .column-head { display: none; }
+  .bd-board .column-body { padding: 0; }
+  .bd-board-scroll { overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
+  .bd-pos, .bd-edge { display: none !important; }
+  .bd-col-tabs { margin-bottom: 10px; }
 }
 
 /* ── Kontrol buatan sendiri: Select + DateInput (9 Des 2026) ───────────── */
@@ -1413,6 +1462,8 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .notif-list { overflow-y: auto; }
 .notif-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--zinc-100); }
 .notif-tabs { flex-wrap: wrap; }
+.notif-markall { display: flex; justify-content: flex-end; padding: 2px 8px; border-bottom: 1px solid var(--zinc-100); }
+.notif-markall .btn { gap: 6px; color: var(--brand-primary); white-space: nowrap; }
 .notif-group { padding: 8px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
 .notif-item { width: 100%; display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border: 0; border-bottom: 1px solid var(--zinc-100); background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--text); }
 .notif-item.unread { background: #f5f9ff; }
@@ -1437,6 +1488,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .help-result .url { font-size: 11.5px; color: var(--text-muted); overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .notif-panel { position: fixed; left: 8px; right: 8px; top: 64px; width: auto; max-height: calc(100dvh - 80px); }
+  .notif-head { padding: 6px 6px 6px 14px; }
+  .notif-head .icon-btn { width: 44px; height: 44px; }
+  .notif-tabs { gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .notif-tabs button { flex: none; }
+  /* Panel notifikasi ada di dalam .header-actions: tombol teksnya jangan ikut dibuat bulat 44px. */
+  .header-actions .notif-panel .btn { width: auto; padding: 0 10px; border-radius: 10px; }
+  .notif-tabs button { min-height: 36px; padding: 0 12px; border: 1px solid var(--zinc-200); border-radius: 9999px; }
+  .notif-tabs button.on { border-color: var(--brand-primary); }
 }
 
 /* Form bantuan Tim Desain dari kartu board tim (9 Des 2026) */
@@ -1473,6 +1532,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 720px) {
   .app-header:not(.classic) .brand-slot { flex: 1 1 0; width: auto; }
   .app-header:not(.classic) .brand { flex: none; }
+  /* 14 Des 2026: di HP tulisan kecil "Infarm Task Manager" disembunyikan (logo sudah ada) supaya judul tim muat utuh. */
+  .app-header:not(.classic) .brand-app { display: none; }
+  .app-header:not(.classic) .container { gap: 8px; }
+  .app-header:not(.classic) .header-actions { gap: 6px; }
 }
 
 /* Dashboard + ringkasan tim (10 Des 2026, Analitik dilebur ke Dashboard). */
@@ -1788,4 +1851,31 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .tour-pop.sheet .tour-dots { flex-basis: 100%; margin-bottom: 4px; }
   .tour-pop.sheet .tour-skip { margin-right: auto; }
   .help-menu { right: -48px; }
+}
+
+/* Kalender Minggu di HP = daftar per hari (14 Des 2026, mockup Page 23 nomor 3). Timeline HP: kolom nama 124px. */
+.cal-agenda-list { padding: 0; }
+.cal-aday { display: flex; gap: 10px; padding: 10px 12px; border-top: 1px solid var(--zinc-100); }
+.cal-aday:first-child { border-top: 0; }
+.cal-aday-date { width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11.5px; color: var(--text-muted); }
+.cal-aday-date strong { font-family: Montserrat, sans-serif; font-size: 18px; color: var(--text); line-height: 1.1; }
+.cal-aday.today .cal-aday-date strong { background: #e11d48; color: #fff; border-radius: 9999px; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+.cal-aday-items { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.cal-aday-items .cal-agenda { min-height: 44px; justify-content: center; border: 1px solid var(--zinc-200); border-left-width: 4px; border-radius: 8px; padding: 6px 10px; background: #fff; }
+.cal-aday-empty { padding-top: 8px; }
+@media (max-width: 720px) {
+  .tl-label { font-size: 12.5px; padding: 6px 8px; }
+  .tl-subrow .tl-label { padding-left: 16px; }
+}
+
+/* Ukuran sentuh di HP (14 Des 2026, mockup Page 23 nomor 7): chip saringan 36px, ikon (i) 36px (ikon tetap kecil), centang 20–22px dalam
+   baris 44px, tautan kembali dan jejak Dashboard setinggi 40px. */
+@media (max-width: 720px) {
+  .chip-filter { min-height: 36px; padding: 0 13px; font-size: 13px; }
+  .info-btn { width: 36px; height: 36px; margin: -8px; }
+  .tl-hide, .au-check { min-height: 44px; }
+  .tl-hide input[type="checkbox"], .au-check input[type="checkbox"], .mt-row input[type="checkbox"], .checkbox { width: 22px; height: 22px; }
+  .back-link { min-height: 40px; align-items: center; }
+  .back-link.small { font-size: 13px; }
+  .dh-crumb a { display: inline-flex; align-items: center; min-height: 40px; }
 }

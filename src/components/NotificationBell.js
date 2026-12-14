@@ -1,7 +1,7 @@
 // Lonceng notifikasi di header (9 Des 2026, mockup Page 6 nomor 4): angka merah = belum dibaca, panel berisi kumpulan
 // notifikasi (Belum dibaca · Semua · Komentar · Bantuan). Klik satu notifikasi membuka kartunya (dan menandai dibaca).
 import React, { useEffect, useRef, useState } from "react";
-import { Bell, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, ShieldAlert, UserRound, X } from "lucide-react";
+import { Bell, CheckCheck, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, ShieldAlert, UserRound, X } from "lucide-react";
 
 const KIND = {
   komentar: { icon: MessageSquare, bg: "#2563eb" },
@@ -58,7 +58,6 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
         <div className="notif-panel" role="dialog" aria-label="Notifikasi">
           <div className="notif-head">
             <strong>Notifikasi</strong>
-            {unread > 0 && <button type="button" className="btn btn-text btn-sm" onClick={() => onMarkAll(items.filter((n) => n.unread))}>Tandai semua dibaca</button>}
             <button type="button" className="icon-btn icon-btn-plain show-mobile" aria-label="Tutup notifikasi" onClick={() => setOpen(false)}><X size={16} /></button>
           </div>
           <div className="notif-tabs" role="tablist">
@@ -71,6 +70,12 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
               );
             })}
           </div>
+          {/* 14 Des 2026: dipisah dari baris judul supaya tidak menimpa tombol tutup di HP. */}
+          {unread > 0 && (
+            <div className="notif-markall">
+              <button type="button" className="btn btn-text btn-sm" onClick={() => onMarkAll(items.filter((n) => n.unread))}><CheckCheck size={15} aria-hidden="true" /> Tandai semua dibaca</button>
+            </div>
+          )}
           <div className="notif-list">
             {!shown.length && <p className="small muted" style={{ padding: 16, margin: 0 }}>{tab === "unread" ? "Tidak ada notifikasi baru." : "Belum ada notifikasi."}</p>}
             {shown.map((n) => {

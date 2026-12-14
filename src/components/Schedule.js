@@ -13,6 +13,22 @@ import { addDays, dayDiff, inRange, itemSpan, parseYmd, startOfWeek, todayYmd, y
 // Tanda selesai (12 Des 2026, mockup Page 15 nomor 1): yang selesai = hijau muda + centang + teks hijau tua (.done di styles.css).
 // Warna itu khusus untuk yang selesai, jadi warna tim/PIC/kelompok yang kehijauan diganti warna lain di Timeline dan Kalender
 // supaya pekerjaan yang belum selesai tidak pernah tampak hijau.
+// HP (≤ 720px, 14 Des 2026, mockup Page 23 nomor 2–3): Timeline dan Kalender bawaannya Minggu, kolom nama Timeline lebih sempit,
+// dan Kalender Minggu tampil sebagai daftar per hari. Mengikuti perubahan lebar layar.
+const NARROW_Q = "(max-width: 720px)";
+function useNarrow() {
+  const get = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(NARROW_Q).matches;
+  const [narrow, setNarrow] = useState(get);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(NARROW_Q);
+    const on = () => setNarrow(mq.matches);
+    if (mq.addEventListener) mq.addEventListener("change", on); else mq.addListener(on);
+    return () => { if (mq.removeEventListener) mq.removeEventListener("change", on); else mq.removeListener(on); };
+  }, []);
+  return narrow;
+}
+
 const NOT_GREEN = ["#0e7490", "#7c3aed", "#be185d", "#b45309", "#4338ca", "#a16207"];
 function hueOf(hex) {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
@@ -39,6 +55,8 @@ const fmtShort = (d) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 
 const SCALES = { minggu: { label: "Minggu", dw: 90 }, bulan: { label: "Bulan", dw: 26 }, kuartal: { label: "Kuartal", dw: 10 } };
 const LABEL_W = 260;
+const LABEL_W_NARROW = 124;
+const MIN_DW_NARROW = { minggu: 30, bulan: 26, kuartal: 10 };
 const LANE = 28;
 const PAGE_SIZE = 10;
 const textW = (t) => Math.round((t || "").length * 6.4) + 10;
@@ -220,7 +238,9 @@ export function PeriodBar({ toolbar = null, scales, scale, onScale, label, unit,
 
 // toolbar = kontrol di kiri baris atas (mis. Kelompokkan); kontrol periode selalu di kanan (PeriodBar).
 export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal.", toolbar = null, unit = "baris" }) {
-  const [scale, setScale] = useState(defaultScale);
+  const narrow = useNarrow();
+  const [scale, setScale] = useState(() => (narrow ? "minggu" : defaultScale));
+  const labelW = narrow ? LABEL_W_NARROW : LABEL_W;
   const [shift, setShift] = useState(0);
   const [hideEmpty, setHideEmpty] = useState(true);
   const [page, setPage] = useState(0);
@@ -239,7 +259,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   const period = periodOf(scale, shift);
   const x0 = period.from;
   const nDays = dayDiff(period.from, period.to) + 1;
-  const dw = Math.max(SCALES[scale].dw, (boxW - LABEL_W - 2) / nDays || SCALES[scale].dw);
+  const minDw = narrow ? MIN_DW_NARROW[scale] : SCALES[scale].dw;
+  const dw = Math.max(minDw, (boxW - labelW - 2) / nDays || minDw);
   const width = nDays * dw;
   const days = Array.from({ length: nDays }, (_, i) => addDays(x0, i));
   const today = todayYmd();
@@ -273,7 +294,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   });
 
   const months = scale === "kuartal" ? days.map((d, i) => (d.getDate() === 1 ? { i, label: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` } : null)).filter(Boolean) : [];
-  const headH = scale === "kuartal" ? 46 : 32;
+  const twoLine = narrow && scale === "minggu";
+  const headH = scale === "kuartal" ? 46 : twoLine ? 40 : 32;
 
   const rendered = pageRows.map((r) => {
     if (r.head) return { r, h: 34 };
@@ -294,7 +316,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
           <div className="card tl-card" ref={boxRef}>
             <div className="tl-scroll">
-              <div className="tl-grid" style={{ width: LABEL_W + width }}>
+              <div className="tl-grid" style={{ width: labelW + width, "--tl-label-w": `${labelW}px` }}>
                 <div className="tl-row tl-header">
                   <div className="tl-label tl-label-head">{labelTitle}</div>
                   <div className="tl-area" style={{ width, height: headH }}>
@@ -303,16 +325,16 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                       const mon = d.getDay() === 1;
                       if (scale === "kuartal" && !mon) return null;
                       const wk = d.getDay() === 0 || d.getDay() === 6;
-                      const text = scale === "minggu" ? `${DAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}` : d.getDate();
+                      const text = twoLine ? <>{DAYS_SHORT[(d.getDay() + 6) % 7]}<br />{d.getDate()}</> : scale === "minggu" ? `${DAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}` : d.getDate();
                       return (
                         <span key={i} className={`tl-tick ${scale !== "kuartal" ? "full" : ""} ${wk ? "wk" : ""} ${ymd(d) === today ? "today" : ""}`}
-                          style={{ left: i * dw, width: scale === "kuartal" ? undefined : dw, top: scale === "kuartal" ? 26 : 8 }}>{text}</span>
+                          style={{ left: i * dw, width: scale === "kuartal" ? undefined : dw, top: scale === "kuartal" ? 26 : twoLine ? 4 : 8, lineHeight: twoLine ? 1.25 : undefined }}>{text}</span>
                       );
                     })}
                   </div>
                 </div>
                 <div className="tl-body">
-                  <div className="tl-overlay" style={{ left: LABEL_W, width }} aria-hidden="true">
+                  <div className="tl-overlay" style={{ left: labelW, width }} aria-hidden="true">
                     {days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6 ? <span key={i} className="tl-weekend" style={{ left: i * dw, width: dw }} /> : null))}
                     {/* 12 Des 2026: garis bayang putus-putus antar tanggal (Kuartal: tiap Senin supaya tidak terlalu rapat). */}
                     {days.map((d, i) => (i > 0 && (dw >= 14 || d.getDay() === 1) ? <span key={`s${i}`} className="tl-daysep" style={{ left: i * dw }} /> : null))}
@@ -347,7 +369,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
             </div>
           </div>
           <div className="tl-footer">
-            <label className="row small" style={{ gap: 6, cursor: "pointer" }}>
+            <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
               <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
               Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
             </label>
@@ -382,7 +404,9 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 
 // Kalender bulan / minggu. Item rentang tampil sebagai bar melintasi hari; item satu tanggal sebagai chip di harinya.
 export function CalendarView({ items, sidebar = null, toolbar = null }) {
-  const [view, setView] = useState("bulan");
+  const narrow = useNarrow();
+  const [view, setView] = useState(() => (narrow ? "minggu" : "bulan"));
+  const agenda = narrow && view === "minggu";
   const [shift, setShift] = useState(0);
   const now = new Date();
   const [selected, setSelected] = useState(todayYmd());
@@ -413,6 +437,30 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
       onToday={() => { setShift(0); setSelected(today); }} />
     <div className={sidebar !== false ? "cal-layout" : ""}>
       <div className="stack" style={{ gap: 10, minWidth: 0 }}>
+        {agenda ? (
+          <div className="card cal-card cal-agenda-list">
+            {Array.from({ length: 7 }, (_, i) => ymd(addDays(weeks[0], i))).map((d) => {
+              const date = parseYmd(d);
+              // Pekerjaan berentang tampil sekali, di hari pertamanya dalam minggu ini (rentangnya tertulis di keterangan).
+              const wk0 = ymd(weeks[0]);
+              const list = items.filter((it) => (isRange(it) ? (it.start < wk0 ? wk0 : it.start) === d && it.end >= wk0 : (it.end || it.start) === d));
+              return (
+                <div key={d} className={`cal-aday ${d === today ? "today" : ""}`}>
+                  <div className="cal-aday-date"><span>{DAYS_SHORT[(date.getDay() + 6) % 7]}</span><strong>{date.getDate()}</strong></div>
+                  <div className="cal-aday-items">
+                    {!list.length && <span className="small muted cal-aday-empty">Tidak ada jadwal</span>}
+                    {list.map((it) => (
+                      <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : scheduleColor(it.color) }}>
+                        <strong className={it.done ? "done" : ""}><Done it={it} />{it.title}</strong>
+                        <span className="small muted">{it.sub}{it.start && it.end && it.start !== it.end ? ` · ${fmtShort(parseYmd(it.start))} – ${fmtShort(parseYmd(it.end))}` : " · deadline"}{it.late ? " · lewat deadline" : ""}</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
         <div className="card cal-card">
           <div className="cal-head">{DAYS_SHORT.map((d) => <span key={d}>{d}</span>)}</div>
           {weeks.map((w) => {
@@ -459,9 +507,11 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
             );
           })}
         </div>
-        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai, berakhir di tanggal selesainya (deadline ada di keterangan). Klik untuk membuka detailnya.</span>
+        )}
+        <span className="small muted">{agenda ? "Daftar per hari minggu ini; pilih Bulan untuk kalender penuh. " : ""}Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai, berakhir di tanggal selesainya (deadline ada di keterangan). Klik untuk membuka detailnya.</span>
       </div>
-      {sidebar !== false && (
+      {agenda && sidebar && <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>{sidebar}</aside>}
+      {sidebar !== false && !agenda && (
         <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>
           <strong>{parseYmd(selected).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</strong>
           {onDay(selected).length === 0 && <span className="small muted">Tidak ada pekerjaan di tanggal ini.</span>}

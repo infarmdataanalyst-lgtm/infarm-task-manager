@@ -224,9 +224,9 @@ function ListView({ board, cards, colorOf, onOpen }) {
                             </span>
                           </td>
                           <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}<InactiveTag name={c.pic} /></span> : "-"}</td>
-                          <td>{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
-                          <td>{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
-                          <td className="small muted">{daysInColumn(c)} hari</td>
+                          <td data-label="Target">{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
+                          <td data-label="Subtask">{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
+                          <td className="small muted" data-label="Di kolom">{daysInColumn(c)} hari</td>
                         </tr>
                         {isOpen && c.subtasks.map((s) => (
                           <tr key={s.id} className="bd-subrow">
@@ -294,6 +294,7 @@ export default function BoardPage() {
   const [dragId, setDragId] = useState(null);
   const [dropCol, setDropCol] = useState(null);
   const [scrollEl, setScrollEl] = useState(null);
+  const [mCol, setMCol] = useState(null); // HP: kolom yang dipilih di tab kolom (14 Des 2026)
   // Banyak kartu (16.5): 10 kartu per kolom, halaman tiap kolom berdiri sendiri, kembali ke halaman 1 saat saringan berubah.
   const [colPage, setColPage] = useState({});
   const [oldDone, setOldDone] = useState(false);
@@ -351,6 +352,7 @@ export default function BoardPage() {
   const pageItems = (colId, items) => { const p = pageOf(colId, items); return items.slice(p * COL_PAGE, (p + 1) * COL_PAGE); };
   // Kartu angka dipilih (10 Des 2026): semua kolom tetap tampil; kartu hasil saringan tetap di tahapnya, kolom lain kosong.
   const boardCols = board.columns;
+  const activeMCol = boardCols.some((c) => c.id === mCol) ? mCol : boardCols[0]?.id;
   const lateSubs = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
   const done = doneThisYear;
   // Filter kategori = daftar kategori board (urutan Atur board), ditambah kategori lama di kartu yang belum masuk daftar.
@@ -459,6 +461,17 @@ export default function BoardPage() {
 
       {view === "board" ? (
         <>
+        {/* HP (14 Des 2026, mockup Page 23 nomor 4): tab nama kolom + satu kolom selebar layar, seperti board Desain. */}
+        <nav className="col-tabs bd-col-tabs" aria-label="Kolom">
+          {boardCols.map((col) => {
+            const n = shown.filter((c) => c.columnId === col.id && !hideOldDone(c)).length;
+            return (
+              <button key={col.id} type="button" className="pill" aria-pressed={activeMCol === col.id} onClick={() => setMCol(col.id)}>
+                {col.name} <span className="count">{n}</span>
+              </button>
+            );
+          })}
+        </nav>
         <div className="bd-board-wrap">
         <div className="bd-board-scroll" ref={setScrollEl}>
           <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
@@ -468,7 +481,7 @@ export default function BoardPage() {
               const older = inCol.filter(hideOldDone).length;
               const items = inCol.filter((c) => !hideOldDone(c)).sort((a, b) => (col.group === "selesai" ? new Date(b.columnSince) - new Date(a.columnSince) : (a.targetDate || "9999").localeCompare(b.targetDate || "9999")));
               return (
-                <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
+                <section key={col.id} className={`column ${dropCol === col.id ? "drop-target" : ""} ${activeMCol === col.id ? "m-active" : ""}`} style={{ background: columnTint(col, i) }} aria-label={col.name}
                   onDragOver={(e) => { if (canEdit && dragId) { e.preventDefault(); setDropCol(col.id); } }} onDragLeave={() => setDropCol(null)} onDrop={(e) => { e.preventDefault(); drop(col); }}>
                   <div className="column-head"><span className="dot" style={{ width: 10, height: 10, borderRadius: 999, background: look ? DESAIN_DOT[col.group] : GROUPS[col.group].dot }} /><strong>{col.name}</strong>{look && DESAIN_NOTE[col.group] && <span className="small muted">{DESAIN_NOTE[col.group]}</span>}<span className="count">{items.length}</span></div>
                   <div className="column-body">
