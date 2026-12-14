@@ -7,14 +7,17 @@
 // tombol Kartu | Peta diingat per akun, HP selalu Kartu; hanya SPV/Direksi/Admin), dan Perlu perhatian (5 teratas).
 // Klik tim = ringkasan tim (/tim/dashboard/:tim); klik orang = profil (/tim/dashboard/orang/:nama).
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from "react-router-dom";
 import { Pager, useNow } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { teamAttention, teamNumbers, visibleTeams } from "../../lib/teamOverview";
-import { Download } from "lucide-react";
+import { CalendarDays, Download } from "lucide-react";
+import { RangePanel } from "../../components/RangePanel";
+import * as actions from "../../data/taskActions";
+import { STORAGE_MODE } from "../../config";
 import { cardRow, downloadText, taskRow, unifiedCsv } from "../../lib/csv";
-import { comparePeriods, toYmd } from "../../lib/periods";
+import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
 import { lastWeeks } from "../../lib/people";
 import { teamPerf } from "../../lib/dashData";
 import { Bubble, FlowChart, FlowLegend, flowVerdict, Meter } from "./DashCharts";
@@ -56,15 +59,70 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
   );
 }
 
-// Periode Dashboard dari URL (?periode=minggu) + 8 minggu terakhir; dipakai semua tingkat.
-export function useDashPeriod() {
+// Periode Dashboard dari URL, dipakai semua tingkat: ?periode=minggu (Minggu ini), tanpa parameter (Bulan ini), atau
+// ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (Pilih tanggal, 14 Des 2026; sama dengan Analitik). Aliran 8 minggu = 8 minggu yang berakhir
+// di akhir periode (atau hari ini bila periode masih berjalan). Untuk rentang pilihan, task Desain di rentang itu juga diambil dari
+// database (`loadedTasks` hanya memuat 500 Finish terbaru); hasil gabungannya di `period.tasks`.
+export function useDashPeriod(loadedTasks = null) {
   const now = useNow(60000);
   const [params, setParams] = useSearchParams();
-  const periodKey = params.get("periode") === "minggu" ? "this_week" : "this_month";
-  const cmp = useMemo(() => comparePeriods(periodKey, now), [periodKey, now]);
-  const weeks = useMemo(() => lastWeeks(now), [now]);
-  const weekLabels = weeks.map((w) => `Minggu ${w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`);
-  return { now, periodKey, cmp, weeks, weekLabels, periodWord: periodKey === "this_week" ? "minggu ini" : "bulan ini", setPeriod: (k) => setParams(k === "this_week" ? { periode: "minggu" } : {}) };
+  const dari = params.get("dari");
+  const sampai = params.get("sampai");
+  const custom = !!dari && !!sampai && !rangeError(dari, sampai);
+  const periodKey = custom ? "custom" : params.get("periode") === "minggu" ? "this_week" : "this_month";
+  const cmp = useMemo(() => (custom ? customPeriods(dari, sampai, now) : comparePeriods(periodKey, now)), [custom, dari, sampai, periodKey, now]);
+  const anchor = custom && cmp.current.to <= now ? new Date(cmp.current.to.getTime() - 1) : now;
+  const anchorKey = anchor.getTime();
+  const weeks = useMemo(() => lastWeeks(new Date(anchorKey)), [anchorKey]);
+  // Minggu terakhir = "minggu ini" bila periode masih berjalan; rentang lampau memakai tanggal minggunya.
+  const weekLabels = weeks.map((w, i) => (i === weeks.length - 1 && anchor === now ? "minggu ini" : `Minggu ${w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`));
+
+  const [extra, setExtra] = useState([]);
+  const fetchFrom = Math.min(cmp.previous.from.getTime(), weeks[0].from.getTime());
+  const fetchTo = Math.max(cmp.current.to.getTime(), weeks[weeks.length - 1].to.getTime());
+  useEffect(() => {
+    if (!custom || !loadedTasks || STORAGE_MODE !== "supabase") return setExtra([]);
+    let alive = true;
+    actions.listTasksBetween(new Date(fetchFrom).toISOString(), new Date(fetchTo).toISOString())
+      .then((list) => alive && setExtra(list))
+      .catch(() => alive && setExtra([]));
+    return () => {
+      alive = false;
+    };
+  }, [custom, fetchFrom, fetchTo, !!loadedTasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tasks = useMemo(() => {
+    if (!loadedTasks || !extra.length) return loadedTasks;
+    const ids = new Set(loadedTasks.map((t) => t.id));
+    return [...loadedTasks, ...extra.filter((t) => !ids.has(t.id) && !t.deletedAt)];
+  }, [loadedTasks, extra]);
+
+  const periodWord = custom ? rangeLabel(cmp.current) : periodKey === "this_week" ? "minggu ini" : "bulan ini";
+  const setPeriod = (k) => setParams(k === "this_week" ? { periode: "minggu" } : {});
+  const setRange = (from, to) => setParams({ dari: from, sampai: to });
+  return { now, periodKey, custom, dari, sampai, cmp, weeks, weekLabels, periodWord, setPeriod, setRange, tasks };
+}
+
+// Tombol periode bersama: Minggu ini · Bulan ini · Pilih tanggal (panel pilihan cepat + dari/sampai, sama dengan Analitik).
+export function PeriodControl({ period }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="segmented" role="group" aria-label="Periode">
+        <button type="button" aria-pressed={period.periodKey === "this_week"} onClick={() => period.setPeriod("this_week")}>Minggu ini</button>
+        <button type="button" aria-pressed={period.periodKey === "this_month"} onClick={() => period.setPeriod("this_month")}>Bulan ini</button>
+        <button type="button" aria-pressed={period.custom} aria-haspopup="dialog" onClick={() => setOpen(true)} className="range-btn">
+          <CalendarDays size={15} aria-hidden="true" /> {period.custom ? rangeLabel(period.cmp.current) : "Pilih tanggal"}
+        </button>
+      </div>
+      {open && (
+        <RangePanel
+          initial={period.custom ? { from: period.dari, to: period.sampai } : rangePresets()[0]}
+          onApply={(from, to) => { period.setRange(from, to); setOpen(false); }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
 }
 
 // Angka gabungan sekelompok tim (satu divisi, atau semua): sekarang (aktif, terlambat, tertahan) + periode (selesai, tepat waktu, rata-rata hari, aliran 8 minggu).
@@ -116,12 +174,7 @@ export function DashTop({ crumbs, sub, period, onExport, exportLabel = "Export C
       </div>
       <div className="row" style={{ gap: 8 }}>
         {extra}
-        {period && (
-          <div className="segmented" role="group" aria-label="Periode">
-            <button type="button" aria-pressed={period.periodKey === "this_week"} onClick={() => period.setPeriod("this_week")}>Minggu ini</button>
-            <button type="button" aria-pressed={period.periodKey === "this_month"} onClick={() => period.setPeriod("this_month")}>Bulan ini</button>
-          </div>
-        )}
+        {period && <PeriodControl period={period} />}
         {onExport && <button type="button" className="btn btn-outline" onClick={onExport}><Download size={16} aria-hidden="true" /> {exportLabel}</button>}
       </div>
     </div>
@@ -189,9 +242,10 @@ export function AreaCard({ to, title, sub, r, period }) {
 const by = (rows, f, name = (x) => x.name) => rows.filter((x) => f(x)).map((x) => `${name(x)} ${f(x)}`).join(" · ");
 
 export default function DashboardPage() {
-  const { tasks, member, showToast } = useOutletContext();
+  const { tasks: loadedTasks, member, showToast } = useOutletContext();
   const { boards, cards, divisions } = useBoards();
-  const period = useDashPeriod();
+  const period = useDashPeriod(loadedTasks);
+  const tasks = period.tasks;
   const { search } = useLocation();
   const teams = useMemo(() => visibleTeams({ boards, divisions, member }), [boards, divisions, member]);
   const ctx = { tasks, cards, now: period.now };
@@ -212,7 +266,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <DashTop crumbs={[{ label: "Dashboard" }]} sub={`${member.role === "bod" ? "Direksi" : "Admin"} · ${divs.length} divisi, ${teams.length} tim · ${period.cmp.current.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}–${new Date(period.cmp.current.to - 1).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`}
+      <DashTop crumbs={[{ label: "Dashboard" }]} sub={`${member.role === "bod" ? "Direksi" : "Admin"} · ${divs.length} divisi, ${teams.length} tim · ${rangeLabel(period.cmp.current)}`}
         period={period} onExport={() => exportTeams(teams, { tasks, cards, showToast }, "semua-tim")} exportLabel="Export CSV semua tim" />
       <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
 

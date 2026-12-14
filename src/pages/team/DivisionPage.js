@@ -15,9 +15,10 @@ import PeopleSection from "./PeopleSection";
 export default function DivisionPage() {
   const { div } = useParams();
   const { search } = useLocation();
-  const { tasks, member, showToast } = useOutletContext();
+  const { tasks: loadedTasks, member, showToast } = useOutletContext();
   const { boards, cards, divisions, loading } = useBoards();
-  const period = useDashPeriod();
+  const period = useDashPeriod(loadedTasks);
+  const tasks = period.tasks;
   const allTeams = useMemo(() => visibleTeams({ boards, divisions, member }), [boards, divisions, member]);
   const teams = useMemo(() => allTeams.filter((t) => t.division === div), [allTeams, div]);
   const division = divisions.find((d) => d.id === div);
@@ -77,7 +78,7 @@ export default function DivisionPage() {
         <Heatmap rows={rhythm} days={days} />
       </section>
 
-      <PeopleSection teams={teams} cmp={period.cmp} now={period.now} periodWord={period.periodWord} title="Pegawai divisi ini" />
+      <PeopleSection teams={teams} cmp={period.cmp} now={period.now} weeks={period.weeks} tasks={tasks} periodWord={period.periodWord} title="Pegawai divisi ini" />
 
       <section className="card card-pad-lg stack" aria-labelledby="dv-alert">
         <div className="dh-sec-head"><h2 id="dv-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2><span className="small muted">tertahan, delay, dan terlambat di {division.name}</span></div>

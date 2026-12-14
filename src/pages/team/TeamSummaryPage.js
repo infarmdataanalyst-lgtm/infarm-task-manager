@@ -127,7 +127,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
                     <tbody>
                       {info.people.map((p) => (
                         <tr key={p.name}>
-                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</strong></span></td>
+                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong></span></td>
                           <td>{p.request}</td><td>{p.active}</td>
                           <td style={{ color: p.held ? "#c2410c" : undefined }}>{p.held}</td>
                           <td>{p.late ? <span className="badge badge-late">{p.late}</span> : 0}</td>
@@ -169,7 +169,7 @@ function PeopleCompare({ team, members, tasks, cards }) {
   if (!names.length) return null;
   const byDone = [...rows].sort((a, b) => b.done - a.done || a.name.localeCompare(b.name));
   const shown = showAll ? byDone : byDone.slice(0, 8);
-  const label = (n) => <PersonLabel name={n} to={personPath(n)} />;
+  const label = (n) => <PersonLabel name={n} to={personPath(n, window.location.search)} />;
   const med = median(rows.map((x) => x.medianDays).filter((x) => x !== null));
   const pw = custom ? "di periode ini" : period.periodWord;
   return (

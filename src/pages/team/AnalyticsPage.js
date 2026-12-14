@@ -660,7 +660,7 @@ export default function AnalyticsPage() {
             <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
               <Avatar name={p.name} color={p.color} size={40} />
               <div>
-                <h3 className="h-section" style={{ fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name)} className="person-link">{p.name}</Link> : p.name}</h3>
+                <h3 className="h-section" style={{ fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</h3>
                 <p className="small muted">{p.active} task aktif · {p.shared} selesai dikerjakan bersama</p>
               </div>
             </div>

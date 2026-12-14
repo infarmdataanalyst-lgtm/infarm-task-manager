@@ -23,7 +23,8 @@ export const STATUS = {
   kosong: { label: "Belum ada data", rank: 3, tone: "netral" },
 };
 
-export const personPath = (name) => `/tim/dashboard/orang/${encodeURIComponent(name)}`;
+// `search` = periode dari URL halaman asal (?periode= / ?dari=&sampai=) supaya profil memakai periode yang sama.
+export const personPath = (name, search = "") => `/tim/dashboard/orang/${encodeURIComponent(name)}${search}`;
 
 // Orang yang terlihat: anggota tim-tim dari visibleTeams(). SPV hanya tim di divisinya. members = anggota aktif (nama, warna, peran).
 // privateBoards (11 Des 2026): board tugas pribadi yang boleh dilihat akun ini (sudah disaring RLS / privateVisible); ikut sebagai "tim"
@@ -169,7 +170,7 @@ export function teamStats(name, team, { tasks, cards, range, now, weeks }) {
 
 // Gabungan semua tim satu orang + label status. ctx = { tasks, cards, range, now }.
 export function personStats(person, ctx) {
-  const weeks = lastWeeks(ctx.now);
+  const weeks = ctx.weeks || lastWeeks(ctx.now);
   const per = person.teams.map((t) => teamStats(person.name, t, { ...ctx, weeks }));
   const sum = (f) => per.reduce((n, x) => n + f(x), 0);
   const done = { task: sum((x) => x.done.task), kartu: sum((x) => x.done.kartu), subtask: sum((x) => x.done.subtask) };

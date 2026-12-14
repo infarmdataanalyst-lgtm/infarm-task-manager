@@ -262,6 +262,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Kinerja termasuk Pilih tanggal): `Lollipop` selesai, `Dumbbell` tepat waktu, `Beeswarm` median hari kerja per kartu (merah > 1,5 × median), `Heatmap` per orang; 8 orang + tombol. Kinerja Desain tidak berubah.
 > Data di `src/lib/dashData.js` (`teamItems`, `teamPerf`, `cumulativeFlow`, `dailyDone`, `peopleInTeam`); grafik SVG sendiri di `src/pages/team/DashCharts.js` (tooltip hover/fokus); `rollup`, `useDashPeriod`,
 > `exportTeams`, `DashTop` di `DashboardPage.js`. Header "Dashboard › <divisi>" untuk halaman divisi.
+> **14 Des 2026, Dashboard Pilih tanggal (masukan pemilik proyek):** semua tingkat Dashboard (semua divisi, divisi, profil orang) punya **Minggu ini · Bulan ini · Pilih tanggal**
+> (`PeriodControl` + `useDashPeriod(loadedTasks)` di `DashboardPage.js`, panel `RangePanel` yang sama dengan Analitik; URL `?dari=&sampai=`, ikut terbawa ke divisi, tim, dan profil orang lewat
+> `personPath(nama, search)`). Pembanding = rentang sama panjang tepat sebelumnya; aliran 8 minggu berakhir di akhir rentang (`lastWeeks(anchor)`, `personStats` menerima `weeks`); untuk rentang pilihan
+> task Desain di rentang itu diambil juga dari database (`listTasksBetween`, seperti Analitik). Angka "sekarang" (terlambat, aktif, tertahan, Perlu perhatian) tetap keadaan hari ini.
+> HP: baris Perlu perhatian menaruh hari + tim di baris sendiri (sebelumnya judul terjepit).
 > **14 Des 2026, salin data production ke dev + cek backend:** `supabase/tools/ekspor-production.sql` (production, hanya membaca: satu baris `ringkasan` + `data` JSON berisi team_members, tasks,
 > task_checklist, work_sessions, task_history, task_reads), `supabase/tools/impor-production.sql` (dev saja: menolak bila tabel `boards` tidak ada; trigger task/checklist dimatikan selama impor;
 > designer → anggota + board Desain, admin tetap admin, anggota dev yang sudah ada tidak diubah; task ID sama diganti; sesi/riwayat diberi ID baru; lampiran tetap menunjuk Storage production),

@@ -59,7 +59,7 @@ export function FlowChart({ inn, out, labels, height = 86, axis = true }) {
         <circle cx={X(n - 1)} cy={Y(out[n - 1])} r="4" fill={G} stroke="#fff" strokeWidth="2" />
         <circle cx={X(n - 1)} cy={Y(inn[n - 1])} r="4" fill={SOIL} stroke="#fff" strokeWidth="2" />
         {axis && <text x="0" y={height - 2} fontSize="10" fill={MUTED}>{labels?.[0] || "8 minggu lalu"}</text>}
-        {axis && <text x={w} y={height - 2} fontSize="10" fill={MUTED} textAnchor="end">minggu ini</text>}
+        {axis && <text x={w} y={height - 2} fontSize="10" fill={MUTED} textAnchor="end">{labels?.[n - 1] || "minggu ini"}</text>}
         {out.map((_, i) => (
           <rect key={i} x={X(i) - (w / n) / 2} y="0" width={w / n} height={base} fill="transparent" onMouseEnter={() => setHover(i)} />
         ))}

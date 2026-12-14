@@ -3,16 +3,17 @@
 // Isi: angka periode (selesai, tepat waktu, dikerjakan bersamaan, terlambat sekarang), pegangan sekarang per tim, kinerja per tim, selesai per minggu, perlu perhatian.
 
 import React, { useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
-import { Avatar, useAction, useNow } from "../../components/ui";
+import { Avatar, useAction } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { canSeePeople, roleLabel } from "../../lib/roles";
-import { comparePeriods, rangeLabel } from "../../lib/periods";
+import { rangeLabel } from "../../lib/periods";
 import { visibleTeams } from "../../lib/teamOverview";
-import { doneText, fmtLoad, lastWeeks, personStats, visiblePeople, withTeamContext } from "../../lib/people";
+import { doneText, fmtLoad, personStats, visiblePeople, withTeamContext } from "../../lib/people";
 import { fmtDuration } from "../../lib/worktime";
 import { StatusPill } from "./PeopleViews";
+import { PeriodControl, useDashPeriod } from "./DashboardPage";
 import { cardAccess, columnOf, groupOf } from "../../data/boardModel";
 import { daysBetween, fmtDayShort, parseDay, today } from "../../lib/dates";
 import CardDetail from "../board/CardDetail";
@@ -86,27 +87,25 @@ const TEAM_COLORS = ["#6b4e3d", "#86c99a", "#0e7490", "#be185d", "#4d7c0f", "#b4
 export default function PersonPage() {
   const { nama } = useParams();
   const name = decodeURIComponent(nama || "");
-  const { tasks, member, members = [], colorOf, showToast, cardReads } = useOutletContext();
+  const { tasks: loadedTasks, member, members = [], colorOf, showToast, cardReads } = useOutletContext();
   const { boards, allBoards = [], divisions, privateBoards = [], allCards: cards = [], loading } = useBoards();
-  const now = useNow(60000);
-  const [params, setParams] = useSearchParams();
-  const periodKey = params.get("periode") === "minggu" ? "this_week" : "this_month";
-  const cmp = useMemo(() => comparePeriods(periodKey, now), [periodKey, now]);
-  const weeks = useMemo(() => lastWeeks(now), [now]);
+  // Periode sama dengan Dashboard (Minggu ini / Bulan ini / Pilih tanggal, 14 Des 2026), dari URL.
+  const period = useDashPeriod(loadedTasks);
+  const { now, cmp, weeks, periodWord } = period;
+  const tasks = period.tasks;
   // Semua orang yang terlihat dihitung supaya label status memakai pembanding rekan setim (withTeamContext), sama dengan Dashboard.
   const s = useMemo(() => {
-    const all = visiblePeople(visibleTeams({ boards, divisions, member }), { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards, range: cmp.current, now }));
+    const all = visiblePeople(visibleTeams({ boards, divisions, member }), { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards, range: cmp.current, now, weeks }));
     return withTeamContext(all).find((x) => x.person.name === name) || null;
-  }, [boards, divisions, member, members, privateBoards, name, tasks, cards, cmp, now]);
+  }, [boards, divisions, member, members, privateBoards, name, tasks, cards, cmp, now, weeks]);
   const person = s?.person;
 
-  const back = <Link to="/tim/dashboard" className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Dashboard</Link>;
+  const back = <Link to={`/tim/dashboard${window.location.search}`} className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Dashboard</Link>;
   if (!canSeePeople(member)) return <>{back}<p className="empty-box">Halaman ini tidak tersedia untuk peranmu.</p></>;
   if (!person || !s) return <>{back}<p className="empty-box">{loading ? "Memuat…" : "Orang ini tidak ditemukan atau tidak ada di tim yang bisa kamu lihat."}</p></>;
 
   const role = members.find((m) => m.email === person.email)?.role;
   const maxWeek = Math.max(1, ...weeks.map((_, i) => s.per.reduce((n, x) => n + x.weekly[i], 0)));
-  const periodWord = periodKey === "this_week" ? "minggu ini" : "bulan ini";
 
   return (
     <>
@@ -120,10 +119,7 @@ export default function PersonPage() {
               <span className="small muted">{role ? `${roleLabel(role)} · ` : ""}{person.teams.map((t) => `${t.divisionName} › ${t.name}`).join(" · ")}</span>
             </span>
           </span>
-          <div className="segmented" role="group" aria-label="Periode">
-            <button type="button" aria-pressed={periodKey === "this_week"} onClick={() => setParams({ periode: "minggu" })}>Minggu ini</button>
-            <button type="button" aria-pressed={periodKey === "this_month"} onClick={() => setParams({})}>Bulan ini</button>
-          </div>
+          <PeriodControl period={period} />
         </div>
         <span className="small muted">{rangeLabel(cmp.current)} · angka per orang hanya terlihat oleh SPV, Direksi, dan Admin</span>
       </div>
