@@ -14,6 +14,7 @@ import { DUMMY_PRODEV, DUMMY_TEMPLATES } from "./boardDummy";
 import { db } from "./supabaseClient";
 import { createTask as createLocalTask, listTasks as listLocalTasks } from "./localStore";
 import { createHelpTask } from "./supabaseStore";
+import { logLocalSetting } from "./settingsLog";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_boards_v1";
@@ -703,7 +704,11 @@ export async function addDivision(name) {
   if (!id) throw new Error("Isi nama divisi.");
   if (cache?.divisions.some((d) => d.id === id)) throw new Error("Divisi itu sudah ada.");
   const position = Math.max(0, ...(cache?.divisions || []).map((d) => d.position)) + 1;
-  if (!remote) return localAdmin((raw) => { raw.divisions.push({ id, name: n, position, spv_email: null }); return id; });
+  if (!remote) {
+    const r = localAdmin((raw) => { raw.divisions.push({ id, name: n, position, spv_email: null }); return id; });
+    logLocalSetting({ area: "divisi", target: n, targetKey: id, divisionIds: [id], action: "divisi_ditambah" });
+    return r;
+  }
   must(await db().from("divisions").insert({ id, name: n, position }));
   await reload();
   return id;
@@ -715,7 +720,13 @@ export async function updateDivision(division, { name, spvEmail }) {
     row.name = name.trim();
   }
   if (spvEmail !== undefined) row.spv_email = spvEmail || null;
-  if (!remote) return localAdmin((raw) => { Object.assign(raw.divisions.find((d) => d.id === division.id), row); });
+  if (!remote) {
+    const nameOf = (e) => readLocalMembers().find((m) => m.email === e)?.name || e || null;
+    localAdmin((raw) => { Object.assign(raw.divisions.find((d) => d.id === division.id), row); });
+    if (row.name !== undefined && row.name !== division.name) logLocalSetting({ area: "divisi", target: row.name, targetKey: division.id, divisionIds: [division.id], action: "divisi_diganti", changes: [{ field: "name", before: division.name, after: row.name }] });
+    if (row.spv_email !== undefined && row.spv_email !== (division.spvEmail || null)) logLocalSetting({ area: "divisi", target: row.name || division.name, targetKey: division.id, divisionIds: [division.id], action: "spv_divisi", changes: [{ field: "spv", before: nameOf(division.spvEmail), after: nameOf(row.spv_email) }], important: !!row.spv_email });
+    return undefined;
+  }
   must(await db().from("divisions").update(row).eq("id", division.id).select("id").single());
   await reload();
 }
@@ -869,11 +880,19 @@ export async function setBoardMember(board, email, access) {
   const e = (email || "").trim().toLowerCase();
   if (!e) throw new Error("Pilih orangnya dulu.");
   if (!remote) {
-    return localAdmin((raw) => {
+    const prev = (board.members || []).find((m) => m.email === e)?.access || null;
+    const r = localAdmin((raw) => {
       const b = localBoard(raw, board);
       b.members = b.members.filter((m) => m.email !== e);
       if (access) b.members.push({ email: e, access });
     }, [board.divisionId]);
+    if (prev !== (access || null)) {
+      const who = readLocalMembers().find((m) => m.email === e)?.name || e;
+      const div = cache?.divisions.find((d) => d.id === board.divisionId)?.name;
+      logLocalSetting({ area: "board", target: `${div ? `${div} › ` : ""}${board.name}`, targetKey: board.slug, divisionIds: [board.divisionId], note: who,
+        action: !prev ? "anggota_board_ditambah" : !access ? "anggota_board_dikeluarkan" : "anggota_board_diubah", changes: [{ field: "access", before: prev, after: access || null }] });
+    }
+    return r;
   }
   if (access) must(await db().from("board_members").upsert({ board_id: board.id, email: e, access }));
   else must(await db().from("board_members").delete().eq("board_id", board.id).eq("email", e));
@@ -1011,4 +1030,57 @@ export function renameLocalBoardPic(oldName, newName) {
     (c.subtasks || []).forEach((st) => { if (st.pic === oldName) st.pic = newName; });
   });
   writeLocal(raw);
+}
+
+// ─── Audit (14 Des 2026, mockup Page 19) ───────────────────────
+
+// Kartu terhapus yang boleh dilihat akun ini (RLS kartu), terbaru dulu, beserta siapa yang menghapus.
+export async function listDeletedCards() {
+  if (!remote) {
+    const raw = readLocalRaw();
+    const m = localMember();
+    return raw.cards.filter((c) => c.deleted_at).map((c) => {
+      const board = raw.boards.find((b) => b.id === c.board_id);
+      if (!board || !m || !cardAccess(normLocalBoard(raw, board), normalizeCard(c), m)) return null;
+      const h = [...(c.history || [])].reverse().find((x) => x.action === "dihapus");
+      return { id: c.id, title: c.title, boardId: board.id, boardSlug: board.slug, boardName: board.kind === "pribadi" ? "Tugas pribadi" : board.name,
+        divisionId: board.division_id, deletedAt: c.deleted_at, deletedBy: h?.actor_name || "", pic: c.pic };
+    }).filter(Boolean).sort((a, b) => new Date(b.deletedAt) - new Date(a.deletedAt));
+  }
+  const rows = must(await db().from("cards").select("id, title, pic, deleted_at, board:boards(id, slug, name, kind, division_id), history:card_history(actor_name, action, created_at)")
+    .not("deleted_at", "is", null).order("deleted_at", { ascending: false }).limit(300));
+  return rows.map((c) => {
+    const h = (c.history || []).filter((x) => x.action === "dihapus").sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    return { id: c.id, title: c.title, boardId: c.board?.id, boardSlug: c.board?.slug, boardName: c.board?.kind === "pribadi" ? "Tugas pribadi" : c.board?.name,
+      divisionId: c.board?.division_id, deletedAt: c.deleted_at, deletedBy: h?.actor_name || "", pic: c.pic };
+  });
+}
+
+// Pulihkan kartu terhapus (RLS: akses edit board; riwayat "dipulihkan" ditulis trigger).
+export async function restoreCard(cardId) {
+  if (!remote) {
+    const raw = readLocalRaw();
+    const card = raw.cards.find((c) => c.id === cardId);
+    const board = raw.boards.find((b) => b.id === card?.board_id);
+    const m = localMember();
+    if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    card.deleted_at = null;
+    card.history.push({ id: newId(), action: "dipulihkan", actor_name: m.name, detail: {}, created_at: new Date().toISOString() });
+    writeLocal(raw);
+    return;
+  }
+  must(await db().from("cards").update({ deleted_at: null }).eq("id", cardId).select("id").single());
+  await reload();
+}
+
+// Mode uji coba: riwayat semua kartu yang terlihat akun ini (termasuk kartu terhapus), untuk halaman Audit.
+export function localAuditCards() {
+  const raw = readLocalRaw();
+  const m = localMember();
+  if (!m) return [];
+  return raw.cards.map((c) => {
+    const board = raw.boards.find((b) => b.id === c.board_id);
+    if (!board || !cardAccess(normLocalBoard(raw, board), normalizeCard(c), m)) return null;
+    return { card: c, board, division: raw.divisions.find((d) => d.id === board.division_id) || null };
+  }).filter(Boolean);
 }
