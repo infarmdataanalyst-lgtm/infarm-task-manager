@@ -293,6 +293,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > PIC kartu, PIC subtask, dan PIC produk Prodev yang memakai nama lama ikut diganti (lewat `infarm.sistem`, tercatat di riwayat task/kartu); riwayat, komentar, dan penulis update tidak diubah. Bila nama lama
 > dipakai beberapa akun, hanya nama akunnya yang diganti. `task_terhapus` kini mengecualikan `infarm.sistem` (task terarsip ikut diganti). `tambah_anggota_tim()` menolak nama yang sudah dipakai.
 > Mode uji coba: `renameLocalPic` (localStore) + `renameLocalBoardPic` (boardStore).
+> **14 Des 2026, Atur board › Anggota board:** baris tambah orang tidak lagi keluar dari kartu (tombol Tambah meluap di kolom samping): pilihan orang selebar kartu, Akses + Tambah di baris kedua (`.ab-add-who`, `.ab-add-row`).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

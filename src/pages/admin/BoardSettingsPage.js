@@ -155,17 +155,21 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
       {/* Banyak orang (16.8): 10 pertama lalu "Tampilkan N lainnya"; daftar Tambah punya kotak cari (Select, > 10 pilihan). */}
       {listed.length > 10 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllShown(!allShown)}>{allShown ? "Tampilkan 10 saja" : `Tampilkan ${listed.length - 10} lainnya`}</button>}
       <form className="ab-add" onSubmit={async (e) => { e.preventDefault(); if (await run(() => setBoardMember(board, email, access), `${nameOf(email)} ditambahkan sebagai ${access}.`)) setEmail(""); }}>
-        <label className="sr-only" htmlFor="ab-add-who">Orang</label>
-        <Select id="ab-add-who" className="select" value={email} onChange={(e) => setEmail(e.target.value)} required>
-          <option value="">Pilih orang…</option>
-          {candidates.map((m) => <option key={m.email} value={m.email}>{`${m.name} (${roleLabel(m.role)}) · ${m.email}`}</option>)}
-        </Select>
-        <label className="sr-only" htmlFor="ab-add-acc">Akses</label>
-        <Select id="ab-add-acc" className="select" value={access} onChange={(e) => setAccess(e.target.value)}>
-          <option value="anggota">Anggota</option>
-          <option value="tamu">Tamu</option>
-        </Select>
-        <button type="submit" className="btn btn-secondary" disabled={busy || !email}><Plus size={16} aria-hidden="true" /> Tambah</button>
+        <div className="ab-add-who">
+          <label className="sr-only" htmlFor="ab-add-who">Orang</label>
+          <Select id="ab-add-who" className="select" value={email} onChange={(e) => setEmail(e.target.value)} required>
+            <option value="">Pilih orang…</option>
+            {candidates.map((m) => <option key={m.email} value={m.email}>{`${m.name} (${roleLabel(m.role)}) · ${m.email}`}</option>)}
+          </Select>
+        </div>
+        <div className="ab-add-row">
+          <label className="sr-only" htmlFor="ab-add-acc">Akses</label>
+          <Select id="ab-add-acc" className="select" value={access} onChange={(e) => setAccess(e.target.value)}>
+            <option value="anggota">Anggota</option>
+            <option value="tamu">Tamu</option>
+          </Select>
+          <button type="submit" className="btn btn-secondary" disabled={busy || !email}><Plus size={16} aria-hidden="true" /> Tambah</button>
+        </div>
       </form>
       <p className="small muted" style={{ margin: 0 }}>Orang yang belum terdaftar: tambahkan Gmail-nya di <Link to="/tim/divisi">Divisi &amp; tim</Link> (Anggota baru).</p>
     </section>
