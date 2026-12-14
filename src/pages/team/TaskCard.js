@@ -61,7 +61,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
       <AttachmentStrip attachments={t.attachments} />
       {drive && <span className="drive-chip"><FolderOpen size={13} aria-hidden="true" />Lampiran ada di Google Drive{drive.files ? ` (${drive.files} file)` : ""}</span>}
       {t.attachmentsDeletedAt && !t.attachments.length && !drive && <span className="small muted">Lampiran dihapus otomatis</span>}
-      {deleteOn && <span className="attach-expiry">Lampiran dipindah ke Google Drive {fmtLongDate(deleteOn)}</span>}
+      {deleteOn && <span className="attach-expiry">Lampiran dipindahkan ke Google Drive {fmtLongDate(deleteOn)}</span>}
       <div className="task-meta">
         {t.pic && <span className="pic"><Avatar name={t.pic} color={colorOf(t.pic)} size={20} />{t.pic}<InactiveTag name={t.pic} /></span>}
         {others.length > 0 && <span>· bersama {others.join(", ")}</span>}

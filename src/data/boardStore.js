@@ -15,6 +15,7 @@ import { db } from "./supabaseClient";
 import { createTask as createLocalTask, listTasks as listLocalTasks } from "./localStore";
 import { createHelpTask } from "./supabaseStore";
 import { logLocalSetting } from "./settingsLog";
+import { dbOutdated } from "../lib/errors";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_boards_v1";
@@ -42,7 +43,7 @@ function friendly(error) {
   if (msg.includes("kolom_minimal")) return new Error("Board butuh minimal 2 kolom.");
   if (msg.includes("kolom_kembar") || msg.includes("board_columns_board_id_name_key")) return new Error("Nama kolom tidak boleh sama.");
   if (msg.includes("nama_wajib")) return new Error("Isi nama dulu.");
-  if (msg.includes("board_desain_tidak_ada")) return new Error("Board Tim Desain belum ada. Jalankan ulang supabase/schema.sql.");
+  if (msg.includes("board_desain_tidak_ada")) return dbOutdated(msg);
   if (msg.includes("board_desain")) return new Error("Board Tim Desain tidak bisa dihapus.");
   if (msg.includes("tim_wajib")) return new Error("Pilih minimal satu tim.");
   if (msg.includes("email_tidak_valid")) return new Error("Isi Gmail yang benar, contoh nama@gmail.com.");
@@ -53,7 +54,7 @@ function friendly(error) {
   if (msg.includes("kategori_dipakai")) return new Error("Kategori ini masih dipakai kartu (termasuk arsip), jadi tidak bisa dihapus. Ganti namanya saja.");
   if (msg.includes("23503") && msg.includes("cards")) return new Error("Board ini masih berisi kartu, jadi tidak bisa dihapus.");
   if (msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST205") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
-    return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");
+    return dbOutdated(msg);
   }
   if (msg.includes("tidak_boleh") || msg.includes("PGRST116") || msg.includes("row-level security") || msg.includes("permission denied") || msg.includes("42501")) {
     return new Error("Aksi ini tidak diizinkan untuk akunmu.");

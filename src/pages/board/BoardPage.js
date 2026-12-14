@@ -246,7 +246,7 @@ function ListView({ board, cards, colorOf, onOpen }) {
           </section>
         );
       })}
-      {!cards.length && <p className="empty-box">Tidak ada kartu yang cocok dengan filter ini.</p>}
+      {!cards.length && <p className="empty-box">Tidak ada kartu yang cocok dengan saringan ini.</p>}
     </div>
   );
 }
@@ -330,7 +330,7 @@ export default function BoardPage() {
   const hideOldDone = (c) => !q.trim() && stat !== "selesai" && !oldDone && groupOf(board, c) === "selesai" && !recentlyDone(board, c);
   const exportCards = () => {
     const list = shown.concat(q.trim() || archive ? closed : []);
-    if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan filter ini.", "error");
+    if (!list.length) return showToast("Tidak ada kartu untuk diekspor dengan saringan ini.", "error");
     const team = { name: teamName(board), divisionName: divisions.find((d) => d.id === board.divisionId)?.name || "" };
     downloadText(cardsToCsv(board, list, team), `infarm-${board.slug}-${toYmd(new Date())}.csv`);
     showToast(`${list.length} kartu diekspor.`);
@@ -411,7 +411,7 @@ export default function BoardPage() {
                 <Avatar name={d.name} color={d.color} size={24} /> {d.name} ({open.filter((c) => groupOf(board, c) !== "selesai" && involves(c, d.name)).length})
               </button>
             ))}
-            <Select className="select" aria-label="Filter deadline" value={due} onChange={(e) => setDue(e.target.value)}>
+            <Select className="select" aria-label="Saring deadline" value={due} onChange={(e) => setDue(e.target.value)}>
               <option value="all">Semua deadline</option>
               <option value="today">Deadline hari ini</option>
               <option value="week">7 hari ke depan</option>
@@ -425,20 +425,20 @@ export default function BoardPage() {
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
         </div>
         {pics.length > 0 && (
-          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+          <Select className="select" aria-label="Saring PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
             <option value="">Semua PIC</option>
             {pics.map((n) => <option key={n} value={n}>{n} ({picCount(n)})</option>)}
           </Select>
         )}
         {cats.length > 0 && (
-          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter kategori">
+          <Select className="select" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Saring kategori">
             <option value="">Semua kategori</option>
             {cats.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
         )}
         </>
         )}
-        {(stat || mine || pic || cat || due !== "all") && <button type="button" className="btn btn-text btn-sm" onClick={() => { setStat(""); setMine(false); setPic(""); setCat(""); setDue("all"); }}>Reset filter</button>}
+        {(stat || mine || pic || cat || due !== "all") && <button type="button" className="btn btn-text btn-sm" onClick={() => { setStat(""); setMine(false); setPic(""); setCat(""); setDue("all"); }}>Hapus saringan</button>}
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
@@ -450,7 +450,7 @@ export default function BoardPage() {
         {/* Gaya Desain (10 Des 2026): tugas tim Desain datang dari request divisi lain, bukan dibuat sendiri. Tombol tambah kartu
             diganti Salin & buka form (link form request) + Export CSV (kartu sesuai filter), seperti di board Desain. */}
         {/* Export CSV (10 Des 2026, semua tim, format gabungan): kartu sesuai filter; kartu ditutup ikut saat mencari atau Arsip dibuka. */}
-        <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai filter"><Download size={16} aria-hidden="true" /> Export CSV</button>
+        <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai saringan"><Download size={16} aria-hidden="true" /> Export CSV</button>
         {look ? (
           <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
         ) : null}

@@ -107,7 +107,7 @@ export function applyTransition(current, changes, now = new Date().toISOString()
     next.workSessions = next.status === "finish" ? closed : [...closed, { status: next.status, startedAt: now, endedAt: null }];
   }
   if (next.status !== "delay") next.delayReason = null;
-  if (next.status !== "request" && !next.pic) throw new Error("Pilih PIC dulu sebelum memindah task dari Request.");
+  if (next.status !== "request" && !next.pic) throw new Error("Pilih PIC dulu sebelum memindahkan task dari Request.");
   return next;
 }
 
@@ -154,7 +154,7 @@ export function historyAction(oldStatus, newStatus, oldPic = null, newPic = null
 // ─── PIC dan izin memulai (padanan pemeriksaan 'bukan_pic' di tasks_before_update) ──
 // PIC ditentukan di kolom Request. Yang boleh memindahkan task keluar dari Request hanya PIC itu sendiri atau SPV Tim Desain/admin.
 export const canLeaveRequest = (task, member) => !!member && (isDesignLead(member) || (!!task.pic && task.pic === member.name));
-export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC), SPV Tim Desain, atau admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindah task dari Request.");
+export const notPicMessage = (pic) => (pic ? `Hanya ${pic} (PIC), SPV Marketing, atau Admin yang bisa memulai task ini.` : "Tentukan PIC dulu sebelum memindahkan task dari Request.");
 
 // ─── Turunan untuk tampilan ─────────────────────────────────────
 

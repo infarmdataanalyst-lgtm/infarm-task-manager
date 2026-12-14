@@ -584,7 +584,7 @@ export default function AnalyticsPage() {
     onTime: "Persen task selesai di periode ini yang selesai sebelum atau pada hari deadline.",
     work: "Rata-rata waktu di kolom On Progress (sejak Mulai kerjakan sampai Finish, tanpa waktu Delay), dari task yang selesai di periode ini. Hanya jam kerja Sen–Jum 08.00–17.00.",
     wait: "Rata-rata waktu di kolom Request (sejak request masuk sampai Mulai kerjakan), dari task yang selesai di periode ini. Hanya jam kerja.",
-    delays: "Berapa kali task dipindah ke Delay di periode ini.",
+    delays: "Berapa kali task dipindahkan ke Delay di periode ini.",
   };
 
   return (
@@ -685,7 +685,7 @@ export default function AnalyticsPage() {
             </div>
           </article>
         ))}
-        {!people.length && <p className="empty-box">Belum ada anggota berperan desainer.</p>}
+        {!people.length && <p className="empty-box">Belum ada anggota di Tim Desain.</p>}
       </section>
 
       {people.length > 0 && (

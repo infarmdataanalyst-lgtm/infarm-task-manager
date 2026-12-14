@@ -156,7 +156,7 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
               <input type="checkbox" checked={f.useTemplate} onChange={(e) => setF({ ...f, useTemplate: e.target.checked })} style={{ marginTop: 3 }} />
               <span className="stack" style={{ gap: 2 }}>
                 <strong className="small">Pakai subtask bawaan {tpl.name} ({tpl.items.length} subtask)</strong>
-                <span className="small muted">{f.useTemplate ? (priv || f.pic ? `Subtask dibuat di tiap tahapnya${priv ? "" : ` dengan PIC ${f.pic}`}; deadline diisi nanti di detail.` : "Pilih PIC kartu dulu: subtask bawaan memakai PIC kartu.") : "Subtask bisa ditambah nanti di detail."}</span>
+                <span className="small muted">{f.useTemplate ? (priv || f.pic ? `Subtask dibuat di tiap tahapnya${priv ? "" : ` dengan PIC ${f.pic}`}; deadline diisi nanti di detail.` : "Pilih PIC kartu dulu: subtask bawaan memakai PIC kartu.") : "Subtask bisa ditambahkan nanti di detail."}</span>
               </span>
             </label>
           </div>

@@ -298,7 +298,7 @@ export function AttachmentList({ task, onRemove }) {
         <p className="empty-box drive-note">
           <FolderOpen size={16} aria-hidden="true" />
           <span>
-            {drive.files ? `${drive.files} lampiran` : "Lampiran"} dipindah ke Google Drive pada {fmtLongDate(task.attachmentsDeletedAt)}.{" "}
+            {drive.files ? `${drive.files} lampiran` : "Lampiran"} dipindahkan ke Google Drive pada {fmtLongDate(task.attachmentsDeletedAt)}.{" "}
             <a href={drive.url} target="_blank" rel="noopener noreferrer">Buka folder Google Drive</a>
           </span>
         </p>

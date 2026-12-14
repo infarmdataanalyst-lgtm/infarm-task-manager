@@ -185,7 +185,7 @@ export function DashTop({ crumbs, sub, period, onExport, exportLabel = "Export C
 export function DashKpis({ r, period, lateBy, activeBy }) {
   const diff = r.done - r.donePrev;
   return (
-    <section className="dh-kpis" aria-label="Angka utama">
+    <section className="dh-kpis" aria-label="Ringkasan">
       <div className="card dh-kpi dh-kpi-main">
         <span className="stack" style={{ gap: 2 }}>
           <span className="small muted">Selesai {period.periodWord}</span>
@@ -280,7 +280,7 @@ export default function DashboardPage() {
 
       <div className="dh-two">
         <section className="card card-pad-lg stack" aria-labelledby="db-pos">
-          <div className="dh-sec-head"><h2 id="db-pos" className="h-section" style={{ margin: 0 }}>Posisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
+          <div className="dh-sec-head"><h2 id="db-pos" className="h-section" style={{ margin: 0 }}>Kondisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
           <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />
           <p className="small muted" style={{ margin: 0 }}>Kiri atas = cepat dan tepat waktu. Besar lingkaran = pekerjaan aktif; merah = ada yang terlambat. Arahkan kursor ke lingkaran untuk angkanya.</p>
         </section>

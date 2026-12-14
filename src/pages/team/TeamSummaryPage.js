@@ -193,7 +193,7 @@ function PeopleCompare({ team, members, tasks, cards }) {
       </div>
       <div className="card card-pad-lg stack">
         <strong>Sebaran waktu per kartu ({pw})</strong>
-        <span className="small muted">Tiap titik = satu orang (median hari kerja dari kartu dibuat sampai selesai). Garis putus-putus = median tim; merah = lebih dari 1,5 kali median.</span>
+        <span className="small muted">Tiap titik = satu orang (median hari kerja dari kartu dibuat sampai selesai). Garis putus-putus = median tim; merah = jauh lebih lama dari biasanya di tim ini.</span>
         <Beeswarm points={rows.map((x) => ({ name: x.name, value: x.medianDays }))} median={med} />
       </div>
       <div className="card card-pad-lg stack">

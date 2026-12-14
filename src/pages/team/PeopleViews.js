@@ -74,7 +74,7 @@ export function PeopleCards({ stats }) {
           {/* 12 Des 2026 (masukan pemilik proyek): empat kotak dengan judul, angka besar, dan keterangan satu baris supaya tiap angka jelas artinya. */}
           <span className="pg-facts">
             <span className="pg-fact" title={doneText(s.activeParts, "tidak ada")}>
-              <span className="pg-fact-label">Sedang dipegang</span>
+              <span className="pg-fact-label">Sedang dikerjakan</span>
               <strong className="pg-fact-num">{s.active}</strong>
               <span className="pg-fact-sub">{s.active ? doneText(s.activeParts, "tidak ada") : "tidak ada"}</span>
             </span>

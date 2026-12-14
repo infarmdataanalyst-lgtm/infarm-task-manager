@@ -10,6 +10,7 @@ import { localAuditCards } from "./boardStore";
 import { readLocalSettingsLog } from "./settingsLog";
 import { localFlag } from "../lib/audit";
 import { canSeeDesign } from "../lib/roles";
+import { dbOutdated } from "../lib/errors";
 
 const remote = STORAGE_MODE === "supabase";
 const iso = (d) => (d ? new Date(d).toISOString() : null);
@@ -17,7 +18,7 @@ const iso = (d) => (d ? new Date(d).toISOString() : null);
 function failed(error) {
   const msg = `${error?.message || ""} ${error?.code || ""}`;
   if (msg.includes("audit_pekerjaan") || msg.includes("audit_pengaturan") || msg.includes("PGRST202") || msg.includes("settings_history"))
-    return new Error("Audit belum siap di database. Jalankan ulang supabase/schema.sql.");
+    return dbOutdated(msg);
   return new Error(error?.message || "Riwayat gagal dimuat. Coba lagi.");
 }
 

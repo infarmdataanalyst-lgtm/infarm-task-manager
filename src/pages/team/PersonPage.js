@@ -128,7 +128,7 @@ export default function PersonPage() {
         <div className="card pg-kpi"><span className="small muted">Selesai {periodWord}</span><strong className="pg-val">{s.doneTotal}</strong><span className="small muted">{doneText(s.done)}</span></div>
         <div className="card pg-kpi"><span className="small muted">Tepat waktu</span><strong className="pg-val">{s.onTimePct === null ? "–" : `${s.onTimePct}%`}</strong><span className="small muted">{s.withDeadline ? `${s.onTime} dari ${s.withDeadline} yang punya deadline` : "belum ada yang selesai dengan deadline"}</span></div>
         <div className="card pg-kpi"><span className="small muted">Dikerjakan bersamaan</span><strong className="pg-val">{s.concurrentNow}</strong><span className="small muted">sekarang · rata-rata {fmtLoad(s.loadAvg)}, paling banyak {s.loadMax ?? "–"} di periode</span></div>
-        <div className="card pg-kpi"><span className="small muted">Pegangan sekarang</span><strong className="pg-val">{s.active}</strong><span className="small muted">{doneText(s.activeParts, "tidak ada")} belum selesai</span></div>
+        <div className="card pg-kpi"><span className="small muted">Sedang dikerjakan</span><strong className="pg-val">{s.active}</strong><span className="small muted">{doneText(s.activeParts, "tidak ada")} belum selesai</span></div>
         <div className="card pg-kpi"><span className="small muted">Terlambat sekarang</span><strong className="pg-val" style={{ color: s.late ? "#b91c1c" : undefined }}>{s.late}</strong><span className="small muted">lewat deadline/target</span></div>
       </section>
 
@@ -136,7 +136,7 @@ export default function PersonPage() {
         <div style={{ padding: "14px 16px 6px" }}><h2 id="pp-team" className="h-section" style={{ margin: 0 }}>Kinerja per tim</h2></div>
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th scope="col">Tim</th><th scope="col">Pegangan sekarang</th><th scope="col">Selesai {periodWord}</th><th scope="col">Tepat waktu</th><th scope="col">Median pengerjaan</th></tr></thead>
+            <thead><tr><th scope="col">Tim</th><th scope="col">Sedang dikerjakan</th><th scope="col">Selesai {periodWord}</th><th scope="col">Tepat waktu</th><th scope="col">Median pengerjaan</th></tr></thead>
             <tbody>
               {s.per.map((x, i) => (
                 <tr key={x.team.key}>

@@ -312,7 +312,7 @@ export function Beeswarm({ points, median, height = 120, unit = "hari" }) {
         <Tip x={Math.min(Math.max(hover.cx, 90), w - 90)} y={Math.max(0, hover.cy - 12)}>
           <strong>{hover.name}</strong>
           <span>{fmt1(hover.value)} {unit} kerja per pekerjaan (median)</span>
-          {hover.far && <span>Lebih dari 1,5 kali median tim</span>}
+          {hover.far && <span>Jauh lebih lama dari biasanya di tim ini</span>}
         </Tip>
       )}
     </div>
