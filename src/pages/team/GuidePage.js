@@ -24,9 +24,9 @@ function Note({ children }) {
 function Table({ head, rows }) {
   return (
     <div className="table-scroll">
-      <table className="data-table guide-table">
+      <table className={`data-table guide-table ${head.length > 2 ? "multi" : ""}`}>
         <thead><tr>{head.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-label={head[j]}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -61,7 +61,7 @@ const SECTIONS = [
             "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
             "Avatar orang: foto akun Google setelah orang itu pernah masuk; sebelum itu inisial dua huruf (Prodev 1 = P1, Arum = AR) dengan warna yang dipilih otomatis. Di dalam satu tim warnanya selalu berbeda; antartim boleh sama karena nama dan tim selalu tertulis. Hanya alamat fotonya yang disimpan, gambarnya tetap di Google. Beri setiap akun nama yang berbeda: nama dipakai sebagai PIC, jadi akun bernama sama tidak bisa dibedakan (halaman Anggota memberi peringatan dan menolak nama yang sudah dipakai).",
             "Daftar pilihan (dropdown) yang berisi lebih dari 10 pilihan, misalnya daftar orang, punya kotak cari di atasnya: ketik sebagian nama untuk menyaring.",
-            "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar). Board Desain memakai header lamanya. Lihat bagian Mencari task dan kartu.",
+            "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar; tulisan kecil Infarm Task Manager tidak ditampilkan supaya judul muat). Lihat bagian Mencari task dan kartu.",
           ]}
         />
       </>
@@ -240,7 +240,7 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
-        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, geser board dengan jari.</p>
+        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, board tim menampilkan satu kolom selebar layar: pilih kolom lewat tombol nama kolom di atas board (seperti board Desain). Tampilan List di HP menampilkan tiap kartu dalam dua baris ringkas: judul, lalu PIC, target, subtask, dan lama di kolom.</p>
         <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu saringan (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender. Saringan PIC diurutkan dari yang memegang kartu aktif terbanyak.</p>
         <p>Setiap kolom menampilkan 10 kartu; kolom yang lebih banyak punya tombol ‹ › dan keterangan "1–10 dari 23" di bawah kartu ke-10 (angka di kepala kolom tetap total). Kolom selesai hanya memuat kartu yang selesai 30 hari terakhir; tautan di bawah kolom menampilkan yang lebih lama, dan pencarian selalu menemukannya.</p>
         <p>Membuat dan mengerjakan kartu:</p>
@@ -284,6 +284,7 @@ const SECTIONS = [
             "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Baris tanpa jadwal di periode yang dipilih bisa disembunyikan dengan centang di bawah timeline.",
             "Subtask tanpa tanggal mulai tampil sebagai titik di deadline. Yang belum punya tanggal sama sekali ada di panel Belum dijadwalkan.",
             "Kalender: tampilan Bulan atau Minggu. Klik tanggal untuk melihat daftar pekerjaan hari itu.",
+            "Di HP, Timeline dan Kalender langsung terbuka di skala Minggu supaya tujuh hari muat di layar. Kalender Minggu di HP tampil sebagai daftar per hari (pekerjaan berentang ditulis sekali, di hari pertamanya minggu itu). Bulan dan Kuartal tetap bisa dipilih.",
             "Di board Desain, task tampil dari mulai dikerjakan sampai deadline; task yang masih di Request tampil sebagai titik deadline.",
           ]}
         />

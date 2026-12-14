@@ -113,7 +113,7 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
       <section className="main card card-pad-lg stack-lg" aria-labelledby="detail-heading">
         {intro}
         <h1 id="detail-heading" className="h-section">Detail request</h1>
-        <div className="grid-2 keep">
+        <div className="grid-2">
           <div className="field">
             <label className="label" htmlFor="f-name">Nama kamu <span className="required">*</span></label>
             <input id="f-name" className="input" required autoComplete="name" value={form.requesterName} onChange={set("requesterName")} />
@@ -129,7 +129,7 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
           <label className="label" htmlFor="f-title">Judul request <span className="required">*</span></label>
           <input id="f-title" className="input" required placeholder="Contoh: Banner Flash Sale 11.11 Shopee" value={form.title} onChange={set("title")} />
         </div>
-        <div className="grid-2 keep">
+        <div className="grid-2">
           <div className="field">
             <label className="label" htmlFor="f-category">Kategori <span className="required">*</span></label>
             <Select id="f-category" className="select" value={form.category} onChange={set("category")}>

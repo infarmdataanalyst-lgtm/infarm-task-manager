@@ -302,6 +302,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`PAGES.desainUji`) dihapus; `/tim/desain-uji` → `/tim`, `/tim/desain-uji/task/:id` → `/tim/task/:id` (`ToDesainTask` di `App.js`), `/tim/board/desain-uji` → `/tim`. Header board Desain sama dengan halaman lain
 > (`classic = false`; tombol Salin & buka form / Export CSV di header dihapus, menu akun HP tetap berisi keduanya). Atur board › Desain: bagian "Uji coba tampilan baru" dihapus. Data, aturan, database tidak berubah.
 > Kode tampilan classic di `BoardPage.js`/`AppHeader` (`classic`) dibiarkan sementara untuk jaga-jaga; boleh dihapus setelah production memakai tampilan ini.
+> **14 Des 2026 sore, tampilan HP (audit 390/360px, mockup Page 23, keputusan pemilik proyek: semua nomor):** hanya ≤ 720px, desktop tidak berubah.
+> (1) Panel notifikasi: baris judul = Notifikasi + tombol tutup 44px; **Tandai semua dibaca** di baris sendiri di bawah tab (`.notif-markall`, semua lebar); tab 36px, satu baris digeser.
+> Tombol teks di dalam panel tidak ikut aturan `.header-actions .btn` (bulat 44px). (2) **Timeline** di HP: skala bawaan **Minggu** (`useNarrow()` di `Schedule.js`, `matchMedia`), kolom nama 124px
+> (`LABEL_W_NARROW`, CSS var `--tl-label-w`), lebar hari minimal 30px, label hari dua baris. (3) **Kalender** di HP: bawaan **Minggu** sebagai **daftar per hari** (`.cal-agenda-list`; pekerjaan berentang
+> sekali di hari pertamanya minggu itu); Bulan tetap kalender penuh. (4) **Board tim** di HP: tab nama kolom (`.bd-col-tabs`, state `mCol`) + satu kolom selebar layar; penunjuk kolom (`ColumnPager`)
+> disembunyikan. (5) **List** board tim di HP = dua baris ringkas per kartu (`td[data-label]`); **tabel Panduan** ditumpuk (`.guide-table`, kolom > 2 diberi label; cetak tetap tabel);
+> **anggota Divisi & tim** jadi baris kartu (`.ad-table`). (6) Form request publik satu kolom di HP (kelas `keep` dihapus). (7) Ukuran sentuh HP: `.chip-filter` 36px, `.info-btn` 36px,
+> centang 22px dalam baris 44px (`.tl-hide`, `.au-check`, `.checkbox`), `.back-link` dan jejak Dashboard 40px; huruf avatar minimal 10px (`Avatar`). (8) Dialog: tombol utama di atas Batal
+> juga untuk tombol yang dikelompokkan (`.modal-actions > .row`); header HP menyembunyikan `.brand-app` sehingga judul tim muat; ringkasan Kinerja Desain (`.stats`) 2 kolom.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

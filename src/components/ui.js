@@ -112,7 +112,7 @@ export function Avatar({ name, email, color, size = 24, label }) {
   const [broken, setBroken] = useState(false);
   const photo = id?.photo && !broken ? id.photo : null;
   const text = label ?? (id?.initials || initialsOf(name));
-  const style = { width: size, height: size, fontSize: Math.round(size * (text.length > 2 ? 0.32 : text.length > 1 ? 0.38 : 0.45)), background: id?.color || color || "#6b7280" };
+  const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * (text.length > 2 ? 0.32 : text.length > 1 ? 0.38 : 0.45))), background: id?.color || color || "#6b7280" };
   if (photo) {
     return <img className="avatar avatar-photo" src={photo} alt="" width={size} height={size} style={{ width: size, height: size }} referrerPolicy="no-referrer" loading="lazy" onError={() => setBroken(true)} aria-hidden="true" />;
   }
