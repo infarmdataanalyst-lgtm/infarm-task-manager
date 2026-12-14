@@ -7,8 +7,8 @@ import { roleLabel } from "./roles";
 
 // Pilihan "Semua aksi" di tab Pekerjaan (task Desain dan kartu memakai nama aksi yang sebagian sama).
 export const WORK_ACTIONS = [
-  ["dibuat", "Dibuat"], ["diubah", "Diubah"], ["dipindah", "Dipindah"], ["diambil", "Mulai dikerjakan"], ["ditunda", "Ditunda"],
-  ["selesai", "Selesai (task)"], ["revisi", "Revisi (task)"], ["ditutup", "Ditutup (kartu)"], ["dibuka_lagi", "Dibuka lagi (kartu)"],
+  ["dibuat", "Dibuat"], ["diubah", "Diubah"], ["dipindah", "Dipindahkan"], ["diambil", "Mulai dikerjakan"], ["ditunda", "Ditunda"],
+  ["selesai", "Task selesai"], ["revisi", "Task direvisi"], ["ditutup", "Kartu ditutup"], ["dibuka_lagi", "Kartu dibuka lagi"],
   ["dihapus", "Dihapus"], ["dipulihkan", "Dipulihkan"], ["checklist", "Checklist"], ["subtask_diubah", "Subtask diubah"],
   ["subtask_selesai", "Subtask selesai"], ["pic_ditentukan", "PIC ditentukan"], ["lampiran_dihapus", "Lampiran"],
 ];
@@ -26,11 +26,11 @@ export function describeWork(r) {
 }
 
 export const SETTING_ACTIONS = {
-  akun_ditambah: "Akun ditambah", akun_dihapus: "Akun dihapus", peran_diubah: "Peran diubah", diaktifkan: "Diaktifkan", dinonaktifkan: "Dinonaktifkan",
-  nama_diganti: "Nama diganti", divisi_ditambah: "Divisi ditambah", divisi_dihapus: "Divisi dihapus", divisi_diganti: "Nama divisi", spv_divisi: "SPV divisi",
-  board_dibuat: "Tim baru", board_dihapus: "Board dihapus", board_diubah: "Board diubah", kolom_ditambah: "Kolom ditambah", kolom_dihapus: "Kolom dihapus",
+  akun_ditambah: "Akun ditambahkan", akun_dihapus: "Akun dihapus", peran_diubah: "Peran diubah", diaktifkan: "Diaktifkan", dinonaktifkan: "Dinonaktifkan",
+  nama_diganti: "Nama diganti", divisi_ditambah: "Divisi ditambahkan", divisi_dihapus: "Divisi dihapus", divisi_diganti: "Nama divisi", spv_divisi: "SPV divisi",
+  board_dibuat: "Tim baru", board_dihapus: "Board dihapus", board_diubah: "Board diubah", kolom_ditambah: "Kolom ditambahkan", kolom_dihapus: "Kolom dihapus",
   kolom_diubah: "Kolom diubah", anggota_board_ditambah: "Anggota board", anggota_board_dikeluarkan: "Dikeluarkan dari board", anggota_board_diubah: "Akses board",
-  kategori_ditambah: "Kategori ditambah", kategori_dihapus: "Kategori dihapus", kategori_diganti: "Nama kategori", kategori_subtask: "Subtask kategori",
+  kategori_ditambah: "Kategori ditambahkan", kategori_dihapus: "Kategori dihapus", kategori_diganti: "Nama kategori", kategori_subtask: "Subtask kategori",
 };
 const S_TONE = { akun_ditambah: "g", diaktifkan: "g", board_dibuat: "g", divisi_ditambah: "g", akun_dihapus: "r", dinonaktifkan: "r", board_dihapus: "r",
   divisi_dihapus: "r", kolom_dihapus: "r", anggota_board_dikeluarkan: "r", kategori_dihapus: "r", peran_diubah: "a", spv_divisi: "a" };

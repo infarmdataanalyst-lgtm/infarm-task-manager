@@ -9,6 +9,7 @@ import { STORAGE_MODE } from "../config";
 import { newId } from "../lib/images";
 import { db } from "./supabaseClient";
 import { fromRow, normalizeChecklistItem, normalizeTask, toRow } from "./taskModel";
+import { dbOutdated } from "../lib/errors";
 
 const BUCKET = "references";
 // Task yang belum Finish selalu dimuat semua; task Finish hanya FINISHED_LIMIT yang paling baru selesai.
@@ -22,17 +23,17 @@ const SELECT_TASK = "*, checklist:task_checklist(*), workSessions:work_sessions(
 
 function friendlyError(error) {
   const msg = `${error?.message || ""} ${error?.details || ""} ${error?.code || ""}`;
-  if (msg.includes("tasks_pic_wajib")) return new Error("Pilih PIC dulu sebelum memindah task dari Request.");
-  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini, SPV Tim Desain, atau admin yang bisa memulainya.");
+  if (msg.includes("tasks_pic_wajib")) return new Error("Pilih PIC dulu sebelum memindahkan task dari Request.");
+  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini, SPV Marketing, atau Admin yang bisa memulainya.");
   if (msg.includes("tasks_lampiran_maks")) return new Error("Maksimal 5 lampiran per request.");
   if (msg.includes("deadline_wajib")) return new Error("Isi deadline request.");
   if (msg.includes("judul_wajib")) return new Error("Isi judul request.");
   if (msg.includes("data_tidak_valid")) return new Error("Lampiran atau link tidak valid. Muat ulang halaman lalu coba lagi.");
   if (msg.includes("tidak_boleh")) return new Error("Aksi ini tidak diizinkan untuk akunmu.");
-  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya SPV Tim Desain atau admin yang bisa memulihkannya.");
+  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya SPV Marketing atau Admin yang bisa memulihkannya.");
   // Kolom/tabel/fungsi belum ada = schema.sql versi terbaru belum dijalankan di Supabase.
   if (msg.includes("42703") || msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
-    return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");
+    return dbOutdated(msg);
   }
   if (msg.includes("PGRST116")) return new Error("Task tidak ditemukan atau kamu tidak punya akses.");
   if (msg.includes("JWT") || msg.includes("PGRST301")) return new Error("Sesi login berakhir. Muat ulang halaman lalu masuk lagi.");

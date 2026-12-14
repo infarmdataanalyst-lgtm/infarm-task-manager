@@ -42,7 +42,7 @@ export function buildNotifications({ cards, boards, me, readAt, help = [], reque
     for (const h of card.history) {
       if (h.actorName === me.name) continue;
       const d = h.detail || {};
-      if (h.action === "dipindah") push(card, { id: `h-${h.id}`, kind: "pindah", actor: h.actorName, text: `memindah kartu ke ${d.to}${d.reason ? ` (alasan: ${d.reason})` : ""}`, createdAt: h.createdAt });
+      if (h.action === "dipindah") push(card, { id: `h-${h.id}`, kind: "pindah", actor: h.actorName, text: `memindahkan kartu ke ${d.to}${d.reason ? ` (alasan: ${d.reason})` : ""}`, createdAt: h.createdAt });
       else if (h.action === "ditutup") push(card, { id: `h-${h.id}`, kind: "tutup", actor: h.actorName, text: `menutup kartu (${d.reason || d.kind})`, createdAt: h.createdAt });
       else if (h.action === "dibuka_lagi") push(card, { id: `h-${h.id}`, kind: "pindah", actor: h.actorName, text: "membuka lagi kartu", createdAt: h.createdAt });
       else if ((h.action === "subtask_ditambah" || h.action === "subtask_diubah") && d.pic === me.name && (!d.before || d.before.pic !== me.name))

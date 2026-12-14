@@ -187,7 +187,7 @@ export default function BoardPage({ variant = "classic" }) {
     if (!exportRef) return undefined;
     const today = new Date().toISOString().slice(0, 10);
     exportRef.current = {
-      label: filtersActive ? "sesuai filter Kanban" : "semua task di Kanban",
+      label: filtersActive ? "sesuai saringan Kanban" : "semua task di Kanban",
       filename: `infarm-kanban${filtersActive ? "-filter" : ""}-${today}.csv`,
       tasks: () => exportList,
     };
@@ -242,14 +242,14 @@ export default function BoardPage({ variant = "classic" }) {
         {uji || designers.length > 6 ? (
           // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
           // Board Desain: tombol nama selama timnya kecil; lebih dari 6 desainer = dropdown dengan kotak cari (16.5).
-          <Select className="select" aria-label="Filter PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+          <Select className="select" aria-label="Saring PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
             <option value="all">Semua PIC</option>
             {designers.map((d) => (
               <option key={d.email} value={d.name}>{`${d.name} (${tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length})`}</option>
             ))}
           </Select>
         ) : (
-          <div className="pills scroll-row" role="group" aria-label="Filter PIC">
+          <div className="pills scroll-row" role="group" aria-label="Saring PIC">
             {designers.map((d) => {
               const count = tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length;
               return (
@@ -260,7 +260,7 @@ export default function BoardPage({ variant = "classic" }) {
             })}
           </div>
         )}
-        <Select className="select" aria-label="Filter deadline" value={due} onChange={(e) => setDue(e.target.value)}>
+        <Select className="select" aria-label="Saring deadline" value={due} onChange={(e) => setDue(e.target.value)}>
           <option value="all">Semua deadline</option>
           <option value="today">Deadline hari ini</option>
           <option value="week">7 hari ke depan</option>

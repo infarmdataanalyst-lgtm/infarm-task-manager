@@ -391,7 +391,7 @@ function TeamApp({ auth }) {
     setMenuOpen(false);
     const scope = exportRef.current;
     const list = scope ? scope.tasks() : tasks;
-    if (!list.length) return showToast("Tidak ada task untuk diekspor dengan filter ini.", "error");
+    if (!list.length) return showToast("Tidak ada task untuk diekspor dengan saringan ini.", "error");
     downloadCsv(list, scope?.filename);
     showToast(`${list.length} task diekspor${scope ? ` (${scope.label})` : ""}.`);
   };

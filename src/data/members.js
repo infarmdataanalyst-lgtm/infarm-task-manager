@@ -6,6 +6,7 @@
 import { LOCAL_MEMBERS, STORAGE_MODE } from "../config";
 import { db } from "./supabaseClient";
 import { logMemberChange } from "./settingsLog";
+import { dbOutdated } from "../lib/errors";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_members_v8";
@@ -121,7 +122,7 @@ export async function renameMember(email, name) {
     if (msg.includes("nama_dipakai")) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
     if (msg.includes("tidak_boleh")) throw new Error("Kamu tidak bisa mengganti nama akun ini.");
     if (msg.includes("nama_panjang")) throw new Error("Nama maksimal 80 huruf.");
-    if (msg.includes("ubah_nama_anggota") || error.code === "PGRST202") throw new Error("Fungsi ganti nama belum ada di database. Jalankan ulang supabase/schema.sql.");
+    if (msg.includes("ubah_nama_anggota") || error.code === "PGRST202") throw dbOutdated(msg);
     throw new Error(error.hint || error.message || "Gagal mengganti nama.");
   }
   return data || { diganti: true };

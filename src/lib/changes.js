@@ -26,7 +26,7 @@ export const ACTION_LABEL = {
   diambil: "mulai mengerjakan task",
   pic_ditentukan: "menentukan PIC",
   pic_dilepas: "melepas PIC",
-  dipindah: "memindah task",
+  dipindah: "memindahkan task",
   ditunda: "menunda task",
   dilanjutkan: "melanjutkan task",
   selesai: "menyelesaikan task",
@@ -36,7 +36,7 @@ export const ACTION_LABEL = {
   checklist: "mengubah checklist",
   dihapus: "menghapus task",
   dipulihkan: "memulihkan task",
-  lampiran_dihapus: "memindah lampiran ke Google Drive / menghapus lampiran otomatis",
+  lampiran_dihapus: "memindahkan lampiran ke Google Drive / menghapus lampiran otomatis",
 };
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -46,7 +46,7 @@ function listDiff(before, after, fmt) {
   const removed = list(before).filter((x) => !list(after).includes(x));
   const parts = [];
   if (removed.length) parts.push(`${removed.map(fmt).join(", ")} dihapus`);
-  if (added.length) parts.push(`${added.map(fmt).join(", ")} ditambah`);
+  if (added.length) parts.push(`${added.map(fmt).join(", ")} ditambahkan`);
   return parts.join("; ") || "urutan diubah";
 }
 
@@ -69,7 +69,7 @@ export function describeChange({ field, before, after }) {
 // lampiran_dihapus + link referensi bertambah = lampiran dipindah ke Google Drive (Edge Function hapus-lampiran).
 const actionText = (h) => {
   if (h.action === "lampiran_dihapus") {
-    return h.changes.some((c) => c.field === "reference_links") ? "memindah lampiran ke Google Drive" : "menghapus lampiran otomatis";
+    return h.changes.some((c) => c.field === "reference_links") ? "memindahkan lampiran ke Google Drive" : "menghapus lampiran otomatis";
   }
   return ACTION_LABEL[h.action] || h.action;
 };

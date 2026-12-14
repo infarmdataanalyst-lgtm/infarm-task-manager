@@ -30,7 +30,7 @@ function SentPage({ sent, drafts, onAgain }) {
         <span className="success-icon"><Check size={24} strokeWidth={2.5} aria-hidden="true" /></span>
         <div>
           <h1 className="h-page">Request sudah masuk</h1>
-          <p style={{ color: "var(--zinc-700)" }}>Request langsung muncul di board tim desain. Simpan ringkasan ini kalau perlu.</p>
+          <p style={{ color: "var(--zinc-700)" }}>Request langsung muncul di board Tim Desain. Simpan ringkasan ini kalau perlu.</p>
         </div>
       </div>
       <section className="card sent-card">
@@ -151,7 +151,7 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
       <aside className="side">
         <section className="card card-pad-lg stack" aria-labelledby="ref-heading">
           <h2 id="ref-heading" className="h-section">Lampiran dan referensi</h2>
-          <p className="hint" style={{ marginTop: -4 }}>Upload foto/PDF dan/atau tempel link.</p>
+          <p className="hint" style={{ marginTop: -4 }}>Unggah foto/PDF, tempel link, atau keduanya.</p>
           <ReferenceEditor
             attachments={attachments}
             links={links}

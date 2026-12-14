@@ -69,7 +69,7 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
       {/* Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore); membuka lagi selalu boleh. */}
       <input type="checkbox" className="checkbox" checked={s.done} disabled={!canEdit || busy || !stageOk}
         aria-label={stageOk ? `Selesai: ${s.title}` : `${s.title}: kartu belum di tahap ${stageName}`}
-        title={stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindah ke tahap ${stageName}.`}
+        title={stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindahkan ke tahap ${stageName}.`}
         onChange={(e) => run(() => updateSubtask(card, s, { done: e.target.checked }))} />
       <span className={`grow ${s.done ? "done" : ""}`}>{s.title}</span>
       <span className="row small" style={{ gap: 6, flexWrap: "nowrap", minWidth: 110 }}>
@@ -236,7 +236,7 @@ function TimeSection({ board, card, col }) {
           ))}
           <div className="total"><dt>{totalLabel}</dt><dd>{fmtSpan(t.total)}</dd></div>
         </dl>
-        <p className="hint">Dihitung dari riwayat pindah kolom, dalam hari kalender. Waktu berhenti saat kartu masuk kolom selesai atau ditutup.</p>
+        <p className="hint">Hari kalender, berhenti saat kartu selesai atau ditutup.</p>
       </section>
     );
   }
@@ -270,7 +270,7 @@ function TimeSection({ board, card, col }) {
           );
         })}
       </ol>
-      <p className="hint">Hari kalender dari riwayat pindah kolom. Hari di Tertahan dicatat di tahap tempat kartu berhenti dan ikut total.</p>
+      <p className="hint">Hari kalender. Hari di Tertahan dihitung di tahap tempat kartu berhenti.</p>
     </section>
   );
 }
@@ -485,7 +485,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
 
         <section className="stack" aria-labelledby="cd-com">
           <div className="row-between">
-            <h3 id="cd-com" className="eyebrow">Komentar dan feedback ({card.comments.length})</h3>
+            <h3 id="cd-com" className="eyebrow">Komentar dan masukan ({card.comments.length})</h3>
             {newComments.length > 0 && <span className="cond-badge" style={{ background: "#2563eb", color: "#fff" }}>{newComments.length} baru</span>}
           </div>
           {card.comments.length === 0 && !canComment && <p className="small muted" style={{ margin: 0 }}>Belum ada komentar.</p>}
@@ -514,7 +514,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
           {canComment && (
             <form className="stack" style={{ gap: 6 }} onSubmit={sendComment}>
               <label className="sr-only" htmlFor="cd-com-in">Tulis komentar</label>
-              <textarea id="cd-com-in" className="textarea" rows={2} placeholder="Tulis komentar atau feedback" value={comment} onChange={(e) => setComment(e.target.value)} />
+              <textarea id="cd-com-in" className="textarea" rows={2} placeholder="Tulis komentar atau masukan" value={comment} onChange={(e) => setComment(e.target.value)} />
               <button type="submit" className="btn btn-primary btn-sm" style={{ alignSelf: "flex-end" }} disabled={busy || !comment.trim()}>Kirim</button>
             </form>
           )}

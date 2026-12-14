@@ -115,7 +115,7 @@ function ColumnsSection({ board, cards, run, busy }) {
           </span>
         )}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Kolom yang masih berisi kartu tidak bisa dihapus. "Alasan wajib": kartu yang masuk ke kolom ini harus diberi alasan (mis. Tertahan). Kartu juga bisa ditutup sebagai Dihentikan atau Gagal (alasan wajib) lalu masuk Arsip.</p>
+      <p className="small muted" style={{ margin: 0 }}>Kolom berisi kartu tidak bisa dihapus. Alasan wajib: kartu yang masuk ke kolom ini harus diberi alasan.</p>
     </section>
   );
 }
@@ -197,7 +197,7 @@ function FeaturesSection({ board, run, busy }) {
           <span className="stack" style={{ gap: 2 }}><strong className="small">{title}</strong><span className="small muted">{desc}</span></span>
         </label>
       ))}
-      <p className="small muted" style={{ margin: 0 }}>Fitur khusus board Desain (form request publik, hanya PIC yang memulai, waktu kerja, lampiran ke Google Drive) baru bisa diatur di sini setelah board Desain dipindah ke sistem ini.</p>
+      <p className="small muted" style={{ margin: 0 }}>Fitur khusus board Desain baru bisa diatur di sini setelah board Desain pindah ke sistem ini.</p>
     </section>
   );
 }
@@ -300,8 +300,7 @@ function TrialSection() {
     <section className="card card-pad-lg stack" aria-labelledby="ab-trial">
       <h2 id="ab-trial" className="h-section" style={{ margin: 0 }}>Uji coba tampilan baru</h2>
       <p className="small muted" style={{ margin: 0 }}>
-        Desain (uji coba) menampilkan task Desain yang sama dengan tampilan board baru: kartu ringkas, kartu angka yang bisa diklik untuk menyaring, dan header yang sama dengan halaman lain.
-        Data, aturan (PIC, Mulai kerjakan, waktu kerja), lampiran, link referensi, arsip Google Drive, dan riwayat tetap sama, jadi pekerjaan di tampilan uji coba juga terlihat di board Desain dan sebaliknya.
+        Task Desain yang sama dalam tampilan board baru. Pekerjaan di sini juga terlihat di board Desain.
       </p>
       <span className="row" style={{ gap: 8 }}>
         <Link to="/tim/desain-uji" className="btn btn-secondary">Buka Desain (uji coba)</Link>

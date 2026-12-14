@@ -339,7 +339,7 @@ export function describeHistory(h) {
   const d = h.detail || {};
   switch (h.action) {
     case "dibuat": return `membuat kartu di ${d.column || "kolom pertama"}`;
-    case "dipindah": return `memindah ke ${d.to}${d.reason ? ` (alasan: ${d.reason})` : ""}`;
+    case "dipindah": return `memindahkan ke ${d.to}${d.reason ? ` (alasan: ${d.reason})` : ""}`;
     case "ditutup": return `menutup kartu: ${CLOSED[d.kind]?.label || d.kind} (${d.reason})`;
     case "dibuka_lagi": return "membuka lagi kartu";
     case "dihapus": return "menghapus kartu";
@@ -349,7 +349,7 @@ export function describeHistory(h) {
     case "subtask_dibuka": return `membuka lagi subtask "${d.title}"`;
     case "subtask_dihapus": return `menghapus subtask "${d.title}"`;
     case "subtask_diubah": return `mengubah subtask "${d.title}"${subtaskChange(d)}`;
-    case "pindah_tempat": return `memindah tugas pribadi ke ${d.ke}`;
+    case "pindah_tempat": return `memindahkan tugas pribadi ke ${d.ke}`;
     case "bantuan_diminta": return `meminta bantuan ${d.target === "desain" ? "Tim Desain" : d.target}: ${d.title}`;
     case "diubah": return "mengubah " + (d.changes || []).map((c) => FIELD[c.field] || c.field).join(", ");
     default: return h.action;

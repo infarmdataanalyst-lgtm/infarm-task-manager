@@ -126,7 +126,7 @@ function Attachments({ task, run, busy, readOnly }) {
         onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       {(() => {
         const on = attachmentsDeleteDate(task, ATTACHMENT_RETENTION_DAYS);
-        return on && <p className="attach-expiry">Lampiran akan dipindah ke Google Drive {fmtLongDate(on)} ({ATTACHMENT_RETENTION_DAYS} hari setelah {task.deletedAt ? "dihapus" : "selesai"}). Setelah itu buka lewat link "Lampiran (Google Drive)" di bawah.</p>;
+        return on && <p className="attach-expiry">Lampiran akan dipindahkan ke Google Drive {fmtLongDate(on)} ({ATTACHMENT_RETENTION_DAYS} hari setelah {task.deletedAt ? "dihapus" : "selesai"}). Setelah itu buka lewat link "Lampiran (Google Drive)" di bawah.</p>;
       })()}
       <AttachmentList task={task} onRemove={readOnly ? undefined : setConfirm} />
       {confirm && (
@@ -256,7 +256,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             <div className="detail-icons">
               {!readOnly && (
                 <>
-                  <button type="button" className="icon-btn icon-btn-edit" aria-label="Edit task" title="Edit" disabled={editing} onClick={() => setEditing(true)}><Pencil size={17} /></button>
+                  <button type="button" className="icon-btn icon-btn-edit" aria-label="Ubah task" title="Ubah" disabled={editing} onClick={() => setEditing(true)}><Pencil size={17} /></button>
                   <button type="button" className="icon-btn icon-btn-delete" aria-label="Hapus task" title="Hapus" onClick={() => setConfirmDelete(true)}><Trash2 size={17} /></button>
                 </>
               )}
@@ -358,7 +358,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
         </div>
 
         {readOnly ? (
-          <div className="detail-foot"><p className="small muted">Kamu melihat task ini sebagai BOD (lihat saja).</p></div>
+          <div className="detail-foot"><p className="small muted">Kamu melihat task ini sebagai Direksi (lihat saja).</p></div>
         ) : (
         <div className="detail-foot">
           {task.status === "request" && !task.pic ? (

@@ -295,7 +295,7 @@ export default function DivisionsPage() {
             <h2 id="ad-roles" className="h-section">Peran</h2>
             <dl className="ad-roles">
               {[
-                ["Anggota", "Melihat dan mengerjakan tim tempat dia dicentang, dengan filter Tugas saya. Bisa menjadi tamu di board lain (melihat dan berkomentar)."],
+                ["Anggota", "Melihat dan mengerjakan tim tempat dia dicentang, dengan saringan Tugas saya. Bisa menjadi tamu di board lain (melihat dan berkomentar)."],
                 ["SPV", "Satu per divisi. Bisa semua yang bisa dilakukan Admin, tetapi hanya di divisinya: tim, board, anggota, dan audit."],
                 ["Direksi", "Melihat semua divisi dan tim, tanpa bisa mengubah."],
                 ["Admin", "Semua, termasuk divisi baru, akun SPV/Direksi/Admin, dan pengaturan sistem."],

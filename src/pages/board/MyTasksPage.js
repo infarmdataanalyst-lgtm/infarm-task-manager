@@ -206,7 +206,7 @@ export default function MyTasksPage() {
                     {it.sub ? (
                       <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || !it.stageOk || busy}
                         aria-label={it.stageOk ? `Tandai selesai: ${it.title}` : `${it.title}: kartu belum di tahap ${it.stageName}`}
-                        title={it.stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindah ke tahap ${it.stageName}.`}
+                        title={it.stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindahkan ke tahap ${it.stageName}.`}
                         onChange={() => run(() => updateSubtask(it.card, it.sub, { done: true }), "Subtask selesai.")} />
                     ) : <span style={{ width: 18 }} aria-hidden="true" />}
                     <Link to={it.href} className="grow stack bd-mt-title" style={{ gap: 2 }}>

@@ -58,7 +58,7 @@ export default function DivisionPage() {
 
       <div className="dh-two wide-left">
         <section className="card card-pad-lg stack" aria-labelledby="dv-flow">
-          <div className="dh-sec-head"><h2 id="dv-flow" className="h-section" style={{ margin: 0 }}>Aliran kerja 8 minggu</h2><FlowStatusLegend /></div>
+          <div className="dh-sec-head"><h2 id="dv-flow" className="h-section" style={{ margin: 0 }}>Masuk dan selesai, 8 minggu terakhir</h2><FlowStatusLegend /></div>
           {flow.length > 0 && <CumulativeFlow data={flow} labels={flowLabels} />}
           <p className="small muted" style={{ margin: 0 }}>Jumlah pekerjaan per status di akhir tiap minggu. Lapisan hijau yang menebal = makin banyak yang selesai; lapisan cokelat yang ikut menebal = pekerjaan berjalan menumpuk.</p>
         </section>
