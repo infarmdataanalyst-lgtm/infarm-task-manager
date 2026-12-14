@@ -386,6 +386,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .member-row.inactive { background: var(--zinc-50); }
 .member-row.inactive .member-who strong { color: var(--text-muted); }
 .member-who { display: flex; flex-direction: column; flex: 1 1 200px; overflow-wrap: anywhere; }
+.member-rename { width: 26px; height: 26px; min-width: 26px; color: var(--text-muted); }
+.member-rename:hover { color: var(--brand-primary); }
 .member-role { width: auto; }
 .member-scope { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; color: var(--text); }
 .member-scope > span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

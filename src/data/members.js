@@ -76,13 +76,47 @@ export async function addMember({ email, name, role, color }) {
   return must(await db().from("team_members").insert(row).select().single());
 }
 
-// fields: { active, role, color }. Nama tidak diubah di sini: PIC dan pengerja checklist disimpan dengan nama.
+// fields: { active, role, color }. Nama diganti lewat renameMember (ikut mengganti PIC).
 export async function updateMember(email, fields) {
   if (!remote) {
     writeLocal(readLocalMembers().map((m) => (m.email === email ? { ...m, ...fields } : m)));
     return;
   }
   must(await db().from("team_members").update(fields).eq("email", email).select().single());
+}
+
+// Ganti nama akun (14 Des 2026): RPC ubah_nama_anggota (Admin: semua; SPV: Anggota di timnya). PIC task/checklist/kartu/subtask ikut
+// diganti, kecuali bila nama lama dipakai beberapa akun. Hasil: { diganti, nama_sama, task, checklist, kartu, subtask }.
+export async function renameMember(email, name) {
+  const next = String(name || "").trim();
+  if (!next) throw new Error("Isi nama.");
+  if (next.length > 80) throw new Error("Nama maksimal 80 huruf.");
+  if (!remote) {
+    const list = readLocalMembers();
+    const me = list.find((m) => m.email === email);
+    if (!me) throw new Error("Anggota tidak ditemukan.");
+    if (me.name === next) return { diganti: false };
+    if (list.some((m) => m.email !== email && m.name.trim().toLowerCase() === next.toLowerCase())) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
+    const shared = list.some((m) => m.email !== email && m.name === me.name);
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(list.map((m) => (m.email === email ? { ...m, name: next } : m))));
+    if (!shared) {
+      // Dimuat saat dipakai supaya tidak ada impor melingkar (boardStore mengimpor file ini).
+      const [{ renameLocalPic }, { renameLocalBoardPic }] = await Promise.all([import("./localStore"), import("./boardStore")]);
+      renameLocalPic(me.name, next);
+      renameLocalBoardPic(me.name, next);
+    }
+    return { diganti: true, nama_sama: shared };
+  }
+  const { data, error } = await db().rpc("ubah_nama_anggota", { p_email: email, p_name: next });
+  if (error) {
+    const msg = `${error.message || ""} ${error.hint || ""}`;
+    if (msg.includes("nama_dipakai")) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
+    if (msg.includes("tidak_boleh")) throw new Error("Kamu tidak bisa mengganti nama akun ini.");
+    if (msg.includes("nama_panjang")) throw new Error("Nama maksimal 80 huruf.");
+    if (msg.includes("ubah_nama_anggota") || error.code === "PGRST202") throw new Error("Fungsi ganti nama belum ada di database. Jalankan ulang supabase/schema.sql.");
+    throw new Error(error.hint || error.message || "Gagal mengganti nama.");
+  }
+  return data || { diganti: true };
 }
 
 export async function removeMember(email) {

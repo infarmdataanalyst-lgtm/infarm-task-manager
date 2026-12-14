@@ -215,3 +215,11 @@ export async function removeChecklistItem(taskId, itemId) {
   const old = t?.checklist.find((c) => c.id === itemId);
   return changeChecklist(taskId, (list) => list.filter((c) => c.id !== itemId), old ? summary(old) : null, null);
 }
+
+// Ganti nama akun (mode uji coba, padanan ubah_nama_anggota() di SQL): PIC task dan pengerja checklist ikut diganti.
+export function renameLocalPic(oldName, newName) {
+  const next = getCache().map((t) => (t.pic === oldName || t.checklist.some((c) => c.assignee === oldName)
+    ? { ...t, pic: t.pic === oldName ? newName : t.pic, checklist: t.checklist.map((c) => (c.assignee === oldName ? { ...c, assignee: newName } : c)) }
+    : t));
+  write(next);
+}

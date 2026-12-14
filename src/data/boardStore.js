@@ -1002,3 +1002,13 @@ export async function markCardsRead(cardIds, email) {
   }
   must(await db().from("card_reads").upsert(ids.map((id) => ({ card_id: id, member_email: email, read_at: now })), { onConflict: "card_id,member_email" }));
 }
+
+// Ganti nama akun (mode uji coba, padanan ubah_nama_anggota() di SQL): PIC kartu dan subtask ikut diganti.
+export function renameLocalBoardPic(oldName, newName) {
+  const raw = readLocalRaw();
+  raw.cards.forEach((c) => {
+    if (c.pic === oldName) c.pic = newName;
+    (c.subtasks || []).forEach((st) => { if (st.pic === oldName) st.pic = newName; });
+  });
+  writeLocal(raw);
+}
