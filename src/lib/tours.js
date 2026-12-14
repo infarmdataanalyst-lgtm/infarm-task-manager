@@ -87,7 +87,7 @@ export const TOURS = {
     { target: 'section[aria-labelledby="ab-del"]', title: "Hapus board", text: "Hanya board yang belum pernah berisi kartu yang bisa dihapus." },
     DONE,
   ],
-  // Tampilan Timeline (board tim, board Desain, Desain uji coba, Semua tim; 14 Des 2026 sore). Dipakai saat Timeline sedang terbuka.
+  // Tampilan Timeline (board tim, board Desain, Semua tim; 14 Des 2026 sore). Dipakai saat Timeline sedang terbuka.
   timeline: [
     { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Timeline. Kembali ke tampilan lain kapan saja dari sini." },
     { target: '[aria-label="Kelompokkan timeline"], [aria-label="Kelompokkan"]', first: true, title: "Kelompokkan", text: "Susun baris per kartu untuk melihat tahapnya, atau per orang untuk melihat beban kerja masing-masing." },

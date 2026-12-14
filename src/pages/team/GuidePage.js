@@ -200,7 +200,7 @@ const SECTIONS = [
     id: "desain", title: "Board Tim Desain", roles: ["anggota", "spv", "bod", "admin"], team: "desain",
     body: (
       <>
-        <p>Board Desain memproses request dari form. Kolomnya: Request → On Progress → Delay → Finish.</p>
+        <p>Board Desain memproses request dari form. Kolomnya: Request → On Progress → Delay → Finish. Di atas board ada kartu angka Request, On Progress, Delay, Terlambat, dan Selesai 30 hari; klik salah satunya untuk menyaring kartu, klik lagi untuk melepas.</p>
         <Table
           head={["Kolom", "Artinya"]}
           rows={[
@@ -230,7 +230,7 @@ const SECTIONS = [
             "Riwayat mencatat semua perubahan beserta akun pelakunya.",
           ]}
         />
-        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring per PIC (klik tombol nama, mis. Arum (2); klik lagi untuk melepas) dan deadline; setiap kolom menampilkan 10 kartu per halaman; Export CSV mengikuti saringan yang aktif; tampilan Board · Timeline · Kalender.</p>
+        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring per PIC (dropdown Semua PIC) dan deadline; setiap kolom menampilkan 10 kartu per halaman; Salin &amp; buka form dan Export CSV ada di kanan baris saringan (Export CSV mengikuti saringan yang aktif); tampilan Board · Timeline · Kalender.</p>
         <Note>Kartu merah bertanda Terlambat berarti sudah lewat deadline dan belum Finish. Terlambat bukan kolom.</Note>
       </>
     ),
@@ -411,15 +411,7 @@ const SECTIONS = [
             "Hapus board: hanya board yang belum pernah berisi kartu.",
           ]}
         />
-        <p><strong>Board Tim Desain</strong> masih memakai board lama, sehingga yang diatur di sini hanya anggota dan tamu. Fitur khusus Desain (form request publik, hanya PIC yang memulai, waktu kerja, lampiran ke Google Drive) baru bisa diatur setelah board Desain pindah ke sistem board baru. Untuk mencoba tampilan baru, buka <strong>Board › Desain (uji coba)</strong> (atau tombol Buka Desain (uji coba) di Atur board › Desain):</p>
-        <Steps
-          items={[
-            "Desain (uji coba) menampilkan task Desain yang sama dengan board Desain, hanya tampilannya yang baru: header sama dengan halaman lain, kartu ringkas (progres checklist satu baris, Ditunda satu baris, Pindah ke… berupa ikon), dan kartu angka Request, On Progress, Delay, Terlambat, Selesai 30 hari yang bisa diklik untuk menyaring, serta saringan PIC berupa dropdown \"Semua PIC\".",
-            "Isi dan aturannya tidak berubah: lampiran foto/PDF dari requester (bisa diperbesar), link referensi, Tentukan PIC, Mulai kerjakan (hanya PIC atau SPV/Admin), checklist per orang, waktu kerja, link hasil, riwayat, dan lampiran yang dipindahkan ke Google Drive 30 hari setelah Finish.",
-            "Karena datanya sama, pekerjaan di Desain (uji coba) langsung terlihat di board Desain, dan sebaliknya. Pakai mana saja yang lebih nyaman.",
-            "Salin & buka form dan Export CSV ada di kanan baris saringan.",
-          ]}
-        />
+        <p><strong>Board Tim Desain</strong>: kolomnya tetap (Request → On Progress → Delay → Finish), jadi yang diatur di sini hanya anggota dan tamu. Fitur khusus Desain (form request publik, hanya PIC yang memulai, waktu kerja, lampiran ke Google Drive) berjalan otomatis.</p>
       </>
     ),
   },

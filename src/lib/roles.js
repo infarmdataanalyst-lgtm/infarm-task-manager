@@ -76,7 +76,7 @@ export function homePath(m) {
   try {
     last = localStorage.getItem(`infarm_last_kanban_${m?.email}`);
   } catch {}
-  const pathOf = (key) => (key === "kanban" ? "/tim" : key === "desainUji" ? "/tim/desain-uji" : key?.startsWith("board:") ? `/tim/board/${key.slice(6)}` : null);
+  const pathOf = (key) => (key === "kanban" ? "/tim" : key === "desainUji" ? "/tim" : key?.startsWith("board:") ? `/tim/board/${key.slice(6)}` : null);
   const remembered = pathOf(last);
   if (remembered && (last === "kanban" || last === "desainUji" ? teams.some((t) => t.kind === "desain") : teams.some((t) => `board:${t.slug}` === last))) return remembered;
   const first = teams.find((t) => t.kind === "desain") || teams[0];

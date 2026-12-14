@@ -249,12 +249,10 @@ export default function BoardSettingsPage() {
           <section className="card card-pad-lg stack" aria-labelledby="ab-legacy">
             <h2 id="ab-legacy" className="h-section" style={{ margin: 0 }}>Board Tim Desain</h2>
             <p className="small muted" style={{ margin: 0 }}>
-              Tim Desain masih memakai board lama: Request → On Progress → Delay → Finish, form request publik, waktu kerja, dan pemindahan lampiran ke Google Drive.
-              Kolom dan kategori belum bisa diatur di sini. Yang diatur di sini: siapa anggota Tim Desain (pilihan PIC) dan tamu.
+              Kolom Desain tetap (Request → On Progress → Delay → Finish) dengan form request publik dan waktu kerja. Yang diatur di sini: anggota Tim Desain (pilihan PIC) dan tamu.
             </p>
             <Link to="/tim" className="btn btn-secondary" style={{ alignSelf: "flex-start" }}>Buka board Desain</Link>
           </section>
-          <TrialSection />
           </div>
           <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
         </div>
@@ -294,17 +292,3 @@ export default function BoardSettingsPage() {
   );
 }
 
-// Uji coba Desain (10 Des 2026): tampilan baru atas data task Desain yang sama (/tim/desain-uji). Salinan kartu (salin_desain_ke_uji) tidak dipakai lagi.
-function TrialSection() {
-  return (
-    <section className="card card-pad-lg stack" aria-labelledby="ab-trial">
-      <h2 id="ab-trial" className="h-section" style={{ margin: 0 }}>Uji coba tampilan baru</h2>
-      <p className="small muted" style={{ margin: 0 }}>
-        Task Desain yang sama dalam tampilan board baru. Pekerjaan di sini juga terlihat di board Desain.
-      </p>
-      <span className="row" style={{ gap: 8 }}>
-        <Link to="/tim/desain-uji" className="btn btn-secondary">Buka Desain (uji coba)</Link>
-      </span>
-    </section>
-  );
-}

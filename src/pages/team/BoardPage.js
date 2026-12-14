@@ -42,7 +42,7 @@ const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-w
 export default function BoardPage({ variant = "classic" }) {
   const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly, copyRequestLink, exportCsv } = useOutletContext();
   const uji = variant === "uji";
-  const base = uji ? "/tim/desain-uji" : "/tim";
+  const base = "/tim"; // 14 Des 2026: tampilan uji coba kini dipakai di /tim (satu-satunya board Desain)
   const [stat, setStat] = useState(""); // uji: kartu angka yang dipilih (request | on_progress | delay | late | finish)
   const location = useLocation();
   const kanbanRef = useRef(null);
