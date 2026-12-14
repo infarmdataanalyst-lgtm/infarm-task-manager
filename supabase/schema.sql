@@ -380,7 +380,8 @@ set search_path = public
 as $$
 begin
   -- Task terarsip hanya bisa diubah SPV Tim Desain/admin, atau oleh sistem (tanpa akun: Edge Function hapus-lampiran / SQL Editor).
-  if old.deleted_at is not null and not public.is_design_lead() and public.current_email() <> '' then
+  if old.deleted_at is not null and not public.is_design_lead() and public.current_email() <> ''
+     and coalesce(current_setting('infarm.sistem', true), '') <> '1' then
     raise exception 'task_terhapus' using errcode = '42501';
   end if;
   -- Lampiran baru ditambahkan setelah lampiran lama dihapus otomatis: hitungan hapus otomatis berlaku lagi.
@@ -2380,6 +2381,9 @@ begin
   if existing.email is null then
     if e not like '%_@_%' then raise exception 'email_tidak_valid' using hint = 'Isi Gmail yang benar.'; end if;
     if length(trim(coalesce(p_name, ''))) = 0 then raise exception 'nama_wajib' using hint = 'Isi nama.'; end if;
+    if exists (select 1 from public.team_members where lower(trim(name)) = lower(trim(p_name))) then
+      raise exception 'nama_dipakai' using hint = 'Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.';
+    end if;
     insert into public.team_members (email, name, role, color, active) values (e, trim(p_name), 'anggota', coalesce(nullif(p_color, ''), '#00843b'), true);
   elsif existing.role <> 'anggota' then
     raise exception 'sudah_terdaftar' using hint = 'Email ini sudah terdaftar dengan peran lain. Hubungi Admin.';
@@ -2413,6 +2417,58 @@ begin
   update public.team_members set active = p_active where email = t.email;
 end;
 $$;
+
+-- Ganti nama akun (14 Des 2026). Nama dipakai sebagai PIC (task, checklist, kartu, subtask, produk Prodev), jadi ikut diganti di sana,
+-- kecuali bila nama lama dipakai beberapa akun (tidak jelas PIC itu milik siapa): saat itu hanya nama akunnya yang berubah.
+-- Riwayat, komentar, dan penulis update tidak diubah (catatan masa lalu). Admin: semua akun; SPV: Anggota di timnya (seperti atur_aktif_anggota).
+-- Nama baru harus unik (huruf besar/kecil disamakan). Perubahan PIC dicatat di riwayat task/kartu atas nama pelaku.
+create or replace function public.ubah_nama_anggota(p_email text, p_name text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  t public.team_members;
+  v_new text := trim(coalesce(p_name, ''));
+  v_shared boolean;
+  n_task int := 0; n_check int := 0; n_card int := 0; n_sub int := 0; n_prod int := 0;
+begin
+  select * into t from public.team_members where email = lower(trim(p_email));
+  if t.email is null then raise exception 'tidak_ada' using hint = 'Anggota tidak ditemukan.'; end if;
+  if not public.is_admin() and not (t.role = 'anggota' and exists (
+      select 1 from public.board_members m join public.boards b on b.id = m.board_id
+      where m.email = t.email and public.is_spv_of(b.division_id))) then
+    raise exception 'tidak_boleh' using hint = 'Aksi ini tidak diizinkan untuk akunmu.';
+  end if;
+  if length(v_new) = 0 then raise exception 'nama_wajib' using hint = 'Isi nama.'; end if;
+  if length(v_new) > 80 then raise exception 'nama_panjang' using hint = 'Nama maksimal 80 huruf.'; end if;
+  if v_new = t.name then return jsonb_build_object('diganti', false); end if;
+  if exists (select 1 from public.team_members where email <> t.email and lower(trim(name)) = lower(v_new)) then
+    raise exception 'nama_dipakai' using hint = 'Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.';
+  end if;
+  v_shared := exists (select 1 from public.team_members where email <> t.email and name = t.name);
+
+  update public.team_members set name = v_new where email = t.email;
+  if not v_shared then
+    perform set_config('infarm.sistem', '1', true);
+    update public.tasks set pic = v_new where pic = t.name;
+    get diagnostics n_task = row_count;
+    update public.task_checklist set assignee = v_new where assignee = t.name;
+    get diagnostics n_check = row_count;
+    update public.cards set pic = v_new where pic = t.name;
+    get diagnostics n_card = row_count;
+    update public.subtasks set pic = v_new where pic = t.name;
+    get diagnostics n_sub = row_count;
+    update public.prodev_projects set pic = v_new where pic = t.name;
+    get diagnostics n_prod = row_count;
+    perform set_config('infarm.sistem', '', true);
+  end if;
+  return jsonb_build_object('diganti', true, 'nama_sama', v_shared, 'task', n_task, 'checklist', n_check, 'kartu', n_card, 'subtask', n_sub, 'prodev', n_prod);
+end;
+$$;
+revoke all on function public.ubah_nama_anggota(text, text) from public;
+grant execute on function public.ubah_nama_anggota(text, text) to authenticated;
 
 revoke all on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) from public;
 grant execute on function public.tambah_anggota_tim(text, text, text, uuid[]), public.atur_aktif_anggota(text, boolean) to authenticated;

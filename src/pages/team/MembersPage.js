@@ -1,11 +1,11 @@
 // /tim/anggota — admin (developer) mengelola siapa yang boleh masuk (login Google) dan perannya (lib/roles.js).
-// Nama tidak bisa diubah setelah dibuat karena PIC dan pengerja checklist disimpan dengan nama.
+// Nama bisa diganti (14 Des 2026, ubah_nama_anggota): PIC task, checklist, kartu, dan subtask yang memakai nama lama ikut diganti.
 
 import React, { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { Trash2, UserPlus } from "lucide-react";
+import { Pencil, Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
-import { addMember, removeMember, updateMember } from "../../data/members";
+import { addMember, removeMember, renameMember, updateMember } from "../../data/members";
 import { Avatar, Modal, Pager, useAction } from "../../components/ui";
 import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
@@ -75,6 +75,20 @@ export default function MembersPage() {
   // Nama dipakai sebagai PIC, jadi nama yang sama di beberapa akun tidak bisa dibedakan (14 Des 2026).
   const sameName = (name) => allMembers.filter((x) => x.name.trim().toLowerCase() === String(name || "").trim().toLowerCase()).length;
   const [confirmRemove, setConfirmRemove] = useState(null);
+  const [renaming, setRenaming] = useState(null); // { m, name }
+  const saveName = async (e) => {
+    e.preventDefault();
+    const { m, name } = renaming;
+    let res = null;
+    const ok = await run(async () => {
+      res = await renameMember(m.email, name);
+      refreshAuth();
+    }, `Nama ${m.name} diganti menjadi ${name.trim()}.`);
+    if (ok) {
+      setRenaming(null);
+      if (res?.nama_sama) showToast(`Nama diganti. PIC bernama ${m.name} tidak ikut diganti karena nama itu dipakai akun lain; ganti PIC-nya dari detail task/kartu bila perlu.`);
+    }
+  };
 
   const change = (m, fields, message) => run(async () => {
     await updateMember(m.email, fields);
@@ -135,7 +149,11 @@ export default function MembersPage() {
             <div key={m.email} className={`member-row ${m.active ? "" : "inactive"}`}>
               <Avatar name={m.name} email={m.email} color={m.color} size={36} />
               <span className="grow member-who">
-                <strong>{m.name}{self ? " (kamu)" : ""}</strong>
+                <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+                  <strong>{m.name}{self ? " (kamu)" : ""}</strong>
+                  <button type="button" className="icon-btn icon-btn-plain member-rename" aria-label={`Ganti nama ${m.name}`} title="Ganti nama" disabled={busy}
+                    onClick={() => setRenaming({ m, name: m.name })}><Pencil size={14} /></button>
+                </span>
                 <span className="small muted">{m.email}</span>
                 <MemberScope m={m} boards={boards} divisions={divisions} />
                 {sameName(m.name) > 1 && <span className="small" style={{ color: "var(--amber-700, #b45309)" }}>Nama sama dengan {sameName(m.name) - 1} akun lain: PIC dan foto dengan nama ini tidak bisa dibedakan.</span>}
@@ -185,10 +203,37 @@ export default function MembersPage() {
         </button>
         <p className="hint">
           Bila Google Cloud (Google Auth Platform → Audience) masih berstatus Testing, tambahkan juga Gmail ini di Test users.
-          Nama tidak bisa diubah setelah dibuat karena dipakai sebagai PIC di task. Avatar memakai foto akun Google setelah orang itu masuk; sebelum itu inisial dua huruf dengan warna otomatis.
+          Nama bisa diganti lewat ikon pensil; PIC dan pengerja checklist yang memakai nama lama ikut diganti. Pakai nama yang berbeda untuk setiap akun. Avatar memakai foto akun Google setelah orang itu masuk; sebelum itu inisial dua huruf dengan warna otomatis.
         </p>
       </form>
 
+      {renaming && (
+        <Modal labelledBy="ganti-nama" onClose={() => setRenaming(null)}>
+          <form className="stack" onSubmit={saveName}>
+            <h2 id="ganti-nama" className="h-section">Ganti nama {renaming.m.name}</h2>
+            <p className="small muted" style={{ margin: 0 }}>{renaming.m.email}</p>
+            <div className="field">
+              <label className="label" htmlFor="ganti-nama-input">Nama tampilan</label>
+              <input id="ganti-nama-input" className="input" required maxLength={80} autoFocus value={renaming.name} onChange={(e) => setRenaming({ ...renaming, name: e.target.value })} />
+            </div>
+            {renaming.name.trim() && renaming.name.trim().toLowerCase() !== renaming.m.name.trim().toLowerCase() && sameName(renaming.name) > 0 && (
+              <p className="error-text" role="alert" style={{ margin: 0 }}>Nama ini sudah dipakai akun lain.</p>
+            )}
+            <p className="small" style={{ margin: 0, color: "var(--zinc-700)" }}>
+              {sameName(renaming.m.name) > 1
+                ? `Nama ${renaming.m.name} dipakai ${sameName(renaming.m.name)} akun, jadi PIC yang memakai nama itu tidak ikut diganti (tidak jelas milik siapa).`
+                : `PIC task Desain, pengerja checklist, PIC kartu, dan PIC subtask bernama ${renaming.m.name} ikut diganti dan tercatat di riwayatnya. Riwayat dan komentar lama tetap memakai nama lama.`}
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-neutral" onClick={() => setRenaming(null)}>Batal</button>
+              <button type="submit" className="btn btn-primary"
+                disabled={busy || !renaming.name.trim() || renaming.name.trim() === renaming.m.name || (renaming.name.trim().toLowerCase() !== renaming.m.name.trim().toLowerCase() && sameName(renaming.name) > 0)}>
+                Simpan nama
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {confirmRemove && (
         <Modal labelledBy="hapus-anggota" onClose={() => setConfirmRemove(null)}>
           <h2 id="hapus-anggota" className="h-section">Hapus {confirmRemove.name} dari daftar?</h2>
