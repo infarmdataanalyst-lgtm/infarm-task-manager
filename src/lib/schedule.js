@@ -19,13 +19,24 @@ export const startOfWeek = (d) => {
 export const todayYmd = () => ymd(new Date());
 const localDay = (iso) => (iso ? ymd(new Date(iso)) : null);
 
+// Yang sudah selesai berakhir di tanggal selesainya, bukan di deadline (14 Des 2026): selesai lebih awal = bar lebih pendek,
+// selesai terlambat = bar memanjang sampai tanggal selesai. Deadline tetap disebut di keterangan.
+const fmtShort = (s) => parseYmd(s).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+function doneSpan(start, end, doneDay) {
+  if (!doneDay) return { start, end, note: "" };
+  const s = start && start <= doneDay ? start : null;
+  const note = ` · selesai ${fmtShort(doneDay)}${end && end !== doneDay ? ` (deadline ${fmtShort(end)})` : ""}`;
+  return { start: s && s !== doneDay ? s : null, end: doneDay, note };
+}
+
 // Rentang item: [awal, akhir] (YYYY-MM-DD). Hanya satu tanggal = titik.
 export const itemSpan = (it) => [it.start || it.end, it.end || it.start];
 
 // Item subtask (board umum).
 export function subtaskItem(board, card, s, color) {
+  const span = doneSpan(s.startDate, s.dueDate, s.done ? localDay(s.doneAt) : null);
   return {
-    id: `s-${s.id}`, title: s.title, sub: `${card.title}${s.pic ? ` · ${s.pic}` : ""}`, start: s.startDate, end: s.dueDate,
+    id: `s-${s.id}`, title: s.title, sub: `${card.title}${s.pic ? ` · ${s.pic}` : ""}${span.note}`, start: span.start, end: span.end,
     color, late: isSubtaskLate(s), done: s.done, href: `/tim/board/${board.slug}/kartu/${card.id}`, pic: s.pic, cardId: card.id, boardSlug: board.slug,
   };
 }
@@ -43,20 +54,25 @@ export function planItems(board, card) {
 // Target kartu (titik) bila ada.
 export function cardTargetItem(board, card, color) {
   if (!card.targetDate) return null;
+  const done = groupOf(board, card) === "selesai";
+  const span = doneSpan(null, card.targetDate, done ? localDay(card.columnSince) : null);
   return {
-    id: `k-${card.id}`, title: `Target: ${card.title}`, sub: board.name, start: null, end: card.targetDate, color,
-    done: groupOf(board, card) === "selesai", href: `/tim/board/${board.slug}/kartu/${card.id}`, pic: card.pic, cardId: card.id, boardSlug: board.slug, target: true,
+    id: `k-${card.id}`, title: done ? card.title : `Target: ${card.title}`, sub: `${board.name}${span.note}`, start: null, end: span.end, color,
+    done, href: `/tim/board/${board.slug}/kartu/${card.id}`, pic: card.pic, cardId: card.id, boardSlug: board.slug, target: true,
   };
 }
 
 // Task Desain: mulai dikerjakan (atau masuk) sampai deadline.
 export function taskItem(t, color) {
-  const start = t.status === "request" ? null : localDay(t.startedAt || t.createdAt);
-  const end = t.dueDate || null;
+  const start0 = t.status === "request" ? null : localDay(t.startedAt || t.createdAt);
+  const due = t.dueDate || null;
+  const span = t.status === "finish" && t.finishedAt
+    ? doneSpan(start0, due, localDay(t.finishedAt))
+    : { start: start0 && due && start0 > due ? due : start0, end: due, note: "" };
   return {
-    id: `t-${t.id}`, title: t.title, sub: `${t.requesterName} (${t.division})${t.pic ? ` · ${t.pic}` : ""}`,
-    start: start && end && start > end ? end : start, end, color,
-    late: t.status !== "finish" && !!end && end < todayYmd(), done: t.status === "finish", href: `/tim/task/${t.id}`, pic: t.pic, boardSlug: "desain",
+    id: `t-${t.id}`, title: t.title, sub: `${t.requesterName} (${t.division})${t.pic ? ` · ${t.pic}` : ""}${span.note}`,
+    start: span.start, end: span.end, color,
+    late: t.status !== "finish" && !!due && due < todayYmd(), done: t.status === "finish", href: `/tim/task/${t.id}`, pic: t.pic, boardSlug: "desain",
   };
 }
 

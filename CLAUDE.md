@@ -276,6 +276,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `Avatar` prop `email`). Sebelumnya hanya per nama, padahal nama tidak unik: beberapa akun bernama sama (mis. "Admin") tampil dengan foto akun yang terakhir dimuat. Daftar orang (Anggota, Divisi & tim,
 > Atur board, menu akun, Kinerja pegawai, profil) memakai email; tempat yang hanya punya nama (PIC) memakai inisial bila nama itu dipakai beberapa akun. Halaman Anggota memberi peringatan nama ganda
 > dan menolak menambah akun dengan nama yang sudah dipakai.
+> **14 Des 2026, jadwal yang sudah selesai (masukan pemilik proyek):** di Kalender dan Timeline (semua tim, bukan hanya Desain) item yang sudah selesai berakhir di **tanggal selesainya**,
+> bukan di deadline (`doneSpan()` di `src/lib/schedule.js`): task Desain = `finishedAt`, subtask = `doneAt`, target kartu yang selesai = `columnSince` (titik di tanggal selesai). Selesai lebih awal = bar lebih pendek,
+> selesai terlambat = bar sampai tanggal selesai; keterangan "selesai 20 Des (deadline 31 Des)". Task Desain selesai tanpa deadline kini tampil di tanggal selesainya.
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

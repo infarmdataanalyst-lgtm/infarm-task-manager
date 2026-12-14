@@ -373,7 +373,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
         <span><i className="lg-point" /> Hanya deadline</span>
         <span><i className="lg-plan" /> Rencana tahap</span>
         <span><i className="lg-late" /> Lewat deadline</span>
-        <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai</span>
+        <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai (sampai tanggal selesai)</span>
         {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask</span>}
       </div>
     </div>
@@ -459,7 +459,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
             );
           })}
         </div>
-        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai. Klik untuk membuka detailnya.</span>
+        <span className="small muted">Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai, berakhir di tanggal selesainya (deadline ada di keterangan). Klik untuk membuka detailnya.</span>
       </div>
       {sidebar !== false && (
         <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>
