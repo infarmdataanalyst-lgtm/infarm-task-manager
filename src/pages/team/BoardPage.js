@@ -405,7 +405,7 @@ export default function BoardPage({ variant = "classic" }) {
 function DesignSchedule({ view, tasks, designers, colorOf, base = "/tim" }) {
   const items = tasks.filter((t) => t.dueDate && (t.status !== "finish" || daysBetween(t.finishedAt || t.dueDate, new Date()) <= 30)).map((t) => ({ ...taskItem(t, colorOf(t.pic)), href: `${base}/task/${t.id}` }));
   if (view === "kalender") return <CalendarView items={items} />;
-  const rows = [...designers.map((d) => ({ key: d.email, label: <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={d.name} color={colorOf(d.name)} size={24} /><span className="tl-rowlabel"><strong>{d.name}</strong><span className="small muted">{items.filter((it) => it.pic === d.name && !it.done).length} task aktif</span></span></span>, items: items.filter((it) => it.pic === d.name) }))];
+  const rows = [...designers.map((d) => ({ key: d.email, label: <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={d.name} email={d.email} color={colorOf(d.name)} size={24} /><span className="tl-rowlabel"><strong>{d.name}</strong><span className="small muted">{items.filter((it) => it.pic === d.name && !it.done).length} task aktif</span></span></span>, items: items.filter((it) => it.pic === d.name) }))];
   const none = items.filter((it) => !it.pic || !designers.some((d) => d.name === it.pic));
   if (none.length) rows.push({ key: "none", label: <span className="tl-rowlabel"><strong>Belum ada PIC</strong><span className="small muted">di kolom Request</span></span>, items: none });
   const unscheduled = tasks.filter((t) => !t.dueDate && t.status !== "finish").map((t) => ({ id: t.id, title: t.title, sub: `${t.requesterName} (${t.division})`, href: `${base}/task/${t.id}` }));

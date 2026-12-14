@@ -113,7 +113,7 @@ export default function PersonPage() {
         {back}
         <div className="pd-title-row">
           <span className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
-            <Avatar name={person.name} color={person.color} size={44} />
+            <Avatar name={person.name} email={person.email} color={person.color} size={44} />
             <span className="stack" style={{ gap: 2 }}>
               <span className="row" style={{ gap: 10 }}><h1 className="h-page" style={{ margin: 0 }}>{person.name}</h1><StatusPill status={s.status} /></span>
               <span className="small muted">{role ? `${roleLabel(role)} · ` : ""}{person.teams.map((t) => `${t.divisionName} › ${t.name}`).join(" · ")}</span>

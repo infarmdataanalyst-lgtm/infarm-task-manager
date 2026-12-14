@@ -107,8 +107,8 @@ export function InactiveTag({ name }) {
 
 // Avatar (16.2): foto akun Google bila ada (gagal dimuat = inisial), selain itu inisial dua huruf dengan warna otomatis dari identityOf().
 // Prop color hanya cadangan untuk nama yang bukan anggota (mis. "+3").
-export function Avatar({ name, color, size = 24, label }) {
-  const id = identityOf(name);
+export function Avatar({ name, email, color, size = 24, label }) {
+  const id = identityOf(name, email);
   const [broken, setBroken] = useState(false);
   const photo = id?.photo && !broken ? id.photo : null;
   const text = label ?? (id?.initials || initialsOf(name));

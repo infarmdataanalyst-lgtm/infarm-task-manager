@@ -135,14 +135,14 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
       </div>
       <ul className="ab-members">
         {board.spvEmail && (
-          <li><Avatar name={nameOf(board.spvEmail)} color={colorOf(nameOf(board.spvEmail))} size={24} /><strong>{nameOf(board.spvEmail)}</strong><span className="muted small grow">SPV divisi (otomatis)</span></li>
+          <li><Avatar name={nameOf(board.spvEmail)} email={board.spvEmail} color={colorOf(nameOf(board.spvEmail))} size={24} /><strong>{nameOf(board.spvEmail)}</strong><span className="muted small grow">SPV divisi (otomatis)</span></li>
         )}
         {auto.map((m) => (
-          <li key={m.email}><Avatar name={m.name} color={colorOf(m.name)} size={24} /><strong>{m.name}</strong><span className="muted small grow">anggota (peran {roleLabel(m.role)})</span></li>
+          <li key={m.email}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={24} /><strong>{m.name}</strong><span className="muted small grow">anggota (peran {roleLabel(m.role)})</span></li>
         ))}
         {(allShown ? listed : listed.slice(0, 10)).map((m) => (
           <li key={m.email}>
-            <Avatar name={nameOf(m.email)} color={colorOf(nameOf(m.email))} size={24} /><strong>{nameOf(m.email)}</strong>
+            <Avatar name={nameOf(m.email)} email={m.email} color={colorOf(nameOf(m.email))} size={24} /><strong>{nameOf(m.email)}</strong>
             <Select className="select select-sm grow" value={m.access} disabled={busy} aria-label={`Akses ${nameOf(m.email)}`} onChange={(e) => run(() => setBoardMember(board, m.email, e.target.value), "Akses diubah.")}>
               <option value="anggota">anggota</option>
               <option value="tamu">tamu: lihat dan komentar</option>
