@@ -81,6 +81,7 @@ export default function TeamAnalyticsPage() {
   const projects = useMemo(() => (board ? allCards.filter((c) => c.boardId === board.id) : []), [allCards, board]);
   const now = useNow(60000);
   const [params, setParams] = useSearchParams();
+  const [allPics, setAllPics] = useState(false);
   const dari = params.get("dari");
   const sampai = params.get("sampai");
   const isCustom = !!dari && !!sampai && !rangeError(dari, sampai);
@@ -245,7 +246,8 @@ export default function TeamAnalyticsPage() {
         <h2 id="ap-pic" className="h-section">Kinerja tiap PIC</h2>
         {data.pics.length === 0 && <p className="muted">Belum ada {W.item} dengan PIC.</p>}
         <div className="db-grid">
-          {data.pics.map((p) => (
+          {/* Banyak orang (14 Des 2026): 6 kartu pertama, sisanya lewat tombol; perbandingan semua orang ada di bagian Per orang. */}
+          {(allPics ? data.pics : data.pics.slice(0, 6)).map((p) => (
             <div key={p.name} className="card card-pad-lg stack">
               <span className="row" style={{ gap: 10 }}>
                 <Avatar name={p.name} color={colorOf(p.name)} size={32} />
@@ -261,6 +263,7 @@ export default function TeamAnalyticsPage() {
             </div>
           ))}
         </div>
+        {data.pics.length > 6 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllPics(!allPics)}>{allPics ? "Tampilkan 6 saja" : `Tampilkan ${data.pics.length - 6} PIC lainnya`}</button>}
       </section>
 
       {usesCategory(board) && <section className="card card-pad-lg stack" aria-labelledby="ap-cat">

@@ -4,8 +4,12 @@
 // Tab ada di path (bukan ?tab=) supaya pilihan periode Kinerja tidak menghapusnya.
 
 import React, { useMemo } from "react";
-import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
-import { ChevronLeft, Columns3 } from "lucide-react";
+import { DashTop, useDashPeriod } from "./DashboardPage";
+import { Beeswarm, Dumbbell, Heatmap, Lollipop, PersonLabel } from "./DashCharts";
+import { lastDays, median, peopleInTeam } from "../../lib/dashData";
+import { Link, useLocation, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { customPeriods, rangeError } from "../../lib/periods";
+import { Columns3 } from "lucide-react";
 import { Avatar, useNow } from "../../components/ui";
 import { fmtDate } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
@@ -19,15 +23,26 @@ import { personPath } from "../../lib/people";
 export default function TeamSummaryPage({ tab = "sekarang" }) {
   const { slug } = useParams();
   const { search } = useLocation();
-  const { tasks, member, colorOf } = useOutletContext();
+  const { tasks, member, colorOf, members = [] } = useOutletContext();
   const { boards, cards, divisions, loading } = useBoards();
   const now = useNow(60000);
   const team = useMemo(() => visibleTeams({ boards, divisions, member }).find((t) => t.key === slug), [boards, divisions, member, slug]);
 
+  const allTeams = visibleTeams({ boards, divisions, member });
+  const manyDivs = new Set(allTeams.map((t) => t.division)).size > 1;
+  const divTeams = team ? allTeams.filter((t) => t.division === team.division).length : 0;
+  // Jejak (14 Des 2026, Page 17): Dashboard › Divisi › Tim; tingkat yang dilewati (satu divisi / satu tim) tidak ditulis.
+  const crumbs = [
+    ...(manyDivs ? [{ label: "Dashboard", to: "/tim/dashboard" }] : []),
+    ...(team && (manyDivs || divTeams > 1) ? [{ label: team.divisionName || "Divisi", to: `/tim/dashboard/divisi/${team.division}` }] : []),
+    { label: team ? team.name : "Tim" },
+  ];
+  if (!manyDivs && crumbs.length === 1) crumbs[0] = { label: `Dashboard ${crumbs[0].label}` };
+
   if (!team) {
     return (
       <>
-        <Link to="/tim/dashboard" className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Semua tim</Link>
+        <DashTop crumbs={[{ label: "Dashboard", to: "/tim/dashboard" }, { label: "Tim" }]} />
         <p className="empty-box">{loading ? "Memuat…" : "Tim ini tidak ditemukan atau tidak tersedia untuk akunmu."}</p>
       </>
     );
@@ -42,22 +57,23 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
 
   return (
     <>
-      <div className="stack" style={{ gap: 10 }}>
-        <Link to="/tim/dashboard" className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Semua tim</Link>
-        <div className="pd-title-row">
-          <h1 className="h-page div-team" style={{ margin: 0 }}>{team.divisionName} <span className="sep" aria-hidden="true">|</span> {team.name}</h1>
-          <div className="row" style={{ gap: 10 }}>
-            <div className="segmented" role="tablist" aria-label="Ringkasan tim">
-              <Link to={base} role="tab" aria-selected={tab === "sekarang"} className={`seg-link ${tab === "sekarang" ? "on" : ""}`}>Sekarang</Link>
-              <Link to={`${base}/kinerja${tab === "kinerja" ? search : ""}`} role="tab" aria-selected={tab === "kinerja"} className={`seg-link ${tab === "kinerja" ? "on" : ""}`}>Kinerja</Link>
-            </div>
-            <Link to={team.href} className="btn btn-outline"><Columns3 size={16} aria-hidden="true" /> Buka board</Link>
+      <DashTop crumbs={crumbs} extra={(
+        <>
+          <div className="segmented" role="tablist" aria-label="Ringkasan tim">
+            <Link to={base} role="tab" aria-selected={tab === "sekarang"} className={`seg-link ${tab === "sekarang" ? "on" : ""}`}>Sekarang</Link>
+            <Link to={`${base}/kinerja${tab === "kinerja" ? search : ""}`} role="tab" aria-selected={tab === "kinerja"} className={`seg-link ${tab === "kinerja" ? "on" : ""}`}>Kinerja</Link>
           </div>
-        </div>
-      </div>
+          <Link to={team.href} className="btn btn-outline"><Columns3 size={16} aria-hidden="true" /> Buka board</Link>
+        </>
+      )} />
 
       {tab === "kinerja" ? (
-        team.kind === "desain" ? <AnalyticsPage embedded /> : <TeamAnalyticsPage embedded />
+        team.kind === "desain" ? <AnalyticsPage embedded /> : (
+          <>
+            <TeamAnalyticsPage embedded />
+            {canSeePeople(member) && <PeopleCompare team={team} members={members} tasks={tasks} cards={cards} />}
+          </>
+        )
       ) : empty ? (
         <p className="empty-box">Tim ini belum punya kartu, jadi belum ada ringkasan dan kinerja.</p>
       ) : (
@@ -127,5 +143,63 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
         </>
       )}
     </>
+  );
+}
+
+// Per orang di satu tim board (14 Des 2026, mockup Page 18 nomor 18.3; hanya SPV, Direksi, Admin): selesai (lollipop, urut terbanyak),
+// tepat waktu periode lalu → sekarang (dumbbell), sebaran median hari kerja per pekerjaan (beeswarm), ritme harian per orang (heatmap).
+// Periode = Minggu ini / Bulan ini dari ?periode= (sama dengan Dashboard); tab Kinerja di bawahnya punya pilihan periodenya sendiri.
+function PeopleCompare({ team, members, tasks, cards }) {
+  // Periode = pilihan di tab Kinerja di atasnya (Minggu ini / Bulan ini / Pilih tanggal), dari URL.
+  const period = useDashPeriod();
+  const [params] = useSearchParams();
+  const dari = params.get("dari");
+  const sampai = params.get("sampai");
+  const custom = !!dari && !!sampai && !rangeError(dari, sampai);
+  const cmp = useMemo(() => (custom ? customPeriods(dari, sampai, period.now) : period.cmp), [custom, dari, sampai, period.now, period.cmp]);
+  const [showAll, setShowAll] = React.useState(false);
+  const names = useMemo(() => {
+    const emails = new Set((team.board?.members || []).filter((m) => m.access === "anggota").map((m) => m.email));
+    const fromBoard = members.filter((m) => emails.has(m.email)).map((m) => m.name);
+    const fromCards = cards.filter((c) => c.boardId === team.board.id).flatMap((c) => [c.pic, ...c.subtasks.map((x) => x.pic)]).filter(Boolean);
+    return [...new Set([...fromBoard, ...fromCards])];
+  }, [team, members, cards]);
+  const days = useMemo(() => lastDays(period.weeks), [period.weeks]);
+  const rows = useMemo(() => peopleInTeam(team, names, { tasks, cards }, { range: cmp.current, prev: cmp.previous, days }), [team, names, tasks, cards, cmp, days]);
+  if (!names.length) return null;
+  const byDone = [...rows].sort((a, b) => b.done - a.done || a.name.localeCompare(b.name));
+  const shown = showAll ? byDone : byDone.slice(0, 8);
+  const label = (n) => <PersonLabel name={n} to={personPath(n)} />;
+  const med = median(rows.map((x) => x.medianDays).filter((x) => x !== null));
+  const pw = custom ? "di periode ini" : period.periodWord;
+  return (
+    <section className="stack" style={{ gap: 12 }} aria-labelledby="ts-people-cmp">
+      <div className="dh-sec-head">
+        <h2 id="ts-people-cmp" className="h-section" style={{ margin: 0 }}>Perbandingan antar orang</h2>
+        <span className="small muted">periode sama dengan pilihan di atas</span>
+      </div>
+      <div className="dh-two">
+        <div className="card card-pad-lg stack">
+          <strong>Selesai {pw}</strong>
+          <span className="small muted">Kartu sebagai PIC + subtask miliknya, urut terbanyak; angka {cmp.prevLabel} di kanan.</span>
+          <Lollipop rows={shown.map((x) => ({ key: x.name, label: label(x.name), value: x.done, prev: x.donePrev }))} note={(r) => `(lalu ${r.prev})`} />
+          {byDone.length > 8 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(!showAll)}>{showAll ? "Tampilkan 8 saja" : `Tampilkan ${byDone.length - 8} lainnya`}</button>}
+        </div>
+        <div className="card card-pad-lg stack">
+          <strong>Tepat waktu: {cmp.prevLabel} → {pw}</strong>
+          <span className="small muted">Hanya pekerjaan yang punya deadline/target. Hijau membaik, merah memburuk.</span>
+          <Dumbbell rows={shown.map((x) => ({ key: x.name, name: x.name, label: label(x.name), now: x.pct, prev: x.pctPrev }))} max={100} unit="%" prevLabel="lalu" />
+        </div>
+      </div>
+      <div className="card card-pad-lg stack">
+        <strong>Sebaran waktu per kartu ({pw})</strong>
+        <span className="small muted">Tiap titik = satu orang (median hari kerja dari kartu dibuat sampai selesai). Garis putus-putus = median tim; merah = lebih dari 1,5 kali median.</span>
+        <Beeswarm points={rows.map((x) => ({ name: x.name, value: x.medianDays }))} median={med} />
+      </div>
+      <div className="card card-pad-lg stack">
+        <strong>Ritme harian per orang</strong>
+        <Heatmap rows={shown.map((x) => ({ key: x.name, label: x.name, values: x.daily }))} days={days} />
+      </div>
+    </section>
   );
 }

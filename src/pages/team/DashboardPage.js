@@ -1,24 +1,28 @@
-// /tim/dashboard — Dashboard semua tim yang terlihat akun ini. 10 Des 2026 sore (mockup Page 9 nomor 9.5, menggantikan tabel Semua tim 7.A):
+// /tim/dashboard — Dashboard utama (14 Des 2026, mockup Page 17 nomor 17.1 + Page 18 nomor 18.1): semua divisi yang terlihat,
+// satu kartu per divisi (angka, aliran masuk vs selesai 8 minggu, meter tepat waktu), posisi divisi (gelembung), Perlu perhatian.
+// Kinerja pegawai pindah ke tingkat divisi (DivisionPage). Akun yang hanya melihat satu divisi langsung dialihkan ke divisinya,
+// Anggota dengan satu tim langsung ke ringkasan timnya.
+// Riwayat: /tim/dashboard — Dashboard semua tim yang terlihat akun ini. 10 Des 2026 sore (mockup Page 9 nomor 9.5, menggantikan tabel Semua tim 7.A):
 // angka utama + tren, kartu Kondisi tim (batang status), Kinerja pegawai (Kartu 9.5A / Peta 9.5B, otomatis Peta bila lebih dari PETA_FROM orang,
 // tombol Kartu | Peta diingat per akun, HP selalu Kartu; hanya SPV/Direksi/Admin), dan Perlu perhatian (5 teratas).
 // Klik tim = ringkasan tim (/tim/dashboard/:tim); klik orang = profil (/tim/dashboard/orang/:nama).
 
 import React, { useMemo, useState } from "react";
-import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from "react-router-dom";
 import { Pager, useNow } from "../../components/ui";
-import { Select } from "../../components/Controls";
-import { canSeePeople } from "../../lib/roles";
-import { lastWeeks, personStats, PETA_FROM, STATUS, visiblePeople, withTeamContext } from "../../lib/people";
-import { GROUP_COLOR, GROUP_LEGEND, PeopleCards, PeopleMap, Spark, StackBar, useIsPhone } from "./PeopleViews";
 import { useBoards } from "../../data/useBoards";
-import { teamAttention, teamFlow, teamNumbers, visibleTeams } from "../../lib/teamOverview";
-import { ChevronRight, Download } from "lucide-react";
+import { teamAttention, teamNumbers, visibleTeams } from "../../lib/teamOverview";
+import { Download } from "lucide-react";
 import { cardRow, downloadText, taskRow, unifiedCsv } from "../../lib/csv";
 import { comparePeriods, toYmd } from "../../lib/periods";
+import { lastWeeks } from "../../lib/people";
+import { teamPerf } from "../../lib/dashData";
+import { Bubble, FlowChart, FlowLegend, flowVerdict, Meter } from "./DashCharts";
 
 const PEOPLE_PAGE = 15;
 
-export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tidak ada yang perlu perhatian." }) {
+export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tidak ada yang perlu perhatian.", bars = false }) {
+  const maxDays = Math.max(1, ...items.map((a) => a.days || 0));
   const [all, setAll] = useState(false);
   const [page, setPage] = useState(0);
   // "Tampilkan semua" dibagi 15 per halaman supaya daftar tetap pendek walau ada ratusan kartu (16.4).
@@ -35,6 +39,7 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
             <strong>{a.title}</strong>
             <span className="small muted">{a.sub}</span>
           </span>
+          {bars && <span className="db-alert-bar" aria-hidden="true"><span style={{ width: `${Math.max(4, ((a.days || 0) / maxDays) * 100)}%`, background: a.tone === "gagal" ? "#b91c1c" : "#d97706" }} /></span>}
           <span className="stack" style={{ gap: 2, alignItems: "flex-end" }}>
             <strong className="small" style={{ whiteSpace: "nowrap" }}>{a.days} hari</strong>
             {showTeam && <span className="small muted" style={{ whiteSpace: "nowrap" }}>{a.team}</span>}
@@ -51,238 +56,185 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
   );
 }
 
-// Kelompok divisi berurutan seperti visibleTeams (urutan divisi).
-function divGroups(rows) {
-  const m = new Map();
-  rows.forEach((r) => { if (!m.has(r.divisionName)) m.set(r.divisionName, []); m.get(r.divisionName).push(r); });
-  return [...m.entries()];
-}
-
-export default function DashboardPage() {
-  const { tasks, member, members = [], showToast } = useOutletContext();
-  const { boards, cards, divisions, privateBoards = [], allCards = [] } = useBoards();
+// Periode Dashboard dari URL (?periode=minggu) + 8 minggu terakhir; dipakai semua tingkat.
+export function useDashPeriod() {
   const now = useNow(60000);
-  const phone = useIsPhone();
   const [params, setParams] = useSearchParams();
   const periodKey = params.get("periode") === "minggu" ? "this_week" : "this_month";
   const cmp = useMemo(() => comparePeriods(periodKey, now), [periodKey, now]);
-  const periodWord = periodKey === "this_week" ? "minggu ini" : "bulan ini";
-  const scope = member.role === "spv" && member.spvDivisions?.length ? divisions.filter((d) => member.spvDivisions.includes(d.id)).map((d) => d.name).join(", ") : member.role === "anggota" ? "Timku" : "Semua divisi";
-
-  const teams = useMemo(() => visibleTeams({ boards, divisions, member }), [boards, divisions, member]);
   const weeks = useMemo(() => lastWeeks(now), [now]);
-  const rows = useMemo(() => teams.map((t) => ({ ...t, ...teamNumbers(t, { tasks, cards, now }), flow: teamFlow(t, { tasks, cards, range: cmp.current, prev: cmp.previous, weeks }) })), [teams, tasks, cards, now, cmp, weeks]);
-  const attention = useMemo(() => teams.flatMap((t) => teamAttention(t, { tasks, cards, now })).sort((a, b) => a.rank - b.rank || b.days - a.days), [teams, tasks, cards, now]);
+  const weekLabels = weeks.map((w) => `Minggu ${w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`);
+  return { now, periodKey, cmp, weeks, weekLabels, periodWord: periodKey === "this_week" ? "minggu ini" : "bulan ini", setPeriod: (k) => setParams(k === "this_week" ? { periode: "minggu" } : {}) };
+}
+
+// Angka gabungan sekelompok tim (satu divisi, atau semua): sekarang (aktif, terlambat, tertahan) + periode (selesai, tepat waktu, rata-rata hari, aliran 8 minggu).
+export function rollup(teams, ctx, period) {
+  const rows = teams.map((t) => ({ ...t, ...teamNumbers(t, ctx), perf: teamPerf(t, ctx, { range: period.cmp.current, prev: period.cmp.previous, weeks: period.weeks }) }));
   const sum = (f) => rows.reduce((n, r) => n + f(r), 0);
-  const totals = {
+  const withDays = rows.filter((r) => r.perf.avgDays !== null);
+  const daysDone = withDays.reduce((n, r) => n + r.perf.done, 0);
+  const onTime = sum((r) => r.perf.onTime);
+  const withDeadline = sum((r) => r.perf.withDeadline);
+  return {
+    rows,
     active: sum((r) => r.active), late: sum((r) => r.late), held: sum((r) => r.held),
-    done: sum((r) => r.flow.done), donePrev: sum((r) => r.flow.donePrev),
-    onTime: sum((r) => r.flow.onTime), withDeadline: sum((r) => r.flow.withDeadline),
-    weekly: weeks.map((_, i) => sum((r) => r.flow.weekly[i])),
+    done: sum((r) => r.perf.done), donePrev: sum((r) => r.perf.donePrev), onTime, withDeadline,
+    pct: withDeadline ? Math.round((onTime / withDeadline) * 100) : null,
+    avgDays: daysDone ? withDays.reduce((n, r) => n + r.perf.avgDays * r.perf.done, 0) / daysDone : null,
+    inWeekly: period.weeks.map((_, i) => sum((r) => r.perf.inWeekly[i])),
+    outWeekly: period.weeks.map((_, i) => sum((r) => r.perf.outWeekly[i])),
   };
-  const perTeam = (f) => rows.filter((r) => f(r)).map((r) => `${r.name} ${f(r)}`).join(" · ") || "tidak ada";
+}
 
-  // Kinerja pegawai: hanya SPV (divisinya), Direksi, Admin.
-  const showPeople = canSeePeople(member);
-  const stats = useMemo(() => {
-    if (!showPeople) return [];
-    return withTeamContext(visiblePeople(teams, { boards, members, member, privateBoards, divisions }).map((p) => personStats(p, { tasks, cards: allCards, range: cmp.current, now })))
-      .sort((a, b) => STATUS[a.status].rank - STATUS[b.status].rank || b.late - a.late || a.person.name.localeCompare(b.person.name));
-  }, [showPeople, teams, boards, members, member, privateBoards, divisions, tasks, allCards, cmp, now]);
-  const viewKey = `infarm_dash_view_${member.email}`;
-  const [chosen, setChosen] = useState(() => {
-    try {
-      return localStorage.getItem(viewKey);
-    } catch {
-      return null;
-    }
+// Export CSV format gabungan untuk tim tertentu (10 Des 2026).
+export function exportTeams(teams, { tasks, cards, showToast }, name) {
+  const out = teams.flatMap((t) => {
+    const team = { name: t.name, divisionName: t.divisionName };
+    if (t.kind === "desain") return tasks.map((x) => taskRow(x, team));
+    return cards.filter((c) => c.boardId === t.board.id).map((c) => cardRow(t.board, c, team));
   });
-  const choose = (v) => {
-    setChosen(v);
-    try {
-      localStorage.setItem(viewKey, v);
-    } catch {}
-  };
-  const view = phone ? "kartu" : chosen || (stats.length > PETA_FROM ? "peta" : "kartu");
-  // Banyak pegawai (16.4): saring divisi, tim, status, cari nama; 15 orang per halaman. Saringan diingat per akun.
-  const pfKey = `infarm_dash_people_${member.email}`;
-  const [pf, setPfRaw] = useState(() => { try { const saved = JSON.parse(localStorage.getItem(pfKey) || "{}"); return { div: saved.div || "", team: saved.team || "", status: saved.status || "", q: "" }; } catch { return { div: "", team: "", status: "", q: "" }; } });
-  const [pPage, setPPage] = useState(0);
-  const setPf = (patch) => {
-    const next = { ...pf, ...patch };
-    setPfRaw(next);
-    setPPage(0);
-    try { localStorage.setItem(pfKey, JSON.stringify({ div: next.div, team: next.team, status: next.status })); } catch {}
-  };
-  const peopleDivs = [...new Map(stats.flatMap((s) => s.person.teams).filter((t) => t.division).map((t) => [t.division, t.divisionName])).entries()];
-  const peopleTeams = [...new Map(stats.flatMap((s) => s.person.teams).filter((t) => !pf.div || t.division === pf.div).map((t) => [t.key, `${t.divisionName} › ${t.name}`])).entries()];
-  const pNeedle = pf.q.trim().toLowerCase();
-  const baseStats = stats.filter((s) => (!pf.div || s.person.teams.some((t) => t.division === pf.div)) && (!pf.team || s.person.teams.some((t) => t.key === pf.team))
-    && (!pNeedle || s.person.name.toLowerCase().includes(pNeedle)));
-  const shownStats = baseStats.filter((s) => !pf.status || s.status === pf.status);
-  const pPages = Math.max(1, Math.ceil(shownStats.length / PEOPLE_PAGE));
-  const pNow = Math.min(pPage, pPages - 1);
-  const pageStats = shownStats.slice(pNow * PEOPLE_PAGE, (pNow + 1) * PEOPLE_PAGE);
-  const [showFilter, setShowFilter] = useState(false);
-  const filterCount = [pf.div, pf.team, pf.status].filter(Boolean).length;
+  if (!out.length) return showToast?.("Belum ada task atau kartu untuk diekspor.", "error");
+  downloadText(unifiedCsv(out), `infarm-${name}-${toYmd(new Date())}.csv`);
+  showToast?.(`${out.length} task dan kartu dari ${teams.length} tim diekspor.`);
+}
 
-  // Kondisi tim per divisi (16.4): divisi yang punya tim perlu perhatian terbuka, lainnya dilipat (bisa dibuka). 2 divisi atau kurang: semua terbuka.
-  const [divOpen, setDivOpen] = useState({});
-  const attentionTeams = new Set(attention.map((a) => a.teamKey || a.team));
+// Jejak + periode + Export CSV di atas setiap tingkat Dashboard.
+export function DashTop({ crumbs, sub, period, onExport, exportLabel = "Export CSV", extra }) {
+  const { search } = useLocation();
+  return (
+    <div className="pd-title-row">
+      <div className="stack" style={{ gap: 4 }}>
+        <h1 className="dh-crumb">
+          {crumbs.map((c, i) => (
+            <React.Fragment key={i}>
+              {i > 0 && <span className="sep" aria-hidden="true">›</span>}
+              {c.to && i < crumbs.length - 1 ? <Link to={`${c.to}${search}`}>{c.label}</Link> : <strong>{c.label}</strong>}
+            </React.Fragment>
+          ))}
+        </h1>
+        {sub && <p className="small muted" style={{ margin: 0 }}>{sub}</p>}
+      </div>
+      <div className="row" style={{ gap: 8 }}>
+        {extra}
+        {period && (
+          <div className="segmented" role="group" aria-label="Periode">
+            <button type="button" aria-pressed={period.periodKey === "this_week"} onClick={() => period.setPeriod("this_week")}>Minggu ini</button>
+            <button type="button" aria-pressed={period.periodKey === "this_month"} onClick={() => period.setPeriod("this_month")}>Bulan ini</button>
+          </div>
+        )}
+        {onExport && <button type="button" className="btn btn-outline" onClick={onExport}><Download size={16} aria-hidden="true" /> {exportLabel}</button>}
+      </div>
+    </div>
+  );
+}
 
-  // Export CSV semua tim yang terlihat (10 Des 2026, format gabungan): task Desain yang dimuat (aktif + Finish terbaru) dan semua kartu
-  // board tim (termasuk yang ditutup), satu baris per task/kartu, urut per divisi › tim.
-  const exportAll = () => {
-    const out = teams.flatMap((t) => {
-      const team = { name: t.name, divisionName: t.divisionName };
-      if (t.kind === "desain") return tasks.map((x) => taskRow(x, team));
-      return cards.filter((c) => c.boardId === t.board.id).map((c) => cardRow(t.board, c, team));
-    });
-    if (!out.length) return showToast?.("Belum ada task atau kartu untuk diekspor.", "error");
-    downloadText(unifiedCsv(out), `infarm-semua-tim-${toYmd(new Date())}.csv`);
-    showToast?.(`${out.length} task dan kartu dari ${teams.length} tim diekspor.`);
-  };
-  const diff = totals.done - totals.donePrev;
-  const onTimePct = totals.withDeadline ? Math.round((totals.onTime / totals.withDeadline) * 100) : null;
+// Angka utama: Selesai (+ aliran 8 minggu), Tepat waktu (meter), Terlambat sekarang, Aktif / tertahan.
+export function DashKpis({ r, period, lateBy, activeBy }) {
+  const diff = r.done - r.donePrev;
+  return (
+    <section className="dh-kpis" aria-label="Angka utama">
+      <div className="card dh-kpi dh-kpi-main">
+        <span className="stack" style={{ gap: 2 }}>
+          <span className="small muted">Selesai {period.periodWord}</span>
+          <strong className="pg-val" style={{ fontSize: 34 }}>{r.done}</strong>
+          <span className={`small ${diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}`}>{diff === 0 ? "sama dengan" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari`} {period.cmp.prevLabel}</span>
+        </span>
+        <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} height={70} axis={false} />
+      </div>
+      <div className="card dh-kpi">
+        <span className="small muted">Tepat waktu {period.periodWord}</span>
+        <strong className="pg-val">{r.pct === null ? "–" : `${r.pct}%`}</strong>
+        <Meter pct={r.pct} width={150} />
+        <span className="small muted">{r.withDeadline ? `${r.onTime} dari ${r.withDeadline} yang punya deadline/target` : "belum ada yang selesai dengan deadline"}</span>
+      </div>
+      <div className="card dh-kpi">
+        <span className="small muted">Terlambat sekarang</span>
+        <strong className="pg-val" style={{ color: r.late ? "#b91c1c" : undefined }}>{r.late}</strong>
+        <span className="small muted">{lateBy || "tidak ada"}</span>
+      </div>
+      <div className="card dh-kpi">
+        <span className="small muted">Aktif / tertahan</span>
+        <strong className="pg-val">{r.active} <span style={{ fontSize: 17, color: r.held ? "#c2410c" : "var(--text-muted)" }}>/ {r.held}</span></strong>
+        <span className="small muted">{activeBy}</span>
+      </div>
+    </section>
+  );
+}
+
+// Kartu satu divisi atau satu tim: angka, aliran masuk vs selesai, kesimpulan antrean, meter tepat waktu. Klik = tingkat berikutnya.
+export function AreaCard({ to, title, sub, r, period }) {
+  const verdict = flowVerdict(r.inWeekly, r.outWeekly);
+  const warn = r.late > 0 || r.held > 0;
+  const empty = !r.active && !r.held && !r.outWeekly.some(Boolean) && !r.inWeekly.some(Boolean);
+  return (
+    <Link to={to} className={`card dh-card ${warn ? "warn" : ""}`}>
+      <span className="dh-card-head"><span style={{ minWidth: 0 }}><strong>{title}</strong>{sub && <span className="small muted" style={{ display: "block" }}>{sub}</span>}</span><span className="small" style={{ color: "var(--brand-primary)", fontWeight: 700, whiteSpace: "nowrap" }}>Buka ›</span></span>
+      {empty ? <span className="small muted">Belum ada pekerjaan.</span> : (
+        <>
+          <span className="dh-nums">
+            <span><b className="big">{r.done}</b><small>selesai {period.periodWord}</small></span>
+            <span><b style={{ color: r.late ? "#b91c1c" : undefined }}>{r.late}</b><small>terlambat</small></span>
+            <span><b>{r.active}</b><small>aktif</small></span>
+            <span><b style={{ color: r.held ? "#c2410c" : undefined }}>{r.held}</b><small>tertahan</small></span>
+          </span>
+          <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} />
+          <span className={`small ${verdict.tone}`} style={{ fontWeight: 600 }}>{verdict.text}</span>
+          <span className="row-between small muted">Tepat waktu <Meter pct={r.pct} /></span>
+        </>
+      )}
+    </Link>
+  );
+}
+
+const by = (rows, f, name = (x) => x.name) => rows.filter((x) => f(x)).map((x) => `${name(x)} ${f(x)}`).join(" · ");
+
+export default function DashboardPage() {
+  const { tasks, member, showToast } = useOutletContext();
+  const { boards, cards, divisions } = useBoards();
+  const period = useDashPeriod();
+  const { search } = useLocation();
+  const teams = useMemo(() => visibleTeams({ boards, divisions, member }), [boards, divisions, member]);
+  const ctx = { tasks, cards, now: period.now };
+  const divs = useMemo(() => divisions.filter((d) => teams.some((t) => t.division === d.id)), [divisions, teams]);
+  const all = useMemo(() => rollup(teams, ctx, period), [teams, tasks, cards, period]); // eslint-disable-line react-hooks/exhaustive-deps
+  const perDiv = useMemo(() => divs.map((d) => {
+    const list = teams.filter((t) => t.division === d.id);
+    return { ...d, teams: list, r: rollup(list, ctx, period), people: new Set(list.flatMap((t) => (t.board?.members || boards.find((b) => b.slug === "desain")?.members || []).filter((m) => m.access === "anggota").map((m) => m.email))).size };
+  }), [divs, teams, tasks, cards, period, boards]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attention = useMemo(() => teams.flatMap((t) => teamAttention(t, { tasks, cards, now: period.now }).map((a) => ({ ...a, team: `${t.divisionName} › ${t.name}` })))
+    .sort((a, b) => a.rank - b.rank || b.days - a.days), [teams, tasks, cards, period.now]);
+
+  // Satu divisi saja (SPV, Anggota): langsung ke tingkat berikutnya.
+  if (divs.length === 1) {
+    const only = teams.length === 1 && member.role === "anggota";
+    return <Navigate to={`${only ? teams[0].summary : `/tim/dashboard/divisi/${divs[0].id}`}${search}`} replace />;
+  }
 
   return (
     <>
-      <div className="pd-title-row">
-        <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page div-team" style={{ margin: 0 }}>{scope} <span className="sep" aria-hidden="true">|</span> Dashboard</h1>
-          <p className="small muted" style={{ margin: 0 }}>Diperbarui otomatis dari board tiap tim. Klik tim untuk ringkasan dan kinerjanya{showPeople ? ", klik orang untuk profilnya" : ""}.</p>
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <div className="segmented" role="group" aria-label="Periode">
-            <button type="button" aria-pressed={periodKey === "this_week"} onClick={() => setParams({ periode: "minggu" })}>Minggu ini</button>
-            <button type="button" aria-pressed={periodKey === "this_month"} onClick={() => setParams({})}>Bulan ini</button>
-          </div>
-          <button type="button" className="btn btn-outline" onClick={exportAll} title="Semua task dan kartu dari tim yang terlihat, satu format">
-            <Download size={16} aria-hidden="true" /> Export CSV semua tim
-          </button>
-        </div>
-      </div>
+      <DashTop crumbs={[{ label: "Dashboard" }]} sub={`${member.role === "bod" ? "Direksi" : "Admin"} · ${divs.length} divisi, ${teams.length} tim · ${period.cmp.current.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}–${new Date(period.cmp.current.to - 1).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`}
+        period={period} onExport={() => exportTeams(teams, { tasks, cards, showToast }, "semua-tim")} exportLabel="Export CSV semua tim" />
+      <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
 
-      <section className="pg-kpis" aria-label="Angka utama">
-        <div className="card pg-kpi"><span className="small muted">Pekerjaan aktif</span><strong className="pg-val">{totals.active}</strong><span className="small muted">{perTeam((r) => r.active)}</span></div>
-        <div className="card pg-kpi">
-          <span className="small muted">Selesai {periodWord}</span>
-          <span className="row-between" style={{ alignItems: "flex-end" }}><strong className="pg-val">{totals.done}</strong><Spark values={totals.weekly} color="#14532d" width={96} label={`Selesai per minggu, 8 minggu: ${totals.weekly.join(", ")}`} /></span>
-          <span className="small"><span className={diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}>{diff === 0 ? "sama dengan" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari`} {cmp.prevLabel}</span></span>
+      <section className="stack" style={{ gap: 10 }} aria-labelledby="db-divs">
+        <div className="dh-sec-head"><h2 id="db-divs" className="h-section" style={{ margin: 0 }}>Divisi</h2><FlowLegend /></div>
+        <div className="dh-grid">
+          {perDiv.map((d) => <AreaCard key={d.id} to={`/tim/dashboard/divisi/${d.id}${search}`} title={d.name} sub={`${d.teams.length} tim · ${d.people} orang`} r={d.r} period={period} />)}
         </div>
-        <div className="card pg-kpi"><span className="small muted">Tepat waktu {periodWord}</span><strong className="pg-val">{onTimePct === null ? "–" : `${onTimePct}%`}</strong><span className="small muted">{totals.withDeadline ? `${totals.onTime} dari ${totals.withDeadline} yang punya deadline/target` : "belum ada yang selesai dengan deadline"}</span></div>
-        <div className="card pg-kpi"><span className="small muted">Terlambat sekarang</span><strong className="pg-val" style={{ color: totals.late ? "#b91c1c" : undefined }}>{totals.late}</strong><span className="small muted">{perTeam((r) => r.late)}</span></div>
-        <div className="card pg-kpi"><span className="small muted">Tertahan / Delay</span><strong className="pg-val" style={{ color: totals.held ? "#c2410c" : undefined }}>{totals.held}</strong><span className="small muted">{perTeam((r) => r.held)}</span></div>
+        {!teams.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
       </section>
 
-      <section className="stack" style={{ gap: 10 }} aria-labelledby="db-teams">
-        <div className="row-between">
-          <h2 id="db-teams" className="h-section" style={{ margin: 0 }}>Kondisi tim</h2>
-          <span className="row pg-legend" aria-hidden="true">{GROUP_LEGEND.map((g) => <span key={g.group}><i style={{ background: GROUP_COLOR[g.group] }} />{g.group === "tertahan" ? "Tertahan / Delay" : g.group === "selesai" ? `Selesai ${periodWord}` : g.label}</span>)}</span>
-        </div>
-        {divGroups(rows).map(([divName, list], gi, arr) => {
-          const warn = list.filter((r) => r.late > 0 || r.held > 0 || attentionTeams.has(r.key) || attentionTeams.has(r.name));
-          const isOpen = divOpen[divName] ?? (arr.length <= 2 || warn.length > 0);
-          return (
-          <div key={divName} className={arr.length > 1 ? `card pg-div ${isOpen ? "open" : ""}` : "pg-div-plain"}>
-            {arr.length > 1 && (
-              <button type="button" className="pg-div-head" aria-expanded={isOpen} onClick={() => setDivOpen({ ...divOpen, [divName]: !isOpen })}>
-                <ChevronRight size={16} aria-hidden="true" className={isOpen ? "open" : ""} />
-                <strong>{divName || "Tanpa divisi"}</strong>
-                <span className="small muted">{list.length} tim</span>
-                <span className={`small ${warn.length ? "bad" : "muted"}`} style={{ marginLeft: "auto" }}>{warn.length ? `${warn.length} tim perlu perhatian` : "aman"}</span>
-              </button>
-            )}
-            {isOpen && (
-        <div className="pg-teams-grid">
-          {list.map((r) => {
-            const parts = [...r.flow.counts, { group: "selesai", label: `Selesai ${periodWord}`, n: r.flow.done }];
-            const empty = !parts.some((p) => p.n) && !r.flow.weekly.some(Boolean);
-            return (
-              <Link key={r.key} to={r.summary} className="card pg-team">
-                <span className="row-between" style={{ alignItems: "flex-start", gap: 10 }}>
-                  <span style={{ minWidth: 0 }}><span className="small muted">{r.divisionName} ›</span><strong className="pg-name" style={{ display: "block" }}>{r.name}</strong></span>
-                  <span className="stack" style={{ gap: 4, alignItems: "flex-end" }}>
-                    <strong className="small">{r.active} aktif</strong>
-                    {r.late > 0 && <span className="cond-badge cond-gagal">{r.late} terlambat</span>}
-                  </span>
-                </span>
-                {empty ? <span className="small muted">Belum ada pekerjaan di tim ini.</span> : (
-                  <>
-                    <StackBar parts={parts} />
-                    <span className="row-between"><span className="small muted">selesai per minggu</span><Spark values={r.flow.weekly} color="#14532d" /></span>
-                  </>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-            )}
-          </div>
-          );
-        })}
-        {!rows.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
-      </section>
-
-      {showPeople && (
-        <section className="stack" style={{ gap: 10 }} aria-labelledby="db-people">
-          <div className="row-between">
-            <span className="row" style={{ gap: 10 }}>
-              <h2 id="db-people" className="h-section" style={{ margin: 0 }}>Kinerja pegawai</h2>
-              <span className="small muted">{shownStats.length === stats.length ? `${stats.length} orang` : `${shownStats.length} dari ${stats.length} orang`} · {periodWord} · urut yang perlu perhatian dulu</span>
-            </span>
-            {!phone && stats.length > 0 && (
-              <div className="segmented" role="group" aria-label="Tampilan kinerja pegawai">
-                <button type="button" aria-pressed={view === "kartu"} onClick={() => choose("kartu")}>Kartu</button>
-                <button type="button" aria-pressed={view === "peta"} onClick={() => choose("peta")}>Peta</button>
-              </div>
-            )}
-          </div>
-          {stats.length > 0 && (
-            <>
-              <div className={`pg-filter ${phone && !showFilter ? "collapsed" : ""}`}>
-                <input className="input" type="search" placeholder="Cari nama" aria-label="Cari pegawai" value={pf.q} onChange={(e) => setPf({ q: e.target.value })} />
-                {phone && <button type="button" className="btn btn-outline" aria-expanded={showFilter} onClick={() => setShowFilter(!showFilter)}>Saring{filterCount ? ` (${filterCount})` : ""}</button>}
-                {(!phone || showFilter) && (
-                  <>
-                    {peopleDivs.length > 1 && (
-                      <Select className="select" aria-label="Saring divisi" value={pf.div} onChange={(e) => setPf({ div: e.target.value, team: "" })}>
-                        <option value="">Semua divisi</option>
-                        {peopleDivs.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                      </Select>
-                    )}
-                    <Select className="select" aria-label="Saring tim" value={pf.team} onChange={(e) => setPf({ team: e.target.value })}>
-                      <option value="">Semua tim</option>
-                      {peopleTeams.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
-                    </Select>
-                  </>
-                )}
-              </div>
-              <div className="member-chips" role="group" aria-label="Saring status">
-                {Object.entries(STATUS).map(([k, st]) => {
-                  const n = baseStats.filter((x) => x.status === k).length;
-                  if (!n && pf.status !== k) return null;
-                  return <button key={k} type="button" className={`chip-filter ${k === "beban" ? "red" : k === "perhatian" ? "warn" : ""} ${pf.status === k ? "on" : ""}`} aria-pressed={pf.status === k} onClick={() => setPf({ status: pf.status === k ? "" : k })}>{st.label} {n}</button>;
-                })}
-                {(filterCount > 0 || pf.q) && <button type="button" className="btn btn-text btn-sm" onClick={() => setPf({ div: "", team: "", status: "", q: "" })}>Reset</button>}
-              </div>
-            </>
-          )}
-          {!stats.length ? <p className="empty-box">Belum ada anggota tim yang bisa diukur.</p>
-            : !shownStats.length ? <p className="empty-box">Tidak ada pegawai yang cocok dengan saringan ini.</p>
-            : view === "peta" ? <div className="card card-pad-lg"><PeopleMap stats={pageStats} weeks={weeks} /><p className="small muted" style={{ margin: "8px 0 0" }}>Kotak per minggu = pekerjaan selesai (task Desain, kartu, dan subtask); makin gelap makin banyak. Bandingkan orang di dalam timnya, bukan antartim.</p></div>
-            : <PeopleCards stats={pageStats} />}
-          {pPages > 1 && <Pager label="kinerja pegawai" unit="orang" pageSize={PEOPLE_PAGE} page={pNow} pages={pPages} total={shownStats.length} onPage={setPPage} />}
+      <div className="dh-two">
+        <section className="card card-pad-lg stack" aria-labelledby="db-pos">
+          <div className="dh-sec-head"><h2 id="db-pos" className="h-section" style={{ margin: 0 }}>Posisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
+          <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />
+          <p className="small muted" style={{ margin: 0 }}>Kiri atas = cepat dan tepat waktu. Besar lingkaran = pekerjaan aktif; merah = ada yang terlambat. Arahkan kursor ke lingkaran untuk angkanya.</p>
         </section>
-      )}
-
-      <section className="card card-pad-lg stack" aria-labelledby="db-alert">
-        <div className="row-between">
-          <h2 id="db-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2>
-          <span className="small muted">tertahan, delay, dan terlambat dari semua tim</span>
-        </div>
-        <AttentionList items={attention} limit={5} />
-      </section>
+        <section className="card card-pad-lg stack" aria-labelledby="db-alert">
+          <div className="dh-sec-head"><h2 id="db-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2><span className="small muted">tertahan, delay, dan terlambat</span></div>
+          <AttentionList items={attention} limit={5} bars />
+        </section>
+      </div>
     </>
   );
 }
