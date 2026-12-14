@@ -279,11 +279,6 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **14 Des 2026, jadwal yang sudah selesai (masukan pemilik proyek):** di Kalender dan Timeline (semua tim, bukan hanya Desain) item yang sudah selesai berakhir di **tanggal selesainya**,
 > bukan di deadline (`doneSpan()` di `src/lib/schedule.js`): task Desain = `finishedAt`, subtask = `doneAt`, target kartu yang selesai = `columnSince` (titik di tanggal selesai). Selesai lebih awal = bar lebih pendek,
 > selesai terlambat = bar sampai tanggal selesai; keterangan "selesai 20 Des (deadline 31 Des)". Task Desain selesai tanpa deadline kini tampil di tanggal selesainya.
-> **14 Des 2026, ganti nama akun (permintaan pemilik proyek):** ikon pensil di samping nama di halaman Anggota membuka dialog Ganti nama (`renameMember` di `members.js`, RPC
-> **`ubah_nama_anggota(email, nama)`**: Admin semua akun, SPV hanya Anggota di timnya; nama wajib, ≤ 80 huruf, unik tanpa membedakan huruf besar/kecil (`nama_dipakai`)). PIC task Desain, pengerja checklist,
-> PIC kartu, PIC subtask, dan PIC produk Prodev yang memakai nama lama ikut diganti (lewat `infarm.sistem`, tercatat di riwayat task/kartu); riwayat, komentar, dan penulis update tidak diubah. Bila nama lama
-> dipakai beberapa akun, hanya nama akunnya yang diganti. `task_terhapus` kini mengecualikan `infarm.sistem` (task terarsip ikut diganti). `tambah_anggota_tim()` menolak nama yang sudah dipakai.
-> Mode uji coba: `renameLocalPic` (localStore) + `renameLocalBoardPic` (boardStore).
 > **14 Des 2026, Audit semua tim + riwayat pengaturan (mockup Page 19, keputusan pemilik proyek; menggantikan Audit khusus task Desain):** `/tim/audit` untuk **Admin, Direksi (lihat saja),
 > dan SPV (divisinya)** (`canAudit`; menu "Audit" untuk Direksi, di "Admin divisi" untuk SPV). Tab **Pekerjaan** = RPC **`audit_pekerjaan()`** (security invoker: RLS `task_history`/`card_history` berlaku;
 > task Desain + kartu semua board termasuk tugas pribadi yang boleh dilihat; saringan divisi, tim, aksi, cari, periode `useDashPeriod`/`PeriodControl`; per halaman 30 dari server, tidak lagi 500 terbaru;
@@ -293,6 +288,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `division_ids` berisi divisinya; tidak ada izin tulis) dibaca lewat **`audit_pengaturan()`**; **perubahan penting** (`important`: peran ke Admin/SPV/Direksi, akun Admin baru/dinonaktifkan/dihapus, SPV divisi)
 > masuk **lonceng semua Admin** (kind `pengaturan`, tab "Pengaturan", dibaca = `infarm_settings_seen_<email>`; klik = `/tim/audit?tab=pengaturan&penting=1`). Tab **Task dan kartu terhapus**: task Desain
 > (`restoreTask`, `is_design_lead`) + kartu (`listDeletedCards`, `restoreCard`; akses edit board). Data: `src/data/auditStore.js`; teks: `src/lib/audit.js`; mode uji coba: `settingsLog.js` (akun, divisi, anggota board).
+> **14 Des 2026, ganti nama akun (permintaan pemilik proyek):** ikon pensil di samping nama di halaman Anggota membuka dialog Ganti nama (`renameMember` di `members.js`, RPC
+> **`ubah_nama_anggota(email, nama)`**: Admin semua akun, SPV hanya Anggota di timnya; nama wajib, ≤ 80 huruf, unik tanpa membedakan huruf besar/kecil (`nama_dipakai`)). PIC task Desain, pengerja checklist,
+> PIC kartu, PIC subtask, dan PIC produk Prodev yang memakai nama lama ikut diganti (lewat `infarm.sistem`, tercatat di riwayat task/kartu); riwayat, komentar, dan penulis update tidak diubah. Bila nama lama
+> dipakai beberapa akun, hanya nama akunnya yang diganti. `task_terhapus` kini mengecualikan `infarm.sistem` (task terarsip ikut diganti). `tambah_anggota_tim()` menolak nama yang sudah dipakai.
+> Mode uji coba: `renameLocalPic` (localStore) + `renameLocalBoardPic` (boardStore).
 > **Belum:** keputusan memindah board Desain sungguhan ke mesin board umum (setelah uji coba); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
