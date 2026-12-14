@@ -1753,3 +1753,39 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .au-row > .au-change { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) { .au-export { margin-left: 0; } }
+
+/* ── Tur halaman (14 Des 2026, mockup Page 22: 1A, 2A, 3B) ─────────────────── */
+.help-wrap { position: relative; }
+.help-menu { min-width: 260px; }
+.help-item { min-height: 52px; align-items: flex-start; padding-top: 9px; padding-bottom: 9px; }
+.help-item svg { color: var(--brand-primary); margin-top: 2px; flex: none; }
+.help-item > span { display: flex; flex-direction: column; gap: 1px; }
+.help-item-title { font-weight: 600; }
+.help-item .small { font-weight: 400; }
+.help-item:disabled { opacity: 0.6; cursor: default; }
+.help-item:disabled:hover { background: none; }
+.tour-layer { position: fixed; inset: 0; z-index: 70; }
+.tour-block { position: absolute; inset: 0; }
+.tour-hole { position: fixed; border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 3px #f5a524, 0 0 0 9999px rgb(17 24 15 / 0.55); transition: top 0.2s, left 0.2s, width 0.2s, height 0.2s; }
+.tour-pop { position: fixed; width: min(360px, calc(100vw - 24px)); background: #fff; color: var(--text); border-radius: 14px; box-shadow: var(--shadow-lg); padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 6px; }
+.tour-arrow { position: absolute; width: 14px; height: 14px; background: #fff; transform: rotate(45deg); }
+.tour-arrow.below { top: -7px; }
+.tour-arrow.above { bottom: -7px; }
+.tour-count { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--zinc-500); }
+.tour-title { font-family: Montserrat, sans-serif; font-size: 16px; margin: 0; }
+.tour-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--zinc-700); }
+.tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.tour-dots { display: flex; gap: 4px; margin-right: auto; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--zinc-200); transition: width 0.2s; }
+.tour-dots i.on { width: 16px; background: var(--brand-primary); }
+.tour-skip { color: var(--zinc-700); }
+.tour-welcome { max-width: 480px; }
+.tour-welcome-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--brand-surface); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 720px) {
+  .tour-pop.sheet { left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .tour-pop.sheet .tour-foot { flex-wrap: wrap; }
+  .tour-pop.sheet .tour-foot .btn { min-height: 44px; }
+  .tour-pop.sheet .tour-dots { flex-basis: 100%; margin-bottom: 4px; }
+  .tour-pop.sheet .tour-skip { margin-right: auto; }
+  .help-menu { right: -48px; }
+}

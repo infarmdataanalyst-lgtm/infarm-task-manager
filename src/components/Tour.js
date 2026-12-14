@@ -1,0 +1,223 @@
+// Tur halaman (14 Des 2026, mockup Page 22: 1A ikon tanda tanya, 2A kotak putih, 3B menu kecil).
+// - HelpMenu: tombol tanda tanya di header → menu "Tur halaman ini" + "Panduan penggunaan".
+// - PageTour: bagian yang dibahas disorot (sisanya diredupkan), kotak langkah di dekatnya; HP (≤ 720px) = lembar di bawah layar.
+// - TourWelcome: sambutan sekali per akun saat pertama masuk (status disimpan lewat data/tourSeen.js).
+// Langkah ditulis di src/lib/tours.js. Langkah yang bagiannya tidak ada/tersembunyi atau tidak berlaku (when) dilewati.
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link } from "react-router-dom";
+import { BookOpen, CircleHelp, Play } from "lucide-react";
+import { Modal } from "./ui";
+
+const PHONE = "(max-width: 720px)";
+const isPhone = () => window.matchMedia(PHONE).matches;
+
+function visible(el) {
+  if (!el || !el.getClientRects().length) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width === 0 && r.height === 0) return false;
+  const st = window.getComputedStyle(el);
+  return st.visibility !== "hidden" && st.display !== "none";
+}
+
+// Elemen untuk satu langkah: semua yang cocok dan terlihat (disorot sebagai satu kotak), atau yang pertama saja (first).
+function targetsOf(step) {
+  if (!step.target) return [];
+  let els = [];
+  try {
+    els = [...document.querySelectorAll(step.target)].filter(visible);
+  } catch {
+    return [];
+  }
+  return step.first ? els.slice(0, 1) : els;
+}
+
+// Langkah yang berlaku di layar ini untuk akun ini.
+export function resolveSteps(steps, ctx) {
+  return (steps || []).filter((s) => (!s.when || s.when(ctx)) && targetsOf(s).length > 0);
+}
+
+function unionRect(els) {
+  const rs = els.map((e) => e.getBoundingClientRect());
+  const top = Math.min(...rs.map((r) => r.top));
+  const left = Math.min(...rs.map((r) => r.left));
+  const right = Math.max(...rs.map((r) => r.right));
+  const bottom = Math.max(...rs.map((r) => r.bottom));
+  return { top, left, right, bottom, width: right - left, height: bottom - top };
+}
+
+const PAD = 6;
+const GAP = 14;
+const HEADER = 76; // ruang di atas untuk header hijau
+
+export function PageTour({ steps, onClose }) {
+  const [i, setI] = useState(0);
+  const [rect, setRect] = useState(null);
+  const [pos, setPos] = useState(null);
+  const [phone, setPhone] = useState(isPhone);
+  const popRef = useRef(null);
+  const nextRef = useRef(null);
+  const step = steps[i];
+  const last = i === steps.length - 1;
+
+  const measure = useCallback(() => {
+    const els = targetsOf(step);
+    if (!els.length) return;
+    setRect(unionRect(els));
+    setPhone(isPhone());
+  }, [step]);
+
+  // Gulir ke bagian yang dibahas bila belum terlihat penuh (memperhitungkan header di atas dan lembar langkah di HP).
+  useEffect(() => {
+    const els = targetsOf(step);
+    if (!els.length) return undefined;
+    const r = unionRect(els);
+    const vh = window.innerHeight;
+    const bottomRoom = isPhone() ? (popRef.current?.offsetHeight || 230) + 16 : 24;
+    const room = vh - HEADER - bottomRoom;
+    const fits = r.top >= HEADER && r.bottom <= vh - bottomRoom;
+    if (!fits) {
+      const top = r.height > room ? r.top - HEADER - 8 : r.top - HEADER - (room - r.height) / 2;
+      // Jarak jauh langsung melompat supaya sorotan tidak tertinggal; jarak dekat digulir halus.
+      window.scrollBy({ top, behavior: Math.abs(top) > 600 ? "auto" : "smooth" });
+    }
+    measure();
+    const t1 = setTimeout(measure, 250);
+    const t2 = setTimeout(measure, 600);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [step, measure]);
+
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
+  }, [measure]);
+
+  // Posisi kotak langkah: di bawah bagian yang disorot, di atasnya bila tidak muat, atau di pojok kanan bawah layar.
+  useLayoutEffect(() => {
+    if (!rect || phone || !popRef.current) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = popRef.current.offsetWidth;
+    const h = popRef.current.offsetHeight;
+    const left = Math.min(Math.max(12, rect.left), vw - w - 12);
+    let top;
+    let side;
+    if (rect.bottom + PAD + GAP + h <= vh - 12) { top = rect.bottom + PAD + GAP; side = "below"; }
+    else if (rect.top - PAD - GAP - h >= HEADER - 60) { top = rect.top - PAD - GAP - h; side = "above"; }
+    else { top = vh - h - 20; side = "inside"; }
+    const arrow = Math.min(Math.max(20, rect.left + Math.min(rect.width, 200) / 2 - left), w - 28);
+    setPos({ top, left: side === "inside" ? vw - w - 20 : left, side, arrow });
+  }, [rect, phone, i]);
+
+  useEffect(() => { nextRef.current?.focus({ preventScroll: true }); }, [i]);
+
+  const go = useCallback((d) => setI((x) => Math.min(Math.max(0, x + d), steps.length - 1)), [steps.length]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onClose(); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); if (last) onClose(); else go(1); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [go, last, onClose]);
+
+  if (!step) return null;
+  const hole = rect && {
+    top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2,
+  };
+  const popStyle = phone ? undefined : pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 };
+
+  return createPortal(
+    <div className="tour-layer">
+      {/* Lapisan penahan: selama tur halaman tidak bisa diklik; klik di luar kotak tidak menutup tur. */}
+      <div className="tour-block" aria-hidden="true" />
+      {hole && <div className="tour-hole" style={hole} aria-hidden="true" />}
+      <div ref={popRef} className={`tour-pop ${phone ? "sheet" : ""}`} style={popStyle} role="dialog" aria-modal="true"
+        aria-labelledby="tour-title" aria-describedby="tour-text">
+        {!phone && pos && pos.side !== "inside" && <span className={`tour-arrow ${pos.side}`} style={{ left: pos.arrow }} aria-hidden="true" />}
+        <span className="tour-count" aria-live="polite">Langkah {i + 1} dari {steps.length}</span>
+        <h2 id="tour-title" className="tour-title">{step.title}</h2>
+        <p id="tour-text" className="tour-text">
+          {step.text}
+          {step.guide && <> <Link to="/tim/panduan" onClick={onClose}>Panduan penggunaan</Link>.</>}
+        </p>
+        <div className="tour-foot">
+          <span className="tour-dots" aria-hidden="true">
+            {steps.map((s, k) => <i key={k} className={k === i ? "on" : ""} />)}
+          </span>
+          <button type="button" className="btn btn-text btn-sm tour-skip" onClick={onClose}>Lewati tur</button>
+          {i > 0 && <button type="button" className="btn btn-outline btn-sm" onClick={() => go(-1)}>Kembali</button>}
+          <button ref={nextRef} type="button" className="btn btn-primary btn-sm" onClick={() => (last ? onClose() : go(1))}>{last ? "Selesai" : "Lanjut"}</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+// Tombol tanda tanya di header (1A) dengan menu kecil (3B). steps = langkah tur halaman ini (null = belum ada tur).
+export function HelpMenu({ steps, ctx, onStart }) {
+  const [open, setOpen] = useState(false);
+  const [count, setCount] = useState(0);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    setCount(steps ? resolveSteps(steps, ctx).length : 0);
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open, steps, ctx]);
+  return (
+    <div ref={ref} className="help-wrap">
+      <button type="button" className="notif-btn" data-tour="bantuan" aria-label="Bantuan halaman ini" title="Bantuan halaman ini"
+        aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen(!open)}>
+        <CircleHelp size={19} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="menu help-menu" role="menu">
+          <button type="button" role="menuitem" className="menu-item help-item" disabled={!count} onClick={() => { setOpen(false); onStart(); }}>
+            <Play size={16} aria-hidden="true" />
+            <span><span className="help-item-title">Tur halaman ini</span>
+              <span className="small muted">{count ? `${count} langkah` : "Belum ada tur untuk halaman ini"}</span></span>
+          </button>
+          <Link to="/tim/panduan" role="menuitem" className="menu-item help-item" onClick={() => setOpen(false)}>
+            <BookOpen size={16} aria-hidden="true" />
+            <span><span className="help-item-title">Panduan penggunaan</span>
+              <span className="small muted">Penjelasan lengkap, bisa dicetak</span></span>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Sambutan pertama (sekali per akun). canTour = halaman ini punya tur.
+export function TourWelcome({ canTour, onStart, onLater }) {
+  return (
+    <Modal labelledBy="tour-welcome" onClose={onLater} className="tour-welcome">
+      <div className="stack" style={{ gap: 12, alignItems: "center", textAlign: "center", padding: "8px 4px 4px" }}>
+        <span className="tour-welcome-icon" aria-hidden="true"><CircleHelp size={28} /></span>
+        <h2 id="tour-welcome" className="h-section" style={{ margin: 0 }}>Selamat datang di Infarm Task Manager</h2>
+        <p style={{ margin: 0, color: "var(--zinc-700)" }}>
+          {canTour
+            ? "Tur singkat ini mengenalkan halaman yang sedang kamu buka, kurang dari satu menit. Halaman lain punya tur sendiri: buka lewat tombol tanda tanya di header."
+            : "Setiap halaman punya tur singkat. Buka lewat tombol tanda tanya di header."}
+        </p>
+        <div className="row tour-welcome-actions" style={{ gap: 10, justifyContent: "center" }}>
+          {canTour ? (
+            <>
+              <button type="button" className="btn btn-text" onClick={onLater}>Nanti saja</button>
+              <button type="button" className="btn btn-primary" onClick={onStart} autoFocus>Mulai tur</button>
+            </>
+          ) : (
+            <button type="button" className="btn btn-primary" onClick={onLater} autoFocus>Mengerti</button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}

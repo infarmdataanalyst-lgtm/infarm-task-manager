@@ -3067,3 +3067,20 @@ revoke all on function public.audit_pekerjaan(timestamptz, timestamptz, text, uu
   public.audit_pengaturan(timestamptz, timestamptz, text, text, text, boolean, int, int) from public;
 grant execute on function public.audit_pekerjaan(timestamptz, timestamptz, text, uuid, text, text, boolean, int, int),
   public.audit_pengaturan(timestamptz, timestamptz, text, text, text, boolean, int, int) to authenticated;
+
+-- ═══ Tur halaman (14 Des 2026, mockup Page 22) ═══════════════════════════════════════════════════
+-- Sambutan tur muncul sekali per akun. tour_seen_at dibaca lewat my_membership() (select *) dan diisi akun itu sendiri
+-- lewat tandai_tur_dilihat(); team_members_audit tidak mencatat kolom ini (hanya peran, aktif, dan nama).
+alter table public.team_members add column if not exists tour_seen_at timestamptz;
+
+create or replace function public.tandai_tur_dilihat()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.team_members set tour_seen_at = now()
+    where email = public.current_email() and active and tour_seen_at is null;
+$$;
+revoke all on function public.tandai_tur_dilihat() from public;
+grant execute on function public.tandai_tur_dilihat() to authenticated;

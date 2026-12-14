@@ -17,6 +17,9 @@ import { buildNotifications } from "../../lib/notifications";
 import { listImportantSettings } from "../../data/auditStore";
 import { describeSetting } from "../../lib/audit";
 import NotificationBell from "../../components/NotificationBell";
+import { HelpMenu, PageTour, TourWelcome, resolveSteps } from "../../components/Tour";
+import { TOURS, tourKeyFor } from "../../lib/tours";
+import { hasSeenTour, markTourSeen } from "../../data/tourSeen";
 import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
@@ -348,6 +351,22 @@ function TeamApp({ auth }) {
     if (pathname === "/tim" && homePath(member) !== "/tim") navigate(homePath(member), { replace: true });
   }, [pathname, member, navigate, boardsLoading]);
 
+  // Tur halaman (14 Des 2026, mockup Page 22): tombol tanda tanya di header + sambutan sekali per akun saat pertama masuk.
+  const tourSteps = TOURS[tourKeyFor(section, pathname)] || null;
+  const tourCtx = useMemo(() => ({ member, readOnly }), [member, readOnly]);
+  const [tour, setTour] = useState(null);
+  const [welcome, setWelcome] = useState(false);
+  const startTour = () => {
+    const steps = resolveSteps(tourSteps, tourCtx);
+    if (steps.length) setTour(steps);
+  };
+  useEffect(() => {
+    if (boardsLoading || !allowedHere || hasSeenTour(auth.member)) return undefined;
+    const t = setTimeout(() => setWelcome(true), 900);
+    return () => clearTimeout(t);
+  }, [boardsLoading, allowedHere, auth.member]);
+  useEffect(() => { setTour(null); }, [pathname]);
+
   useEffect(() => {
     if (!menuOpen) return undefined;
     const close = (e) => !menuRef.current?.contains(e.target) && setMenuOpen(false);
@@ -429,15 +448,16 @@ function TeamApp({ auth }) {
         {/* Desain (uji coba): Salin & buka form dan Export CSV ada di baris filter halaman (header tetap sama dengan halaman lain). */}
         {designTools && section !== "desainUji" && (
           <>
-            <button type="button" className="btn btn-on-green hide-mobile" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
+            <button type="button" className="btn btn-on-green hide-mobile" data-tour="form-csv" onClick={copyRequestLink} title="Salin & buka form request" aria-label="Salin dan buka form request">
               <Copy size={16} aria-hidden="true" /> <span className="btn-label">Salin &amp; buka form</span>
             </button>
-            <button type="button" className="btn btn-on-green hide-mobile" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
+            <button type="button" className="btn btn-on-green hide-mobile" data-tour="form-csv" onClick={exportCsv} title="Export CSV" aria-label="Export CSV">
               <Download size={16} aria-hidden="true" /> <span className="btn-label">Export CSV</span>
             </button>
           </>
         )}
         <HeaderClock />
+        <HelpMenu steps={tourSteps} ctx={tourCtx} onStart={startTour} />
         <NotificationBell items={notifications}
           onOpen={(n) => (n.kind === "pengaturan" ? (markSettingsSeen(), navigate("/tim/audit?tab=pengaturan&penting=1"))
             : n.kind === "request"
@@ -513,6 +533,12 @@ function TeamApp({ auth }) {
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>
       {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
+      {welcome && (
+        <TourWelcome canTour={!!tourSteps}
+          onLater={() => { setWelcome(false); markTourSeen(auth.member); }}
+          onStart={() => { setWelcome(false); markTourSeen(auth.member); setTimeout(startTour, 200); }} />
+      )}
+      {tour && <PageTour key={pathname} steps={tour} onClose={() => setTour(null)} />}
       {toast}
     </>
   );

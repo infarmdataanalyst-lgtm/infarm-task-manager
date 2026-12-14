@@ -96,7 +96,7 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
           </a>
         ))}
       {!readOnly && (
-      <div className={`card-actions ${compact && t.status !== "request" ? "show-mobile" : ""}`}>
+      <div className={`card-actions ${compact && t.status !== "request" ? "show-mobile" : ""}`} data-tour={t.status !== "request" ? "pindah" : t.pic ? "mulai" : "tentukan-pic"}>
         {t.status === "request" && !t.pic ? (
           <>
             <span className="small muted">Tentukan PIC</span>

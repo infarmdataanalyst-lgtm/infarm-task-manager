@@ -120,6 +120,23 @@ const SECTIONS = [
     ),
   },
   {
+    id: "tur", title: "Tur halaman", roles: ALL,
+    body: (
+      <>
+        <p>Saat pertama kali masuk, muncul sambutan singkat. Pilih Mulai tur untuk mengenal halaman yang sedang dibuka, atau Nanti saja. Sambutan ini hanya muncul sekali per akun.</p>
+        <Steps
+          items={[
+            "Klik ikon tanda tanya di header, di samping lonceng.",
+            "Pilih Tur halaman ini. Jumlah langkahnya terlihat di bawah tulisan itu.",
+            "Bagian yang dibahas diberi bingkai oranye. Klik Lanjut atau Kembali, atau tekan panah kanan dan kiri di keyboard.",
+            "Klik Lewati tur atau tekan Esc untuk berhenti kapan saja.",
+          ]}
+        />
+        <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), Divisi &amp; tim, Atur board, dan Audit. Langkah yang tidak berlaku untuk peranmu, atau bagian yang tidak tampil di layar HP, dilewati otomatis. Menu yang sama juga membuka Panduan penggunaan ini.</p>
+      </>
+    ),
+  },
+  {
     id: "form", title: "Form request desain (untuk divisi lain)", roles: ALL,
     body: (
       <>
