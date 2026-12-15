@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BookOpen, ChevronDown, Copy, Download, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { BookOpen, ChevronDown, Lock, Link as LinkIcon, Download, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { computeIdentity, personColor, setIdentity } from "../../lib/identity";
@@ -24,7 +24,7 @@ import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
-import { AppHeader, Avatar, LocalModeBanner, Modal, setInactiveNames, useNow, useToast } from "../../components/ui";
+import { AppHeader, Avatar, LoadError, LoadingState, LocalModeBanner, Modal, PageState, setInactiveNames, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
   return (
@@ -35,6 +35,29 @@ function GoogleIcon() {
       <path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-8.9 12.2-8.9z" />
     </svg>
   );
+}
+
+// Untuk siapa halaman ini (dipakai di "tidak tersedia untuk peranmu"); harus sama dengan aturan di roles.js.
+function audienceOf(section) {
+  const map = {
+    anggota: "Halaman Anggota hanya untuk Admin.",
+    divisi: "Divisi & tim hanya untuk Admin dan SPV divisi.",
+    aturBoard: "Atur board hanya untuk Admin dan SPV divisi.",
+    audit: "Audit hanya untuk Admin, Direksi, dan SPV divisi.",
+    semua: "Board semua tim hanya untuk Direksi, Admin, dan SPV.",
+  };
+  return map[section] || "Halaman ini bukan bagian dari tim atau hak aksesmu.";
+}
+
+function homeLabel(path, boards) {
+  if (path === "/tim") return "Buka board Desain";
+  if (path.startsWith("/tim/board/")) {
+    const b = boards.find((x) => path === `/tim/board/${x.slug}`);
+    return b ? `Buka board ${b.name}` : "Buka board timmu";
+  }
+  if (path.startsWith("/tim/dashboard")) return "Buka Dashboard";
+  if (path.startsWith("/tim/tugas")) return "Buka Tugas saya";
+  return "Kembali ke halaman utama";
 }
 
 function LoginScreen({ auth }) {
@@ -53,15 +76,18 @@ function LoginScreen({ auth }) {
         <span className="brand-logo" style={{ width: 56, height: 56, borderRadius: 16, background: "var(--brand-surface)", border: "1px solid var(--brand-light)" }}>
           <img src="/logo-infarm.png" alt="Logo Infarm" />
         </span>
-        <div>
-          <h1 id="login-title" className="h-page">Infarm Task Manager</h1>
-          <p className="muted" style={{ marginTop: 4 }}>Khusus tim internal infarm.id. Masuk dengan akun Google yang sudah didaftarkan admin.</p>
-        </div>
-        {auth.status === "denied" && (
-          <p role="alert" className="alert-error">
-            <strong>{auth.email} belum terdaftar.</strong> Halaman ini hanya untuk anggota tim. Untuk mengirim request desain, pakai form request.
-            Kalau kamu anggota tim, minta admin menambahkan email ini.
-          </p>
+        {/* 15 Des 2026 (mockup Page 24 nomor 24.2): siapa yang boleh masuk; akun ditolak = tampilan sendiri dengan emailnya. */}
+        {auth.status === "denied" ? (
+          <div role="alert" className="stack" style={{ alignItems: "center" }}>
+            <span className="login-icon"><Lock size={22} aria-hidden="true" /></span>
+            <h1 id="login-title" className="h-page">Akun ini belum terdaftar</h1>
+            <p className="muted"><strong style={{ color: "var(--text)" }}>{auth.email}</strong> belum ada di daftar anggota. Minta Admin atau SPV divisimu menambahkannya, lalu masuk lagi.</p>
+          </div>
+        ) : (
+          <div>
+            <h1 id="login-title" className="h-page">Masuk ke Infarm Task Manager</h1>
+            <p className="muted" style={{ marginTop: 4 }}>Gunakan akun Google yang sudah didaftarkan Admin atau SPV divisimu.</p>
+          </div>
         )}
         {auth.status === "error" && <p role="alert" className="alert-error">{auth.message}</p>}
         {error && <p role="alert" className="alert-error">{error}</p>}
@@ -88,7 +114,8 @@ function LoginScreen({ auth }) {
             ))}
           </div>
         )}
-        <Link to="/" className="small" style={{ fontWeight: 600 }}>Mau mengirim request desain? Buka form request</Link>
+        <span className="login-sep" />
+        <p className="small muted">Ingin mengirim request desain? <Link to="/" style={{ fontWeight: 600 }}>Buka formulir request</Link>, tanpa masuk.</p>
       </section>
     </main>
   );
@@ -106,7 +133,7 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
       </div>
       {mobile && auth.designTools && (
         <>
-          <button type="button" className="menu-item" onClick={onCopy}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form request</button>
+          <button type="button" className="menu-item" onClick={onCopy}><LinkIcon size={16} aria-hidden="true" /> Salin link form request</button>
           {auth.canExport && <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>}
         </>
       )}
@@ -393,12 +420,12 @@ function TeamApp({ auth }) {
   const copyRequestLink = async () => {
     const url = `${window.location.origin}/`;
     setSheetOpen(false);
-    window.open(url, "_blank", "noopener");
+    // 15 Des 2026: hanya menyalin link (dulu sekaligus membuka form di tab baru).
     try {
       await navigator.clipboard.writeText(url);
-      showToast(`Link form request disalin dan dibuka di tab baru: ${url}`);
+      showToast(`Link form request disalin: ${url}`);
     } catch {
-      showToast(`Form dibuka di tab baru. Salin link ini secara manual: ${url}`, "error");
+      showToast(`Link belum tersalin. Salin secara manual: ${url}`, "error");
     }
   };
   // Export CSV mengikuti halaman yang terbuka: Kanban = task sesuai filter/pencarian, Analitik = periode terpilih.
@@ -445,7 +472,7 @@ function TeamApp({ auth }) {
             <Search size={18} aria-hidden="true" />
           </button>
         )}
-        {/* Board Desain (14 Des 2026): Salin & buka form dan Export CSV ada di baris saringan halaman, bukan di header. */}
+        {/* Board Desain (14 Des 2026): Salin link form dan Export CSV ada di baris saringan halaman, bukan di header. */}
         <HeaderClock />
         <HelpMenu getSteps={getTour} ctx={tourCtx} onStart={startTour} />
         <NotificationBell items={notifications}
@@ -476,12 +503,7 @@ function TeamApp({ auth }) {
       </AppHeader>
       <main className="container page">
         <LocalModeBanner />
-        {loadError && designTools && (
-          <div className="load-error" role="alert">
-            <span><strong>Daftar task gagal dimuat.</strong> {loadError}</span>
-            <button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button>
-          </div>
-        )}
+        {loadError && designTools && <LoadError title="Daftar task gagal dimuat" message={loadError} onRetry={retry} />}
         {/* Baris pilihan halaman (Admin) | alat halaman (diisi halaman lewat navSlot).
             Menu utama pindah ke header (9 Des 2026 sore); baris ini disembunyikan bila kosong. */}
         <div className="navrow">
@@ -505,13 +527,14 @@ function TeamApp({ auth }) {
           <span className="nav-slot" ref={setNavSlot} />
         </div>
         {boardsLoading ? (
-          <p className="muted">Memuat…</p>
+          <LoadingState title="Memuat halaman…" />
         ) : allowedHere ? (
           <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers, designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
-          <p className="empty-box">
-            Halaman ini tidak tersedia untuk peranmu ({roleLabel(member.role)}). <Link to={homePath(member)}>Kembali ke halaman utama</Link>
-          </p>
+          <PageState title="Halaman ini tidak tersedia untuk peranmu"
+            action={<Link className="btn btn-outline" to={homePath(member)}>{homeLabel(homePath(member), boards)}</Link>}>
+            <p>{audienceOf(section)} Kamu masuk sebagai {roleLabel(member.role)}.</p>
+          </PageState>
         )}
       </main>
       <nav className={`bottom-nav count-${groups.length + 1}`} aria-label="Navigasi utama">

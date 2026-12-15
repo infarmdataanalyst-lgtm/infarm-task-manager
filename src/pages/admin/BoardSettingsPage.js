@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
-import { Avatar, Modal, useAction } from "../../components/ui";
+import { Avatar, Modal, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { GROUPS } from "../../data/boardModel";
 import { deleteBoard, saveColumns, setBoardMember, updateBoard } from "../../data/boardStore";
@@ -216,7 +216,7 @@ export default function BoardSettingsPage() {
   const people = useMemo(() => allMembers.filter((m) => m.active), [allMembers]);
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
 
-  if (loading) return <p className="muted">Memuat board…</p>;
+  if (loading) return <LoadingState title="Memuat board…" columns={3} />;
   if (!slug && boards[0]) return <Navigate to={`/tim/atur-board/${boards[0].slug}`} replace />;
   const board = boards.find((b) => b.slug === slug);
   if (!board) return <p className="empty-box">Board tidak ditemukan{admin ? "" : " di divisimu"}. <Link to="/tim/divisi">Kembali ke Divisi &amp; tim</Link> {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
@@ -225,7 +225,7 @@ export default function BoardSettingsPage() {
 
   return (
     <>
-      {error && <div className="load-error" role="alert"><span><strong>Data gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
+      {error && <LoadError title="Data gagal dimuat" message={error} onRetry={retry} />}
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page div-team" style={{ margin: 0 }}>Atur board: {division?.name} <span className="sep" aria-hidden="true">|</span> {board.name.replace(/^Tim /, "")}</h1>

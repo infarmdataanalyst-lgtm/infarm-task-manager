@@ -137,7 +137,7 @@ export default function AllTeamsPage() {
         </div>
         <div className="ks-cols">
           {design.map((c) => (
-            <div key={c.key} className="ks-col" style={{ background: c.bg }}>
+            <div key={c.key} className="ks-col" style={{ background: "var(--col-bg)" }}>
               <div className="row-between">
                 <strong>{STATUS[c.key]?.label}{c.key === "finish" ? ` (${FINISH_DAYS} hari)` : ""}</strong>
                 <span className="cond-badge" style={{ background: "#fff", border: "1px solid var(--zinc-200)" }}>{c.total}</span>

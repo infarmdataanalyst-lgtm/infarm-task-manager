@@ -2,7 +2,7 @@
 // Requester tidak bisa melihat board atau progres; konfirmasi menampilkan isian yang dikirim.
 
 import React, { useEffect, useState } from "react";
-import { Check, FileText, Info, Send } from "lucide-react";
+import { Check, FileText, Plus, Send } from "lucide-react";
 import { CATEGORIES, DIVISIONS } from "../config";
 import { submitRequest } from "../data/taskActions";
 import { fmtDateTime, fmtDay, toYMD } from "../lib/dates";
@@ -33,45 +33,46 @@ function SentPage({ sent, drafts, onAgain }) {
           <p style={{ color: "var(--zinc-700)" }}>Request langsung muncul di board Tim Desain. Simpan ringkasan ini kalau perlu.</p>
         </div>
       </div>
+      {/* 15 Des 2026 (mockup Page 24 nomor 24.1): ringkasan berupa daftar label-nilai, lalu satu tombol. */}
       <section className="card sent-card">
-        <div className="card-top">
-          <span className="tag tag-category">{sent.category}</span>
-          <span className="small muted" style={{ marginLeft: "auto" }}>Deadline {fmtDay(sent.dueDate)}</span>
-        </div>
         <h2 className="h-section">{sent.title}</h2>
-        <p className="small muted">{sent.requesterName} ({sent.division}) · dikirim {fmtDateTime(sent.createdAt)}</p>
-        {sent.description && <p style={{ color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{sent.description}</p>}
-        <div className="stack" style={{ borderTop: "1px solid var(--zinc-100)", paddingTop: 10 }}>
-          <p className="eyebrow">Lampiran dan link yang dikirim</p>
-          {!sent.attachments.length && !sent.referenceLinks.length && <p className="muted">Tanpa lampiran dan link.</p>}
-          {photos.length > 0 && (
-            <div className="file-grid">
-              {photos.map((f, i) => (
-                <button key={f.id} type="button" className="file-tile" onClick={() => setZoom(i)} aria-label={`Perbesar ${f.name}`}>
-                  <span className="thumb"><img src={f.thumbUrl || f.url} alt="" /></span>
-                  <span className="caption" style={{ display: "block" }}>{f.name} · {fmtBytes(f.size)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {files.filter((f) => f.type === "pdf").map((f) => (
-            <a key={f.id} className="link-row" href={f.url} target="_blank" rel="noopener noreferrer">
-              <FileText size={16} color="var(--rose-700)" aria-hidden="true" />
-              <span className="url">{f.name} · {fmtBytes(f.size)}</span>
-              <span className="small muted">Buka</span>
-            </a>
-          ))}
-          {sent.referenceLinks.map((l) => (
-            <a key={l.id} className="small" href={l.url} target="_blank" rel="noopener noreferrer">{displayUrl(l.url)}</a>
-          ))}
-        </div>
+        <dl className="sent-sum">
+          <dt>Peminta</dt><dd>{sent.requesterName} · {sent.division}</dd>
+          <dt>Kategori</dt><dd>{sent.category}</dd>
+          <dt>Deadline</dt><dd>{fmtDay(sent.dueDate)}</dd>
+          <dt>Dikirim</dt><dd>{fmtDateTime(sent.createdAt)}</dd>
+          {sent.description && <><dt>Brief</dt><dd style={{ whiteSpace: "pre-line" }}>{sent.description}</dd></>}
+          <dt>Lampiran</dt>
+          <dd>
+            {!files.length && <span className="muted">Tidak ada</span>}
+            {files.length > 0 && (
+              <div className="sent-files">
+                {photos.map((f, i) => (
+                  <button key={f.id} type="button" className="sent-thumb" onClick={() => setZoom(i)} aria-label={`Perbesar ${f.name}`} title={`${f.name} · ${fmtBytes(f.size)}`}>
+                    <img src={f.thumbUrl || f.url} alt="" />
+                  </button>
+                ))}
+                {files.filter((f) => f.type === "pdf").map((f) => (
+                  <a key={f.id} className="sent-pdf" href={f.url} target="_blank" rel="noopener noreferrer" title={`${f.name} · ${fmtBytes(f.size)}`}>
+                    <FileText size={15} aria-hidden="true" /> {f.name}
+                  </a>
+                ))}
+                <span className="small muted">{[photos.length && `${photos.length} foto`, files.length - photos.length && `${files.length - photos.length} PDF`].filter(Boolean).join(", ")}</span>
+              </div>
+            )}
+          </dd>
+          <dt>Link</dt>
+          <dd>
+            {!sent.referenceLinks.length && <span className="muted">Tidak ada</span>}
+            {sent.referenceLinks.map((l) => (
+              <a key={l.id} style={{ display: "block" }} href={l.url} target="_blank" rel="noopener noreferrer">{displayUrl(l.url)}</a>
+            ))}
+          </dd>
+        </dl>
       </section>
-      <p className="callout-cream">
-        <Info size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }} />
-        <span>Ada yang kurang atau berubah? Hubungi Denny atau Arum langsung. Request yang sudah terkirim tidak bisa diedit dari form.</span>
-      </p>
+      <p className="muted" style={{ margin: 0 }}>Ada yang kurang atau berubah? Hubungi Tim Desain (Denny atau Arum). Request yang sudah terkirim tidak bisa diubah dari form.</p>
       <div className="row sent-actions">
-        <button type="button" className="btn btn-primary btn-cta" onClick={onAgain}>Kirim request lain</button>
+        <button type="button" className="btn btn-primary btn-cta" onClick={onAgain}><Plus size={18} aria-hidden="true" /> Kirim request lain</button>
       </div>
       {zoom !== null && <Lightbox images={photos} index={zoom} onClose={() => setZoom(null)} />}
     </main>
@@ -109,49 +110,48 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
   };
 
   return (
-    <form className="request-layout" onSubmit={submit}>
-      <section className="main card card-pad-lg stack-lg" aria-labelledby="detail-heading">
+    // 15 Des 2026 (mockup Page 24 nomor 24.1): satu kartu dua kolom; tanda bintang diganti satu kalimat, yang opsional ditulis "(opsional)".
+    <form className="request-layout request-card card card-pad-lg" onSubmit={submit} aria-label="Detail request">
+      <section className="main stack-lg">
         {intro}
-        <h1 id="detail-heading" className="h-section">Detail request</h1>
         <div className="grid-2">
           <div className="field">
-            <label className="label" htmlFor="f-name">Nama kamu <span className="required">*</span></label>
+            <label className="label" htmlFor="f-name">Nama kamu</label>
             <input id="f-name" className="input" required autoComplete="name" value={form.requesterName} onChange={set("requesterName")} />
           </div>
           <div className="field">
-            <label className="label" htmlFor="f-division">Divisi <span className="required">*</span></label>
+            <label className="label" htmlFor="f-division">Divisi</label>
             <Select id="f-division" className="select" value={form.division} onChange={set("division")}>
               {divisions.map((d) => <option key={d}>{d}</option>)}
             </Select>
           </div>
         </div>
         <div className="field">
-          <label className="label" htmlFor="f-title">Judul request <span className="required">*</span></label>
+          <label className="label" htmlFor="f-title">Judul request</label>
           <input id="f-title" className="input" required placeholder="Contoh: Banner Flash Sale 11.11 Shopee" value={form.title} onChange={set("title")} />
         </div>
         <div className="grid-2">
           <div className="field">
-            <label className="label" htmlFor="f-category">Kategori <span className="required">*</span></label>
+            <label className="label" htmlFor="f-category">Kategori</label>
             <Select id="f-category" className="select" value={form.category} onChange={set("category")}>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
             </Select>
           </div>
           <div className="field">
-            <label className="label" htmlFor="f-due">Deadline <span className="required">*</span></label>
+            <label className="label" htmlFor="f-due">Deadline</label>
             <DateInput id="f-due" className="input" required min={toYMD(new Date())} value={form.dueDate} onChange={set("dueDate")} />
           </div>
         </div>
         <div className="field">
           <label className="label" htmlFor="f-brief">Brief</label>
-          <textarea id="f-brief" className="textarea" rows={6} value={form.description} onChange={set("description")} aria-describedby="f-brief-hint" />
+          <textarea id="f-brief" className="textarea" rows={6} required value={form.description} onChange={set("description")} aria-describedby="f-brief-hint" />
           <p id="f-brief-hint" className="hint">Tulis kebutuhan secara keseluruhan: ukuran, tone, teks yang wajib ada, dan tempat desain akan dipakai.</p>
         </div>
+        <p className="form-note">Semua isian wajib, kecuali lampiran dan link.</p>
       </section>
 
       <aside className="side">
-        <section className="card card-pad-lg stack" aria-labelledby="ref-heading">
-          <h2 id="ref-heading" className="h-section">Lampiran dan referensi</h2>
-          <p className="hint" style={{ marginTop: -4 }}>Unggah foto/PDF, tempel link, atau keduanya.</p>
+        <section className="stack" aria-label="Lampiran dan link referensi">
           <ReferenceEditor
             attachments={attachments}
             links={links}
@@ -188,12 +188,16 @@ export default function RequestPage() {
 
   return (
     <>
-      <AppHeader title="Request desain" subtitle="Kirim kebutuhan desain ke Tim Desain infarm.id" narrow />
+      <AppHeader title="Request desain" eyebrow="Formulir publik" narrow />
       {sent ? (
         <SentPage sent={sent} drafts={drafts} onAgain={again} />
       ) : (
         <main className="container container-narrow page">
           <LocalModeBanner />
+          <div>
+            <h1 className="h-page">Request desain</h1>
+            <p className="muted" style={{ marginTop: 4 }}>Kirim kebutuhan desain ke Tim Desain INFARM.ID. Tim akan menentukan PIC dan mengerjakannya sesuai deadline.</p>
+          </div>
           <RequestForm
             key={formKey}
             initial={{}}

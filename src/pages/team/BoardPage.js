@@ -9,7 +9,7 @@ import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
-import { CalendarDays, Columns3, Copy, Download, GanttChart } from "lucide-react";
+import { CalendarDays, Columns3, Link as LinkIcon, Download, GanttChart } from "lucide-react";
 import { CalendarView, Timeline } from "../../components/Schedule";
 import { taskItem } from "../../lib/schedule";
 import TaskDetail from "./TaskDetail";
@@ -38,7 +38,7 @@ const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-w
 
 // variant "uji" (10 Des 2026, /tim/desain-uji): tampilan baru atas data dan aturan yang sama dengan board Desain (task, lampiran,
 // waktu kerja, arsip Drive, riwayat, MoveDialog, TaskDetail). Bedanya hanya tampilan: kartu angka bisa diklik untuk menyaring, kartu ringkas,
-// Salin & buka form + Export CSV di baris filter (header sama dengan halaman lain). Board Desain lama (/tim) tidak berubah.
+// Salin link form + Export CSV di baris filter (header sama dengan halaman lain). Board Desain lama (/tim) tidak berubah.
 export default function BoardPage({ variant = "classic" }) {
   const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly, copyRequestLink, exportCsv } = useOutletContext();
   const uji = variant === "uji";
@@ -236,8 +236,8 @@ export default function BoardPage({ variant = "classic" }) {
       <div className="filter-bar">
         {/* Sama untuk semua peran (10 Des 2026): yang dibedakan hanya data yang terlihat, bukan tampilan. */}
         <div className="segmented" role="group" aria-label="Tampilkan">
-          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
         </div>
         {uji || designers.length > 6 ? (
           // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
@@ -279,7 +279,7 @@ export default function BoardPage({ variant = "classic" }) {
         {uji && (
           <>
             <button type="button" className="btn btn-secondary" data-tour="form-csv" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>
-            <button type="button" className="btn btn-add" data-tour="form-csv" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+            <button type="button" className="btn btn-secondary" data-tour="form-csv" onClick={copyRequestLink}><LinkIcon size={16} aria-hidden="true" /> Salin link form</button>
           </>
         )}
       </div>

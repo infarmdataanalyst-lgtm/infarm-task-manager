@@ -4,19 +4,21 @@
 import { daysBetween, parseDay, today } from "../lib/dates";
 
 // Kelompok status: setiap kolom board mana pun masuk ke salah satu, supaya dashboard bisa membandingkan semua tim.
+// Warna titik per kelompok status = aturan kolom Desain (15 Des 2026, mockup Page 24 nomor 24.3): abu, soil, amber, hijau.
+// Dulu Berjalan dan Selesai sama-sama hijau.
 export const GROUPS = {
   belum: { label: "Belum mulai", dot: "#71717a" },
-  berjalan: { label: "Berjalan", dot: "#00843b" },
-  tertahan: { label: "Tertahan", dot: "#c2410c" },
-  selesai: { label: "Selesai", dot: "#14532d" },
+  berjalan: { label: "Berjalan", dot: "#6b4e3d" },
+  tertahan: { label: "Tertahan", dot: "#d97706" },
+  selesai: { label: "Selesai", dot: "#00843b" },
 };
 export const CLOSED = {
   dihentikan: { label: "Dihentikan", note: "Pengembangan tidak dilanjutkan" },
   gagal: { label: "Gagal launching", note: "Sudah sampai akhir tapi tidak bisa dijual" },
 };
 // Warna latar kolom mengikuti urutan (soft, sesuai design system Infarm).
-const COLUMN_TINTS = ["#f4f4f5", "#f0f9ff", "#faf6f1", "#f5f3ff", "#f0fdfa", "#fff7ed", "#f5ffef"];
-export const columnTint = (col, i) => (col.group === "tertahan" ? "#fff7ed" : col.group === "selesai" ? "#f5ffef" : col.group === "belum" ? "#f4f4f5" : COLUMN_TINTS[(i % 4) + 1]);
+// Latar kolom sama untuk semua kolom (15 Des 2026); warna tahap hanya di titik kecil. COLUMN_TINTS tidak dipakai lagi.
+export const columnTint = () => "var(--col-bg)";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 const byPos = (a, b) => (a.position ?? 0) - (b.position ?? 0);
