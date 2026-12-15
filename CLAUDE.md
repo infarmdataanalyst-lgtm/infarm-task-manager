@@ -333,6 +333,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Ringkasan tim › Sekarang: Kondisi tim saat ini · Pekerjaan per orang; › Kinerja: Kinerja tim · Kinerja pegawai (Desain: `AnalyticsPage`, per kategori/divisi pindah ke bagian tim di layar, urutan cetak tetap lewat salinan `screen-hide`; tim lain: `TeamAnalyticsPage`, Per kategori sebelum Kinerja tiap PIC, lalu `PeopleCompare`).
 > Judul di dalam bagian kini h3 (kelas `.dh-h2` tetap). Angka kartu tim/divisi (`AreaCard`) = kotak kecil `.dh-mini` (merah bila terlambat, oranye bila tertahan). **Pekerjaan selesai per hari** (`Heatmap`) = tabel kalender selebar kartu
 > (`.dc-heatt`: rentang minggu di atas, hari + tanggal di bawahnya, hari ini hijau, angka di sel, Total; HP digeser, mulai dari minggu terakhir, nama tetap terlihat). Selisih di Kinerja ditulis "naik/turun N dari …" (dulu "+N/−N"); hari per kolom "lebih cepat/lebih lama N hari".
+> **15 Des 2026, tooltip seragam (masukan pemilik proyek):** semua atribut `title` tidak lagi memakai tooltip bawaan browser. `HoverTip` (`src/components/HoverTip.js`, dipasang sekali di `App.js`)
+> memindah teks `title` ke `data-tip` saat kursor/fokus keyboard masuk, lalu menampilkannya dengan gaya `.chart-tip` (`.chart-tip.hover-tip`: posisi tetap di atas elemen, pindah ke bawah bila tidak muat, tidak keluar layar,
+> z-index 95 di atas modal/toast, jeda 0,3 detik; hilang saat digulir, diklik, Esc, atau elemennya hilang; layar sentuh tidak menampilkan). Ikon tanpa teks/aria-label diberi `aria-label` dari teks itu.
+> Tulis tooltip baru cukup dengan `title="…"` seperti biasa.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
