@@ -84,9 +84,9 @@ export function FlowLegend() {
 // Kalimat kesimpulan aliran 4 minggu terakhir.
 export function flowVerdict(inn, out) {
   const gap = inn.slice(-4).reduce((a, b) => a + b, 0) - out.slice(-4).reduce((a, b) => a + b, 0);
-  if (gap > 2) return { tone: "bad", text: `Antrean bertambah (+${gap} dalam 4 minggu)` };
-  if (gap < -2) return { tone: "good", text: `Antrean berkurang (${gap} dalam 4 minggu)` };
-  return { tone: "muted", text: "Antrean stabil (4 minggu)" };
+  if (gap > 2) return { tone: "bad", text: `Antrean bertambah ${gap} pekerjaan dalam 4 minggu terakhir` };
+  if (gap < -2) return { tone: "good", text: `Antrean berkurang ${-gap} pekerjaan dalam 4 minggu terakhir` };
+  return { tone: "muted", text: "Antrean stabil dalam 4 minggu terakhir" };
 }
 
 // Meter persen (hijau ≥ 80%, oranye di bawahnya).
@@ -202,7 +202,7 @@ export function FlowStatusLegend() {
 }
 
 // Dumbbell: titik kosong = periode lalu, titik penuh = periode ini; hijau membaik, merah memburuk.
-export function Dumbbell({ rows, max, unit = "", prevLabel = "lalu", higherIsBetter = true }) {
+export function Dumbbell({ rows, max, unit = "", prevLabel = "periode sebelumnya", higherIsBetter = true }) {
   const [ref, w] = useWidth(240);
   const top = max ?? Math.max(1, ...rows.flatMap((r) => [r.now ?? 0, r.prev ?? 0]));
   const X = (v) => 7 + ((v ?? 0) / top) * (w - 14);
@@ -222,7 +222,7 @@ export function Dumbbell({ rows, max, unit = "", prevLabel = "lalu", higherIsBet
                 {r.now !== null && <circle cx={X(r.now)} cy="9" r="6" fill={c} />}
               </svg>
             </span>
-            <span className="dc-val small"><strong>{r.now ?? "–"}{r.now !== null ? unit : ""}</strong> <span className="muted">{prevLabel} {r.prev ?? "–"}{r.prev !== null ? unit : ""}</span></span>
+            <span className="dc-val small"><strong>{r.now ?? "–"}{r.now !== null ? unit : ""}</strong> <span className="muted">({prevLabel}: {r.prev ?? "–"}{r.prev !== null ? unit : ""})</span></span>
           </div>
         );
       })}
@@ -256,25 +256,55 @@ export function Lollipop({ rows, unit = "", note }) {
   );
 }
 
-// Ritme harian: kotak per hari (Sen–Min, dipisah per minggu), makin gelap makin banyak selesai.
-export function Heatmap({ rows, days }) {
+// Pekerjaan selesai per hari (15 Des 2026, dulu "Ritme harian"): satu baris per tim/orang, satu kotak per hari, 4 minggu (Senin sampai Minggu).
+// Tanggal Senin tertulis di atas tiap minggu; hari yang belum lewat bergaris putus-putus; keterangan kotak yang disorot tampil di bawah grafik.
+const heatShade = (v, max) => (v ? `rgba(0, 132, 59, ${0.2 + (0.8 * v) / max})` : "#eef1ea");
+export function Heatmap({ rows, days, what = "pekerjaan" }) {
+  const [hover, setHover] = useState(null);
   const max = Math.max(1, ...rows.flatMap((r) => r.values));
-  const fmtDay = (d) => d.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" });
+  const today = new Date();
+  const todayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const future = (d) => d.getTime() > todayKey;
+  const fmtShort = (d) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  const fmtLong = (d) => d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+  const legend = [...new Set([1, Math.ceil(max / 3), Math.ceil((2 * max) / 3), max])].filter((v) => v > 0);
+  const info = hover && `${fmtLong(days[hover.i])} · ${hover.label}: ${future(days[hover.i]) ? "hari ini belum lewat" : `${hover.v} ${what} selesai`}`;
   return (
-    <div className="dc-heat" role="table" aria-label="Selesai per hari">
+    <div className="dc-heat" role="table" aria-label={`${what} selesai per hari`} onMouseLeave={(e) => e.nativeEvent.pointerType !== "touch" && setHover(null)}>
+      <div className="dc-heat-row dc-heat-head" role="row" aria-hidden="true">
+        <span className="dc-heat-name" />
+        <span className="dc-heat-cells">
+          {days.map((d, i) => <span key={i} className={`dc-cell dc-cell-h ${i % 7 === 0 && i ? "wk" : ""}`}>{i % 7 === 0 ? `Sen ${fmtShort(d)}` : ""}</span>)}
+        </span>
+        <span className="small muted dc-heat-total">Total</span>
+      </div>
       {rows.map((r) => (
         <div key={r.key} className="dc-heat-row" role="row">
-          <span className="dc-heat-name" role="rowheader">{r.label}</span>
+          <span className="dc-heat-name" role="rowheader" title={typeof r.label === "string" ? r.label : undefined}>{r.label}</span>
           <span className="dc-heat-cells">
-            {r.values.map((v, i) => (
-              <span key={i} role="cell" className={`dc-cell ${i % 7 === 0 && i ? "wk" : ""}`} title={`${fmtDay(days[i])}: ${v} selesai`}
-                aria-label={`${fmtDay(days[i])}: ${v} selesai`} style={{ background: v ? `rgba(0, 132, 59, ${0.18 + (0.82 * v) / max})` : "#f1f5ee" }} />
-            ))}
+            {r.values.map((v, i) => {
+              const fut = future(days[i]);
+              const label = `${fmtLong(days[i])}: ${fut ? "belum lewat" : `${v} ${what} selesai`}`;
+              const on = hover && hover.key === r.key && hover.i === i;
+              return (
+                <span key={i} role="cell" className={`dc-cell ${i % 7 === 0 && i ? "wk" : ""} ${fut ? "future" : ""} ${on ? "on" : ""}`} title={label} aria-label={label}
+                  style={fut ? undefined : { background: heatShade(v, max) }}
+                  onMouseEnter={() => setHover({ key: r.key, label: typeof r.label === "string" ? r.label : r.key, i, v })}
+                  onClick={() => setHover({ key: r.key, label: typeof r.label === "string" ? r.label : r.key, i, v })} />
+              );
+            })}
           </span>
-          <span className="small muted dc-heat-total">{r.values.reduce((a, b) => a + b, 0)}</span>
+          <span className="small dc-heat-total"><strong>{r.values.reduce((a, b) => a + b, 0)}</strong></span>
         </div>
       ))}
-      <span className="small muted">Tiap kotak = satu hari, Senin sampai Minggu, 4 minggu terakhir. Angka di kanan = jumlah selesai.</span>
+      <div className="dc-heat-foot">
+        <span className="dc-heat-legend small muted" aria-hidden="true">
+          <span className="dc-cell" style={{ background: heatShade(0, max) }} /> 0
+          {legend.map((v) => <React.Fragment key={v}><span className="dc-cell" style={{ background: heatShade(v, max) }} /> {v}</React.Fragment>)}
+          <span className="dc-cell future" /> belum lewat
+        </span>
+        <span className="small dc-heat-info" aria-live="polite">{info || "Arahkan kursor atau ketuk kotak untuk melihat tanggal dan jumlahnya."}</span>
+      </div>
     </div>
   );
 }
@@ -300,7 +330,7 @@ export function Beeswarm({ points, median, height = 120, unit = "hari" }) {
         <svg width={w} height={height} role="img" aria-label={pts.map((p) => `${p.name} ${fmt1(p.value)} ${unit}`).join(", ")}>
           <line x1="16" x2={w - 16} y1={base} y2={base} stroke="#e4e4e7" />
           {Array.from({ length: top + 1 }, (_, v) => <text key={v} x={X(v)} y={height - 8} fontSize="10" fill={MUTED} textAnchor="middle">{v} {unit}</text>)}
-          {median !== null && <><line x1={X(median)} x2={X(median)} y1="8" y2={base} stroke={INK} strokeDasharray="3 3" /><text x={X(median) + 4} y="16" fontSize="10.5" fill={INK}>median {fmt1(median)} {unit}</text></>}
+          {median !== null && <><line x1={X(median)} x2={X(median)} y1="8" y2={base} stroke={INK} strokeDasharray="3 3" /><text x={X(median) + 4} y="16" fontSize="10.5" fill={INK}>nilai tengah {fmt1(median)} {unit}</text></>}
           {placed.map((p) => (
             <g key={p.name} tabIndex={0} onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(p)} onBlur={() => setHover(null)}>
               <circle cx={p.cx} cy={p.cy} r="6.5" fill={p.far ? RED : G} fillOpacity="0.9" stroke="#fff" strokeWidth="2" />

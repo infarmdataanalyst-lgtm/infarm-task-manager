@@ -267,7 +267,7 @@ export default function TeamAnalyticsPage() {
       </section>
 
       {usesCategory(board) && <section className="card card-pad-lg stack" aria-labelledby="ap-cat">
-        <h2 id="ap-cat" className="h-section">Per kategori (semua waktu)</h2>
+        <h2 id="ap-cat" className="h-section">Per kategori, sejak awal</h2>
         <div className="table-scroll">
           <table className="data-table" style={{ minWidth: 640 }}>
             <thead><tr><th scope="col">Kategori</th><th scope="col">Berjalan</th><th scope="col">Tertahan</th><th scope="col">{W.doneAdj.charAt(0).toUpperCase() + W.doneAdj.slice(1)}</th><th scope="col">Rata-rata {W.lead.toLowerCase()}</th></tr></thead>

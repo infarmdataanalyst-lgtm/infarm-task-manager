@@ -75,7 +75,7 @@ export function useDashPeriod(loadedTasks = null) {
   const anchorKey = anchor.getTime();
   const weeks = useMemo(() => lastWeeks(new Date(anchorKey)), [anchorKey]);
   // Minggu terakhir = "minggu ini" bila periode masih berjalan; rentang lampau memakai tanggal minggunya.
-  const weekLabels = weeks.map((w, i) => (i === weeks.length - 1 && anchor === now ? "minggu ini" : `Minggu ${w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })}`));
+  const weekLabels = weeks.map((w, i) => (i === weeks.length - 1 && anchor === now ? "minggu ini" : w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" })));
 
   const [extra, setExtra] = useState([]);
   const fetchFrom = Math.min(cmp.previous.from.getTime(), weeks[0].from.getTime());
@@ -190,7 +190,7 @@ export function DashKpis({ r, period, lateBy, activeBy }) {
         <span className="stack" style={{ gap: 2 }}>
           <span className="small muted">Selesai {period.periodWord}</span>
           <strong className="pg-val" style={{ fontSize: 34 }}>{r.done}</strong>
-          <span className={`small ${diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}`}>{diff === 0 ? "sama dengan" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari`} {period.cmp.prevLabel}</span>
+          <span className={`small ${diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}`}>{diff === 0 ? `sama dengan ${period.cmp.prevLabel}` : `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${period.cmp.prevLabel}`}</span>
         </span>
         <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} height={70} axis={false} />
       </div>
@@ -198,7 +198,7 @@ export function DashKpis({ r, period, lateBy, activeBy }) {
         <span className="small muted">Tepat waktu {period.periodWord}</span>
         <strong className="pg-val">{r.pct === null ? "–" : `${r.pct}%`}</strong>
         <Meter pct={r.pct} width={150} />
-        <span className="small muted">{r.withDeadline ? `${r.onTime} dari ${r.withDeadline} yang punya deadline/target` : "belum ada yang selesai dengan deadline"}</span>
+        <span className="small muted">{r.withDeadline ? `${r.onTime} dari ${r.withDeadline} yang punya deadline/target` : "belum ada pekerjaan selesai yang punya deadline"}</span>
       </div>
       <div className="card dh-kpi">
         <span className="small muted">Terlambat sekarang</span>
@@ -206,7 +206,7 @@ export function DashKpis({ r, period, lateBy, activeBy }) {
         <span className="small muted">{lateBy || "tidak ada"}</span>
       </div>
       <div className="card dh-kpi">
-        <span className="small muted">Aktif / tertahan</span>
+        <span className="small muted">Aktif dan tertahan</span>
         <strong className="pg-val">{r.active} <span style={{ fontSize: 17, color: r.held ? "#c2410c" : "var(--text-muted)" }}>/ {r.held}</span></strong>
         <span className="small muted">{activeBy}</span>
       </div>
@@ -271,7 +271,7 @@ export default function DashboardPage() {
       <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
 
       <section className="stack" style={{ gap: 10 }} aria-labelledby="db-divs">
-        <div className="dh-sec-head"><h2 id="db-divs" className="h-section" style={{ margin: 0 }}>Divisi</h2><FlowLegend /></div>
+        <div className="dh-sec-head"><h2 id="db-divs" className="dh-h2">Divisi</h2><FlowLegend /></div>
         <div className="dh-grid">
           {perDiv.map((d) => <AreaCard key={d.id} to={`/tim/dashboard/divisi/${d.id}${search}`} title={d.name} sub={`${d.teams.length} tim · ${d.people} orang`} r={d.r} period={period} />)}
         </div>
@@ -280,12 +280,12 @@ export default function DashboardPage() {
 
       <div className="dh-two">
         <section className="card card-pad-lg stack" aria-labelledby="db-pos">
-          <div className="dh-sec-head"><h2 id="db-pos" className="h-section" style={{ margin: 0 }}>Kondisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
+          <div className="dh-sec-head"><h2 id="db-pos" className="dh-h2">Kondisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
           <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />
           <p className="small muted" style={{ margin: 0 }}>Kiri atas = cepat dan tepat waktu. Besar lingkaran = pekerjaan aktif; merah = ada yang terlambat. Arahkan kursor ke lingkaran untuk angkanya.</p>
         </section>
         <section className="card card-pad-lg stack" aria-labelledby="db-alert">
-          <div className="dh-sec-head"><h2 id="db-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2><span className="small muted">tertahan, delay, dan terlambat</span></div>
+          <div className="dh-sec-head"><h2 id="db-alert" className="dh-h2">Perlu perhatian</h2><span className="small muted">Pekerjaan yang tertahan, ditunda (Delay), atau terlambat</span></div>
           <AttentionList items={attention} limit={5} bars />
         </section>
       </div>

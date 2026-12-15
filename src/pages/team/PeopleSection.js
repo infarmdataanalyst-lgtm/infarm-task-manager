@@ -68,7 +68,7 @@ export default function PeopleSection({ teams, cmp, now, weeks: weeksProp, tasks
         <section className="stack" style={{ gap: 10 }} aria-labelledby="db-people">
           <div className="row-between">
             <span className="row" style={{ gap: 10 }}>
-              <h2 id="db-people" className="h-section" style={{ margin: 0 }}>{title}</h2>
+              <h2 id="db-people" className="dh-h2">{title}</h2>
               <span className="small muted">{shownStats.length === stats.length ? `${stats.length} orang` : `${shownStats.length} dari ${stats.length} orang`} · {periodWord} · urut yang perlu perhatian dulu</span>
             </span>
             {!phone && stats.length > 0 && (

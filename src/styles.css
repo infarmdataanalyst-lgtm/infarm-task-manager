@@ -1921,3 +1921,34 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 720px) { .page-state-skeleton { grid-template-columns: 1fr; } .page-state-skeleton span:nth-child(n+3) { display: none; } }
 .login-icon { width: 48px; height: 48px; border-radius: 9999px; background: #fff7ed; color: #b45309; display: inline-flex; align-items: center; justify-content: center; }
 .login-sep { width: 100%; border-top: 1px solid var(--zinc-100); }
+
+/* Hierarki judul Dashboard (15 Des 2026): judul bagian (h2) lebih besar dan tebal daripada nama tim/divisi di kartu,
+   subjudul di dalam kartu (h3) di bawahnya. */
+.dh-h2 { margin: 0; font-family: var(--font-heading); font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
+.dh-h3 { margin: 0; font-family: var(--font-sans); font-size: 14px; font-weight: 700; color: var(--text); }
+.dh-card-head strong { font-size: 15px; font-weight: 700; }
+/* Pekerjaan selesai per hari */
+.dc-heat-head .dc-cell-h { height: auto; background: none; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: visible; }
+.dc-cell { width: 18px; height: 18px; }
+.dc-cell.future { background: #fff; border: 1px dashed #c9d2c2; }
+.dc-cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
+.dc-heat-total { text-align: right; }
+.dc-heat-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 4px; }
+.dc-heat-legend { display: inline-flex; align-items: center; gap: 4px; }
+.dc-heat-legend .dc-cell { width: 12px; height: 12px; margin-left: 6px; }
+.dc-heat-legend .dc-cell:first-child { margin-left: 0; }
+.dc-heat-info { font-weight: 600; min-height: 18px; }
+@media (max-width: 720px) {
+  .dc-cell { width: 9px; height: 12px; }
+  .dc-heat-head .dc-cell-h { font-size: 9.5px; }
+  .dc-heat-head .dc-heat-name { display: none; }
+  /* Total tetap tampil di HP: nama + total sebaris, kotak hari di baris berikutnya. */
+  .dc-heat-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .dc-heat-row .dc-heat-total { display: block; order: 2; }
+  .dc-heat-row .dc-heat-name { order: 1; }
+  .dc-heat-row .dc-heat-cells { order: 3; grid-column: 1 / -1; }
+  .dc-heat-head .dc-heat-total { display: none; }
+  /* Perbandingan (dumbbell): angka turun ke baris kedua supaya "(bulan lalu: …)" tidak keluar kartu. */
+  .dc-row { grid-template-columns: 96px minmax(0, 1fr); row-gap: 2px; }
+  .dc-row .dc-val { grid-column: 2; white-space: normal; }
+}

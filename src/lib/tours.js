@@ -67,7 +67,7 @@ export const TOURS = {
     { target: 'section[aria-labelledby="ts-people"]', title: "Pekerjaan per orang", text: "Siapa memegang apa saat ini." },
     { target: '[aria-label="Periode"]', first: true, title: "Periode", text: "Pilih Minggu ini, Bulan ini, atau rentang tanggal sendiri." },
     { target: 'section[aria-labelledby="ap-pic"], section[aria-label="Kinerja tiap desainer"]', title: "Kinerja tiap orang", text: "Selesai, tepat waktu, dan lama pengerjaan tiap orang di periode ini." },
-    { target: 'section[aria-labelledby="ts-people-cmp"], section[aria-label="Perbandingan antar desainer"]', title: "Perbandingan antar orang", text: "Bandingkan orang-orang di tim ini dalam periode yang sama." },
+    { target: 'section[aria-labelledby="ts-people-cmp"], section[aria-label="Perbandingan antardesainer"]', title: "Perbandingan antarorang", text: "Bandingkan orang-orang di tim ini dalam periode yang sama." },
     DONE,
   ],
   divisi: [

@@ -40,7 +40,8 @@ export default function DivisionPage() {
   }
   const crumbs = manyDivs ? [{ label: "Dashboard", to: "/tim/dashboard" }, { label: division.name }] : [{ label: `Dashboard ${division.name}` }];
   const by = (f) => r.rows.filter((x) => f(x)).map((x) => `${x.name} ${f(x)}`).join(" · ");
-  const flowLabels = period.weeks.map((w, i) => (i === period.weeks.length - 1 ? "kini" : `M-${period.weeks.length - 1 - i}`));
+  // Label sumbu = tanggal Senin tiap minggu (dulu "M-7 … kini" yang tidak jelas artinya).
+  const flowLabels = period.weekLabels || period.weeks.map((w) => w.from.toLocaleDateString("id-ID", { day: "numeric", month: "short" }));
   const prevWord = period.cmp.prevLabel;
 
   return (
@@ -50,7 +51,7 @@ export default function DivisionPage() {
       <DashKpis r={r} period={period} lateBy={by((x) => x.late)} activeBy={by((x) => x.active) || "tidak ada"} />
 
       <section className="stack" style={{ gap: 10 }} aria-labelledby="dv-teams">
-        <div className="dh-sec-head"><h2 id="dv-teams" className="h-section" style={{ margin: 0 }}>Kinerja per tim</h2><FlowLegend /></div>
+        <div className="dh-sec-head"><h2 id="dv-teams" className="dh-h2">Kinerja per tim</h2><FlowLegend /></div>
         <div className="dh-grid">
           {r.rows.map((t) => <AreaCard key={t.key} to={`${t.summary}${search}`} title={t.name} r={{ ...t, done: t.perf.done, pct: t.perf.pct, inWeekly: t.perf.inWeekly, outWeekly: t.perf.outWeekly }} period={period} />)}
         </div>
@@ -58,30 +59,31 @@ export default function DivisionPage() {
 
       <div className="dh-two wide-left">
         <section className="card card-pad-lg stack" aria-labelledby="dv-flow">
-          <div className="dh-sec-head"><h2 id="dv-flow" className="h-section" style={{ margin: 0 }}>Masuk dan selesai, 8 minggu terakhir</h2><FlowStatusLegend /></div>
+          <div className="dh-sec-head"><h2 id="dv-flow" className="dh-h2">Jumlah pekerjaan per status, 8 minggu terakhir</h2><FlowStatusLegend /></div>
           {flow.length > 0 && <CumulativeFlow data={flow} labels={flowLabels} />}
-          <p className="small muted" style={{ margin: 0 }}>Jumlah pekerjaan per status di akhir tiap minggu. Lapisan hijau yang menebal = makin banyak yang selesai; lapisan cokelat yang ikut menebal = pekerjaan berjalan menumpuk.</p>
+          <p className="small muted" style={{ margin: 0 }}>Tiap titik menunjukkan jumlah pekerjaan per status pada akhir minggu itu. Bila lapisan hijau makin tebal, makin banyak yang selesai. Bila lapisan cokelat ikut menebal, pekerjaan yang sedang berjalan menumpuk.</p>
         </section>
         <section className="card card-pad-lg stack" aria-labelledby="dv-cmp">
-          <div className="dh-sec-head"><h2 id="dv-cmp" className="h-section" style={{ margin: 0 }}>Tim: {period.periodWord} vs {prevWord}</h2></div>
-          <span className="small muted">Titik kosong = {prevWord}, titik penuh = {period.periodWord}; hijau membaik, merah memburuk.</span>
-          <strong className="small">Selesai</strong>
-          <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.done, prev: t.perf.donePrev }))} prevLabel="lalu" />
-          <strong className="small">Tepat waktu</strong>
-          <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.pct, prev: t.perf.prevPct }))} max={100} unit="%" prevLabel="lalu" />
-          <p className="small muted" style={{ margin: 0 }}>Satuan tiap tim berbeda (task desain, kartu produk, konten); bandingkan arahnya, bukan besarnya.</p>
+          <div className="dh-sec-head"><h2 id="dv-cmp" className="dh-h2">Perbandingan tim: {period.periodWord} dan {prevWord}</h2></div>
+          <span className="small muted">Titik penuh = {period.periodWord}, titik kosong = {prevWord}. Garis hijau berarti membaik, garis merah berarti menurun. Angka dalam kurung = {prevWord}.</span>
+          <h3 className="dh-h3">Pekerjaan selesai</h3>
+          <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.done, prev: t.perf.donePrev }))} prevLabel={prevWord} />
+          <h3 className="dh-h3">Tepat waktu</h3>
+          <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.pct, prev: t.perf.prevPct }))} max={100} unit="%" prevLabel={prevWord} />
+          <p className="small muted" style={{ margin: 0 }}>Satuan tiap tim berbeda (task desain, kartu produk, konten), jadi yang dibandingkan adalah arah perubahannya, bukan besar angkanya.</p>
         </section>
       </div>
 
       <section className="card card-pad-lg stack" aria-labelledby="dv-rhythm">
-        <h2 id="dv-rhythm" className="h-section" style={{ margin: 0 }}>Ritme harian</h2>
+        <h2 id="dv-rhythm" className="dh-h2">Pekerjaan selesai per hari, 4 minggu terakhir</h2>
+        <p className="small muted" style={{ margin: 0 }}>Satu baris per tim, satu kotak per hari (Senin sampai Minggu). Makin gelap hijaunya, makin banyak pekerjaan yang selesai hari itu. Angka di kanan = total 4 minggu.</p>
         <Heatmap rows={rhythm} days={days} />
       </section>
 
-      <PeopleSection teams={teams} cmp={period.cmp} now={period.now} weeks={period.weeks} tasks={tasks} periodWord={period.periodWord} title="Pegawai divisi ini" />
+      <PeopleSection teams={teams} cmp={period.cmp} now={period.now} weeks={period.weeks} tasks={tasks} periodWord={period.periodWord} title={`Kinerja pegawai ${division.name}`} />
 
       <section className="card card-pad-lg stack" aria-labelledby="dv-alert">
-        <div className="dh-sec-head"><h2 id="dv-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2><span className="small muted">tertahan, delay, dan terlambat di {division.name}</span></div>
+        <div className="dh-sec-head"><h2 id="dv-alert" className="dh-h2">Perlu perhatian</h2><span className="small muted">Pekerjaan yang tertahan, ditunda (Delay), atau terlambat di {division.name}</span></div>
         <AttentionList items={attention} limit={5} bars />
       </section>
       {manyDivs && <Link to={`/tim/dashboard${search}`} className="back-link small">‹ Semua divisi</Link>}

@@ -321,6 +321,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > selalu itu; board Desain, board tim, Semua tim); warna titik per kelompok status sama di semua board (`GROUPS` = `DESAIN_DOT`: abu #71717a, soil #6b4e3d, amber #d97706, hijau #00843b; dulu
 > Berjalan dan Selesai sama-sama hijau). **`.segmented`** di semua halaman: latar abu, pilihan aktif putih dengan teks hijau (dulu hijau penuh); urutan **Semua | Tugas saya**. Export CSV dan
 > **Salin link form** = tombol putih (`btn-secondary`); Salin link form **hanya menyalin** (dulu juga membuka form di tab baru), juga di menu akun HP.
+> **15 Des 2026, judul dan teks Dashboard (masukan pemilik proyek):** (1) Hierarki: judul bagian Dashboard (`.dh-h2`, Montserrat 18px tebal) di atas nama tim/divisi di kartu (15px) dan
+> subjudul di dalam kartu (`.dh-h3`, 14px tebal); dipakai di semua divisi, divisi, ringkasan tim, profil orang, dan Kinerja pegawai. Judul tetap **huruf kapital hanya di awal** (aturan design system).
+> (2) Kata yang diganti: "vs" → "dan"/"dibanding", "antar orang/desainer" → **antarorang/antardesainer** (EYD: *antar* ditulis serangkai), "Masuk dan selesai, 8 minggu terakhir" → "Jumlah pekerjaan
+> per status, 8 minggu terakhir" (label sumbu = tanggal Senin, dulu "M-7 … kini"), "Tim: bulan ini vs bulan lalu" → "Perbandingan tim: bulan ini dan bulan lalu", "Pegawai divisi ini" → "Kinerja pegawai
+> <divisi>", "Ritme harian" → "Pekerjaan selesai per hari, 4 minggu terakhir", "median" → "nilai tengah", "+3 dari" → "naik 3 dari", antrean "bertambah N pekerjaan dalam 4 minggu terakhir".
+> (3) `Dumbbell`: angka pembanding ditulis "(bulan lalu: 73)" (dulu "lalu 73"; `prevLabel` = label periode sebelumnya). (4) `Heatmap` (pekerjaan selesai per hari): tanggal Senin di atas tiap minggu,
+> kolom Total, hari yang belum lewat bergaris putus-putus (dulu tampil 0), legenda jumlah, keterangan kotak yang disorot/diketuk di bawah grafik ("Kamis, 3 Desember · Prodev: 2 pekerjaan selesai").
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

@@ -95,11 +95,11 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
 
           <div className="db-grid">
             <section className="card card-pad-lg stack" aria-labelledby="ts-alert">
-              <h2 id="ts-alert" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2>
+              <h2 id="ts-alert" className="dh-h2">Perlu perhatian</h2>
               <AttentionList items={attention} showTeam={false} />
             </section>
             <section className="card card-pad-lg stack" aria-labelledby="ts-cols">
-              <div className="row-between"><h2 id="ts-cols" className="h-section" style={{ margin: 0 }}>Belum selesai per kolom</h2><span className="small muted">{nums.active + nums.held} {team.kind === "desain" ? "task" : "kartu"}</span></div>
+              <div className="row-between"><h2 id="ts-cols" className="dh-h2">Belum selesai per kolom</h2><span className="small muted">{nums.active + nums.held} {team.kind === "desain" ? "task" : "kartu"}</span></div>
               {info.cols.map((c) => (
                 <div key={c.name} className="db-bar">
                   <span>{c.name}</span>
@@ -109,7 +109,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
               ))}
             </section>
             <section className="card card-pad-lg stack" aria-labelledby="ts-recent">
-              <h2 id="ts-recent" className="h-section" style={{ margin: 0 }}>{info.recentTitle}</h2>
+              <h2 id="ts-recent" className="dh-h2">{info.recentTitle}</h2>
               {info.recent.length === 0 && <p className="muted" style={{ margin: 0 }}>Belum ada.</p>}
               {info.recent.map((r) => (
                 <div key={r.key} className="db-list-row">
@@ -119,7 +119,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
               ))}
             </section>
             <section className="card card-pad-lg stack" aria-labelledby="ts-people">
-              <h2 id="ts-people" className="h-section" style={{ margin: 0 }}>Pekerjaan per orang saat ini</h2>
+              <h2 id="ts-people" className="dh-h2">Pekerjaan per orang saat ini</h2>
               {info.people.length === 0 ? <p className="muted" style={{ margin: 0 }}>Belum ada pekerjaan ber-PIC yang belum selesai.</p> : (
                 <div className="table-scroll">
                   <table className="data-table">
@@ -175,29 +175,30 @@ function PeopleCompare({ team, members, tasks, cards }) {
   return (
     <section className="stack" style={{ gap: 12 }} aria-labelledby="ts-people-cmp">
       <div className="dh-sec-head">
-        <h2 id="ts-people-cmp" className="h-section" style={{ margin: 0 }}>Perbandingan antar orang</h2>
-        <span className="small muted">periode sama dengan pilihan di atas</span>
+        <h2 id="ts-people-cmp" className="dh-h2">Perbandingan antarorang</h2>
+        <span className="small muted">Periode mengikuti pilihan di atas</span>
       </div>
       <div className="dh-two">
         <div className="card card-pad-lg stack">
-          <strong>Selesai {pw}</strong>
-          <span className="small muted">Kartu sebagai PIC + subtask miliknya, urut terbanyak; angka {cmp.prevLabel} di kanan.</span>
-          <Lollipop rows={shown.map((x) => ({ key: x.name, label: label(x.name), value: x.done, prev: x.donePrev }))} note={(r) => `(lalu ${r.prev})`} />
+          <h3 className="dh-h3">Pekerjaan selesai {pw}</h3>
+          <span className="small muted">Kartu yang dipegang sebagai PIC ditambah subtask miliknya, urut dari yang terbanyak. Angka dalam kurung = {cmp.prevLabel}.</span>
+          <Lollipop rows={shown.map((x) => ({ key: x.name, label: label(x.name), value: x.done, prev: x.donePrev }))} note={(r) => `(${cmp.prevLabel}: ${r.prev})`} />
           {byDone.length > 8 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setShowAll(!showAll)}>{showAll ? "Tampilkan 8 saja" : `Tampilkan ${byDone.length - 8} lainnya`}</button>}
         </div>
         <div className="card card-pad-lg stack">
-          <strong>Tepat waktu: {cmp.prevLabel} → {pw}</strong>
-          <span className="small muted">Hanya pekerjaan yang punya deadline/target. Hijau membaik, merah memburuk.</span>
-          <Dumbbell rows={shown.map((x) => ({ key: x.name, name: x.name, label: label(x.name), now: x.pct, prev: x.pctPrev }))} max={100} unit="%" prevLabel="lalu" />
+          <h3 className="dh-h3">Tepat waktu {pw}</h3>
+          <span className="small muted">Hanya pekerjaan yang punya deadline atau target. Titik penuh = {pw}, titik kosong = {cmp.prevLabel}. Garis hijau berarti membaik, garis merah berarti menurun.</span>
+          <Dumbbell rows={shown.map((x) => ({ key: x.name, name: x.name, label: label(x.name), now: x.pct, prev: x.pctPrev }))} max={100} unit="%" prevLabel={cmp.prevLabel} />
         </div>
       </div>
       <div className="card card-pad-lg stack">
-        <strong>Sebaran waktu per kartu ({pw})</strong>
-        <span className="small muted">Tiap titik = satu orang (median hari kerja dari kartu dibuat sampai selesai). Garis putus-putus = median tim; merah = jauh lebih lama dari biasanya di tim ini.</span>
+        <h3 className="dh-h3">Lama pengerjaan per kartu {pw}</h3>
+        <span className="small muted">Tiap titik = satu orang (nilai tengah hari kerja dari kartu dibuat sampai selesai). Garis putus-putus = nilai tengah tim. Titik merah = jauh lebih lama dari biasanya di tim ini.</span>
         <Beeswarm points={rows.map((x) => ({ name: x.name, value: x.medianDays }))} median={med} />
       </div>
       <div className="card card-pad-lg stack">
-        <strong>Ritme harian per orang</strong>
+        <h3 className="dh-h3">Pekerjaan selesai per hari, 4 minggu terakhir</h3>
+        <span className="small muted">Satu baris per orang, satu kotak per hari (Senin sampai Minggu). Makin gelap hijaunya, makin banyak yang selesai hari itu.</span>
         <Heatmap rows={shown.map((x) => ({ key: x.name, label: x.name, values: x.daily }))} days={days} />
       </div>
     </section>
