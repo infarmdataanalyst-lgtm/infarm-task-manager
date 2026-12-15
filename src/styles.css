@@ -1734,7 +1734,6 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .dc-plot svg { display: block; overflow: visible; }
 .dc-val { white-space: nowrap; }
 .dc-heat { display: flex; flex-direction: column; gap: 5px; }
-.dc-heat-row { display: grid; grid-template-columns: minmax(110px, 160px) auto 40px; gap: 10px; align-items: center; }
 .dc-heat-name { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-heat-cells { display: flex; gap: 3px; }
 .dc-cell { width: 15px; height: 15px; border-radius: 3px; display: inline-block; }
@@ -1927,27 +1926,56 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .dh-h2 { margin: 0; font-family: var(--font-heading); font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--text); }
 .dh-h3 { margin: 0; font-family: var(--font-sans); font-size: 14px; font-weight: 700; color: var(--text); }
 .dh-card-head strong { font-size: 15px; font-weight: 700; }
-/* Pekerjaan selesai per hari */
-.dc-heat-head .dc-cell-h { height: auto; background: none; font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: visible; }
-.dc-cell { width: 18px; height: 18px; }
+/* Pekerjaan selesai per hari (15 Des 2026): tabel kalender selebar kartu, angka di tiap sel. */
+.dc-heatt { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 3px; table-layout: fixed; font-size: 12px; }
+.dc-heatt-namecol { width: 132px; }
+.dc-heatt-totcol { width: 52px; }
+.dc-heatt th { font-weight: 600; color: var(--text-muted); padding: 0; }
+.dc-heatt-week { font-size: 11.5px; text-align: left; padding: 0 2px 2px !important; border-bottom: 1px solid var(--zinc-200); color: var(--text) !important; }
+.dc-heatt-day { font-size: 11px; text-align: center; line-height: 1.2; padding: 3px 0 !important; border-radius: 6px; }
+.dc-heatt-day span { display: block; font-size: 9.5px; font-weight: 500; }
+.dc-heatt-day.we { color: #a1a1aa; }
+.dc-heatt-day.today { background: var(--brand-primary); color: #fff !important; }
+.dc-heatt th.wk, .dc-heatt td.wk { border-left: 0; }
+.dc-heatt th.dc-heatt-week + th.dc-heatt-week { border-left: 6px solid transparent; }
+.dc-heatt-name { text-align: left; font-size: 12.5px; color: var(--text) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px !important; }
+.dc-heatt td { padding: 0; }
+.dc-heatt-cell { display: flex; align-items: center; justify-content: center; height: 30px; border-radius: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dc-heatt td.future .dc-heatt-cell { background: #fff; border: 1px dashed #c9d2c2; }
+.dc-heatt-tot { text-align: right; font-size: 13px; color: var(--text) !important; }
+.dc-cell { display: inline-block; width: 18px; height: 18px; border-radius: 4px; }
 .dc-cell.future { background: #fff; border: 1px dashed #c9d2c2; }
-.dc-cell.on { outline: 2px solid var(--text); outline-offset: 1px; }
-.dc-heat-total { text-align: right; }
 .dc-heat-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin-top: 4px; }
 .dc-heat-legend { display: inline-flex; align-items: center; gap: 4px; }
 .dc-heat-legend .dc-cell { width: 12px; height: 12px; margin-left: 6px; }
 .dc-heat-legend .dc-cell:first-child { margin-left: 0; }
-.dc-heat-info { font-weight: 600; min-height: 18px; }
+
+/* Bagian Dashboard (15 Des 2026): judul bagian besar + garis pemisah, supaya Ringkasan, Kinerja tim, Kinerja pegawai,
+   dan Perlu perhatian tidak tampak sebagai satu kesatuan. */
+.dh-part { display: flex; flex-direction: column; gap: 14px; }
+.dh-part-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding-top: 22px; margin-top: 10px; border-top: 2px solid #d5e6cc; }
+.dh-part-head.first { border-top: 0; padding-top: 0; margin-top: 0; }
+.dh-part-head p { margin: 2px 0 0; }
+.dh-part-title { margin: 0; font-family: var(--font-heading); font-size: 21px; font-weight: 800; line-height: 1.25; color: var(--brand-primary-dark, #00632c); }
+/* Angka di kartu tim/divisi = kotak kecil sendiri. */
+.dh-mini { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dh-mini-item { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--brand-surface); border: 1px solid #e3efda; border-radius: 10px; min-width: 0; }
+.dh-mini-item b { font-family: var(--font-heading); font-size: 20px; line-height: 1.1; }
+.dh-mini-item small { color: var(--text-muted); font-size: 11.5px; line-height: 1.25; }
+.dh-mini-item.late { background: #fef2f2; border-color: #fecaca; }
+.dh-mini-item.late b { color: #b91c1c; }
+.dh-mini-item.held { background: #fff7ed; border-color: #fed7aa; }
+.dh-mini-item.held b { color: #c2410c; }
+.db-grid.one { grid-template-columns: minmax(0, 1fr); }
+@media print { .dh-part-head { border-top-color: #ccc; } .grid-auto-340.screen-hide { display: grid !important; } }
 @media (max-width: 720px) {
-  .dc-cell { width: 9px; height: 12px; }
-  .dc-heat-head .dc-cell-h { font-size: 9.5px; }
-  .dc-heat-head .dc-heat-name { display: none; }
-  /* Total tetap tampil di HP: nama + total sebaris, kotak hari di baris berikutnya. */
-  .dc-heat-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .dc-heat-row .dc-heat-total { display: block; order: 2; }
-  .dc-heat-row .dc-heat-name { order: 1; }
-  .dc-heat-row .dc-heat-cells { order: 3; grid-column: 1 / -1; }
-  .dc-heat-head .dc-heat-total { display: none; }
+  .dh-part-title { font-size: 18px; }
+  .dh-mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dc-heatt { min-width: 880px; }
+  .dc-heat-foot { flex-direction: column; }
+  .dc-heatt-namecol { width: 96px; }
+  /* Nama tim/orang tetap terlihat saat tabel digeser. */
+  .dc-heatt .dc-heatt-name { position: sticky; left: 0; z-index: 1; background: #fff; }
   /* Perbandingan (dumbbell): angka turun ke baris kedua supaya "(bulan lalu: …)" tidak keluar kartu. */
   .dc-row { grid-template-columns: 96px minmax(0, 1fr); row-gap: 2px; }
   .dc-row .dc-val { grid-column: 2; white-space: normal; }

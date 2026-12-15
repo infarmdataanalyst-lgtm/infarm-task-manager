@@ -328,6 +328,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > <divisi>", "Ritme harian" → "Pekerjaan selesai per hari, 4 minggu terakhir", "median" → "nilai tengah", "+3 dari" → "naik 3 dari", antrean "bertambah N pekerjaan dalam 4 minggu terakhir".
 > (3) `Dumbbell`: angka pembanding ditulis "(bulan lalu: 73)" (dulu "lalu 73"; `prevLabel` = label periode sebelumnya). (4) `Heatmap` (pekerjaan selesai per hari): tanggal Senin di atas tiap minggu,
 > kolom Total, hari yang belum lewat bergaris putus-putus (dulu tampil 0), legenda jumlah, keterangan kotak yang disorot/diketuk di bawah grafik ("Kamis, 3 Desember · Prodev: 2 pekerjaan selesai").
+> **15 Des 2026, Dashboard dibagi per bagian (masukan pemilik proyek):** komponen `DashPart`/`PartHead` (`src/pages/team/DashPart.js`, judul `.dh-part-title` 21px hijau tebal + satu kalimat + garis atas `.dh-part-head`; bagian pertama `first` tanpa garis).
+> Semua divisi: Ringkasan · Kinerja divisi (kartu + Kondisi divisi) · Perlu perhatian. Divisi: Ringkasan · Kinerja tim (kartu, status 8 minggu, perbandingan, per hari) · Kinerja pegawai (hanya `canSeePeople`) · Perlu perhatian.
+> Ringkasan tim › Sekarang: Kondisi tim saat ini · Pekerjaan per orang; › Kinerja: Kinerja tim · Kinerja pegawai (Desain: `AnalyticsPage`, per kategori/divisi pindah ke bagian tim di layar, urutan cetak tetap lewat salinan `screen-hide`; tim lain: `TeamAnalyticsPage`, Per kategori sebelum Kinerja tiap PIC, lalu `PeopleCompare`).
+> Judul di dalam bagian kini h3 (kelas `.dh-h2` tetap). Angka kartu tim/divisi (`AreaCard`) = kotak kecil `.dh-mini` (merah bila terlambat, oranye bila tertahan). **Pekerjaan selesai per hari** (`Heatmap`) = tabel kalender selebar kartu
+> (`.dc-heatt`: rentang minggu di atas, hari + tanggal di bawahnya, hari ini hijau, angka di sel, Total; HP digeser, mulai dari minggu terakhir, nama tetap terlihat). Selisih di Kinerja ditulis "naik/turun N dari …" (dulu "+N/−N"); hari per kolom "lebih cepat/lebih lama N hari".
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

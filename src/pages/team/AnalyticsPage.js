@@ -19,6 +19,7 @@ import { daysBetween, fmtDayShort, fmtLongDate, parseDay } from "../../lib/dates
 import { helpers } from "../../data/taskModel";
 import { fmtDuration, stageMinutes, WORKDAY_MINUTES } from "../../lib/worktime";
 import { Avatar } from "../../components/ui";
+import { PartHead } from "./DashPart";
 import { RangePanel } from "../../components/RangePanel";
 
 const involved = (t, name) => t.pic === name || t.checklist.some((c) => c.assignee === name);
@@ -50,18 +51,18 @@ function measure(tasks, range) {
 
 // Teks dan warna selisih. better: "up" bila naik = membaik, "down" bila turun = membaik, "flat" = netral.
 function delta(cur, prev, { better, kind, prevLabel }) {
-  if (cur === null || prev === null) return { text: prev === null ? `belum ada data ${prevLabel}` : "-", tone: "flat" };
+  if (cur === null || prev === null) return { text: prev === null ? `belum ada data ${prevLabel}` : "belum ada data periode ini", tone: "flat" };
   const diff = cur - prev;
   if (diff === 0) return { text: `sama dengan ${prevLabel}`, tone: "flat" };
   const good = better === "up" ? diff > 0 : diff < 0;
-  if (better === "flat") return { text: `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari ${prevLabel}`, tone: "flat" };
+  if (better === "flat") return { text: `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${prevLabel}`, tone: "flat" };
   let text;
-  if (kind === "pct") text = `${diff > 0 ? "+" : "−"}${Math.abs(diff)} poin dari ${prevLabel}`;
+  if (kind === "pct") text = `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} poin dari ${prevLabel}`;
   else if (kind === "minutes") text = `${fmtDuration(Math.abs(diff))} ${diff < 0 ? "lebih cepat" : "lebih lama"} dari ${prevLabel}`;
-  else text = `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari ${prevLabel}`;
+  else text = `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${prevLabel}`;
   return { text, tone: good ? "good" : "bad" };
 }
-const diffText = (cur, prev, prevLabel) => (cur === prev ? `sama dengan ${prevLabel}` : `${cur > prev ? "+" : "−"}${Math.abs(cur - prev)} dari ${prevLabel}`);
+const diffText = (cur, prev, prevLabel) => (cur === prev ? `sama dengan ${prevLabel}` : `${cur > prev ? "naik" : "turun"} ${Math.abs(cur - prev)} dari ${prevLabel}`);
 
 // Sumbu angka yang rapi: 0..top dengan maksimal ±5 garis.
 function niceTicks(max) {
@@ -634,6 +635,7 @@ export default function AnalyticsPage() {
         />
       )}
 
+      <PartHead id="an-part-team" title="Kinerja tim" desc={`Hasil Tim Desain di periode ini dibanding ${cmp.prevLabel}.`} className="first" />
       <section aria-label="Ringkasan tim" className="stats">
         {[
           ["Request masuk", team.cur.received, delta(team.cur.received, team.prev.received, { ...opts, better: "flat" })],
@@ -650,8 +652,19 @@ export default function AnalyticsPage() {
         ))}
       </section>
 
+      <section className="grid-auto-340 no-print">
+        {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
+          <div key={title} className="card card-pad stack">
+            <h3 className="dh-h2">{title}</h3>
+            {list.length === 0 && <p className="muted">Belum ada request di periode ini.</p>}
+            <BreakdownBars list={list} />
+          </div>
+        ))}
+      </section>
+
+      <PartHead id="an-part-people" title="Kinerja pegawai" desc={`Hasil tiap desainer dibanding ${cmp.prevLabel}, lalu perbandingan antardesainer.`} />
       <div className="section-head">
-        <h2 className="h-section">Kinerja tiap desainer</h2>
+        <h3 className="dh-h2">Kinerja tiap desainer</h3>
         <p className="small muted">Angka masing-masing desainer dibanding {cmp.prevLabel}</p>
       </div>
       <section aria-label="Kinerja tiap desainer" className="grid-auto-340">
@@ -692,7 +705,7 @@ export default function AnalyticsPage() {
         <>
           <div className="compare-block">
           <div className="section-head">
-            <h2 className="h-section">Perbandingan antardesainer</h2>
+            <h3 className="dh-h2">Perbandingan antardesainer</h3>
             <p className="small muted">{people.map((p) => p.name).join(" dan ")} dalam satu grafik, periode yang sama</p>
           </div>
           <section aria-label="Perbandingan antardesainer" className="compare-grid">
@@ -722,7 +735,8 @@ export default function AnalyticsPage() {
         </>
       )}
 
-      <section className="grid-auto-340">
+      {/* Cetak: kategori/divisi tetap setelah perbandingan (urutan laporan PDF tidak berubah). */}
+      <section className="grid-auto-340 screen-hide">
         {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
           <div key={title} className="card card-pad stack">
             <h2 className="h-section">{title}</h2>

@@ -7,8 +7,9 @@ import React, { useMemo } from "react";
 import { Link, useLocation, useOutletContext, useParams } from "react-router-dom";
 import { useBoards } from "../../data/useBoards";
 import { teamAttention, visibleTeams } from "../../lib/teamOverview";
+import { canSeePeople } from "../../lib/roles";
 import { cumulativeFlow, dailyDone, lastDays } from "../../lib/dashData";
-import { AreaCard, AttentionList, DashKpis, DashTop, exportTeams, rollup, useDashPeriod } from "./DashboardPage";
+import { AreaCard, AttentionList, DashKpis, DashPart, DashTop, exportTeams, rollup, useDashPeriod } from "./DashboardPage";
 import { CumulativeFlow, Dumbbell, FlowLegend, FlowStatusLegend, Heatmap } from "./DashCharts";
 import PeopleSection from "./PeopleSection";
 
@@ -48,44 +49,50 @@ export default function DivisionPage() {
     <>
       <DashTop crumbs={crumbs} sub={`${teams.length} tim · ${period.periodWord}`} period={period}
         onExport={() => exportTeams(teams, { tasks, cards, showToast }, `divisi-${division.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`)} />
-      <DashKpis r={r} period={period} lateBy={by((x) => x.late)} activeBy={by((x) => x.active) || "tidak ada"} />
+      <DashPart id="dv-sum" first title="Ringkasan" desc={`Gabungan semua tim di ${division.name}, ${period.periodWord}.`}>
+        <DashKpis r={r} period={period} lateBy={by((x) => x.late)} activeBy={by((x) => x.active) || "tidak ada"} />
+      </DashPart>
 
-      <section className="stack" style={{ gap: 10 }} aria-labelledby="dv-teams">
-        <div className="dh-sec-head"><h2 id="dv-teams" className="dh-h2">Kinerja per tim</h2><FlowLegend /></div>
+      <DashPart id="dv-teams" title="Kinerja tim" desc="Penyelesaian, antrean, dan ketepatan waktu tiap tim. Klik kartu untuk membuka ringkasan timnya." right={<FlowLegend />}>
         <div className="dh-grid">
           {r.rows.map((t) => <AreaCard key={t.key} to={`${t.summary}${search}`} title={t.name} r={{ ...t, done: t.perf.done, pct: t.perf.pct, inWeekly: t.perf.inWeekly, outWeekly: t.perf.outWeekly }} period={period} />)}
         </div>
-      </section>
 
       <div className="dh-two wide-left">
         <section className="card card-pad-lg stack" aria-labelledby="dv-flow">
-          <div className="dh-sec-head"><h2 id="dv-flow" className="dh-h2">Jumlah pekerjaan per status, 8 minggu terakhir</h2><FlowStatusLegend /></div>
+          <div className="dh-sec-head"><h3 id="dv-flow" className="dh-h2">Jumlah pekerjaan per status, 8 minggu terakhir</h3><FlowStatusLegend /></div>
           {flow.length > 0 && <CumulativeFlow data={flow} labels={flowLabels} />}
           <p className="small muted" style={{ margin: 0 }}>Tiap titik menunjukkan jumlah pekerjaan per status pada akhir minggu itu. Bila lapisan hijau makin tebal, makin banyak yang selesai. Bila lapisan cokelat ikut menebal, pekerjaan yang sedang berjalan menumpuk.</p>
         </section>
         <section className="card card-pad-lg stack" aria-labelledby="dv-cmp">
-          <div className="dh-sec-head"><h2 id="dv-cmp" className="dh-h2">Perbandingan tim: {period.periodWord} dan {prevWord}</h2></div>
+          <div className="dh-sec-head"><h3 id="dv-cmp" className="dh-h2">Perbandingan tim: {period.periodWord} dan {prevWord}</h3></div>
           <span className="small muted">Titik penuh = {period.periodWord}, titik kosong = {prevWord}. Garis hijau berarti membaik, garis merah berarti menurun. Angka dalam kurung = {prevWord}.</span>
-          <h3 className="dh-h3">Pekerjaan selesai</h3>
+          <h4 className="dh-h3">Pekerjaan selesai</h4>
           <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.done, prev: t.perf.donePrev }))} prevLabel={prevWord} />
-          <h3 className="dh-h3">Tepat waktu</h3>
+          <h4 className="dh-h3">Tepat waktu</h4>
           <Dumbbell rows={r.rows.map((t) => ({ key: t.key, label: t.name, now: t.perf.pct, prev: t.perf.prevPct }))} max={100} unit="%" prevLabel={prevWord} />
           <p className="small muted" style={{ margin: 0 }}>Satuan tiap tim berbeda (task desain, kartu produk, konten), jadi yang dibandingkan adalah arah perubahannya, bukan besar angkanya.</p>
         </section>
       </div>
 
       <section className="card card-pad-lg stack" aria-labelledby="dv-rhythm">
-        <h2 id="dv-rhythm" className="dh-h2">Pekerjaan selesai per hari, 4 minggu terakhir</h2>
+        <h3 id="dv-rhythm" className="dh-h2">Pekerjaan selesai per hari, 4 minggu terakhir</h3>
         <p className="small muted" style={{ margin: 0 }}>Satu baris per tim, satu kotak per hari (Senin sampai Minggu). Makin gelap hijaunya, makin banyak pekerjaan yang selesai hari itu. Angka di kanan = total 4 minggu.</p>
         <Heatmap rows={rhythm} days={days} />
       </section>
+      </DashPart>
 
-      <PeopleSection teams={teams} cmp={period.cmp} now={period.now} weeks={period.weeks} tasks={tasks} periodWord={period.periodWord} title={`Kinerja pegawai ${division.name}`} />
+      {canSeePeople(member) && (
+        <DashPart id="dv-people" title="Kinerja pegawai" desc={`Beban kerja dan hasil tiap orang di ${division.name}, ${period.periodWord}. Klik nama untuk membuka profilnya.`}>
+          <PeopleSection teams={teams} cmp={period.cmp} now={period.now} weeks={period.weeks} tasks={tasks} periodWord={period.periodWord} title="Daftar pegawai" />
+        </DashPart>
+      )}
 
-      <section className="card card-pad-lg stack" aria-labelledby="dv-alert">
-        <div className="dh-sec-head"><h2 id="dv-alert" className="dh-h2">Perlu perhatian</h2><span className="small muted">Pekerjaan yang tertahan, ditunda (Delay), atau terlambat di {division.name}</span></div>
-        <AttentionList items={attention} limit={5} bars />
-      </section>
+      <DashPart id="dv-alert" title="Perlu perhatian" desc={`Pekerjaan yang tertahan, ditunda (Delay), atau terlambat di ${division.name}.`}>
+        <section className="card card-pad-lg stack" aria-label="Daftar perlu perhatian">
+          <AttentionList items={attention} limit={5} bars />
+        </section>
+      </DashPart>
       {manyDivs && <Link to={`/tim/dashboard${search}`} className="back-link small">‹ Semua divisi</Link>}
     </>
   );

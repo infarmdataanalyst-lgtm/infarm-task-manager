@@ -259,51 +259,80 @@ export function Lollipop({ rows, unit = "", note }) {
 // Pekerjaan selesai per hari (15 Des 2026, dulu "Ritme harian"): satu baris per tim/orang, satu kotak per hari, 4 minggu (Senin sampai Minggu).
 // Tanggal Senin tertulis di atas tiap minggu; hari yang belum lewat bergaris putus-putus; keterangan kotak yang disorot tampil di bawah grafik.
 const heatShade = (v, max) => (v ? `rgba(0, 132, 59, ${0.2 + (0.8 * v) / max})` : "#eef1ea");
+// Pekerjaan selesai per hari (15 Des 2026, masukan pemilik proyek): tabel selebar kartu seperti kalender.
+// Baris judul 1 = rentang minggu (Senin–Minggu), baris 2 = hari + tanggal; tiap sel berisi angkanya dengan warna hijau
+// makin gelap makin banyak; hari yang belum lewat bergaris putus-putus tanpa angka; kolom Total di kanan.
 export function Heatmap({ rows, days, what = "pekerjaan" }) {
-  const [hover, setHover] = useState(null);
+  // HP: tabel digeser; mulai dari minggu terakhir (paling relevan).
+  const scrollRef = useRef(null);
+  useLayoutEffect(() => { const el = scrollRef.current; if (el) el.scrollLeft = el.scrollWidth; }, [days.length]);
   const max = Math.max(1, ...rows.flatMap((r) => r.values));
   const today = new Date();
   const todayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
   const future = (d) => d.getTime() > todayKey;
-  const fmtShort = (d) => d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  const isToday = (d) => d.getTime() === todayKey;
   const fmtLong = (d) => d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+  const dayInitial = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  const weekLabel = (w) => {
+    const a = w[0], z = w[w.length - 1];
+    const m = (d) => d.toLocaleDateString("id-ID", { month: "short" });
+    return a.getMonth() === z.getMonth() ? `${a.getDate()}–${z.getDate()} ${m(z)}` : `${a.getDate()} ${m(a)} – ${z.getDate()} ${m(z)}`;
+  };
   const legend = [...new Set([1, Math.ceil(max / 3), Math.ceil((2 * max) / 3), max])].filter((v) => v > 0);
-  const info = hover && `${fmtLong(days[hover.i])} · ${hover.label}: ${future(days[hover.i]) ? "hari ini belum lewat" : `${hover.v} ${what} selesai`}`;
   return (
-    <div className="dc-heat" role="table" aria-label={`${what} selesai per hari`} onMouseLeave={(e) => e.nativeEvent.pointerType !== "touch" && setHover(null)}>
-      <div className="dc-heat-row dc-heat-head" role="row" aria-hidden="true">
-        <span className="dc-heat-name" />
-        <span className="dc-heat-cells">
-          {days.map((d, i) => <span key={i} className={`dc-cell dc-cell-h ${i % 7 === 0 && i ? "wk" : ""}`}>{i % 7 === 0 ? `Sen ${fmtShort(d)}` : ""}</span>)}
-        </span>
-        <span className="small muted dc-heat-total">Total</span>
-      </div>
-      {rows.map((r) => (
-        <div key={r.key} className="dc-heat-row" role="row">
-          <span className="dc-heat-name" role="rowheader" title={typeof r.label === "string" ? r.label : undefined}>{r.label}</span>
-          <span className="dc-heat-cells">
-            {r.values.map((v, i) => {
-              const fut = future(days[i]);
-              const label = `${fmtLong(days[i])}: ${fut ? "belum lewat" : `${v} ${what} selesai`}`;
-              const on = hover && hover.key === r.key && hover.i === i;
+    <div className="dc-heat">
+      <div className="table-scroll" ref={scrollRef}>
+        <table className="dc-heatt">
+          <caption className="sr-only">{what} selesai per hari</caption>
+          <colgroup><col className="dc-heatt-namecol" />{days.map((_, i) => <col key={i} />)}<col className="dc-heatt-totcol" /></colgroup>
+          <thead>
+            <tr>
+              <th scope="col" rowSpan={2} className="dc-heatt-name" />
+              {weeks.map((w, i) => <th key={i} scope="colgroup" colSpan={w.length} className="dc-heatt-week">{weekLabel(w)}</th>)}
+              <th scope="col" rowSpan={2} className="dc-heatt-tot">Total</th>
+            </tr>
+            <tr>
+              {days.map((d, i) => (
+                <th key={i} scope="col" className={`dc-heatt-day ${i % 7 === 0 ? "wk" : ""} ${isToday(d) ? "today" : ""} ${d.getDay() === 0 || d.getDay() === 6 ? "we" : ""}`} title={fmtLong(d)}>
+                  <span>{dayInitial[d.getDay()]}</span>{d.getDate()}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const name = typeof r.label === "string" ? r.label : r.key;
               return (
-                <span key={i} role="cell" className={`dc-cell ${i % 7 === 0 && i ? "wk" : ""} ${fut ? "future" : ""} ${on ? "on" : ""}`} title={label} aria-label={label}
-                  style={fut ? undefined : { background: heatShade(v, max) }}
-                  onMouseEnter={() => setHover({ key: r.key, label: typeof r.label === "string" ? r.label : r.key, i, v })}
-                  onClick={() => setHover({ key: r.key, label: typeof r.label === "string" ? r.label : r.key, i, v })} />
+                <tr key={r.key}>
+                  <th scope="row" className="dc-heatt-name" title={name}>{r.label}</th>
+                  {r.values.map((v, i) => {
+                    const fut = future(days[i]);
+                    const label = `${name}, ${fmtLong(days[i])}: ${fut ? "belum lewat" : `${v} ${what} selesai`}`;
+                    const shade = heatShade(v, max);
+                    return (
+                      <td key={i} className={`${i % 7 === 0 ? "wk" : ""} ${fut ? "future" : ""}`} title={label}>
+                        <span className="dc-heatt-cell" style={fut ? undefined : { background: shade, color: v / max > 0.55 ? "#fff" : "#14532d" }} aria-label={label}>
+                          {fut ? "" : v || ""}
+                        </span>
+                      </td>
+                    );
+                  })}
+                  <td className="dc-heatt-tot"><strong>{r.values.reduce((x, y) => x + y, 0)}</strong></td>
+                </tr>
               );
             })}
-          </span>
-          <span className="small dc-heat-total"><strong>{r.values.reduce((a, b) => a + b, 0)}</strong></span>
-        </div>
-      ))}
+          </tbody>
+        </table>
+      </div>
       <div className="dc-heat-foot">
         <span className="dc-heat-legend small muted" aria-hidden="true">
           <span className="dc-cell" style={{ background: heatShade(0, max) }} /> 0
           {legend.map((v) => <React.Fragment key={v}><span className="dc-cell" style={{ background: heatShade(v, max) }} /> {v}</React.Fragment>)}
           <span className="dc-cell future" /> belum lewat
         </span>
-        <span className="small dc-heat-info" aria-live="polite">{info || "Arahkan kursor atau ketuk kotak untuk melihat tanggal dan jumlahnya."}</span>
+        <span className="small muted">Kotak kosong = tidak ada yang selesai hari itu.</span>
       </div>
     </div>
   );
