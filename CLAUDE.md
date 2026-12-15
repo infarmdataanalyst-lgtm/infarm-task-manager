@@ -311,6 +311,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **anggota Divisi & tim** jadi baris kartu (`.ad-table`). (6) Form request publik satu kolom di HP (kelas `keep` dihapus). (7) Ukuran sentuh HP: `.chip-filter` 36px, `.info-btn` 36px,
 > centang 22px dalam baris 44px (`.tl-hide`, `.au-check`, `.checkbox`), `.back-link` dan jejak Dashboard 40px; huruf avatar minimal 10px (`Avatar`). (8) Dialog: tombol utama di atas Batal
 > juga untuk tombol yang dikelompokkan (`.modal-actions > .row`); header HP menyembunyikan `.brand-app` sehingga judul tim muat; ringkasan Kinerja Desain (`.stats`) 2 kolom.
+> **15 Des 2026, mockup 21.01–21.03 diterapkan (mockup Page 24, keputusan pemilik proyek):** (1) **Form request publik**: tanpa tanda bintang, satu kalimat
+> "Semua isian wajib, kecuali lampiran dan link" (`.form-note`; Brief kini `required`), Lampiran/Link referensi "(opsional)" (`.label-opt`), satu kartu dua kolom (`.request-card`), header
+> "Formulir publik" kecil di atas "Request desain" (`AppHeader` prop `eyebrow`) + judul halaman dan satu kalimat; kotak unggah netral (garis putus abu, "Pilih file atau tarik ke sini"); tanpa
+> petunjuk deadline. Halaman **Request sudah masuk** = daftar label-nilai (`.sent-sum`: Peminta, Kategori, Deadline, Dikirim, Brief, Lampiran dengan pratinjau, Link) + "Kirim request lain".
+> (2) **Masuk dan keadaan halaman**: "Masuk ke Infarm Task Manager" + siapa yang boleh masuk; akun ditolak = tampilan "Akun ini belum terdaftar" (email + siapa yang menambahkan + Masuk dengan
+> akun Google lain); `PageState`, `LoadError`, `LoadingState` di `ui.js` dipakai untuk "tidak tersedia untuk peranmu" (alasan per halaman `audienceOf()` + tombol ke `homePath`, `homeLabel()` di
+> `TeamLayout`), gagal dimuat (penyebab, Rincian, Coba lagi; menggantikan `.load-error`), dan memuat (kerangka kolom). (3) **Board**: latar semua kolom sama (`--col-bg`, `columnTint()` kini
+> selalu itu; board Desain, board tim, Semua tim); warna titik per kelompok status sama di semua board (`GROUPS` = `DESAIN_DOT`: abu #71717a, soil #6b4e3d, amber #d97706, hijau #00843b; dulu
+> Berjalan dan Selesai sama-sama hijau). **`.segmented`** di semua halaman: latar abu, pilihan aktif putih dengan teks hijau (dulu hijau penuh); urutan **Semua | Tugas saya**. Export CSV dan
+> **Salin link form** = tombol putih (`btn-secondary`); Salin link form **hanya menyalin** (dulu juga membuka form di tab baru), juga di menu akun HP.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

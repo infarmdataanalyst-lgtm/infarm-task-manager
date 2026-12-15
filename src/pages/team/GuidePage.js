@@ -111,10 +111,11 @@ const SECTIONS = [
           items={[
             "Buka alamat aplikasi lalu tambahkan /tim di belakangnya (halaman tim).",
             "Klik Masuk dengan Google dan pilih Gmail yang sudah didaftarkan Admin atau SPV.",
-            "Bila muncul pesan bahwa akunmu belum terdaftar, minta Admin atau SPV divisimu menambahkan Gmail tersebut.",
+            "Bila muncul Akun ini belum terdaftar (dengan Gmail yang kamu pakai), minta Admin atau SPV divisimu menambahkan Gmail tersebut, lalu klik Masuk dengan akun Google lain.",
+            "Halaman yang bukan untuk peranmu menampilkan Halaman ini tidak tersedia untuk peranmu, beserta untuk siapa halaman itu dan tombol ke halaman yang boleh kamu buka.",
           ]}
         />
-        <p>Klik avatar di kanan atas untuk membuka menu akun: nama dan peran, Panduan penggunaan (halaman ini), dan Keluar. Di halaman Tim Desain, menu akun di HP juga berisi Salin &amp; buka form request dan Export CSV.</p>
+        <p>Klik avatar di kanan atas untuk membuka menu akun: nama dan peran, Panduan penggunaan (halaman ini), dan Keluar. Di halaman Tim Desain, menu akun di HP juga berisi Salin link form request dan Export CSV.</p>
         <Note>Akun yang dinonaktifkan langsung tidak bisa masuk lagi. Datanya tetap tersimpan.</Note>
       </>
     ),
@@ -140,14 +141,14 @@ const SECTIONS = [
     id: "form", title: "Form request desain (untuk divisi lain)", roles: ALL,
     body: (
       <>
-        <p>Divisi mana pun bisa meminta pekerjaan desain lewat form publik di halaman utama aplikasi, tanpa login. Tim Desain bisa membagikan link-nya dengan tombol Salin &amp; buka form di header board Desain.</p>
+        <p>Divisi mana pun bisa meminta pekerjaan desain lewat form publik di halaman utama aplikasi, tanpa login. Tim Desain bisa membagikan link-nya dengan tombol Salin link form di baris saringan board Desain (link langsung tersalin, tinggal ditempel).</p>
         <Steps
           items={[
-            "Isi nama, divisi, judul, kategori, dan deadline.",
-            "Tulis brief: apa yang dibutuhkan, ukuran, isi teks, dan tujuan pemakaian.",
+            "Isi nama, divisi, judul, kategori, deadline, dan brief. Semua isian wajib, kecuali lampiran dan link (ditandai opsional).",
+            "Di brief, tulis apa yang dibutuhkan: ukuran, isi teks, dan tujuan pemakaian.",
             "Tambahkan link referensi bila ada (boleh tanpa https://).",
             "Lampirkan maksimal 5 file: foto JPG, PNG, atau WEBP (dikompres otomatis), atau PDF maksimal 5 MB per file.",
-            "Klik Kirim. Halaman Request sudah masuk menampilkan ringkasan isian dan lampiranmu.",
+            "Klik Kirim request. Halaman Request sudah masuk menampilkan ringkasan isian (peminta, kategori, deadline, brief, lampiran, link); foto bisa diperbesar. Klik Kirim request lain untuk request berikutnya.",
           ]}
         />
         <Note>Peminta tidak bisa melihat progres atau mengubah request setelah dikirim. Untuk perubahan, hubungi Tim Desain langsung.</Note>
@@ -230,7 +231,7 @@ const SECTIONS = [
             "Riwayat mencatat semua perubahan beserta akun pelakunya.",
           ]}
         />
-        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring per PIC (dropdown Semua PIC) dan deadline; setiap kolom menampilkan 10 kartu per halaman; Salin &amp; buka form dan Export CSV ada di kanan baris saringan (Export CSV mengikuti saringan yang aktif); tampilan Board · Timeline · Kalender.</p>
+        <p>Lainnya: cari judul, brief, peminta, atau divisi di kotak cari header; saring per PIC (dropdown Semua PIC) dan deadline; setiap kolom menampilkan 10 kartu per halaman; Salin link form dan Export CSV ada di kanan baris saringan (Export CSV mengikuti saringan yang aktif); tampilan Board · Timeline · Kalender.</p>
         <Note>Kartu merah bertanda Terlambat berarti sudah lewat deadline dan belum Finish. Terlambat bukan kolom.</Note>
       </>
     ),
@@ -239,7 +240,7 @@ const SECTIONS = [
     id: "board", title: "Board tim (Prodev, Content Creator, dan tim lain)", roles: ["anggota", "spv", "bod", "admin"],
     body: (
       <>
-        <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai.</p>
+        <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai. Warna titik di kartu angka dan kepala kolom menunjukkan kelompok itu, sama di semua board termasuk Desain: abu = belum dikerjakan, cokelat (soil) = berjalan, amber = tertahan atau Delay, hijau = selesai. Latar semua kolom sama.</p>
         <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, board tim menampilkan satu kolom selebar layar: pilih kolom lewat tombol nama kolom di atas board (seperti board Desain). Tampilan List di HP menampilkan tiap kartu dalam dua baris ringkas: judul, lalu PIC, target, subtask, dan lama di kolom.</p>
         <p>Bagian atas board berisi angka per kelompok status, Subtask terlambat, dan Selesai tahun ini, lalu saringan (Semua/Tugas saya, PIC, kategori) dan pilihan tampilan Board · List · Timeline · Kalender. Saringan PIC diurutkan dari yang memegang kartu aktif terbanyak.</p>
         <p>Setiap kolom menampilkan 10 kartu; kolom yang lebih banyak punya tombol ‹ › dan keterangan "1–10 dari 23" di bawah kartu ke-10 (angka di kepala kolom tetap total). Kolom selesai hanya memuat kartu yang selesai 30 hari terakhir; tautan di bawah kolom menampilkan yang lebih lama, dan pencarian selalu menemukannya.</p>

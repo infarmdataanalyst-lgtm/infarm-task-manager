@@ -35,9 +35,10 @@
   --font-heading: Montserrat, Geist, Arial, Helvetica, sans-serif;
   --font-sans: Geist, Arial, Helvetica, sans-serif;
   /* Warna kolom (status selalu disertai label teks) */
-  --col-request: var(--zinc-500);
+  --col-bg: #eef1ea;
+  --col-request: #71717a;
   --col-on_progress: var(--brand-soil);
-  --col-delay: var(--amber-500);
+  --col-delay: #d97706;
   --col-finish: var(--brand-primary);
 }
 
@@ -191,9 +192,11 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .pill[aria-pressed="true"] .count { background: #fff; color: var(--brand-primary); }
 .pill-avatar { padding-left: 4px; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }
-.segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: #fff; border: 1px solid var(--zinc-200); }
-.segmented button { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--zinc-700); font-weight: 600; }
-.segmented button[aria-pressed="true"] { background: var(--brand-primary); color: #fff; }
+/* Pilihan bersegmen (15 Des 2026, mockup Page 24 nomor 24.3): latar abu, pilihan aktif putih dengan teks hijau (dulu hijau penuh). */
+.segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 11px; background: #e9ede5; border: 0; }
+.segmented button { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 0; background: transparent; color: var(--zinc-700); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.segmented button:hover:not([aria-pressed="true"]) { color: var(--text); }
+.segmented button[aria-pressed="true"] { background: #fff; color: var(--brand-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
 
 .avatar { border-radius: 9999px; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
@@ -224,10 +227,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .col-tabs { display: none; }
 .kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .column { border-radius: 16px; border: 1px solid var(--zinc-200); overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s; }
-.column-request { background: oklch(97% 0.001 106.424); }
-.column-on_progress { background: var(--brand-soil-surface); }
-.column-delay { background: var(--amber-50); }
-.column-finish { background: var(--brand-surface); }
+/* Latar kolom sama di semua board (15 Des 2026, mockup Page 24 nomor 24.3); warna tahap hanya di titik. */
+.column-request, .column-on_progress, .column-delay, .column-finish { background: var(--col-bg); }
 .column.drop-target { border: 2px dashed var(--amber-500); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.8) inset; }
 .column-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; }
 .column-head .count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 9999px; background: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
@@ -379,7 +380,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 /* ─── Admin: anggota & audit ─────────────────────────────── */
 
 .segmented a { min-height: 32px; padding: 0 12px; border-radius: 8px; color: var(--zinc-700); font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; }
-.segmented a.on { background: var(--brand-primary); color: #fff; }
+.segmented a.on { background: #fff; color: var(--brand-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }
 .member-list { overflow: hidden; }
 .member-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-top: 1px solid var(--zinc-100); }
 .member-row:first-child { border-top: 0; }
@@ -643,7 +644,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .bar-groups.dense .bar-slot { width: 42%; }
 @media (max-width: 720px) {
   .preset-chip { min-height: 40px; }
-  .filter-bar .segmented { flex-wrap: wrap; }
+  .filter-bar .segmented { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .filter-bar .segmented button { flex: none; padding: 0 10px; }
 }
 
 /* ─── Cetak / simpan PDF (halaman Analitik) ──────────────── */
@@ -1879,3 +1881,43 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .back-link.small { font-size: 13px; }
   .dh-crumb a { display: inline-flex; align-items: center; min-height: 40px; }
 }
+
+/* Form request publik (15 Des 2026, mockup Page 24 nomor 24.1): satu kartu dua kolom, tanpa tanda bintang,
+   kotak unggah netral (garis putus abu, ikon hijau), halaman terkirim berupa daftar label-nilai. */
+.brand-eyebrow { display: block; font-size: 11px; color: var(--brand-pale); line-height: 1.2; }
+.request-card { gap: 28px; }
+.request-card > .side { gap: 14px; }
+.label-opt { font-weight: 400; color: var(--text-muted); }
+.form-note { margin: 0; font-size: 12.5px; color: var(--zinc-700); background: #f4f6f2; border-radius: 8px; padding: 8px 10px; }
+.dropzone { border: 1.5px dashed #c9d2c2; background: #fafbf8; color: var(--text); flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 12px; padding: 14px 16px; }
+.dropzone:hover { border-color: var(--brand-primary); }
+.dropzone.dragging { background: var(--brand-surface); border-color: var(--brand-primary); }
+.dropzone .dropzone-icon { color: var(--brand-primary); flex: none; }
+.dropzone-text { display: flex; flex-direction: column; gap: 2px; }
+.sent-sum { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.sent-sum dt { color: var(--text-muted); }
+.sent-sum dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.sent-files { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sent-thumb { width: 48px; height: 48px; padding: 0; border: 1px solid var(--zinc-200); border-radius: 8px; overflow: hidden; background: var(--brand-cream); cursor: zoom-in; }
+.sent-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sent-pdf { display: inline-flex; align-items: center; gap: 6px; height: 48px; padding: 0 10px; border-radius: 8px; background: #fde8e8; color: var(--rose-700); font-weight: 600; font-size: 12px; max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 720px) {
+  .sent-sum { grid-template-columns: 1fr; gap: 2px; }
+  .sent-sum dd { margin-bottom: 8px; }
+}
+
+/* Keadaan halaman (15 Des 2026, mockup Page 24 nomor 24.2) */
+.page-state { padding: 22px 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.page-state-icon { color: var(--zinc-600, #52525b); }
+.page-state.error { border-color: #fecdd3; }
+.page-state.error .page-state-icon { color: var(--rose-700, #be123c); }
+.page-state-title { margin: 0; font-family: Montserrat, sans-serif; font-size: 16px; }
+.page-state-text { display: flex; flex-direction: column; gap: 4px; color: var(--zinc-700); }
+.page-state-text p { margin: 0; }
+.page-state-skeleton { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 10px; width: 100%; margin-top: 4px; }
+.page-state-skeleton span { height: 96px; border-radius: 10px; background: linear-gradient(90deg, #ecefe8 0%, #f4f6f1 50%, #ecefe8 100%); background-size: 200% 100%; animation: ps-shine 1.4s ease-in-out infinite; }
+@keyframes ps-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .page-state-skeleton span { animation: none; } }
+@media (max-width: 720px) { .page-state-skeleton { grid-template-columns: 1fr; } .page-state-skeleton span:nth-child(n+3) { display: none; } }
+.login-icon { width: 48px; height: 48px; border-radius: 9999px; background: #fff7ed; color: #b45309; display: inline-flex; align-items: center; justify-content: center; }
+.login-sep { width: 100%; border-top: 1px solid var(--zinc-100); }

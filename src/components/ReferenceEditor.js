@@ -52,8 +52,8 @@ export default function ReferenceEditor({ attachments, links, onAttachmentsChang
     <div className="stack-lg">
       <div className="stack">
         <p className="label row-between">
-          <span>Lampiran</span>
-          <span className="small" style={{ color: "var(--brand-primary)" }}>{attachments.length} dari {MAX_ATTACHMENTS} file</span>
+          <span>Lampiran <span className="label-opt">(opsional, maks {MAX_ATTACHMENTS} file)</span></span>
+          <span className="small muted" style={{ fontWeight: 600 }}>{attachments.length} dari {MAX_ATTACHMENTS}</span>
         </p>
         {attachments.length < MAX_ATTACHMENTS && (
           <button
@@ -72,9 +72,11 @@ export default function ReferenceEditor({ attachments, links, onAttachmentsChang
             }}
             disabled={processing}
           >
-            <Upload size={22} aria-hidden="true" />
-            <span style={{ fontWeight: 600 }}>{processing ? "Memproses file…" : "Klik atau tarik file ke sini"}</span>
-            <span className="small" style={{ color: "var(--zinc-700)" }}>JPG, PNG, WEBP, PDF · maks {MAX_ATTACHMENTS} file · foto dikecilkan otomatis · PDF maks 5 MB</span>
+            <Upload size={22} aria-hidden="true" className="dropzone-icon" />
+            <span className="dropzone-text">
+              <strong>{processing ? "Memproses file…" : "Pilih file atau tarik ke sini"}</strong>
+              <span className="small muted">JPG, PNG, WEBP, PDF · foto dikecilkan otomatis · PDF maks 5 MB</span>
+            </span>
           </button>
         )}
         <input
@@ -105,7 +107,7 @@ export default function ReferenceEditor({ attachments, links, onAttachmentsChang
       </div>
 
       <div className="stack">
-        <label className="label" htmlFor="ref-link">Link referensi</label>
+        <label className="label" htmlFor="ref-link">Link referensi <span className="label-opt">(opsional)</span></label>
         {links.map((l) => (
           <div key={l.id} className="link-row link-row-added">
             <LinkIcon size={16} color="var(--brand-primary)" aria-hidden="true" />

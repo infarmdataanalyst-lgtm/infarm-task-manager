@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen, Link as LinkIcon, X } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, FileText, FolderOpen, Link as LinkIcon, Lock, X } from "lucide-react";
 import { ATTACHMENT_RETENTION_DAYS, STATUS, STORAGE_MODE } from "../config";
 import { displayUrl } from "../lib/links";
 import { fmtBytes } from "../lib/images";
@@ -57,7 +57,7 @@ function HeadingSwitcher({ title, heading }) {
 }
 
 // classic: header board Desain seperti production (nama akun, label tombol, dan jam lengkap tampil).
-export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = false, center, classic = false, children }) {
+export function AppHeader({ title, subtitle, eyebrow, heading, nav, to = "/", narrow = false, center, classic = false, children }) {
   return (
     <header className={`app-header ${classic ? "classic" : ""}`}>
       <div className={`container ${narrow ? "container-narrow" : ""}`}>
@@ -67,6 +67,7 @@ export function AppHeader({ title, subtitle, heading, nav, to = "/", narrow = fa
           </span>
           {!heading && (
             <span style={{ minWidth: 0 }}>
+              {eyebrow && <span className="brand-eyebrow">{eyebrow}</span>}
               <span className="brand-title">{title}</span>
               {subtitle && <span className="brand-sub">{subtitle}</span>}
             </span>
@@ -178,6 +179,41 @@ const modalStack = [];
 const syncBodyLock = () => {
   document.body.style.overflow = modalStack.length ? "hidden" : "";
 };
+
+// Keadaan halaman (15 Des 2026, mockup Page 24 nomor 24.2): tidak tersedia, gagal dimuat, memuat.
+// Setiap keadaan menyebut penyebab dan langkah berikutnya, bukan hanya satu baris teks.
+export function PageState({ tone = "", icon = "lock", title, children, action = null, role }) {
+  const Icon = icon === "alert" ? AlertCircle : icon === "clock" ? Clock : Lock;
+  return (
+    <section className={`card page-state ${tone}`} role={role} aria-live={role === "alert" ? "assertive" : undefined}>
+      <Icon size={22} aria-hidden="true" className="page-state-icon" />
+      <h2 className="page-state-title">{title}</h2>
+      {children && <div className="page-state-text">{children}</div>}
+      {action}
+    </section>
+  );
+}
+
+export function LoadError({ title = "Data gagal dimuat", message, onRetry }) {
+  return (
+    <PageState tone="error" icon="alert" title={title} role="alert"
+      action={<div className="row" style={{ gap: 10 }}>{onRetry && <button type="button" className="btn btn-primary btn-sm" onClick={onRetry}>Coba lagi</button>}<span className="small muted">Bila tetap gagal, hubungi Admin.</span></div>}>
+      <p>Koneksi ke database terputus atau database belum diperbarui. Data di layar tidak berubah.</p>
+      {message && <p className="small muted">Rincian: {message}</p>}
+    </PageState>
+  );
+}
+
+export function LoadingState({ title = "Memuat…", text = "Isi halaman tampil sebentar lagi. Bila lebih dari 10 detik, periksa koneksi.", columns = 4 }) {
+  return (
+    <PageState icon="clock" title={title} role="status">
+      <p>{text}</p>
+      <div className="page-state-skeleton" style={{ "--n": columns }} aria-hidden="true">
+        {Array.from({ length: columns }, (_, i) => <span key={i} />)}
+      </div>
+    </PageState>
+  );
+}
 
 export function Modal({ labelledBy, onClose, className = "", children }) {
   const closeRef = useRef(onClose);

@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { Plus, Search, UserPlus } from "lucide-react";
-import { Avatar, Modal, Pager, useAction } from "../../components/ui";
+import { Avatar, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
 import { refreshAuth } from "../../data/auth";
@@ -144,7 +144,7 @@ export default function DivisionsPage() {
   const people = useMemo(() => [...allMembers].sort((a, b) => a.name.localeCompare(b.name, "id")), [allMembers]);
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
 
-  if (loading) return <p className="muted">Memuat divisi…</p>;
+  if (loading) return <LoadingState title="Memuat divisi…" columns={3} />;
   if (!div) return <p className="empty-box">{admin ? "Belum ada divisi." : "Kamu belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
 
   const divBoards = boards.filter((b) => b.divisionId === div.id);
@@ -165,7 +165,7 @@ export default function DivisionsPage() {
 
   return (
     <>
-      {error && <div className="load-error" role="alert"><span><strong>Data gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
+      {error && <LoadError title="Data gagal dimuat" message={error} onRetry={retry} />}
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>{admin ? "Divisi, tim & anggota" : `Divisi ${div.name}: tim & anggota`}</h1>

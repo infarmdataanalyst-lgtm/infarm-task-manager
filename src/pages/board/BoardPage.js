@@ -4,9 +4,9 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Copy, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Link as LinkIcon, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { AttachmentStrip, Avatar, InactiveTag, Modal, Pager, useAction, useNow } from "../../components/ui";
+import { AttachmentStrip, Avatar, InactiveTag, Modal, Pager, useAction, useNow, LoadError, LoadingState } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -340,7 +340,7 @@ export default function BoardPage() {
   const openCard = (c) => navigate(`/tim/board/${slug}/kartu/${c.id}${viewSuffix}`);
   const closeCardView = () => navigate(`/tim/board/${slug}${viewSuffix}`);
 
-  if (loading) return <p className="muted">Memuat board…</p>;
+  if (loading) return <LoadingState title="Memuat board…" text="Kolom dan kartu tampil sebentar lagi. Bila lebih dari 10 detik, periksa koneksi." />;
   if (board?.kind === "desain") return <Navigate to="/tim" replace />; // Tim Desain memakai board lama
   // 12 Des 2026 (mockup Page 13): papan pribadi tidak lagi tampil sebagai kanban; tugas "Tanpa board" dibuka di Tugas saya.
   if (board?.kind === "pribadi") return <Navigate to={cardId ? `/tim/tugas/kartu/${cardId}` : "/tim/tugas"} replace />;
@@ -384,7 +384,7 @@ export default function BoardPage() {
 
   return (
     <>
-      {error && <div className="load-error" role="alert"><span><strong>Board gagal dimuat.</strong> {error}</span><button type="button" className="btn btn-outline btn-sm" onClick={retry}>Coba lagi</button></div>}
+      {error && <LoadError title="Board gagal dimuat" message={error} onRetry={retry} />}
       {/* Kartu angka bisa diklik untuk menyaring kartu (10 Des 2026); klik lagi untuk melepas. */}
       <section className="chips" aria-label="Ringkasan, klik untuk menyaring">
         {["belum", "berjalan", "tertahan"].map((g) => (
@@ -423,8 +423,8 @@ export default function BoardPage() {
         ) : (
         <>
         <div className="segmented" role="group" aria-label="Tampilkan">
-          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
         </div>
         {pics.length > 0 && (
           <Select className="select" aria-label="Saring PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
@@ -454,7 +454,7 @@ export default function BoardPage() {
         {/* Export CSV (10 Des 2026, semua tim, format gabungan): kartu sesuai filter; kartu ditutup ikut saat mencari atau Arsip dibuka. */}
         <button type="button" className="btn btn-secondary" onClick={exportCards} title="Export CSV kartu sesuai saringan"><Download size={16} aria-hidden="true" /> Export CSV</button>
         {look ? (
-          <button type="button" className="btn btn-add" onClick={copyRequestLink}><Copy size={16} aria-hidden="true" /> Salin &amp; buka form</button>
+          <button type="button" className="btn btn-secondary" onClick={copyRequestLink}><LinkIcon size={16} aria-hidden="true" /> Salin link form</button>
         ) : null}
         {!look && canEdit && <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> {board.firstLabel}</button>}
       </div>
