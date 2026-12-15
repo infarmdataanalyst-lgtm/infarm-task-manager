@@ -337,6 +337,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > memindah teks `title` ke `data-tip` saat kursor/fokus keyboard masuk, lalu menampilkannya dengan gaya `.chart-tip` (`.chart-tip.hover-tip`: posisi tetap di atas elemen, pindah ke bawah bila tidak muat, tidak keluar layar,
 > z-index 95 di atas modal/toast, jeda 0,3 detik; hilang saat digulir, diklik, Esc, atau elemennya hilang; layar sentuh tidak menampilkan). Ikon tanpa teks/aria-label diberi `aria-label` dari teks itu.
 > Tulis tooltip baru cukup dengan `title="…"` seperti biasa.
+> **15 Des 2026, rencana tahap di Kalender + Timeline per PIC (laporan pemilik proyek):** kartu yang hanya punya rencana tahap + target tampak kosong di Kalender (hanya titik target) dan di Timeline
+> "Kelompokkan: PIC" (hanya subtask yang dihitung). `BoardCalendar` kini memuat `planItems` ("Rencana <tahap>: <kartu>", `.cal-span.plan`/`.cal-chip.plan` abu + garis kiri warna tahap; jalur kalender
+> mendahulukan pekerjaan nyata, rencana terakhir). Timeline per PIC memuat subtask + target + rencana tahap kartu yang PIC-nya orang itu; PIC kartu yang bukan anggota board ikut jadi baris.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
