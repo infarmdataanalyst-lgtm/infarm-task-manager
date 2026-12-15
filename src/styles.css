@@ -458,6 +458,8 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); pointer-events: none;
 }
 .chart-tip strong { font-size: 13px; }
+/* Tooltip seragam dari atribut title (HoverTip, 15 Des 2026): di atas modal dan toast, baris baru di teks ikut tampil. */
+.chart-tip.hover-tip { position: fixed; bottom: auto; z-index: 95; max-width: 280px; white-space: pre-line; }
 .chart-tip.center { left: 50%; transform: translateX(-50%); }
 .chart-tip.left { left: 0; }
 .chart-tip.right { right: 0; }

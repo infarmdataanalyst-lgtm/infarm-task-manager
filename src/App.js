@@ -3,6 +3,7 @@
 import React, { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import RequestPage from "./pages/RequestPage";
+import HoverTip from "./components/HoverTip";
 import TeamLayout from "./pages/team/TeamLayout";
 import BoardPage from "./pages/team/BoardPage";
 import AuditPage from "./pages/team/AuditPage";
@@ -47,6 +48,7 @@ export default function App() {
   return (
     <>
       <LegacyHashRedirect />
+      <HoverTip />
       <Routes>
         <Route path="/" element={<RequestPage />} />
         <Route path="/request" element={<Navigate to="/" replace />} />
