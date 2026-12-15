@@ -21,6 +21,8 @@ import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, to
 import { lastWeeks } from "../../lib/people";
 import { teamPerf } from "../../lib/dashData";
 import { Bubble, FlowChart, FlowLegend, flowVerdict, Meter } from "./DashCharts";
+import { DashPart } from "./DashPart";
+export { DashPart, PartHead } from "./DashPart";
 
 const PEOPLE_PAGE = 15;
 
@@ -224,11 +226,12 @@ export function AreaCard({ to, title, sub, r, period }) {
       <span className="dh-card-head"><span style={{ minWidth: 0 }}><strong>{title}</strong>{sub && <span className="small muted" style={{ display: "block" }}>{sub}</span>}</span><span className="small" style={{ color: "var(--brand-primary)", fontWeight: 700, whiteSpace: "nowrap" }}>Buka ›</span></span>
       {empty ? <span className="small muted">Belum ada pekerjaan.</span> : (
         <>
-          <span className="dh-nums">
-            <span><b className="big">{r.done}</b><small>selesai {period.periodWord}</small></span>
-            <span><b style={{ color: r.late ? "#b91c1c" : undefined }}>{r.late}</b><small>terlambat</small></span>
-            <span><b>{r.active}</b><small>aktif</small></span>
-            <span><b style={{ color: r.held ? "#c2410c" : undefined }}>{r.held}</b><small>tertahan</small></span>
+          {/* Angka kartu = kotak kecil sendiri-sendiri (15 Des 2026), seperti ringkasan di atas halaman. */}
+          <span className="dh-mini">
+            <span className="dh-mini-item"><b>{r.done}</b><small>selesai {period.periodWord}</small></span>
+            <span className={`dh-mini-item ${r.late ? "late" : ""}`}><b>{r.late}</b><small>terlambat</small></span>
+            <span className="dh-mini-item"><b>{r.active}</b><small>aktif</small></span>
+            <span className={`dh-mini-item ${r.held ? "held" : ""}`}><b>{r.held}</b><small>tertahan</small></span>
           </span>
           <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} />
           <span className={`small ${verdict.tone}`} style={{ fontWeight: 600 }}>{verdict.text}</span>
@@ -268,27 +271,27 @@ export default function DashboardPage() {
     <>
       <DashTop crumbs={[{ label: "Dashboard" }]} sub={`${member.role === "bod" ? "Direksi" : "Admin"} · ${divs.length} divisi, ${teams.length} tim · ${rangeLabel(period.cmp.current)}`}
         period={period} onExport={() => exportTeams(teams, { tasks, cards, showToast }, "semua-tim")} exportLabel="Export CSV semua tim" />
-      <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
+      <DashPart id="db-sum" first title="Ringkasan" desc={`Gabungan semua divisi, ${period.periodWord}.`}>
+        <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
+      </DashPart>
 
-      <section className="stack" style={{ gap: 10 }} aria-labelledby="db-divs">
-        <div className="dh-sec-head"><h2 id="db-divs" className="dh-h2">Divisi</h2><FlowLegend /></div>
+      <DashPart id="db-divs" title="Kinerja divisi" desc="Penyelesaian, antrean, dan ketepatan waktu tiap divisi. Klik kartu untuk membuka divisinya." right={<FlowLegend />}>
         <div className="dh-grid">
           {perDiv.map((d) => <AreaCard key={d.id} to={`/tim/dashboard/divisi/${d.id}${search}`} title={d.name} sub={`${d.teams.length} tim · ${d.people} orang`} r={d.r} period={period} />)}
         </div>
         {!teams.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
-      </section>
-
-      <div className="dh-two">
         <section className="card card-pad-lg stack" aria-labelledby="db-pos">
-          <div className="dh-sec-head"><h2 id="db-pos" className="dh-h2">Kondisi divisi</h2><span className="small muted">{period.periodWord}</span></div>
+          <div className="dh-sec-head"><h3 id="db-pos" className="dh-h2">Kondisi divisi</h3><span className="small muted">{period.periodWord}</span></div>
           <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />
           <p className="small muted" style={{ margin: 0 }}>Kiri atas = cepat dan tepat waktu. Besar lingkaran = pekerjaan aktif; merah = ada yang terlambat. Arahkan kursor ke lingkaran untuk angkanya.</p>
         </section>
-        <section className="card card-pad-lg stack" aria-labelledby="db-alert">
-          <div className="dh-sec-head"><h2 id="db-alert" className="dh-h2">Perlu perhatian</h2><span className="small muted">Pekerjaan yang tertahan, ditunda (Delay), atau terlambat</span></div>
+      </DashPart>
+
+      <DashPart id="db-alert" title="Perlu perhatian" desc="Pekerjaan yang tertahan, ditunda (Delay), atau terlambat di semua divisi.">
+        <section className="card card-pad-lg stack" aria-label="Daftar perlu perhatian">
           <AttentionList items={attention} limit={5} bars />
         </section>
-      </div>
+      </DashPart>
     </>
   );
 }

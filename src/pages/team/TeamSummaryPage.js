@@ -14,7 +14,7 @@ import { Avatar, useNow } from "../../components/ui";
 import { fmtDate } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import { teamAttention, teamNow, teamNumbers, visibleTeams } from "../../lib/teamOverview";
-import { AttentionList } from "./DashboardPage";
+import { AttentionList, PartHead } from "./DashboardPage";
 import AnalyticsPage from "./AnalyticsPage";
 import TeamAnalyticsPage from "../board/TeamAnalyticsPage";
 import { canSeePeople } from "../../lib/roles";
@@ -78,6 +78,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
         <p className="empty-box">Tim ini belum punya kartu, jadi belum ada ringkasan dan kinerja.</p>
       ) : (
         <>
+          <PartHead id="ts-part-team" title="Kondisi tim saat ini" desc={`Pekerjaan ${team.name} yang belum selesai, yang perlu perhatian, dan yang baru selesai.`} className="first" />
           <section className="db-kpis" aria-label="Kondisi saat ini">
             {[
               ["Aktif", nums.active, "belum selesai", ""],
@@ -95,11 +96,11 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
 
           <div className="db-grid">
             <section className="card card-pad-lg stack" aria-labelledby="ts-alert">
-              <h2 id="ts-alert" className="dh-h2">Perlu perhatian</h2>
+              <h3 id="ts-alert" className="dh-h2">Perlu perhatian</h3>
               <AttentionList items={attention} showTeam={false} />
             </section>
             <section className="card card-pad-lg stack" aria-labelledby="ts-cols">
-              <div className="row-between"><h2 id="ts-cols" className="dh-h2">Belum selesai per kolom</h2><span className="small muted">{nums.active + nums.held} {team.kind === "desain" ? "task" : "kartu"}</span></div>
+              <div className="row-between"><h3 id="ts-cols" className="dh-h2">Belum selesai per kolom</h3><span className="small muted">{nums.active + nums.held} {team.kind === "desain" ? "task" : "kartu"}</span></div>
               {info.cols.map((c) => (
                 <div key={c.name} className="db-bar">
                   <span>{c.name}</span>
@@ -109,7 +110,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
               ))}
             </section>
             <section className="card card-pad-lg stack" aria-labelledby="ts-recent">
-              <h2 id="ts-recent" className="dh-h2">{info.recentTitle}</h2>
+              <h3 id="ts-recent" className="dh-h2">{info.recentTitle}</h3>
               {info.recent.length === 0 && <p className="muted" style={{ margin: 0 }}>Belum ada.</p>}
               {info.recent.map((r) => (
                 <div key={r.key} className="db-list-row">
@@ -118,8 +119,11 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
                 </div>
               ))}
             </section>
-            <section className="card card-pad-lg stack" aria-labelledby="ts-people">
-              <h2 id="ts-people" className="dh-h2">Pekerjaan per orang saat ini</h2>
+          </div>
+
+          <PartHead id="ts-part-people" title="Pekerjaan per orang" desc="Yang sedang dipegang tiap PIC saat ini. Kinerja per periode ada di tab Kinerja." />
+          <div className="db-grid one">
+            <section className="card card-pad-lg stack" aria-label="Pekerjaan per orang saat ini">
               {info.people.length === 0 ? <p className="muted" style={{ margin: 0 }}>Belum ada pekerjaan ber-PIC yang belum selesai.</p> : (
                 <div className="table-scroll">
                   <table className="data-table">
@@ -137,7 +141,6 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
                   </table>
                 </div>
               )}
-              <p className="small muted" style={{ margin: 0 }}>Kinerja per periode (selesai, tepat waktu, rata-rata waktu) ada di tab Kinerja.</p>
             </section>
           </div>
         </>
@@ -175,7 +178,7 @@ function PeopleCompare({ team, members, tasks, cards }) {
   return (
     <section className="stack" style={{ gap: 12 }} aria-labelledby="ts-people-cmp">
       <div className="dh-sec-head">
-        <h2 id="ts-people-cmp" className="dh-h2">Perbandingan antarorang</h2>
+        <h3 id="ts-people-cmp" className="dh-h2">Perbandingan antarorang</h3>
         <span className="small muted">Periode mengikuti pilihan di atas</span>
       </div>
       <div className="dh-two">

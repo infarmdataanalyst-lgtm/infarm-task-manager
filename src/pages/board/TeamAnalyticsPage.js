@@ -15,6 +15,7 @@ import { canSeePeople } from "../../lib/roles";
 import { personPath } from "../../lib/people";
 import { RangePanel } from "../../components/RangePanel";
 import { Avatar, useNow } from "../../components/ui";
+import { PartHead } from "../team/DashPart";
 import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
 import { parseDay } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
@@ -69,7 +70,7 @@ function Delta({ cur, prev, unit = "", lowerIsBetter = false, prevLabel }) {
   const d = cur - prev;
   if (d === 0) return <span className="ap-delta flat">sama dengan {prevLabel}</span>;
   const better = lowerIsBetter ? d < 0 : d > 0;
-  return <span className={`ap-delta ${better ? "good" : "bad"}`}>{d > 0 ? "+" : "−"}{Math.abs(d)}{unit} dari {prevLabel}</span>;
+  return <span className={`ap-delta ${better ? "good" : "bad"}`}>{d > 0 ? "naik" : "turun"} {Math.abs(d)}{unit} dari {prevLabel}</span>;
 }
 
 export default function TeamAnalyticsPage() {
@@ -183,6 +184,7 @@ export default function TeamAnalyticsPage() {
       {loading && <p className="muted">Memuat…</p>}
       {!loading && !board && <p className="empty-box">Tim ini tidak ditemukan atau tidak tersedia untuk akunmu.</p>}
 
+      <PartHead id="ap-part-team" title="Kinerja tim" desc={`Hasil ${board?.name || "tim ini"} di periode ini dibanding ${pl}.`} className="first" />
       <section className="ap-kpis" aria-label="Ringkasan">
         <div className="card ap-kpi">
           <span className="small">{W.Item} {W.done}</span><strong>{cur.launched}</strong>
@@ -208,7 +210,7 @@ export default function TeamAnalyticsPage() {
 
       <div className="db-grid">
         <section className="card card-pad-lg stack" aria-labelledby="ap-stage">
-          <h2 id="ap-stage" className="h-section">Rata-rata hari di tiap kolom</h2>
+          <h3 id="ap-stage" className="dh-h2">Rata-rata hari di tiap kolom</h3>
           <p className="small muted" style={{ margin: 0 }}>Dari kartu yang keluar dari kolom itu di periode ini. Oranye = paling lama (hambatan utama).</p>
           {data.stages.length === 0 && <p className="muted">Belum ada kartu yang pindah kolom di periode ini.</p>}
           {data.stages.map((s) => (
@@ -217,7 +219,7 @@ export default function TeamAnalyticsPage() {
               <span className="track"><span className={`fill ${s.name === data.worst ? "worst" : ""}`} style={{ width: `${(s.days / maxStage) * 100}%` }} /></span>
               <span className="val"><strong>{Math.round(s.days)} hari</strong>{" "}
                 {s.prev !== null && Math.round(s.days) !== Math.round(s.prev) && (
-                  <span className={`ap-delta ${s.days < s.prev ? "good" : "bad"}`}>{s.days < s.prev ? "−" : "+"}{Math.abs(Math.round(s.days - s.prev))}</span>
+                  <span className={`ap-delta ${s.days < s.prev ? "good" : "bad"}`}>{s.days < s.prev ? "lebih cepat" : "lebih lama"} {Math.abs(Math.round(s.days) - Math.round(s.prev))} hari</span>
                 )}
               </span>
             </div>
@@ -225,7 +227,7 @@ export default function TeamAnalyticsPage() {
         </section>
 
         <section className="card card-pad-lg stack" aria-labelledby="ap-month">
-          <h2 id="ap-month" className="h-section">{W.Done} per bulan</h2>
+          <h3 id="ap-month" className="dh-h2">{W.Done} per bulan</h3>
           <p className="small muted" style={{ margin: 0 }}>6 bulan terakhir. Keterangan abu-abu = dihentikan atau gagal di bulan itu.</p>
           <div className="row" style={{ alignItems: "flex-end", gap: 14, height: 170, borderBottom: "1px solid var(--zinc-200)", flexWrap: "nowrap", padding: "0 6px" }}>
             {data.months.map((m) => (
@@ -242,8 +244,25 @@ export default function TeamAnalyticsPage() {
         </section>
       </div>
 
+      {usesCategory(board) && <section className="card card-pad-lg stack" aria-labelledby="ap-cat">
+        <h3 id="ap-cat" className="dh-h2">Per kategori, sejak awal</h3>
+        <div className="table-scroll">
+          <table className="data-table" style={{ minWidth: 640 }}>
+            <thead><tr><th scope="col">Kategori</th><th scope="col">Berjalan</th><th scope="col">Tertahan</th><th scope="col">{W.doneAdj.charAt(0).toUpperCase() + W.doneAdj.slice(1)}</th><th scope="col">Rata-rata {W.lead.toLowerCase()}</th></tr></thead>
+            <tbody>
+              {data.cats.map((c) => (
+                <tr key={c.name}><td><strong>{c.name}</strong></td><td>{c.running}</td><td>{c.held}</td><td>{c.launched}</td><td>{c.lead === null ? "–" : `${c.lead} hari`}</td></tr>
+              ))}
+              {data.cats.length === 0 && <tr><td colSpan={5} className="muted">Belum ada {W.item}.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>}
+
+      {/* Bagian pegawai (15 Des 2026): dipisah dari kinerja tim dengan judul bagian. */}
+      <PartHead id="ap-part-people" title="Kinerja pegawai" desc={`Hasil tiap PIC ${pl === "periode sebelumnya" ? "di periode ini" : "dibanding " + pl}. Klik nama untuk membuka profilnya.`} />
       <section className="stack" aria-labelledby="ap-pic">
-        <h2 id="ap-pic" className="h-section">Kinerja tiap PIC</h2>
+        <h3 id="ap-pic" className="dh-h2">Kinerja tiap PIC</h3>
         {data.pics.length === 0 && <p className="muted">Belum ada {W.item} dengan PIC.</p>}
         <div className="db-grid">
           {/* Banyak orang (14 Des 2026): 6 kartu pertama, sisanya lewat tombol; perbandingan semua orang ada di bagian Per orang. */}
@@ -266,20 +285,6 @@ export default function TeamAnalyticsPage() {
         {data.pics.length > 6 && <button type="button" className="btn btn-text btn-sm" style={{ alignSelf: "flex-start" }} onClick={() => setAllPics(!allPics)}>{allPics ? "Tampilkan 6 saja" : `Tampilkan ${data.pics.length - 6} PIC lainnya`}</button>}
       </section>
 
-      {usesCategory(board) && <section className="card card-pad-lg stack" aria-labelledby="ap-cat">
-        <h2 id="ap-cat" className="h-section">Per kategori, sejak awal</h2>
-        <div className="table-scroll">
-          <table className="data-table" style={{ minWidth: 640 }}>
-            <thead><tr><th scope="col">Kategori</th><th scope="col">Berjalan</th><th scope="col">Tertahan</th><th scope="col">{W.doneAdj.charAt(0).toUpperCase() + W.doneAdj.slice(1)}</th><th scope="col">Rata-rata {W.lead.toLowerCase()}</th></tr></thead>
-            <tbody>
-              {data.cats.map((c) => (
-                <tr key={c.name}><td><strong>{c.name}</strong></td><td>{c.running}</td><td>{c.held}</td><td>{c.launched}</td><td>{c.lead === null ? "–" : `${c.lead} hari`}</td></tr>
-              ))}
-              {data.cats.length === 0 && <tr><td colSpan={5} className="muted">Belum ada {W.item}.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>}
     </>
   );
 }
