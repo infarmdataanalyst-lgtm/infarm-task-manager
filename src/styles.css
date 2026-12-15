@@ -1271,6 +1271,8 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .cal-today { background: #e11d48; color: #fff; border-radius: 999px; padding: 2px 7px; }
 .cal-span { margin: 0 3px 3px; padding: 2px 8px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .cal-span.late { background: #fff1f2; color: #be123c; border: 1px solid #e11d48; }
+/* Rencana tahap di Kalender (15 Des 2026): abu muda + garis kiri warna kelompok tahap, seperti bar rencana di Timeline. */
+.cal-span.plan, .cal-chip.plan { background: #ecebe8; color: #44403c; border-left: 4px solid #a8a29e; font-weight: 500; }
 
 .cal-cell { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; min-width: 0; }
 .cal-chip { display: block; font-size: 11px; font-weight: 600; padding: 3px 7px; border-radius: 6px; border-left: 3px solid #0e7490; background: var(--zinc-50, #fafafa); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }

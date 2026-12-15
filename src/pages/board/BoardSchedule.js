@@ -50,14 +50,23 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
   const rows = useMemo(() => {
     const live = cards.filter((c) => !c.closed);
     if (groupBy === "pic") {
-      const names = [...people.map((p) => p.name), ...new Set(live.flatMap((c) => c.subtasks.map((s) => s.pic)).filter((n) => n && !people.some((p) => p.name === n)))];
-      const items = scheduleItems(board, live, colorOf, suffix);
+      const names = [...people.map((p) => p.name), ...new Set(live.flatMap((c) => [c.pic, ...c.subtasks.map((s) => s.pic)]).filter((n) => n && !people.some((p) => p.name === n)))];
+      // Per PIC (15 Des 2026): selain subtask, juga target dan rencana tahap kartu yang PIC-nya orang itu. Dulu hanya subtask,
+      // sehingga kartu yang baru punya rencana tahap + target membuat Timeline per PIC kosong.
+      const plans = live.flatMap((c) => withView(planItems(board, c), suffix).map((it) => ({ ...it, pic: c.pic, title: `${it.title}: ${c.title}` })));
+      const items = [...plans, ...scheduleItems(board, live, colorOf, suffix)];
+      const countText = (n) => {
+        const mine = items.filter((it) => it.pic === n && !it.done && !it.plan);
+        const subs = mine.filter((it) => !it.target).length;
+        const targets = mine.filter((it) => it.target).length;
+        return [subs ? `${subs} subtask` : "", targets ? `${targets} target` : ""].filter(Boolean).join(" · ") || "belum ada subtask berjadwal";
+      };
       const rowsOut = names.map((n) => ({
         key: `pic-${n}`,
-        label: <span className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0 }}><Avatar name={n} color={colorOf(n)} size={24} /><span className="tl-rowlabel"><strong>{n}</strong><span className="small muted">{items.filter((it) => it.pic === n && !it.done && !it.target).length} subtask berjadwal</span></span></span>,
-        items: items.filter((it) => it.pic === n && !it.target),
+        label: <span className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0 }}><Avatar name={n} color={colorOf(n)} size={24} /><span className="tl-rowlabel"><strong>{n}</strong><span className="small muted">{countText(n)}</span></span></span>,
+        items: items.filter((it) => it.pic === n),
       }));
-      const none = items.filter((it) => !it.pic && !it.target);
+      const none = items.filter((it) => !it.pic);
       if (none.length) rowsOut.push({ key: "pic-none", label: <span className="muted">Tanpa PIC</span>, items: none });
       return rowsOut;
     }
@@ -115,7 +124,13 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
   );
 }
 
+// Kalender ikut menampilkan rencana tahap (15 Des 2026): dulu hanya Timeline, sehingga kartu yang hanya punya
+// rencana tahap + target tampak kosong di Kalender (hanya titik target).
 export function BoardCalendar({ board, cards, colorOf, suffix }) {
-  const items = useMemo(() => scheduleItems(board, cards, colorOf, suffix), [board, cards, colorOf, suffix]);
+  const items = useMemo(() => {
+    const plans = cards.filter((c) => !c.closed).flatMap((c) =>
+      withView(planItems(board, c), suffix).map((it) => ({ ...it, title: `Rencana ${it.title}: ${c.title}`, sub: `${c.title} · rencana tahap ${it.title} (tidak mengikat)` })));
+    return [...plans, ...scheduleItems(board, cards, colorOf, suffix)];
+  }, [board, cards, colorOf, suffix]);
   return <CalendarView items={items} />;
 }

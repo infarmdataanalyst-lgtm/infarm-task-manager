@@ -467,7 +467,8 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
             const wDays = Array.from({ length: 7 }, (_, i) => ymd(addDays(w, i)));
             const spans = items.filter(isRange).filter((it) => it.start <= wDays[6] && it.end >= wDays[0])
               .map((it) => ({ it, a: Math.max(0, wDays.indexOf(it.start < wDays[0] ? wDays[0] : it.start)), b: wDays.indexOf(it.end > wDays[6] ? wDays[6] : it.end) }))
-              .sort((p, q) => p.a - q.a || q.b - p.b);
+              // Rencana tahap (tidak mengikat) mengambil jalur setelah pekerjaan nyata, supaya subtask dan task tidak terdesak ke "+N lainnya".
+              .sort((p, q) => (p.it.plan ? 1 : 0) - (q.it.plan ? 1 : 0) || p.a - q.a || q.b - p.b);
             const lanes = [];
             spans.forEach((sp) => {
               let lane = lanes.findIndex((end) => end < sp.a);
@@ -488,8 +489,8 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   );
                 })}
                 {spans.filter((sp) => sp.lane < shownLanes).map((sp) => (
-                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""}`}
-                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, background: fill(sp.it) }}><Done it={sp.it} />{sp.it.title}</Link>
+                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""} ${sp.it.plan ? "plan" : ""}`}
+                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, ...(sp.it.plan ? { borderLeftColor: scheduleColor(sp.it.color) } : { background: fill(sp.it) }) }}><Done it={sp.it} />{sp.it.title}</Link>
                 ))}
                 {wDays.map((d, i) => {
                   const list = dayItems(d);
@@ -497,7 +498,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   return (
                     <div key={d} className="cal-cell" style={{ gridColumn: i + 1, gridRow: shownLanes + 2 }}>
                       {list.slice(0, chipCap).map((it) => (
-                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{it.title}</Link>
+                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.plan ? "plan" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{it.title}</Link>
                       ))}
                       {list.length + hidden > chipCap && <button type="button" className="cal-more" onClick={() => setSelected(d)}>+{list.length - Math.min(list.length, chipCap) + hidden} lainnya</button>}
                     </div>
@@ -508,7 +509,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
           })}
         </div>
         )}
-        <span className="small muted">{agenda ? "Daftar per hari minggu ini; pilih Bulan untuk kalender penuh. " : ""}Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline. Hijau muda dengan centang = sudah selesai, berakhir di tanggal selesainya (deadline ada di keterangan). Klik untuk membuka detailnya.</span>
+        <span className="small muted">{agenda ? "Daftar per hari minggu ini; pilih Bulan untuk kalender penuh. " : ""}Bar = pekerjaan dengan tanggal mulai. Kotak kecil = hanya deadline.{items.some((it) => it.plan) ? " Bar abu bergaris kiri = rencana tahap (tidak mengikat)." : ""} Hijau muda dengan centang = sudah selesai, berakhir di tanggal selesainya (deadline ada di keterangan). Klik untuk membuka detailnya.</span>
       </div>
       {agenda && sidebar && <aside className="card card-pad-lg stack" style={{ alignSelf: "start" }}>{sidebar}</aside>}
       {sidebar !== false && !agenda && (
