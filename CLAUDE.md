@@ -340,6 +340,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **15 Des 2026, rencana tahap di Kalender + Timeline per PIC (laporan pemilik proyek):** kartu yang hanya punya rencana tahap + target tampak kosong di Kalender (hanya titik target) dan di Timeline
 > "Kelompokkan: PIC" (hanya subtask yang dihitung). `BoardCalendar` kini memuat `planItems` ("Rencana <tahap>: <kartu>", `.cal-span.plan`/`.cal-chip.plan` abu + garis kiri warna tahap; jalur kalender
 > mendahulukan pekerjaan nyata, rencana terakhir). Timeline per PIC memuat subtask + target + rencana tahap kartu yang PIC-nya orang itu; PIC kartu yang bukan anggota board ikut jadi baris.
+> **15 Des 2026, orang yang dikeluarkan dari tim (laporan pemilik proyek):** PIC kartu/subtask menyimpan nama, jadi orang yang dikeluarkan dari tim tetap muncul di Pekerjaan per orang selama masih PIC
+> pekerjaan yang belum selesai (bukan bug data). Kini: pesan setelah dikeluarkan (Divisi & tim, Atur board › Anggota) menyebut jumlah kartu/subtask yang masih memakai namanya (`openWorkOf`, `removedMessage` di `boardModel.js`),
+> dan Dashboard › tim › Pekerjaan per orang memberi label "bukan anggota tim" (`.badge-muted`) untuk PIC yang bukan anggota board itu.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

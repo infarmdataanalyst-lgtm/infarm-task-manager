@@ -8,6 +8,7 @@ import { Link, useNavigate, useOutletContext, useSearchParams } from "react-rout
 import { Plus, Search, UserPlus } from "lucide-react";
 import { Avatar, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
+import { openWorkOf, removedMessage } from "../../data/boardModel";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
 import { refreshAuth } from "../../data/auth";
 import { MEMBER_COLORS } from "../../data/members";
@@ -161,7 +162,7 @@ export default function DivisionsPage() {
   };
   const isMemberOf = (b, email) => b.members.some((x) => x.email === email && x.access === "anggota");
   const toggleTeam = (b, m) => run(() => setBoardMember(b, m.email, isMemberOf(b, m.email) ? null : "anggota"),
-    isMemberOf(b, m.email) ? `${m.name} dikeluarkan dari ${b.name}.` : `${m.name} masuk ${b.name}.`);
+    isMemberOf(b, m.email) ? removedMessage(m.name, b.name, openWorkOf(b, cards, m.name)) : `${m.name} masuk ${b.name}.`);
 
   return (
     <>

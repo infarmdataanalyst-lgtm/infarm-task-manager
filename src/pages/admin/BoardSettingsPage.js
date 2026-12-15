@@ -7,7 +7,7 @@ import { Link, Navigate, useNavigate, useOutletContext, useParams } from "react-
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
-import { GROUPS } from "../../data/boardModel";
+import { GROUPS, openWorkOf, removedMessage } from "../../data/boardModel";
 import { deleteBoard, saveColumns, setBoardMember, updateBoard } from "../../data/boardStore";
 import CategoriesEditor from "../board/CategoriesEditor";
 import { isAdmin, roleLabel } from "../../lib/roles";
@@ -120,7 +120,7 @@ function ColumnsSection({ board, cards, run, busy }) {
   );
 }
 
-function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
+function MembersSection({ board, cards = [], people, colorOf, nameOf, run, busy }) {
   const [email, setEmail] = useState("");
   const [access, setAccess] = useState("anggota");
   const [allShown, setAllShown] = useState(false);
@@ -147,7 +147,7 @@ function MembersSection({ board, people, colorOf, nameOf, run, busy }) {
               <option value="anggota">anggota</option>
               <option value="tamu">tamu: lihat dan komentar</option>
             </Select>
-            <button type="button" className="icon-btn icon-btn-plain" disabled={busy} onClick={() => run(() => setBoardMember(board, m.email, null), `${nameOf(m.email)} dikeluarkan dari board.`)} aria-label={`Keluarkan ${nameOf(m.email)}`}><X size={16} aria-hidden="true" /></button>
+            <button type="button" className="icon-btn icon-btn-plain" disabled={busy} onClick={() => run(() => setBoardMember(board, m.email, null), m.access === "anggota" ? removedMessage(nameOf(m.email), board.name, openWorkOf(board, cards, nameOf(m.email))) : `${nameOf(m.email)} dikeluarkan dari board.`)} aria-label={`Keluarkan ${nameOf(m.email)}`}><X size={16} aria-hidden="true" /></button>
           </li>
         ))}
         {!board.spvEmail && !auto.length && !listed.length && <li className="muted small">Belum ada anggota.</li>}
@@ -254,7 +254,7 @@ export default function BoardSettingsPage() {
             <Link to="/tim" className="btn btn-secondary" style={{ alignSelf: "flex-start" }}>Buka board Desain</Link>
           </section>
           </div>
-          <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
+          <MembersSection board={board} cards={cards} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
         </div>
       ) : (
       <div className="ab-layout">
@@ -264,7 +264,7 @@ export default function BoardSettingsPage() {
           <CategoriesEditor key={board.id} board={board} cards={cards} run={run} busy={busy} />
         </div>
         <div className="stack-lg" style={{ minWidth: 0 }}>
-          <MembersSection board={board} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
+          <MembersSection board={board} cards={cards} people={people} colorOf={colorOf} nameOf={nameOf} run={run} busy={busy} />
           <FeaturesSection board={board} run={run} busy={busy} />
           <section className="card card-pad-lg stack" aria-labelledby="ab-del">
             <h2 id="ab-del" className="h-section" style={{ margin: 0 }}>Hapus board</h2>

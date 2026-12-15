@@ -361,3 +361,21 @@ export function describeHistory(h) {
 // Label status bantuan (dari status_bantuan()).
 // Status bantuan ke Tim Desain dalam bahasa peminta (9 Des 2026). Bantuan ke board tim memakai nama kolomnya.
 export const HELP_STATUS = { request: "Belum diambil", on_progress: "Dikerjakan", delay: "Ditunda", finish: "Selesai" };
+
+// Pekerjaan yang belum selesai milik satu nama di satu board (15 Des 2026): dipakai saat orang dikeluarkan dari tim,
+// karena kartu dan subtask yang PIC-nya dia tidak ikut berpindah (PIC menyimpan nama). Kartu ditutup dan kolom selesai tidak dihitung.
+export function openWorkOf(board, cards, name) {
+  if (!board || !name) return { cards: 0, subtasks: 0 };
+  const live = cards.filter((c) => c.boardId === board.id && !c.closed && groupOf(board, c) !== "selesai");
+  return {
+    cards: live.filter((c) => c.pic === name).length,
+    subtasks: live.reduce((n, c) => n + c.subtasks.filter((s) => !s.done && s.pic === name).length, 0),
+  };
+}
+// Pesan setelah dikeluarkan: sebut pekerjaan yang masih memakai namanya supaya PIC-nya diganti.
+export function removedMessage(name, boardName, work) {
+  const parts = [work.cards ? `${work.cards} kartu` : "", work.subtasks ? `${work.subtasks} subtask` : ""].filter(Boolean);
+  return parts.length
+    ? `${name} dikeluarkan dari ${boardName}. Ia masih PIC ${parts.join(" dan ")} yang belum selesai di board itu; ganti PIC-nya di board.`
+    : `${name} dikeluarkan dari ${boardName}.`;
+}
