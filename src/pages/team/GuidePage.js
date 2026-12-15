@@ -392,6 +392,7 @@ const SECTIONS = [
             "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan kategori dari board lain.",
             "Anggota baru: isi Gmail dan nama, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
             "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang. Daftar orang punya kotak cari dan dibagi 20 orang per halaman.",
+            "Mengeluarkan orang dari tim tidak mengganti PIC kartu dan subtask yang sedang ia pegang. Pesan setelah dikeluarkan menyebut berapa kartu dan subtask yang masih memakai namanya; ganti PIC-nya di board. Di Dashboard › tim › Pekerjaan per orang, namanya ditandai \"bukan anggota tim\" sampai PIC-nya diganti.",
             "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
           ]}
         />

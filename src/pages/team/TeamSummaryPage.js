@@ -23,7 +23,7 @@ import { personPath } from "../../lib/people";
 export default function TeamSummaryPage({ tab = "sekarang" }) {
   const { slug } = useParams();
   const { search } = useLocation();
-  const { tasks, member, colorOf, members = [] } = useOutletContext();
+  const { tasks, member, colorOf, members = [], allMembers = [] } = useOutletContext();
   const { boards, cards, divisions, loading } = useBoards();
   const now = useNow(60000);
   const team = useMemo(() => visibleTeams({ boards, divisions, member }).find((t) => t.key === slug), [boards, divisions, member, slug]);
@@ -52,6 +52,10 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
   const attention = teamAttention(team, { tasks, cards, now });
   const info = teamNow(team, { tasks, cards, now });
   const maxCol = Math.max(1, ...info.cols.map((c) => c.n));
+  // PIC yang sudah dikeluarkan dari tim (15 Des 2026): kartu/task-nya tetap memakai namanya sampai PIC diganti, jadi ditandai.
+  const teamBoard = team.board || boards.find((b) => b.slug === team.key);
+  const teamNames = teamBoard ? new Set(teamBoard.members.filter((x) => x.access === "anggota").map((x) => allMembers.find((m) => m.email === x.email)?.name).filter(Boolean)) : null;
+  const notInTeam = (name) => !!teamNames && !teamNames.has(name);
   const monthName = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   const empty = team.kind === "board" && !cards.some((c) => c.boardId === team.board.id);
 
@@ -131,7 +135,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
                     <tbody>
                       {info.people.map((p) => (
                         <tr key={p.name}>
-                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong></span></td>
+                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong>{notInTeam(p.name) && <span className="badge badge-muted" title="Sudah dikeluarkan dari tim ini. Ganti PIC pekerjaannya di board.">bukan anggota tim</span>}</span></td>
                           <td>{p.request}</td><td>{p.active}</td>
                           <td style={{ color: p.held ? "#c2410c" : undefined }}>{p.held}</td>
                           <td>{p.late ? <span className="badge badge-late">{p.late}</span> : 0}</td>
