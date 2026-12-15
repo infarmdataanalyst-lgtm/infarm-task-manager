@@ -44,7 +44,7 @@ function PrivateTasks({ person, cards, boards, member, members, colorOf, showToa
   return (
     <section className="card stack pp-priv" aria-labelledby="pp-priv" style={{ padding: 0, gap: 0, overflow: "hidden" }}>
       <div className="row pp-priv-head">
-        <h2 id="pp-priv" className="h-section" style={{ margin: 0 }}>Tugas pribadi</h2>
+        <h2 id="pp-priv" className="dh-h2">Tugas pribadi</h2>
         <span className="tag priv-tag">Hanya terlihat oleh {person.name}, SPV divisinya, Direksi, dan Admin</span>
         <span className="segmented" role="group" aria-label="Saring tugas pribadi" style={{ marginLeft: "auto" }}>
           <button type="button" aria-pressed={tab === "belum"} onClick={() => { setTab("belum"); setAll(false); }}>Belum selesai <span className="mt-count">{open.length}</span></button>
@@ -133,7 +133,7 @@ export default function PersonPage() {
       </section>
 
       <section className="card" style={{ overflow: "hidden" }} aria-labelledby="pp-team">
-        <div style={{ padding: "14px 16px 6px" }}><h2 id="pp-team" className="h-section" style={{ margin: 0 }}>Kinerja per tim</h2></div>
+        <div style={{ padding: "14px 16px 6px" }}><h2 id="pp-team" className="dh-h2">Kinerja per tim</h2></div>
         <div className="table-scroll">
           <table className="data-table">
             <thead><tr><th scope="col">Tim</th><th scope="col">Sedang dikerjakan</th><th scope="col">Selesai {periodWord}</th><th scope="col">Tepat waktu</th><th scope="col">Median pengerjaan</th></tr></thead>
@@ -154,7 +154,7 @@ export default function PersonPage() {
 
       <section className="card card-pad-lg stack" aria-labelledby="pp-week">
         <div className="row-between">
-          <h2 id="pp-week" className="h-section" style={{ margin: 0 }}>Selesai per minggu, 8 minggu</h2>
+          <h2 id="pp-week" className="dh-h2">Pekerjaan selesai per minggu, 8 minggu terakhir</h2>
           <span className="row pg-legend">{s.per.map((x, i) => <span key={x.team.key}><i style={{ background: TEAM_COLORS[i % TEAM_COLORS.length] }} />{x.team.name}</span>)}</span>
         </div>
         <div className="pg-weeks" role="img" aria-label={`Selesai per minggu: ${weeks.map((w, i) => s.per.reduce((n, x) => n + x.weekly[i], 0)).join(", ")}`}>
@@ -180,7 +180,7 @@ export default function PersonPage() {
       )}
 
       <section className="card card-pad-lg stack" aria-labelledby="pp-attn">
-        <h2 id="pp-attn" className="h-section" style={{ margin: 0 }}>Perlu perhatian</h2>
+        <h2 id="pp-attn" className="dh-h2">Perlu perhatian</h2>
         {s.attention.length === 0 && <p className="muted" style={{ margin: 0 }}>Tidak ada pekerjaan yang terlambat atau tertahan.</p>}
         {s.attention.map((a) => (
           <Link key={a.key} to={a.to} className="db-alert">

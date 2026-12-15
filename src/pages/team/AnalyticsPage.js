@@ -1,5 +1,5 @@
 // /tim/analitik — performa tim dan per desainer, dibandingkan dengan periode sebelumnya.
-// Urutan: periode → ringkasan tim → "Kinerja tiap desainer" (kartu per orang) → "Perbandingan antar desainer"
+// Urutan: periode → ringkasan tim → "Kinerja tiap desainer" (kartu per orang) → "Perbandingan antardesainer"
 // (grafik garis task selesai per hari, ketepatan waktu, rata-rata waktu per task bertumpuk).
 // Semua grafik punya tooltip: hover/fokus keyboard di desktop, ketuk di HP.
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
@@ -692,10 +692,10 @@ export default function AnalyticsPage() {
         <>
           <div className="compare-block">
           <div className="section-head">
-            <h2 className="h-section">Perbandingan antar desainer</h2>
+            <h2 className="h-section">Perbandingan antardesainer</h2>
             <p className="small muted">{people.map((p) => p.name).join(" dan ")} dalam satu grafik, periode yang sama</p>
           </div>
-          <section aria-label="Perbandingan antar desainer" className="compare-grid">
+          <section aria-label="Perbandingan antardesainer" className="compare-grid">
             <div className="card card-pad stack">
               <div className="row-between">
                 <h3 className="h-sub">Task selesai per hari</h3>
