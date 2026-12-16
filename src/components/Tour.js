@@ -253,7 +253,7 @@ export function TourWelcome({ canTour, onStart, onLater }) {
         <h2 id="tour-welcome" className="h-section" style={{ margin: 0 }}>Selamat datang di Infarm Task Manager</h2>
         <p style={{ margin: 0, color: "var(--zinc-700)" }}>
           {canTour
-            ? "Tur singkat ini mengenalkan halaman yang sedang kamu buka, kurang dari satu menit. Halaman lain punya tur sendiri: buka lewat tombol tanda tanya di header."
+            ? "Tur ini memperkenalkan bagian-bagian di halaman ini. Halaman lain punya tur sendiri yang bisa dibuka lewat tombol tanda tanya di header."
             : "Setiap halaman punya tur singkat. Buka lewat tombol tanda tanya di header."}
         </p>
         <div className="row tour-welcome-actions" style={{ gap: 10, justifyContent: "center" }}>

@@ -63,7 +63,7 @@ export function AttentionList({ items, showTeam = true, limit = 8, empty = "Tida
 
 // Periode Dashboard dari URL, dipakai semua tingkat: ?periode=minggu (Minggu ini), tanpa parameter (Bulan ini), atau
 // ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (Pilih tanggal, 14 Des 2026; sama dengan Analitik). Aliran 8 minggu = 8 minggu yang berakhir
-// di akhir periode (atau hari ini bila periode masih berjalan). Untuk rentang pilihan, task Desain di rentang itu juga diambil dari
+// pada akhir periode (atau hari ini bila periode masih berjalan). Untuk rentang pilihan, task Desain pada rentang itu juga diambil dari
 // database (`loadedTasks` hanya memuat 500 Finish terbaru); hasil gabungannya di `period.tasks`.
 export function useDashPeriod(loadedTasks = null) {
   const now = useNow(60000);
@@ -289,7 +289,7 @@ export default function DashboardPage() {
         <div className="dh-grid">
           {perDiv.map((d) => <AreaCard key={d.id} to={`/tim/dashboard/divisi/${d.id}${search}`} title={d.name} sub={`${d.teams.length} tim · ${d.people} orang`} r={d.r} period={period} />)}
         </div>
-        {!teams.length && <p className="empty-box">Belum ada tim yang bisa kamu lihat.</p>}
+        {!teams.length && <p className="empty-box">Belum ada tim yang bisa dilihat akun ini.</p>}
         <section className="card card-pad-lg stack" aria-labelledby="db-pos">
           <div className="dh-sec-head"><h3 id="db-pos" className="dh-h2">Kondisi divisi</h3><span className="small muted">{period.periodWord}</span></div>
           <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />

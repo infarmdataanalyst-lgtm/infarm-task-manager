@@ -37,7 +37,7 @@ function GoogleIcon() {
   );
 }
 
-// Untuk siapa halaman ini (dipakai di "tidak tersedia untuk peranmu"); harus sama dengan aturan di roles.js.
+// Untuk siapa halaman ini (dipakai di "tidak tersedia untuk peran Anda"); harus sama dengan aturan di roles.js.
 function audienceOf(section) {
   const map = {
     anggota: "Halaman Anggota hanya untuk Admin.",
@@ -46,14 +46,14 @@ function audienceOf(section) {
     audit: "Audit hanya untuk Admin, Direksi, dan SPV divisi.",
     semua: "Board semua tim hanya untuk Direksi, Admin, dan SPV.",
   };
-  return map[section] || "Halaman ini bukan bagian dari tim atau hak aksesmu.";
+  return map[section] || "Halaman ini di luar tim dan hak akses akun ini.";
 }
 
 function homeLabel(path, boards) {
   if (path === "/tim") return "Buka board Desain";
   if (path.startsWith("/tim/board/")) {
     const b = boards.find((x) => path === `/tim/board/${x.slug}`);
-    return b ? `Buka board ${b.name}` : "Buka board timmu";
+    return b ? `Buka board ${b.name}` : "Buka board tim";
   }
   if (path.startsWith("/tim/dashboard")) return "Buka Dashboard";
   if (path.startsWith("/tim/tugas")) return "Buka Tugas saya";
@@ -82,7 +82,7 @@ function LoginScreen({ auth }) {
           <div role="alert" className="stack" style={{ alignItems: "center" }}>
             <span className="login-icon"><Lock size={22} aria-hidden="true" /></span>
             <h1 id="login-title" className="h-page">Akun ini belum terdaftar</h1>
-            <p className="muted"><strong style={{ color: "var(--text)" }}>{auth.email}</strong> belum ada di daftar anggota. Minta Admin atau SPV divisimu menambahkannya, lalu masuk lagi.</p>
+            <p className="muted"><strong style={{ color: "var(--text)" }}>{auth.email}</strong> belum ada di daftar anggota. Minta Admin atau SPV divisi menambahkannya, lalu masuk lagi.</p>
           </div>
         ) : (
           <div>
@@ -104,7 +104,7 @@ function LoginScreen({ auth }) {
                 <GoogleIcon /> Masuk dengan akun Gmail
               </button>
             )}
-            <p className="small muted">Pakai Gmail yang sudah didaftarkan SPV divisimu. Belum terdaftar? Hubungi SPV divisimu. Sesi diingat di perangkat ini sampai kamu keluar.</p>
+            <p className="small muted">Gunakan Gmail yang sudah didaftarkan SPV divisi. Belum terdaftar? Hubungi SPV divisi. Sesi diingat di perangkat ini sampai Anda keluar.</p>
           </>
         ) : (
           <div className="stack" style={{ width: "100%" }}>
@@ -541,9 +541,9 @@ function TeamApp({ auth }) {
         ) : allowedHere ? (
           <Outlet context={{ navSlot, tasks, allTasks, showToast, copyRequestLink, exportCsv, query, member, members, allMembers, designers, colorOf, isNew, markRead, exportRef, readOnly, helpByCard: help.byCard, cardReads }} />
         ) : (
-          <PageState title="Halaman ini tidak tersedia untuk peranmu"
+          <PageState title="Halaman ini tidak tersedia untuk peran Anda"
             action={<Link className="btn btn-outline" to={homePath(member)}>{homeLabel(homePath(member), boards)}</Link>}>
-            <p>{audienceOf(section)} Kamu masuk sebagai {roleLabel(member.role)}.</p>
+            <p>{audienceOf(section)} Anda masuk sebagai {roleLabel(member.role)}.</p>
           </PageState>
         )}
       </main>

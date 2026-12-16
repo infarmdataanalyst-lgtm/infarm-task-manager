@@ -120,8 +120,8 @@ export function teamNow(team, { tasks, cards, now = new Date() }) {
 }
 
 // Dashboard (10 Des 2026, mockup Page 9 nomor 9.5): isi kartu kondisi tim dan angka utama.
-// counts = jumlah sekarang per kolom/kelompok (tanpa selesai); done/donePrev = selesai di periode/periode sebelumnya (task Desain, kartu board);
-// onTime/withDeadline = selesai di periode yang punya deadline/target; weekly = selesai per minggu (weeks dari lastWeeks()).
+// counts = jumlah sekarang per kolom/kelompok (tanpa selesai); done/donePrev = selesai pada periode/periode sebelumnya (task Desain, kartu board);
+// onTime/withDeadline = selesai pada periode yang punya deadline/target; weekly = selesai per minggu (weeks dari lastWeeks()).
 export function teamFlow(team, { tasks, cards, range, prev, weeks }) {
   const inR = (iso, r) => !!iso && new Date(iso) >= r.from && new Date(iso) < r.to;
   const endOfDay = (ymd) => parseDay(ymd).getTime() + 86400000 - 1;

@@ -79,7 +79,7 @@ export default function CategoriesEditor({ board, cards, run, busy, title = "Kat
         <h2 id={`cat-h-${board.id}`} className="h-section" style={{ margin: 0 }}>{title}</h2>
         <p className="small muted" style={{ margin: "4px 0 0" }}>
           {cats.length ? `${cats.length} kategori · urutan di sini = urutan di pilihan Kategori. ` : ""}
-          {priv ? "Hanya kamu yang mengatur kategori tugas pribadimu." : "Diatur Admin dan SPV divisi. Anggota memilih dari daftar ini saat menambah kartu."}
+          {priv ? "Kategori tugas pribadi hanya diatur oleh pemiliknya." : "Diatur Admin dan SPV divisi. Anggota memilih dari daftar ini saat menambah kartu."}
         </p>
       </div>
       {cats.length ? (

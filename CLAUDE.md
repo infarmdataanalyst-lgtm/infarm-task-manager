@@ -400,6 +400,12 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > mendorong Lanjut keluar kotak); sorotan dipotong ke area yang benar-benar terlihat di dalam kotak gulir (`visibleRect`) dan dibatasi tepi layar; `body.tour-on` menambah ruang 60vh di bawah halaman selama tur
 > supaya bagian paling bawah bisa digulir ke tengah; tur Kalender punya langkah khusus daftar per hari di HP (`.cal-agenda-list`). Diuji otomatis semua langkah semua tur di 360, 390, 1280, 1440, 1920px:
 > kotak di dalam layar, tombol di dalam kotak, sorotan tidak tertutup kotak/terpotong layar.
+> **16 Des 2026, bahasa lebih profesional (keputusan pemilik proyek):** kata ganti "kamu/-mu/-ku" dihapus dari teks UI, Panduan, tur, notifikasi, dan pesan error. Aturannya: kalimat tanpa kata ganti
+> ("Buka board tim", "Komentar yang belum dibaca disorot", "tidak tersedia untuk akun ini"); label milik pengguna memakai **saya** seperti menu Tugas saya ("Semua tim saya", "Cari di tugas saya",
+> "Untuk peran saya", "Tampilkan kartu saya saja"); **Anda** hanya bila kalimat perlu menyapa ("tidak tersedia untuk peran Anda", "menjadikan Anda PIC", pilihan PIC "(Anda)"). Juga: "di periode/rentang/akhir"
+> → **pada**, "Dipindah ke" → **Dipindahkan ke**, "jadi PIC" → **menjadi PIC**, "tapi" → tetapi, "kalau perlu" → bila perlu, "filter" → saringan, "Muat lebih banyak" → Tampilkan lebih banyak, "Aksi ini tidak diizinkan untuk akunmu" →
+> "Akun ini tidak punya akses untuk tindakan ini", "Siapa mengubah apa dan kapan" → "Daftar perubahan beserta pelaku dan waktunya", tur "Kamu sedang di …" → "Tampilan yang sedang dibuka: …", "Satu kartu satu pekerjaan" →
+> "Setiap kartu berisi satu pekerjaan", "tone" di petunjuk brief → nuansa. Teks baru mengikuti aturan ini. Istilah board/task/subtask/deadline/Request/On Progress/Delay/Finish/Export CSV tetap.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

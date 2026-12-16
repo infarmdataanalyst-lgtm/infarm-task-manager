@@ -7,17 +7,17 @@
 const DONE = {
   target: '[data-tour="bantuan"]',
   title: "Tur selesai",
-  text: "Ulangi tur kapan saja lewat tombol ini. Penjelasan lengkap ada di",
+  text: "Tur bisa diulang lewat tombol ini. Penjelasan lengkap ada di",
   guide: true,
 };
 
 // Bagian header yang sama di semua halaman (16 Des 2026): dijelaskan di tur halaman pertama tiap peran
-// (Tugas saya, board, board Desain, Dashboard), di akhir sebelum langkah penutup.
+// (Tugas saya, board, board Desain, Dashboard), pada akhir sebelum langkah penutup.
 const HEADER = [
-  { target: "nav.header-nav", title: "Menu utama", text: "Tugas saya, Dashboard, Board, dan Admin (sesuai peranmu). Di HP, menu ini ada di bawah layar." },
-  { target: ".header-search", first: true, title: "Cari", text: "Di halaman board, kotak ini menyaring kartu. Di halaman lain, kotak ini mencari kartu dan task yang bisa kamu lihat." },
+  { target: "nav.header-nav", title: "Menu utama", text: "Tugas saya, Dashboard, Board, dan Admin (sesuai peran akun). Di HP, menu ini ada di bawah layar." },
+  { target: ".header-search", first: true, title: "Cari", text: "Di halaman board, kotak ini menyaring kartu. Di halaman lain, kotak ini mencari kartu dan task yang bisa dilihat akun ini." },
   { target: '.app-header .notif-btn[aria-label^="Notifikasi"]', first: true, title: "Notifikasi", text: "Komentar, kartu yang dipindahkan, penugasan PIC, bantuan yang selesai, dan (untuk Tim Desain) request desain baru. Titik hijau berarti belum dibaca." },
-  { target: ".app-header .account-btn", first: true, title: "Menu akun", text: "Nama, email, dan peranmu, Panduan penggunaan, dan Keluar." },
+  { target: ".app-header .account-btn", first: true, title: "Menu akun", text: "Nama, email, dan peran akun, lalu Panduan penggunaan dan Keluar." },
 ];
 
 // Langkah penutup tur pop-up: tombol tanda tanya di kepala pop-up.
@@ -31,22 +31,22 @@ const DONE_POPUP = {
 
 export const TOURS = {
   tugas: [
-    { target: '.tl-toolbar [aria-label="Tampilan"]', title: "Daftar dan Kalender", text: "Lihat tugasmu sebagai daftar atau di kalender." },
-    { target: '[aria-label="Saring tim"], [aria-label="Cari di tugasku"]', title: "Pilih tim dan cari", text: "Tampilkan tugas dari semua timmu atau satu tim saja, atau cari judulnya." },
+    { target: '.tl-toolbar [aria-label="Tampilan"]', title: "Daftar dan Kalender", text: "Lihat tugas sebagai daftar atau di kalender." },
+    { target: '[aria-label="Saring tim"], [aria-label="Cari di tugas saya"]', title: "Pilih tim dan cari", text: "Tampilkan tugas dari semua tim atau satu tim saja, atau cari judulnya." },
     { target: '.tl-toolbar [aria-label="Saring"]', title: "Saring waktu", text: "Tampilkan semua, yang terlambat, hari ini, atau minggu ini saja." },
     { target: ".tl-toolbar .pd-filter", first: true, title: "Kelompokkan", text: "Susun daftar menurut deadline, tim, atau jenis tugas." },
     { target: ".mt-list .bd-mt-group", first: true, title: "Daftar tugas", text: "Terlambat dan Hari ini selalu paling atas; kelompok yang kosong tertulis tidak ada. Centang untuk menandai subtask selesai; klik judul untuk membukanya." },
     { target: ".mt-stage-note", first: true, title: "Subtask yang terkunci", text: "Subtask di tahap yang belum dicapai kartunya baru bisa dicentang setelah kartu pindah ke tahap itu." },
     { target: ".mt-add-due", first: true, title: "Belum ada deadline", text: "Isi deadline langsung dari sini supaya tugas muncul di kalender." },
-    { target: ".mt-actions .btn-add", title: "Tugas pribadi", text: "Catat pekerjaan pribadi. Simpan di board tim tempatmu menjadi anggota, atau Tanpa board." },
-    { target: 'section[aria-labelledby="mt-help"]', title: "Bantuan yang kamu minta", text: "Status permintaanmu ke tim lain: oranye belum selesai, hijau sudah selesai." },
-    { target: 'section[aria-labelledby="mt-com"]', title: "Komentar baru", text: "Komentar 7 hari terakhir di kartumu. Klik nama kartu untuk membalas." },
+    { target: ".mt-actions .btn-add", title: "Tugas pribadi", text: "Catat pekerjaan pribadi. Simpan di board tim tempat Anda menjadi anggota, atau Tanpa board." },
+    { target: 'section[aria-labelledby="mt-help"]', title: "Bantuan yang diminta", text: "Status permintaan bantuan ke tim lain: oranye belum selesai, hijau sudah selesai." },
+    { target: 'section[aria-labelledby="mt-com"]', title: "Komentar baru", text: "Komentar 7 hari terakhir di kartu yang Anda ikuti. Klik nama kartu untuk membalas." },
     ...HEADER,
     DONE,
   ],
   desain: [
     { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom, yang terlambat, dan yang selesai 30 hari terakhir. Kartu bisa ditekan untuk menyaring; klik lagi untuk melepas." },
-    { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring deadline"]', title: "Saringan", text: "Tampilkan tugasmu saja atau semua, lalu saring per PIC dan deadline." },
+    { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring deadline"]', title: "Saringan", text: "Tampilkan tugas saya saja atau semua, lalu saring per PIC dan deadline." },
     { target: '[data-tour="tentukan-pic"]', first: true, when: (c) => !c.readOnly, title: "Tentukan PIC", text: "Request baru belum punya PIC. Klik nama desainer; kartu tetap di Request sampai mulai dikerjakan." },
     { target: '[data-tour="mulai"]', first: true, when: (c) => !c.readOnly, title: "Mulai kerjakan", text: "Hanya PIC, SPV, atau Admin yang bisa memulai. Task lalu pindah ke On Progress." },
     { target: '[data-tour="pindah"], .bd-move-icon', first: true, when: (c) => !c.readOnly, title: "Pindah kolom", text: "Geser kartu ke kolom lain, atau pakai tombol Pindah ke… di kartu. Selama di Delay, waktu kerja berhenti." },
@@ -58,7 +58,7 @@ export const TOURS = {
   board: [
     { target: ".brand-slot:has(.brand-switch)", title: "Ganti tim", text: "Klik nama tim untuk pindah ke board tim lain." },
     { target: "section.chips", title: "Kartu angka", text: "Kartu yang timbul bisa ditekan: klik untuk menampilkan kartu di tahap itu saja (kartu tampak tertekan), klik lagi untuk melepas." },
-    { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartumu saja, atau saring per PIC dan kategori." },
+    { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartu saya saja, atau saring per PIC dan kategori." },
     { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
     { target: ".filter-bar .btn-add", title: "Tambah kartu", text: "Kartu baru masuk ke kolom pertama." },
     { target: ".bd-board", title: "Kolom = tahap", text: "Kartu bergerak dari kiri ke kanan. Geser kartu ke kolom lain, atau pakai tombol Pindah ke… di kartu." },
@@ -74,7 +74,7 @@ export const TOURS = {
   ],
   // Tampilan List board tim (16 Des 2026). Dipakai saat List sedang terbuka.
   list: [
-    { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Kamu sedang di List. Kembali ke Board, Timeline, atau Kalender kapan saja dari sini." },
+    { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Tampilan yang sedang dibuka: List. Pindah ke Board, Timeline, atau Kalender lewat tombol ini." },
     { target: ".bd-list-head", first: true, title: "Kelompok per kolom", text: "Kartu dikelompokkan menurut kolom board. Klik nama kolom untuk melipat atau membuka kelompoknya." },
     { target: ".bd-list .bd-table thead", first: true, title: "Kolom tabel", text: "Keadaan mengumpulkan tanda penting: merah untuk subtask terlambat atau lewat target, oranye untuk alasan tertahan. Di tahap ini = berapa hari kartu di kolomnya." },
     { target: ".bd-list-row", first: true, title: "Buka kartu", text: "Klik baris mana pun untuk membuka kartunya." },
@@ -90,7 +90,7 @@ export const TOURS = {
     { target: '.modal.detail section[aria-labelledby="cd-subs"] .btn-secondary', title: "Rencana tahap dan subtask", text: "Rencana tahap mencatat perkiraan mulai dan selesai tiap tahap (tidak mengikat). Subtask baru wajib punya tahap dan PIC." },
     { target: '.modal.detail section[aria-labelledby="cd-guests"]', first: true, title: "Tamu kartu", text: "Undang orang dari tim lain untuk melihat kartu ini dan berkomentar." },
     { target: '.modal.detail section[aria-labelledby="cd-help"]', first: true, title: "Bantuan tim lain", text: "Minta bantuan tim lain untuk kartu ini. Statusnya tampil di sini dan di Tugas saya." },
-    { target: '.modal.detail section[aria-labelledby="cd-com"]', first: true, title: "Komentar dan masukan", text: "Tulis komentar untuk tim. Komentar yang belum kamu baca disorot." },
+    { target: '.modal.detail section[aria-labelledby="cd-com"]', first: true, title: "Komentar dan masukan", text: "Tulis komentar untuk tim. Komentar yang belum dibaca disorot." },
     { target: '.modal.detail section[aria-label="Riwayat kartu"]', first: true, title: "Riwayat", text: "Semua perubahan kartu beserta pelakunya. Riwayat tidak bisa diubah." },
     { target: ".modal.detail .detail-foot", first: true, title: "Pindah kartu", text: "Tombol hijau memindahkan kartu ke tahap berikutnya. Pindah ke… untuk mundur, ke Tertahan, atau menutup kartu. Kartu tertahan bila subtask tahap ini belum selesai." },
     DONE_POPUP,
@@ -101,7 +101,7 @@ export const TOURS = {
     { target: '.modal.detail [aria-label="Ubah task"], .modal.detail [aria-label="Hapus task"]', title: "Ubah dan hapus", text: "Ubah isi request. Task yang dihapus masuk arsip dan bisa dipulihkan SPV atau Admin." },
     { target: ".modal.detail .info-grid", first: true, title: "PIC", text: "PIC bisa diganti di sini. Dikerjakan bersama berisi orang lain yang punya item checklist." },
     { target: '.modal.detail [aria-label="Waktu per kolom"]', first: true, title: "Waktu kerja", text: "Lama task di Request, On Progress, dan Delay, hanya jam kerja Senin–Jumat 08.00–17.00. Waktu berhenti selama Delay." },
-    { target: '.modal.detail [data-tour="td-lampiran"]', first: true, title: "Lampiran dan referensi", text: "Lampiran dari peminta (maks 5 file) dan link referensi. Lampiran dipindah ke Google Drive 30 hari setelah Finish." },
+    { target: '.modal.detail [data-tour="td-lampiran"]', first: true, title: "Lampiran dan referensi", text: "Lampiran dari peminta (maks 5 file) dan link referensi. Lampiran dipindahkan ke Google Drive 30 hari setelah Finish." },
     { target: '.modal.detail [data-tour="td-checklist"]', first: true, title: "Checklist", text: "Bagi pekerjaan per orang. Setiap item punya pengerja sendiri; PIC tetap satu." },
     { target: '.modal.detail [data-tour="td-hasil"]', first: true, title: "Link hasil", text: "Link hasil desain, diisi saat Finish (boleh dikosongkan)." },
     { target: '.modal.detail [data-tour="td-riwayat"]', first: true, title: "Riwayat", text: "Semua perubahan task beserta pelakunya. Riwayat tidak bisa diubah." },
@@ -122,7 +122,7 @@ export const TOURS = {
   mintaDesain: [
     { target: "main form", first: true, title: "Request ke Tim Desain", text: "Formulir yang sama dengan form request publik. Nama dan divisi sudah terisi; isi judul, kategori, deadline, dan brief." },
     { target: ".form-note", first: true, title: "Yang wajib diisi", text: "Semua isian wajib, kecuali lampiran dan link referensi." },
-    { target: 'a[href*="/kartu/"]', first: true, title: "Kembali ke kartu", text: "Setelah terkirim, kamu kembali ke kartu. Status dan hasilnya tercatat di bagian Bantuan tim lain." },
+    { target: 'a[href*="/kartu/"]', first: true, title: "Kembali ke kartu", text: "Setelah terkirim, halaman kembali ke kartu. Status dan hasilnya tercatat di bagian Bantuan tim lain." },
     DONE,
   ],
   semua: [
@@ -134,11 +134,11 @@ export const TOURS = {
   ],
   dashboard: [
     { target: '[aria-label="Periode"]', first: true, title: "Periode", text: "Pilih Minggu ini, Bulan ini, atau rentang tanggal sendiri. Angka dibandingkan dengan periode sebelumnya." },
-    { target: "section.dh-kpis", title: "Ringkasan", text: "Selesai, tepat waktu, terlambat, dan pekerjaan aktif di tim yang bisa kamu lihat." },
+    { target: "section.dh-kpis", title: "Ringkasan", text: "Selesai, tepat waktu, terlambat, dan pekerjaan aktif di tim yang bisa dilihat akun ini." },
     { target: 'section[aria-labelledby="db-divs"]', title: "Kinerja divisi", text: "Klik kartu divisi untuk melihat tim-timnya." },
     { target: 'section[aria-labelledby="dv-teams"]', title: "Kinerja tim", text: "Klik kartu tim untuk melihat ringkasan dan kinerjanya." },
     { target: 'section[aria-labelledby="db-pos"]', title: "Kondisi divisi", text: "Tiap lingkaran satu divisi: makin tinggi makin tepat waktu, makin ke kiri makin cepat. Merah berarti ada yang terlambat." },
-    { target: 'section[aria-labelledby="dv-flow"]', title: "Masuk dan selesai", text: "Jumlah pekerjaan per status di akhir tiap minggu, 8 minggu terakhir." },
+    { target: 'section[aria-labelledby="dv-flow"]', title: "Masuk dan selesai", text: "Jumlah pekerjaan per status pada akhir tiap minggu, 8 minggu terakhir." },
     { target: 'section[aria-labelledby="db-alert"], section[aria-labelledby="dv-alert"]', title: "Perlu perhatian", text: "Pekerjaan yang tertahan, delay, atau terlambat. Klik untuk membukanya." },
     { target: 'section[aria-labelledby="db-people"]', title: "Pegawai", text: "Kinerja tiap orang di divisi ini. Klik nama untuk membuka profilnya." },
     { target: '[data-tour="export"]', title: "Export CSV", text: "Unduh pekerjaan semua tim di halaman ini dalam satu file." },
@@ -149,9 +149,9 @@ export const TOURS = {
     { target: '[aria-label="Ringkasan tim"]', title: "Sekarang dan Kinerja", text: "Sekarang menunjukkan keadaan hari ini. Kinerja menunjukkan angka per periode." },
     { target: 'section[aria-labelledby="ts-alert"]', title: "Perlu perhatian", text: "Kartu atau task yang tertahan dan terlambat di tim ini." },
     { target: 'section[aria-labelledby="ts-cols"]', title: "Belum selesai per kolom", text: "Berapa pekerjaan yang masih ada di tiap kolom." },
-    { target: 'section[aria-label="Pekerjaan per orang saat ini"]', title: "Pekerjaan per orang", text: "Siapa memegang apa saat ini." },
+    { target: 'section[aria-label="Pekerjaan per orang saat ini"]', title: "Pekerjaan per orang", text: "Pekerjaan yang sedang dipegang tiap orang." },
     { target: '[aria-label="Periode"]', first: true, title: "Periode", text: "Pilih Minggu ini, Bulan ini, atau rentang tanggal sendiri." },
-    { target: 'section[aria-labelledby="ap-pic"], section[aria-label="Kinerja tiap desainer"]', title: "Kinerja tiap orang", text: "Selesai, tepat waktu, dan lama pengerjaan tiap orang di periode ini." },
+    { target: 'section[aria-labelledby="ap-pic"], section[aria-label="Kinerja tiap desainer"]', title: "Kinerja tiap orang", text: "Selesai, tepat waktu, dan lama pengerjaan tiap orang pada periode ini." },
     { target: 'section[aria-labelledby="ts-people-cmp"], section[aria-label="Perbandingan antardesainer"]', title: "Perbandingan antarorang", text: "Bandingkan orang-orang di tim ini dalam periode yang sama." },
     DONE,
   ],
@@ -170,7 +170,7 @@ export const TOURS = {
     { target: 'section[aria-labelledby="ab-info"]', title: "Info", text: "Nama tim, divisi, sebutan kartu, dan nama tombol tambah kartu." },
     { target: 'section[aria-labelledby="ab-cols"]', title: "Kolom", text: "Urutan kolom, kelompok status, dan alasan wajib. Kolom yang masih berisi kartu tidak bisa dihapus." },
     { target: 'section[aria-labelledby^="cat-h-"]', first: true, title: "Kategori kartu", text: "Daftar kategori board ini dan subtask bawaan di tiap tahap. Nyalakan Kategori wajib diisi bila setiap kartu harus punya kategori." },
-    { target: 'section[aria-labelledby="ab-mem"]', title: "Anggota dan tamu", text: "Anggota mengerjakan kartu dan bisa jadi PIC. Tamu hanya melihat kartu terkait dan berkomentar." },
+    { target: 'section[aria-labelledby="ab-mem"]', title: "Anggota dan tamu", text: "Anggota mengerjakan kartu dan bisa menjadi PIC. Tamu hanya melihat kartu terkait dan berkomentar." },
     { target: 'section[aria-labelledby="ab-feat"]', title: "Fitur", text: "Nyalakan atau matikan minta dan menerima bantuan dari tim lain." },
     { target: 'section[aria-labelledby="ab-del"]', title: "Hapus board", text: "Hanya board yang belum pernah berisi kartu yang bisa dihapus, supaya riwayat pekerjaan tidak hilang." },
     { target: ".ab-summary", title: "Ringkasan tab lain", text: "Pengaturan di tab lain terangkum di sini. Klik salah satunya untuk membukanya." },
@@ -178,20 +178,20 @@ export const TOURS = {
   ],
   // Tampilan Timeline (board tim, board Desain, Semua tim; 14 Des 2026 sore). Dipakai saat Timeline sedang terbuka.
   timeline: [
-    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Timeline. Kembali ke tampilan lain kapan saja dari sini." },
+    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Tampilan yang sedang dibuka: Timeline. Pindah ke tampilan lain lewat tombol ini." },
     { target: '.tl-card [aria-label="Kelompokkan timeline"], .tl-card [aria-label="Kelompokkan"]', first: true, title: "Kelompokkan", text: "Susun baris per kartu untuk melihat tahapnya, atau per orang untuk melihat beban kerja masing-masing." },
-    { target: ".tl-toolbar .tl-hide", first: true, title: "Baris tanpa jadwal", text: "Baris yang tidak punya jadwal di periode ini disembunyikan. Hapus centang untuk menampilkan semuanya." },
+    { target: ".tl-toolbar .tl-hide", first: true, title: "Baris tanpa jadwal", text: "Baris yang tidak punya jadwal pada periode ini disembunyikan. Hapus centang untuk menampilkan semuanya." },
     { target: ".tl-period", first: true, title: "Periode", text: "Pilih Minggu, Bulan, atau Kuartal, lalu geser dengan tombol panah. Hari ini kembali ke periode sekarang." },
     { target: ".tl-card", first: true, title: "Baris dan batang", text: "Tiap baris satu kartu atau orang. Hari ini ditandai tanggal merah dan garis merah tipis. Klik nama kartu untuk melihat subtask dan rencana tahapnya; klik batang untuk membuka pekerjaannya." },
     { target: ".tl-bar.summary", first: true, title: "Ringkasan kartu", text: "Satu batang per kartu, warnanya mengikuti keadaan: cokelat muda berjalan, oranye muda tertahan, merah muda ada yang terlambat, hijau muda selesai." },
-    { target: ".tl-footer .tl-hide", first: true, title: "Yang sudah selesai", text: "Pekerjaan yang sudah selesai disembunyikan. Hapus centang untuk melihatnya; pilihanmu diingat di perangkat ini." },
+    { target: ".tl-footer .tl-hide", first: true, title: "Yang sudah selesai", text: "Pekerjaan yang sudah selesai disembunyikan. Hapus centang untuk melihatnya; pilihan ini diingat di perangkat ini." },
     { target: ".tl-legend", first: true, title: "Keterangan", text: "Arti warna dan bentuk: batang dari mulai sampai deadline, wajik hanya deadline, garis tipis rencana tahap, hijau dengan centang sudah selesai." },
     { target: "aside.tl-side", first: true, title: "Belum dijadwalkan", text: "Pekerjaan tanpa tanggal. Buka untuk memberi deadline atau rencana tahap." },
     DONE,
   ],
   // Tampilan Kalender (board, Tugas saya, Semua tim).
   kalender: [
-    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Kalender. Kembali ke tampilan lain kapan saja dari sini." },
+    { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Tampilan yang sedang dibuka: Kalender. Pindah ke tampilan lain lewat tombol ini." },
     { target: ".tl-period", first: true, title: "Periode", text: "Pilih skala, lalu geser dengan tombol panah. Hari ini kembali ke tanggal sekarang." },
     { target: ".cal-card:not(.cal-agenda-list)", first: true, title: "Kalender", text: "Bar berarti pekerjaan dengan tanggal mulai, kotak kecil berarti hanya deadline, hijau dengan centang berarti sudah selesai. Klik angka tanggal untuk melihat daftarnya." },
     // HP, skala Minggu: kalender tampil sebagai daftar per hari (16 Des 2026).
@@ -210,12 +210,12 @@ export const TOURS = {
     { target: '[aria-label="Bagian audit"]', title: "Bagian audit", text: "Perubahan pekerjaan, perubahan pengaturan, dan task atau kartu yang terhapus." },
     { target: '[aria-label="Periode"], [aria-label="Divisi"], [aria-label="Tim"], [aria-label="Jenis aksi"]', title: "Periode dan saringan", text: "Pilih periode, lalu saring per divisi, tim, atau jenis aksi." },
     { target: '.au-check-right', title: "Perlu dicek", text: "Tampilkan hanya perubahan yang patut diperiksa: deadline dimundurkan setelah lewat, dihapus oleh bukan PIC, dibuka lagi berkali-kali, atau di luar jam kerja." },
-    { target: 'section[aria-label="Daftar perubahan pekerjaan"]', first: true, title: "Daftar perubahan", text: "Siapa mengubah apa dan kapan. Klik baris untuk membuka task atau kartunya. Tanda Perlu dicek bukan tuduhan, hanya pengingat untuk diperiksa." },
+    { target: 'section[aria-label="Daftar perubahan pekerjaan"]', first: true, title: "Daftar perubahan", text: "Daftar perubahan beserta pelaku dan waktunya. Klik baris untuk membuka task atau kartunya. Tanda Perlu dicek adalah pengingat untuk diperiksa ulang." },
     { target: ".au-export", title: "Export CSV", text: "Unduh daftar perubahan sesuai saringan." },
     // Tab Pengaturan
     { target: '[aria-label="Bagian pengaturan"]', title: "Jenis pengaturan", text: "Saring perubahan akun, divisi, atau board." },
     { target: ".au-check", first: true, when: () => !!document.querySelector('[aria-label="Daftar perubahan pengaturan"]'), title: "Perubahan penting", text: "Peran yang dinaikkan ke Admin, SPV, atau Direksi, akun Admin baru atau dinonaktifkan, dan pergantian SPV divisi. Perubahan ini juga masuk lonceng semua Admin." },
-    { target: 'section[aria-label="Daftar perubahan pengaturan"]', title: "Daftar perubahan pengaturan", text: "Siapa mengubah akun, divisi, kolom, kategori, atau anggota board, dan kapan." },
+    { target: 'section[aria-label="Daftar perubahan pengaturan"]', title: "Daftar perubahan pengaturan", text: "Perubahan akun, divisi, kolom, kategori, dan anggota board beserta pelaku dan waktunya." },
     // Tab Task dan kartu terhapus
     { target: ".audit-list", title: "Pulihkan", text: "Task dan kartu yang terhapus bisa dipulihkan dari sini." },
     DONE,

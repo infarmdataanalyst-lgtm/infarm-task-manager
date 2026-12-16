@@ -67,7 +67,7 @@ export function lastWeeks(now = new Date(), n = WEEKS) {
     return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 7) };
   });
 }
-// Hari kerja (Sen–Jum) di rentang, sampai hari ini.
+// Hari kerja (Sen–Jum) pada rentang, sampai hari ini.
 function workdays(range, now) {
   const out = [];
   const end = Math.min(range.to.getTime(), now.getTime());
@@ -176,7 +176,7 @@ export function personStats(person, ctx) {
   const done = { task: sum((x) => x.done.task), kartu: sum((x) => x.done.kartu), subtask: sum((x) => x.done.subtask) };
   const firstAt = per.map((x) => x.firstAt).filter(Boolean).sort()[0] || null;
   const weekly = weeks.map((w, i) => (firstAt && w.to > new Date(firstAt) ? sum((x) => x.weekly[i]) : null));
-  // Beban bersamaan: rata-rata dan maksimum jumlah pekerjaan yang dipegang (berjalan/tertahan) per hari kerja di periode.
+  // Beban bersamaan: rata-rata dan maksimum jumlah pekerjaan yang dipegang (berjalan/tertahan) per hari kerja pada periode.
   const days = workdays(ctx.range, ctx.now);
   const intervals = per.flatMap((x) => x.intervals);
   const perDay = days.map((d) => intervals.filter(([s, e]) => overlapsDay(s, e, d)).length);

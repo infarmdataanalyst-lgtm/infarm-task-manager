@@ -120,7 +120,7 @@ export async function renameMember(email, name) {
   if (error) {
     const msg = `${error.message || ""} ${error.hint || ""}`;
     if (msg.includes("nama_dipakai")) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
-    if (msg.includes("tidak_boleh")) throw new Error("Kamu tidak bisa mengganti nama akun ini.");
+    if (msg.includes("tidak_boleh")) throw new Error("Anda tidak punya akses untuk mengganti nama akun ini.");
     if (msg.includes("nama_panjang")) throw new Error("Nama maksimal 80 huruf.");
     if (msg.includes("ubah_nama_anggota") || error.code === "PGRST202") throw dbOutdated(msg);
     throw new Error(error.hint || error.message || "Gagal mengganti nama.");

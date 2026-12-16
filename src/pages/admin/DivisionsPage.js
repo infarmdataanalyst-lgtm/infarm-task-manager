@@ -152,7 +152,7 @@ export default function DivisionsPage() {
   const nameOf = (email) => allMembers.find((m) => m.email === email)?.name || email;
 
   if (loading) return <LoadingState title="Memuat divisi…" columns={3} />;
-  if (!div) return <p className="empty-box">{admin ? "Belum ada divisi." : "Kamu belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
+  if (!div) return <p className="empty-box">{admin ? "Belum ada divisi." : "Akun ini belum ditunjuk sebagai SPV divisi mana pun. Hubungi Admin."} {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
 
   const divBoards = boards.filter((b) => b.divisionId === div.id);
   const inDivision = (m) => m.email === div.spvEmail || divBoards.some((b) => b.members.some((x) => x.email === m.email && x.access === "anggota"));
@@ -294,8 +294,8 @@ export default function DivisionsPage() {
                         <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
                         <td data-label="Peran">
                           {spvHere ? "SPV" : roleLabel(m.role)}
-                          {/* 6.1 B (16 Des 2026): SPV melihat semua tim, tetapi baru bisa jadi PIC setelah dicentang sebagai anggota tim. */}
-                          {spvHere && <span className="bd-list-sub">melihat semua tim; centang supaya bisa jadi PIC</span>}
+                          {/* 6.1 B (16 Des 2026): SPV melihat semua tim, tetapi baru bisa menjadi PIC setelah dicentang sebagai anggota tim. */}
+                          {spvHere && <span className="bd-list-sub">melihat semua tim; centang supaya bisa menjadi PIC</span>}
                         </td>
                         {divBoards.map((b) => (
                           <td key={b.id} className="ad-mcol" data-label={b.name.replace(/^Tim /, "")}>

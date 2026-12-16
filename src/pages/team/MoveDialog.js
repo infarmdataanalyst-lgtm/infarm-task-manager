@@ -38,7 +38,7 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
   const [error, setError] = useState("");
   const isAdmin = isDesignLead(member); // SPV Tim Desain atau admin: memilih PIC dan memulai task orang lain
   const leaving = task.status === "request" && target !== "request";
-  // Admin memilih PIC; desainer tanpa PIC otomatis jadi PIC; PIC lain tidak boleh memulai.
+  // Admin memilih PIC; desainer tanpa PIC otomatis menjadi PIC; PIC lain tidak boleh memulai.
   const choosePic = leaving && isAdmin;
   const selfPic = leaving && !isAdmin && !task.pic ? member?.name : null;
   const blocked = leaving && !isAdmin && !!task.pic && task.pic !== member?.name;
@@ -61,7 +61,7 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
       extra.resultLinks = filled;
       if (origin) extra.resultNote = note.trim() || null;
     }
-    const ok = await run(() => moveTask(task.id, target, extra), `Dipindah ke ${STATUS[target].label}.`);
+    const ok = await run(() => moveTask(task.id, target, extra), `Dipindahkan ke ${STATUS[target].label}.`);
     if (ok) onDone(target);
   };
 
@@ -94,7 +94,7 @@ export default function MoveDialog({ task, initialTarget, designers, member, run
         </div>
 
         {blocked && <p className="callout-cream" role="note">{notPicMessage(task.pic)}</p>}
-        {selfPic && <p className="callout-cream" role="note">Kamu ({selfPic}) akan menjadi PIC task ini.</p>}
+        {selfPic && <p className="callout-cream" role="note">Anda ({selfPic}) akan menjadi PIC task ini.</p>}
         {choosePic && (
           <div className="stack">
             <p className="label">PIC <span className="required">*</span></p>

@@ -86,10 +86,10 @@ export function PeopleCards({ stats }) {
             <span className="pg-fact">
               <span className="pg-fact-label">Dikerjakan bersamaan</span>
               <span className="pg-gauge"><strong className="pg-fact-num">{s.concurrentNow}</strong><span><span style={{ width: `${Math.min(100, (s.concurrentNow / (OVERLOAD + 1)) * 100)}%`, background: s.status === "beban" ? "#b91c1c" : s.concurrentNow >= OVERLOAD - 1 ? "#d97706" : "#00843b" }} /></span></span>
-              <span className="pg-fact-sub" title="Rata-rata pekerjaan yang dipegang bersamaan per hari kerja di periode ini">rata-rata {fmtLoad(s.loadAvg)} per hari</span>
+              <span className="pg-fact-sub" title="Rata-rata pekerjaan yang dipegang bersamaan per hari kerja pada periode ini">rata-rata {fmtLoad(s.loadAvg)} per hari</span>
             </span>
             <span className="pg-fact" title={doneText(s.done)}>
-              <span className="pg-fact-label">Selesai di periode</span>
+              <span className="pg-fact-label">Selesai pada periode</span>
               <strong className="pg-fact-num">{s.done.task + s.done.kartu + s.done.subtask}</strong>
               <span className="pg-fact-sub" title={s.withDeadline ? `${s.onTime} dari ${s.withDeadline} yang punya deadline selesai tepat waktu` : undefined}>{s.withDeadline ? `${s.onTimePct}% tepat waktu` : "tanpa deadline"}</span>
             </span>

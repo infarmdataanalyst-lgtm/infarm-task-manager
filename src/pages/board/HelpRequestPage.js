@@ -27,7 +27,7 @@ export default function HelpRequestPage() {
   if (board?.kind === "desain") return <Navigate to="/tim" replace />;
   if (!board || !card) return <p className="empty-box">Kartu tidak ditemukan. <Link to={board ? `/tim/board/${slug}` : "/tim"}>Kembali ke board</Link></p>;
   if (boardAccess(board, member) !== "edit" || !board.features?.bantuan) {
-    return <p className="empty-box">Minta bantuan dari kartu ini tidak tersedia untuk akunmu. <Link to={back}>Kembali ke kartu</Link></p>;
+    return <p className="empty-box">Minta bantuan dari kartu ini tidak tersedia untuk akun ini. <Link to={back}>Kembali ke kartu</Link></p>;
   }
 
   // Divisi peminta = divisi board ini; tetap bisa diganti ke daftar divisi form publik.

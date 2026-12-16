@@ -25,10 +25,10 @@ export function NoPeopleHint({ me }) {
       <strong className="small">Tim ini belum punya anggota</strong>
       {canManageDivision(me) ? (
         <>
-          <span className="small muted">Tambahkan anggota dulu supaya bisa dipilih jadi PIC. SPV juga perlu ditambahkan sebagai anggota untuk menjadi PIC.</span>
+          <span className="small muted">Tambahkan anggota dulu supaya bisa dipilih menjadi PIC. SPV juga perlu ditambahkan sebagai anggota untuk menjadi PIC.</span>
           <Link className="btn btn-secondary btn-sm" to="/tim/divisi">Buka Divisi dan tim</Link>
         </>
-      ) : <span className="small muted">Minta SPV divisimu menambahkan anggota supaya bisa dipilih jadi PIC.</span>}
+      ) : <span className="small muted">Minta SPV divisi menambahkan anggota supaya bisa dipilih menjadi PIC.</span>}
     </div>
   );
 }
@@ -164,7 +164,7 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
             <label className="label" htmlFor="cf-pic">PIC</label>
             <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
               <option value="">Belum ditentukan</option>
-              {people.map((p) => <option key={p.email} value={p.name}>{p.name}{p.name === me.name ? " (kamu)" : ""}</option>)}
+              {people.map((p) => <option key={p.email} value={p.name}>{p.name}{p.name === me.name ? " (Anda)" : ""}</option>)}
               {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
             </Select>
             {/* 16 Des 2026 (mockup kemudahan 4.1 A): PIC kartu baru terisi otomatis dengan pembuatnya bila pembuat anggota tim. */}
@@ -189,8 +189,8 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
         </div>
         {priv && (
           <p className="callout-cream small" role="note" style={{ margin: 0 }}>
-            {privMode && !places.length && !editing ? "Kamu belum menjadi anggota tim mana pun, jadi tugas ini tampil di Tugas saya saja. " : ""}
-            PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat tugas ini." : "Hanya kamu, SPV divisimu, Direksi, dan Admin yang bisa melihat tugas ini; mereka tidak bisa mengubahnya."}
+            {privMode && !places.length && !editing ? "Akun ini belum menjadi anggota tim mana pun, jadi tugas ini hanya tampil di Tugas saya. " : ""}
+            PIC otomatis Anda. {["bod", "admin"].includes(me?.role) ? "Tugas ini hanya terlihat oleh Anda dan Admin." : "Tugas ini hanya terlihat oleh Anda, SPV divisi, Direksi, dan Admin; mereka tidak bisa mengubahnya."}
           </p>
         )}
         </div>
@@ -258,8 +258,8 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         ? await run(async () => {
           for (const s of blockers) await updateSubtask(card, s, { done: true });
           await moveCard(card, col, reason, result);
-        }, `${blockers.length} subtask selesai. Dipindah ke ${col.name}.`)
-        : await run(() => moveCard(card, col, reason, result), `Dipindah ke ${col.name}.`);
+        }, `${blockers.length} subtask selesai. Dipindahkan ke ${col.name}.`)
+        : await run(() => moveCard(card, col, reason, result), `Dipindahkan ke ${col.name}.`);
     if (ok) onClose();
   };
   // 21.10 (16 Des 2026): pilihan kolom sebagai radio besar berketerangan (mundur, berikutnya, alasan wajib); kolom sekarang tidak

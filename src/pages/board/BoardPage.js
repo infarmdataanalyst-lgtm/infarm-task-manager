@@ -362,7 +362,7 @@ export default function BoardPage() {
   // 12 Des 2026 (mockup Page 13): papan pribadi tidak lagi tampil sebagai kanban; tugas "Tanpa board" dibuka di Tugas saya.
   if (board?.kind === "pribadi") return <Navigate to={cardId ? `/tim/tugas/kartu/${cardId}` : "/tim/tugas"} replace />;
   if (!board) return <p className="empty-box">Board tidak ditemukan. {error && <>({error}) <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button></>}</p>;
-  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akunmu. Minta SPV divisinya atau Admin menambahkanmu sebagai anggota atau tamu.</p>;
+  if (!access) return <p className="empty-box">Board ini tidak tersedia untuk akun ini. Minta SPV divisi board ini atau Admin menambahkan akun Anda sebagai anggota atau tamu.</p>;
 
   const count = (fn) => open.filter(fn).length;
   const pageOf = (colId, items) => Math.min(colPage[colId] || 0, Math.max(0, Math.ceil(items.length / COL_PAGE) - 1));
@@ -401,7 +401,7 @@ export default function BoardPage() {
     if (!card || card.columnId === col.id) return;
     // Subtask tahap ini belum selesai (moveBlockers) → dialog Pindah ke… menampilkan subtask yang harus diselesaikan atau dihapus.
     if (col.reasonRequired || (col.group === "selesai" && isHelpCard(card)) || moveBlockers(board, card, col.id).length) setMove({ card, columnId: col.id });
-    else await run(() => moveCard(card, col), `Dipindah ke ${col.name}.`);
+    else await run(() => moveCard(card, col), `Dipindahkan ke ${col.name}.`);
   };
 
   // Board Desain (uji coba): data request asli (brief, lampiran, link referensi, peminta) dibaca dari task sumbernya, tidak disalin ulang.
@@ -478,7 +478,7 @@ export default function BoardPage() {
         </span>
         </span>
         {access === "view" && <span className="tag" style={{ background: "#f1f5f9", color: "#334155" }}>Lihat saja</span>}
-        {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Sebagai tamu kamu hanya melihat kartu yang terkait denganmu">Tamu: kartu terkait</span>}
+        {access === "comment" && <span className="tag" style={{ background: "var(--brand-cream)", color: "var(--brand-soil)" }} title="Tamu hanya melihat kartu yang terkait dengan akunnya">Tamu: kartu terkait</span>}
         {/* Gaya Desain (10 Des 2026): tugas tim Desain datang dari request divisi lain, bukan dibuat sendiri. Tombol tambah kartu
             diganti Salin & buka form (link form request) + Export CSV (kartu sesuai filter), seperti di board Desain. */}
         {/* Export CSV (10 Des 2026, semua tim, format gabungan): kartu sesuai filter; kartu ditutup ikut saat mencari atau Arsip dibuka. */}

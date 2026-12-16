@@ -166,7 +166,7 @@ export default function MembersPage() {
               </span>
               <span>
                 <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
-                  title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
+                  title={self ? "Peran akun sendiri tidak bisa diubah dari sini" : undefined}
                   onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
                   {roleOptions()}
                 </Select>
@@ -174,7 +174,7 @@ export default function MembersPage() {
               <MemberScope m={m} boards={boards} divisions={divisions} />
               <span className={`mbr-status ${m.active ? "on" : ""}`}>{m.active ? <><Check size={14} aria-hidden="true" /> Aktif</> : <><span className="sq" aria-hidden="true" /> Nonaktif</>}</span>
               <span className="mbr-act">
-                {self ? <span className="small muted">akunmu</span> : (
+                {self ? <span className="small muted">akun Anda</span> : (
                   <>
                     <button type="button" className="link-btn" disabled={busy} onClick={() => change(m, { active: !m.active }, `${m.name} ${m.active ? "dinonaktifkan" : "diaktifkan"}.`)}>{m.active ? "Nonaktifkan" : "Aktifkan"}</button>
                     {!m.active && <button type="button" className="icon-btn icon-btn-plain" style={{ color: "var(--rose-600)" }} aria-label={`Hapus ${m.name}`} title="Hapus dari daftar" onClick={() => setConfirmRemove(m)}><Trash2 size={15} /></button>}
@@ -229,7 +229,7 @@ export default function MembersPage() {
             )}
             <p className="small" style={{ margin: 0, color: "var(--zinc-700)" }}>
               {sameName(renaming.m.name) > 1
-                ? `Nama ${renaming.m.name} dipakai ${sameName(renaming.m.name)} akun, jadi PIC yang memakai nama itu tidak ikut diganti (tidak jelas milik siapa).`
+                ? `Nama ${renaming.m.name} dipakai ${sameName(renaming.m.name)} akun, menjadi PIC yang memakai nama itu tidak ikut diganti (tidak jelas milik siapa).`
                 : `PIC task Desain, pengerja checklist, PIC kartu, dan PIC subtask bernama ${renaming.m.name} ikut diganti dan tercatat di riwayatnya. Riwayat dan komentar lama tetap memakai nama lama.`}
             </p>
             <div className="modal-actions">

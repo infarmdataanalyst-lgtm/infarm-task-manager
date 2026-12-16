@@ -35,7 +35,7 @@ export default function DivisionPage() {
     return (
       <>
         <DashTop crumbs={[{ label: "Dashboard", to: "/tim/dashboard" }, { label: division?.name || "Divisi" }]} />
-        <p className="empty-box">{loading ? "Memuat…" : "Divisi ini tidak ditemukan atau tidak tersedia untuk akunmu."}</p>
+        <p className="empty-box">{loading ? "Memuat…" : "Divisi ini tidak ditemukan atau tidak tersedia untuk akun ini."}</p>
       </>
     );
   }
