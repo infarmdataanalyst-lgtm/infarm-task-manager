@@ -361,6 +361,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > "Sembunyikan yang sudah selesai (n)" aktif bawaan, diingat di `localStorage` `infarm_timeline_hide_done`; item `held` (task Desain `delay` dengan `heldWord: "Delay"`, subtask kartu di
 > kelompok tertahan) oranye bergaris miring + "Delay · judul"; label "Hari ini" di baris tanggal (`.tl-today-label`); daftar Kalender menyebut tanggal deadline ("deadline Kam, 18 Des");
 > legenda di Kalender. Alur board Desain tidak diubah. (9) **Panduan**: bagian pertama "Mulai di sini untuk Anggota" (5 langkah, `.guide-start`); tur board punya langkah aturan centang.
+> **16 Des 2026, baris saringan board tim (masukan pemilik proyek):** tombol tambah kartu (mis. "Usulan produk") kembali sebaris di paling kanan setelah Export CSV (dulu turun ke baris kedua karena baris penuh).
+> Penggeser kolom (`ColumnPager`) pindah dari baris tampilan ke baris sendiri tepat di atas kolom board, rata kanan (`.bd-pager-row`; hanya tampilan Board dan bila kolom > `MAX_FIT`; kosong = disembunyikan).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
