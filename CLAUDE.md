@@ -343,6 +343,24 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **15 Des 2026, orang yang dikeluarkan dari tim (laporan pemilik proyek):** PIC kartu/subtask menyimpan nama, jadi orang yang dikeluarkan dari tim tetap muncul di Pekerjaan per orang selama masih PIC
 > pekerjaan yang belum selesai (bukan bug data). Kini: pesan setelah dikeluarkan (Divisi & tim, Atur board › Anggota) menyebut jumlah kartu/subtask yang masih memakai namanya (`openWorkOf`, `removedMessage` di `boardModel.js`),
 > dan Dashboard › tim › Pekerjaan per orang memberi label "bukan anggota tim" (`.badge-muted`) untuk PIC yang bukan anggota board itu.
+> **16 Des 2026, perbaikan kemudahan dari mockup (keputusan pemilik proyek: semua saran, kecuali 6.1 memakai pilihan B):**
+> (1) **Masuk**: "Masuk dengan akun Gmail", subjudul untuk semua tim, judul tab per halaman (`useDocumentTitle` di `components/ui.js`, "Halaman · Infarm Task Manager"); form request publik punya
+> tautan "Tim internal? Masuk" ke /tim. (2) **Aturan centang subtask (4.2 A, menggantikan aturan 9 Des)**: yang dikunci hanya subtask di tahap yang **belum dicapai** kartu;
+> tahap sekarang dan tahap yang sudah dilewati tetap bisa dicentang. `subtasks_before` membandingkan `board_columns.position` subtask dengan tahap aktif (`card_active_stage`);
+> padanan JS `subtaskStage()` ("lalu"/"sekarang"/"nanti") dan `canCheckSubtask()` di `boardModel.js`, mode uji coba di `updateSubtask`. **Perlu dijalankan ulang schema.sql di Supabase dev.**
+> (3) **Tugas saya**: keterangan tahap per baris, tombol "Deadline" di kelompok Tanpa deadline, label "Semua tugasku" bila akun belum anggota tim mana pun (mis. SPV), keadaan kosong
+> tiga langkah (`EmptyTasks`). (4) **Board tim** (`pages/board/BoardPage.js`, bukan board Desain): kotak angka diganti tab saringan `.bd-stat-tabs`; baris "Menampilkan X dari Y kartu"
+> dengan chip + "Hapus semua saringan"; wajah kartu: baris PIC (PIC subtask bila PIC kartu kosong, tag "PIC subtask"), "N komentar · N hari di tahap ini" + tombol "Pindah";
+> satu penggeser kolom `.bd-pager` di kanan pilihan tampilan (titik dan tombol bulat dihapus). (5) **Detail kartu**: tombol "Jadikan X PIC kartu" (4.1 B), tanda "bukan anggota tim" + Ganti PIC
+> (4.4 A, hanya tampilan; PIC tidak pernah dikosongkan otomatis), deadline subtask baru dari akhir rencana tahap (4.5), `NoPeopleHint` bila tim belum punya anggota (6.2, di `CardDialogs.js`).
+> Form kartu baru: PIC "(kamu)" + keterangan terisi otomatis (4.1 A; logika bawaan tidak berubah). Dialog Pindah: kalimat jumlah + tahap, tombol "Tandai selesai dan pindah" bila semua
+> subtask penahan boleh dicentang (4.3; tetap menahan). (6) **Dashboard**: kotak Aktif dan Tertahan terpisah (`DashKpis`, prop `heldBy`), legenda Masuk/Selesai di judul grafik ringkasan
+> (`FlowLegend short`), `flowVerdict` memakai angka ("4 minggu terakhir: 7 masuk, 5 selesai. Antrean bertambah 2."; "stabil" hanya bila sama). (7) **Divisi & tim (6.1 B + 6.3)**: SPV tidak otomatis
+> anggota; baris tim "N anggota · SPV X" / "(bukan anggota)", tim kosong "Belum ada anggota" + tombol Tambah anggota (mengisi form Anggota baru dengan tim itu); SPV di daftar orang bisa
+> dicentang ke tim; Atur board menampilkan SPV yang belum anggota dengan tombol "Jadikan anggota". (8) **Timeline dan Kalender** (`components/Schedule.js`, untuk semua tim): centang
+> "Sembunyikan yang sudah selesai (n)" aktif bawaan, diingat di `localStorage` `infarm_timeline_hide_done`; item `held` (task Desain `delay` dengan `heldWord: "Delay"`, subtask kartu di
+> kelompok tertahan) oranye bergaris miring + "Delay · judul"; label "Hari ini" di baris tanggal (`.tl-today-label`); daftar Kalender menyebut tanggal deadline ("deadline Kam, 18 Des");
+> legenda di Kalender. Alur board Desain tidak diubah. (9) **Panduan**: bagian pertama "Mulai di sini untuk Anggota" (5 langkah, `.guide-start`); tur board punya langkah aturan centang.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
