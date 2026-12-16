@@ -436,15 +436,9 @@ export default function BoardPage() {
         )}
         </>
         )}
-        {/* 3.5: penggeser kolom sebaris dengan pilihan tampilan, di kanan. Tempatnya selalu disediakan (lebar tetap) di semua
-            tampilan bila board punya lebih dari MAX_FIT kolom, supaya baris saringan tidak bergeser saat pindah Board/List/Timeline/Kalender
-            (16 Des 2026). Di tampilan selain Board tempat itu kosong dan tidak terlihat. */}
+        {/* Pilihan tampilan di kanan. Penggeser kolom (3.5) tidak di baris ini, tetapi di bawahnya tepat di atas board
+            (masukan pemilik proyek 16 Des 2026), supaya baris saringan sama di semua tampilan. */}
         <span className="bd-viewbar">
-        {boardCols.length > MAX_FIT && (
-          <span className={`bd-pager-slot hide-mobile${view === "board" ? "" : " is-empty"}`} aria-hidden={view === "board" ? undefined : true}>
-            {view === "board" && <ColumnPager scrollEl={scrollEl} columns={boardCols} />}
-          </span>
-        )}
         <span className="segmented" role="group" aria-label="Tampilan">
           <button type="button" aria-pressed={view === "board"} onClick={() => setParams({})}><Columns3 size={15} aria-hidden="true" /> Board</button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setParams({ tampilan: "list" })}><List size={15} aria-hidden="true" /> List</button>
@@ -488,6 +482,8 @@ export default function BoardPage() {
             );
           })}
         </nav>
+        {/* Penggeser kolom: di bawah baris saringan, rata kanan, hanya di tampilan Board (desktop). */}
+        <div className="bd-pager-row hide-mobile"><ColumnPager scrollEl={scrollEl} columns={boardCols} /></div>
         <div className="bd-board-wrap">
         <div className="bd-board-scroll" ref={setScrollEl}>
           <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
