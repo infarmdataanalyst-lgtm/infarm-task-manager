@@ -2017,3 +2017,19 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .dc-row { grid-template-columns: 96px minmax(0, 1fr); row-gap: 2px; }
   .dc-row .dc-val { grid-column: 2; white-space: normal; }
 }
+
+/* Timeline dan Kalender (7.1–7.6, 16 Des 2026): tertahan/Delay oranye bergaris miring, label Hari ini di baris tanggal, keterangan di Kalender. */
+.tl-bar.held, .cal-span.held { background: repeating-linear-gradient(135deg, #ea580c 0 6px, #c2410c 6px 12px); color: #fff; }
+.tl-point.held { background: #ea580c; }
+.tl-out.held { color: #9a3412; }
+.cal-chip.held { border-left-color: #ea580c; background: #fff7ed; color: #9a3412; }
+.lg-held { width: 28px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #ea580c 0 4px, #c2410c 4px 8px); }
+.tl-today-label { position: absolute; top: 1px; transform: translateX(-50%); background: #e11d48; color: #fff; font-size: 10px; font-weight: 700; padding: 0 6px; border-radius: 999px; white-space: nowrap; line-height: 14px; z-index: 3; }
+.cal-legend { gap: 14px; }
+/* Panduan: Mulai di sini untuk Anggota (8.1, 16 Des 2026). */
+.guide-start { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; }
+.guide-start li { display: flex; gap: 10px; align-items: flex-start; }
+.guide-start li > span:last-child { display: flex; flex-direction: column; gap: 2px; line-height: 1.45; }
+.guide-start-n { flex: none; width: 26px; height: 26px; border-radius: 999px; background: var(--brand-primary, #00843b); color: #fff; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; }
+.guide-start li.ask .guide-start-n { background: #fef3c7; color: #92400e; }
+@media (max-width: 720px) { .guide-start { grid-template-columns: minmax(0, 1fr); } }
