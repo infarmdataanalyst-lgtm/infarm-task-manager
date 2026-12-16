@@ -163,6 +163,15 @@ export function useAction(showToast) {
 }
 
 // Waktu sekarang yang diperbarui berkala (untuk angka waktu kerja yang berjalan).
+// Judul tab browser per halaman (16 Des 2026, mockup kemudahan 1.3): "Tugas saya · Infarm Task Manager".
+// suffix = nama aplikasi; formulir publik memakai "infarm.id".
+export function useDocumentTitle(title, suffix = "Infarm Task Manager") {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · ${suffix}`;
+  }, [title, suffix]);
+}
+
 export function useNow(intervalMs = 60000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {

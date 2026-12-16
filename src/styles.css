@@ -98,6 +98,9 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .brand-sub { display: block; font-size: 12px; color: var(--brand-pale); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-center { flex: 1 1 220px; display: flex; justify-content: center; min-width: 0; }
 .header-actions { display: flex; gap: 8px; align-items: center; margin-left: auto; flex-shrink: 0; }
+/* Tautan teks di header hijau (formulir publik: "Tim internal? Masuk", 16 Des 2026). */
+.header-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: #fff; font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; }
+.header-link:hover, .header-link:focus-visible { text-decoration: underline; }
 .header-search { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 9999px; background: #fff; color: var(--text-muted); }
 .header-search input { border: 0; outline: none; flex: 1; min-width: 0; background: transparent; color: var(--text); }
 .btn-on-green { background: rgb(255 255 255 / 0.12); color: #fff; border-color: rgb(255 255 255 / 0.5); }
@@ -1114,6 +1117,14 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .bd-mt-cell .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-mt-title { text-decoration: none; color: inherit; min-width: 0; }
 .bd-mt-title:hover strong { color: var(--brand-primary); }
+/* Tugas saya, 16 Des 2026 (mockup kemudahan 2.1, 2.2) */
+.mt-stage-note { color: var(--zinc-700); }
+.mt-group-hint { margin-left: auto; font-weight: 400; }
+.bd-mt-due .mt-add-due { width: auto; min-height: 32px; justify-content: center; border-style: dashed; color: var(--brand-primary); font-weight: 600; }
+.mt-empty { display: grid; gap: 10px; border: 1px dashed var(--brand-light); border-radius: 12px; padding: 18px; background: var(--brand-surface); color: var(--zinc-700); }
+.mt-empty h2 { margin: 0; }
+.mt-empty ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+@media (max-width: 720px) { .mt-group-hint { display: none; } .bd-mt-due .mt-add-due { min-height: 44px; } }
 @media (max-width: 960px) { .bd-mytasks { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
   .bd-addsub { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

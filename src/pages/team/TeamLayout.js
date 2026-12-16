@@ -24,7 +24,7 @@ import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
 import { downloadCsv } from "../../lib/csv";
 import { canAudit, canEditDesign, canManageDivision, canManageMembers, canSeeAllTeams, canSeeDashboard, canSeeDesign, canSeeMyTasks, homePath, isAdmin, myTeams, roleLabel, withAccess } from "../../lib/roles";
-import { AppHeader, Avatar, LoadError, LoadingState, LocalModeBanner, Modal, PageState, setInactiveNames, useNow, useToast } from "../../components/ui";
+import { AppHeader, Avatar, LoadError, LoadingState, LocalModeBanner, Modal, PageState, setInactiveNames, useDocumentTitle, useNow, useToast } from "../../components/ui";
 
 function GoogleIcon() {
   return (
@@ -62,6 +62,7 @@ function homeLabel(path, boards) {
 
 function LoginScreen({ auth }) {
   const [error, setError] = useState("");
+  useDocumentTitle(auth.status === "denied" ? "Akun belum terdaftar" : "Masuk");
   const login = async () => {
     setError("");
     try {
@@ -86,7 +87,8 @@ function LoginScreen({ auth }) {
         ) : (
           <div>
             <h1 id="login-title" className="h-page">Masuk ke Infarm Task Manager</h1>
-            <p className="muted" style={{ marginTop: 4 }}>Gunakan akun Google yang sudah didaftarkan Admin atau SPV divisimu.</p>
+            {/* 16 Des 2026 (mockup kemudahan 1.2): aplikasi untuk semua tim, dan akun yang dipakai = Gmail. */}
+            <p className="muted" style={{ marginTop: 4 }}>Untuk semua tim: Desain, Prodev, dan tim lain.</p>
           </div>
         )}
         {auth.status === "error" && <p role="alert" className="alert-error">{auth.message}</p>}
@@ -99,10 +101,10 @@ function LoginScreen({ auth }) {
               </button>
             ) : (
               <button type="button" className="google-btn" onClick={login}>
-                <GoogleIcon /> Masuk dengan Google
+                <GoogleIcon /> Masuk dengan akun Gmail
               </button>
             )}
-            <p className="small muted">Sesi diingat di perangkat ini sampai kamu keluar.</p>
+            <p className="small muted">Pakai Gmail yang sudah didaftarkan SPV divisimu. Belum terdaftar? Hubungi SPV divisimu. Sesi diingat di perangkat ini sampai kamu keluar.</p>
           </>
         ) : (
           <div className="stack" style={{ width: "100%" }}>
@@ -344,6 +346,8 @@ function TeamApp({ auth }) {
     if (!g || g.pages.length <= 1 || section === "panduan") return { division: "", team: section === "panduan" ? page : g ? groupLabel(g, ALL) : page, switcher: [] };
     return { division: groupLabel(g, ALL), team: page, switcher: [] };
   })();
+  // Judul tab browser = judul header (16 Des 2026, mockup kemudahan 1.3), mis. "Product Development › Prodev · Infarm Task Manager".
+  useDocumentTitle([pageHeading.division, pageHeading.team].filter(Boolean).join(" › ") || "Infarm Task Manager");
   // Pindah halaman: kotak cari dikosongkan (tiap halaman punya isi sendiri).
   useEffect(() => {
     setQuery("");

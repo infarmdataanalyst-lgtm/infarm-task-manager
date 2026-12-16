@@ -2,14 +2,15 @@
 // Requester tidak bisa melihat board atau progres; konfirmasi menampilkan isian yang dikirim.
 
 import React, { useEffect, useState } from "react";
-import { Check, FileText, Plus, Send } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, ChevronRight, FileText, Plus, Send } from "lucide-react";
 import { CATEGORIES, DIVISIONS } from "../config";
 import { submitRequest } from "../data/taskActions";
 import { fmtDateTime, fmtDay, toYMD } from "../lib/dates";
 import { displayUrl, normalizeUrl } from "../lib/links";
 import { fmtBytes, newId } from "../lib/images";
 import ReferenceEditor from "../components/ReferenceEditor";
-import { AppHeader, Lightbox, LocalModeBanner, useAction, useToast } from "../components/ui";
+import { AppHeader, Lightbox, LocalModeBanner, useAction, useDocumentTitle, useToast } from "../components/ui";
 import { Select, DateInput } from "../components/Controls";
 
 const EMPTY = { requesterName: "", division: DIVISIONS[0], title: "", category: CATEGORIES[0], dueDate: "", description: "" };
@@ -186,9 +187,14 @@ export default function RequestPage() {
     setFormKey((k) => k + 1);
   };
 
+  useDocumentTitle(sent ? "Request sudah masuk" : "Request desain", "infarm.id");
+
   return (
     <>
-      <AppHeader title="Request desain" eyebrow="Formulir publik" narrow />
+      {/* 16 Des 2026 (mockup kemudahan 1.4): tautan ke halaman masuk, supaya anggota tim yang membuka alamat utama tidak tersesat ke formulir. */}
+      <AppHeader title="Request desain" eyebrow="Formulir publik" narrow>
+        <Link to="/tim" className="header-link">Tim internal? Masuk <ChevronRight size={14} aria-hidden="true" /></Link>
+      </AppHeader>
       {sent ? (
         <SentPage sent={sent} drafts={drafts} onAgain={again} />
       ) : (
