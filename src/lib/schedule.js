@@ -1,6 +1,6 @@
 // Jadwal untuk Timeline dan Kalender (8 Des 2026): tanggal sederhana (YYYY-MM-DD, zona lokal) dan pembentuk item
 // dari board umum (kartu, subtask, rencana tahap) dan board Desain (task). Satu bentuk item untuk semua tim:
-// { id, title, sub, start, end, color, late, done, href }  — start kosong = hanya deadline (titik di tanggal end).
+// { id, title, sub, start, end, color, late, done, held, heldWord, href }  — start kosong = hanya deadline (titik di tanggal end).
 
 import { GROUPS, groupOf, isSubtaskLate } from "../data/boardModel";
 
@@ -37,7 +37,8 @@ export function subtaskItem(board, card, s, color) {
   const span = doneSpan(s.startDate, s.dueDate, s.done ? localDay(s.doneAt) : null);
   return {
     id: `s-${s.id}`, title: s.title, sub: `${card.title}${s.pic ? ` · ${s.pic}` : ""}${span.note}`, start: span.start, end: span.end,
-    color, late: isSubtaskLate(s), done: s.done, href: `/tim/board/${board.slug}/kartu/${card.id}`, pic: s.pic, cardId: card.id, boardSlug: board.slug,
+    color, late: isSubtaskLate(s), done: s.done, held: !s.done && groupOf(board, card) === "tertahan",
+    href: `/tim/board/${board.slug}/kartu/${card.id}`, pic: s.pic, cardId: card.id, boardSlug: board.slug,
   };
 }
 
@@ -72,7 +73,9 @@ export function taskItem(t, color) {
   return {
     id: `t-${t.id}`, title: t.title, sub: `${t.requesterName} (${t.division})${t.pic ? ` · ${t.pic}` : ""}${span.note}`,
     start: span.start, end: span.end, color,
-    late: t.status !== "finish" && !!due && due < todayYmd(), done: t.status === "finish", href: `/tim/task/${t.id}`, pic: t.pic, boardSlug: "desain",
+    late: t.status !== "finish" && !!due && due < todayYmd(), done: t.status === "finish",
+    held: t.status === "delay", heldWord: "Delay", // 7.2–7.3 (16 Des 2026): Delay = tertahan, digambar oranye bergaris miring
+    href: `/tim/task/${t.id}`, pic: t.pic, boardSlug: "desain",
   };
 }
 

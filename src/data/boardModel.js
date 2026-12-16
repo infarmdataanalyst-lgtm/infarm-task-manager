@@ -238,12 +238,22 @@ export function moveBlockers(board, card, targetId) {
     .sort((a, b) => (board.columns.find((c) => c.id === a.columnId)?.position || 0) - (board.columns.find((c) => c.id === b.columnId)?.position || 0) || a.position - b.position);
 }
 
-// Subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (9 Des 2026 sore). Membuka lagi subtask selalu boleh;
+// Letak tahap subtask terhadap tahap aktif kartu: "lalu" (sudah dilewati), "sekarang", "nanti" (belum dicapai), atau null
+// (subtask tanpa tahap / tahap aktif tidak diketahui).
+export function subtaskStage(board, card, sub) {
+  const col = sub.columnId && board.columns.find((c) => c.id === sub.columnId);
+  const stage = col && board.columns.find((c) => c.id === activeStageId(board, card));
+  if (!col || !stage) return null;
+  if (col.id === stage.id) return "sekarang";
+  return col.position < stage.position ? "lalu" : "nanti";
+}
+
+// Subtask hanya bisa ditandai selesai bila tahapnya sudah dicapai kartu (16 Des 2026, mockup kemudahan 4.2 A; dulu 9 Des 2026 sore:
+// hanya tepat di tahap itu). Subtask tahap yang sudah dilewati tetap bisa diselesaikan. Membuka lagi subtask selalu boleh;
 // subtask tanpa tahap tidak dibatasi. Padanan SQL: subtasks_before (pesan tahap_belum).
 export function canCheckSubtask(board, card, sub) {
-  if (sub.done || !sub.columnId || !board.columns.some((c) => c.id === sub.columnId)) return true;
-  const stage = activeStageId(board, card);
-  return !stage || stage === sub.columnId;
+  if (sub.done) return true;
+  return subtaskStage(board, card, sub) !== "nanti";
 }
 
 // Asal bantuan dari teks brief/deskripsi yang ditulis minta_bantuan(): "[Bantuan untuk <tim> · <kartu>] …".

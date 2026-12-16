@@ -33,12 +33,14 @@ export const TOURS = {
   ],
   board: [
     { target: ".brand-slot:has(.brand-switch)", title: "Ganti tim", text: "Klik nama tim untuk pindah ke board tim lain." },
-    { target: "section.chips", title: "Kartu angka", text: "Klik angka untuk menyaring kartu. Klik lagi untuk melepas saringan." },
+    { target: '[aria-label="Saring tahap"]', title: "Saring per tahap", text: "Pilih tab untuk menampilkan kartu di tahap itu saja. Semua melepas saringan tahap." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartumu saja, atau saring per PIC dan kategori." },
     { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
     { target: ".filter-bar .btn-add", title: "Tambah kartu", text: "Kartu baru masuk ke kolom pertama." },
     { target: ".bd-board", title: "Kolom = tahap", text: "Kartu bergerak dari kiri ke kanan. Geser kartu ke kolom lain, atau pakai tombol Pindah ke… di kartu." },
     { target: ".bd-card", first: true, title: "Kartu", text: "Klik kartu untuk melihat subtask, komentar, dan riwayatnya." },
+    // 16 Des 2026 (mockup kemudahan 8.3): aturan centang subtask per tahap (keputusan 4.2 A).
+    { target: ".bd-card .bd-prog", first: true, title: "Subtask per tahap", text: "Subtask dikelompokkan per tahap. Subtask tahap depan baru bisa dicentang setelah kartu sampai di tahap itu." },
     DONE,
   ],
   semua: [

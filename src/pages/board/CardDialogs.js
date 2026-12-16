@@ -2,8 +2,10 @@
 
 import React, { useState } from "react";
 import { X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Modal } from "../../components/ui";
-import { activeStageId, categoryRequired, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
+import { canManageDivision } from "../../lib/roles";
+import { canCheckSubtask, categoryRequired, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
 import { archiveCard, closeCard, createCard, deleteSubtask, ensurePrivateBoard, movePrivateCard, moveCard, peekBoards, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
@@ -15,6 +17,22 @@ export const PRIVATE_PLACE = "__tanpa_board";
 
 // Tugas pribadi (12 Des 2026, mockup Page 13 nomor 13.2): places = board tim tempat akun ini menjadi anggota; privateBoard = papan "Tanpa board"
 // miliknya (boleh null, dibuat saat menyimpan). Dengan places, dialog menampilkan Tempat + Tahap awal, PIC selalu akun ini, kartu bertanda pribadi.
+// Pilihan PIC kosong (16 Des 2026, mockup kemudahan 6.2): tim tanpa anggota diberi petunjuk, bukan daftar kosong.
+// SPV tidak otomatis anggota (keputusan 6.1 B), jadi SPV/Admin diarahkan ke Divisi & tim; Anggota diminta menghubungi SPV.
+export function NoPeopleHint({ me }) {
+  return (
+    <div className="pic-empty-hint" role="note">
+      <strong className="small">Tim ini belum punya anggota</strong>
+      {canManageDivision(me) ? (
+        <>
+          <span className="small muted">Tambahkan anggota dulu supaya bisa dipilih jadi PIC. SPV juga perlu ditambahkan sebagai anggota untuk menjadi PIC.</span>
+          <Link className="btn btn-secondary btn-sm" to="/tim/divisi">Buka Divisi dan tim</Link>
+        </>
+      ) : <span className="small muted">Minta SPV divisimu menambahkan anggota supaya bisa dipilih jadi PIC.</span>}
+    </div>
+  );
+}
+
 export function CardFormDialog({ board: boardProp, card, people, me, run, busy, onClose, onSaved, places = null, privateBoard = null, defaultPlace = "" }) {
   const editing = !!card;
   const privMode = !!places;
@@ -140,9 +158,12 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
               <label className="label" htmlFor="cf-pic">PIC</label>
               <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
                 <option value="">Belum ditentukan</option>
-                {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
+                {people.map((p) => <option key={p.email} value={p.name}>{p.name}{p.name === me.name ? " (kamu)" : ""}</option>)}
                 {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
               </Select>
+              {/* 16 Des 2026 (mockup kemudahan 4.1 A): PIC kartu baru terisi otomatis dengan pembuatnya bila pembuat anggota tim. */}
+              {!editing && f.pic && f.pic === me.name && <span className="small muted">Terisi otomatis dengan pembuat kartu. Bisa diganti.</span>}
+              {!people.length && <NoPeopleHint me={me} />}
             </div>
           )}
           <div className="field">
@@ -213,11 +234,15 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
   // 10 Des 2026: subtask yang menahan pindah maju (moveBlockers). Hanya subtask di tahap aktif yang bisa ditandai selesai;
   // subtask di tahap yang dilewati hanya bisa dihapus (atau pindahkan kartu satu tahap dulu).
   const blockers = closing ? [] : moveBlockers(board, card, pick);
-  const stageNow = activeStageId(board, card);
+  // 16 Des 2026 (mockup kemudahan 4.3): dialog tetap menahan perpindahan; bila semua subtask penahan bisa dicentang,
+  // tombol utama menjadi "Tandai selesai dan pindah" (centang semuanya lalu pindah, satu klik).
+  const checkable = blockers.filter((s) => canCheckSubtask(board, card, s));
+  const finishAll = blockers.length > 0 && checkable.length === blockers.length;
+  const blockStages = [...new Set(blockers.map((s) => board.columns.find((c) => c.id === s.columnId)?.name).filter(Boolean))];
   const [delSub, setDelSub] = useState(null);
   const submit = async (e) => {
     e.preventDefault();
-    if (blockers.length) return;
+    if (blockers.length && !finishAll) return;
     setError("");
     let result = null;
     if (askResult) {
@@ -227,7 +252,12 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
     }
     const ok = closing
       ? await run(() => closeCard(card, kind, reason), `Kartu ditutup: ${CLOSED[kind].label}.`)
-      : await run(() => moveCard(card, col, reason, result), `Dipindah ke ${col.name}.`);
+      : finishAll
+        ? await run(async () => {
+          for (const s of blockers) await updateSubtask(card, s, { done: true });
+          await moveCard(card, col, reason, result);
+        }, `${blockers.length} subtask selesai. Dipindah ke ${col.name}.`)
+        : await run(() => moveCard(card, col, reason, result), `Dipindah ke ${col.name}.`);
     if (ok) onClose();
   };
   const option = (value, label, dot, note, disabled = false) => (
@@ -257,17 +287,17 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         )}
         {blockers.length > 0 && (
           <div className="mv-block" role="alert">
-            <strong className="small">{blockers.length} subtask belum selesai, jadi kartu belum bisa pindah ke {col?.name}.</strong>
-            <span className="small muted">Selesaikan atau hapus subtask berikut dulu.</span>
+            <strong className="small">Masih ada {blockers.length} subtask di tahap {blockStages.join(", ")}. Selesaikan atau hapus dulu supaya kartu bisa pindah ke {col?.name}.</strong>
+            {finishAll && <span className="small muted">Tekan Tandai selesai dan pindah bila semuanya memang sudah selesai.</span>}
             <ul className="mv-block-list">
               {blockers.map((s) => {
-                const here = s.columnId === stageNow;
+                const here = canCheckSubtask(board, card, s);
                 const stage = board.columns.find((c) => c.id === s.columnId)?.name;
                 return (
                   <li key={s.id}>
                     <span className="grow" style={{ minWidth: 0 }}>
                       <span className="small" style={{ fontWeight: 600 }}>{s.title}</span>
-                      <span className="small muted"> · {stage}{s.pic ? ` · ${s.pic}` : ""}{here ? "" : " · tahap ini dilewati, bisa dicentang setelah kartu sampai di sini"}</span>
+                      <span className="small muted"> · {stage}{s.pic ? ` · ${s.pic}` : ""}{here ? "" : " · tahap depan, bisa dicentang setelah kartu sampai di sini; hapus bila tidak dipakai"}</span>
                     </span>
                     {here && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => updateSubtask(card, s, { done: true }), "Subtask selesai.")}>Selesai</button>}
                     <button type="button" className="btn btn-text btn-sm" style={{ color: "var(--rose-700)" }} disabled={busy} onClick={() => setDelSub(s)}>Hapus</button>
@@ -305,8 +335,8 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         {error && <p role="alert" className="small" style={{ margin: 0, color: "var(--red-700, #be123c)" }}>{error}</p>}
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing) || blockers.length > 0}>
-            {closing ? "Tutup kartu" : col ? `Pindah ke ${col.name}` : "Simpan"}
+          <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing) || (blockers.length > 0 && !finishAll)}>
+            {closing ? "Tutup kartu" : finishAll ? "Tandai selesai dan pindah" : col ? `Pindah ke ${col.name}` : "Simpan"}
           </button>
         </div>
       </form>

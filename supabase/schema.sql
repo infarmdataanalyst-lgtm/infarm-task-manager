@@ -1799,11 +1799,15 @@ begin
     raise exception 'pribadi_pic' using hint = 'PIC subtask tugas pribadi hanya pemiliknya.';
   end if;
   -- 9 Des 2026 sore: subtask hanya bisa ditandai selesai saat kartu berada di tahap subtask itu (padanan JS: canCheckSubtask()).
+  -- 16 Des 2026 (mockup kemudahan 4.2 A): yang dikunci hanya tahap yang belum dicapai kartu. Subtask di tahap sekarang dan tahap
+  -- yang sudah dilewati (mis. ditambahkan setelah kartu pindah) tetap bisa ditandai selesai.
   -- Hanya UPDATE belum → selesai: salinan sistem (salin_desain_ke_uji) boleh memasukkan subtask yang sudah selesai; membuka lagi selalu boleh.
   if tg_op = 'UPDATE' and new.done and not old.done and new.column_id is not null then
     v_stage := public.card_active_stage(new.card_id);
-    if v_stage is not null and v_stage <> new.column_id then
-      raise exception 'tahap_belum' using hint = 'Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu.';
+    if v_stage is not null and v_stage <> new.column_id
+       and (select s.position from public.board_columns s where s.id = new.column_id)
+         > (select a.position from public.board_columns a where a.id = v_stage) then
+      raise exception 'tahap_belum' using hint = 'Subtask ini ada di tahap yang belum dicapai kartu. Pindahkan kartu ke tahap itu dulu.';
     end if;
   end if;
   if new.done and (tg_op = 'INSERT' or not old.done) then

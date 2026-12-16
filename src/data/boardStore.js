@@ -29,7 +29,7 @@ function friendly(error) {
   if (msg.includes("kolom_salah")) return new Error("Kolom itu tidak ada di board ini.");
   if (msg.includes("subtask_belum_selesai")) return new Error("Masih ada subtask di tahap ini yang belum selesai. Selesaikan atau hapus dulu sebelum pindah.");
   if (msg.includes("pic_wajib")) return new Error("Pilih PIC subtask.");
-  if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap lain. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
+  if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap yang belum dicapai kartu. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
   if (msg.includes("pribadi_pemilik")) return new Error("Tugas pribadi hanya bisa dibuat untuk dirimu sendiri.");
   if (msg.includes("pribadi_tetap")) return new Error("Status pribadi kartu tidak bisa diubah.");
   if (msg.includes("pribadi_tamu")) return new Error("Tugas pribadi tidak bisa diberi tamu.");
@@ -570,7 +570,7 @@ export async function updateSubtask(card, sub, fields) {
   if (!remote) {
     return localEdit(card.id, (c, b, log, m, raw) => {
       const s = c.subtasks.find((x) => x.id === sub.id);
-      // Meniru trigger subtasks_before: tandai selesai hanya saat kartu di tahap subtask itu.
+      // Meniru trigger subtasks_before: tandai selesai bila kartu sudah sampai di tahap subtask itu (16 Des 2026, 4.2 A).
       if (fields.done && !s.done) {
         const nc = normalizeCard(c);
         if (!canCheckSubtask(normLocalBoard(raw, b), nc, nc.subtasks.find((x) => x.id === s.id))) throw friendly({ message: "tahap_belum" });

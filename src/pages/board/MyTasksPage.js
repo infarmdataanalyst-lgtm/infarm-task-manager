@@ -7,15 +7,15 @@ import { Avatar, Modal, useAction } from "../../components/ui";
 import { STATUS } from "../../config";
 import { daysBetween, fmtDateTime, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
-import { myTeams } from "../../lib/roles";
+import { isSpv, myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
 import { CalendarView } from "../../components/Schedule";
 import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
-import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, privatePlaces } from "../../data/boardModel";
+import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, privatePlaces, subtaskStage } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 import { CardFormDialog } from "./CardDialogs";
 import CardDetail from "./CardDetail";
-import { Select } from "../../components/Controls";
+import { DateInput, Select } from "../../components/Controls";
 
 // Banyak tugas (16.6): 10 baris per kelompok lalu "Tampilkan N lainnya"; kelompok jauh dilipat bila tugas lebih dari 30.
 const GROUP_ROWS = 10;
@@ -34,6 +34,30 @@ function bucket(due) {
   return "nanti";
 }
 const BUCKETS = [["telat", "Terlambat"], ["hari", "Hari ini"], ["minggu", "7 hari ke depan"], ["nanti", "Nanti"], ["tanpa", "Tanpa deadline"]];
+
+// Layar kosong dengan langkah (16 Des 2026, mockup kemudahan 2.2). SPV tidak otomatis anggota tim (keputusan 6.1 B),
+// jadi langkah keduanya menyebut menambahkan diri sebagai anggota supaya bisa jadi PIC.
+function EmptyTasks({ member, boards }) {
+  const own = myTeams(member).map((t) => boards.find((b) => b.id === t.boardId)).filter(Boolean);
+  const spv = isSpv(member) && !own.length;
+  const target = own[0] || (spv ? boards.find((b) => member.spvDivisions.includes(b.divisionId)) : null);
+  const href = target ? (target.kind === "desain" ? "/tim" : `/tim/board/${target.slug}`) : null;
+  return (
+    <div className="mt-empty" role="status">
+      <h2 className="h-section">Belum ada tugas untukmu</h2>
+      <p className="small muted" style={{ margin: 0 }}>Tugas muncul di sini saat kamu menjadi PIC kartu atau subtask, atau saat kamu menambah tugas pribadi.</p>
+      <ol className="small">
+        <li>{own.length ? "Buka board timmu dan lihat kartu yang berjalan." : spv ? "Buka board tim di divisimu." : "Minta SPV divisimu menambahkanmu ke tim."}</li>
+        <li>{spv ? <>Supaya bisa dipilih jadi PIC, tambahkan dirimu sebagai anggota tim di <Link to="/tim/divisi">Divisi &amp; tim</Link>.</> : "Tambah kartu baru, atau minta SPV menjadikanmu PIC."}</li>
+        <li>Isi deadline subtask supaya muncul di kalender.</li>
+      </ol>
+      <div className="row" style={{ gap: 8 }}>
+        {href && <Link className="btn btn-primary" to={href}>Buka board {target.name.replace(/^Tim /, "")}</Link>}
+        <Link className="btn btn-outline" to="/tim/panduan">Buka panduan</Link>
+      </div>
+    </div>
+  );
+}
 
 export default function MyTasksPage() {
   const { member, members = [], tasks, colorOf, showToast, cardReads } = useOutletContext();
@@ -91,8 +115,8 @@ export default function MyTasksPage() {
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
         key: `s-${s.id}`, kind: "Subtask", title: s.title, crumb: `${label} › ${c.title}`, column: b.columns.find((x) => x.id === s.columnId)?.name || col?.name,
         due: s.dueDate, start: s.startDate, href, board: label, slug, who: s.pic, sub: s, card: c, canEdit, priv,
-        // Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore).
-        stageOk: canCheckSubtask(b, c, s), stageName: b.columns.find((x) => x.id === s.columnId)?.name,
+        // Tandai selesai bila tahap subtask sudah dicapai kartu (16 Des 2026, 4.2 A); alasannya tertulis di baris, bukan hanya tooltip.
+        stageOk: canCheckSubtask(b, c, s), stageName: b.columns.find((x) => x.id === s.columnId)?.name, stagePos: subtaskStage(b, c, s),
       }));
     });
     tasks.filter((t) => t.pic === me && t.status !== "finish").forEach((t) => out.push({
@@ -123,6 +147,9 @@ export default function MyTasksPage() {
     });
   }, [member, items, boards]);
   const multiTeam = teamList.length > 1;
+  // 16 Des 2026: akun tanpa tim (mis. SPV yang belum ditambahkan sebagai anggota, Direksi) tidak melihat "Semua timku (0)",
+  // yang terbaca seperti akunnya belum masuk tim. Angka dalam kurung = jumlah tugas.
+  const allLabel = myTeams(member).length ? "Semua timku" : "Semua tugasku";
   const teamOf = (slug) => teamList.find((t) => t.slug === slug);
   const needle = search.trim().toLowerCase();
   const inTeamFilter = (it) => (team === "semua" || it.slug === team)
@@ -140,7 +167,7 @@ export default function MyTasksPage() {
         <button type="button" aria-pressed={mode === "kalender"} onClick={() => setMode("kalender")}><CalendarDays size={15} aria-hidden="true" /> Kalender</button>
       </span>
       <Select className="select mt-team-select" aria-label="Saring tim" value={team} onChange={(e) => setTeam(e.target.value)}>
-        <option value="semua">Semua timku ({items.length})</option>
+        <option value="semua">{allLabel} ({items.length})</option>
         {teamList.map((t) => <option key={t.slug} value={t.slug}>{t.name} ({items.filter((it) => it.slug === t.slug).length})</option>)}
       </Select>
       <input className="input mt-search" type="search" placeholder="Cari di tugasku" aria-label="Cari di tugasku" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -154,7 +181,7 @@ export default function MyTasksPage() {
       <div className="pd-title-row mt-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
-          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, task Desain, dan tugas pribadimu, diurutkan dari deadline terdekat.</p>
+          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, dan tugas pribadimu dari semua timmu, diurutkan dari deadline terdekat.</p>
         </div>
         <span className="row mt-actions" style={{ gap: 8 }}>
           <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
@@ -181,7 +208,7 @@ export default function MyTasksPage() {
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
           {loading && <p className="muted">Memuat…</p>}
-          {!loading && !shown.length && <p className="empty-box">{items.length ? "Tidak ada tugas untuk saringan ini." : "Belum ada kartu atau subtask dengan PIC kamu."}</p>}
+          {!loading && !shown.length && (items.length ? <p className="empty-box">Tidak ada tugas untuk saringan ini.</p> : <EmptyTasks member={member} boards={teamBoards} />)}
           {groups.filter((g) => g.items.length).map((g) => {
             // Terlambat dan Hari ini selalu terbuka; kelompok lain dilipat bila tugas banyak (kecuali saat mencari).
             const foldable = !["telat", "hari"].includes(g.key);
@@ -192,6 +219,8 @@ export default function MyTasksPage() {
                 <button type="button" className="bd-mt-head bd-mt-fold" aria-expanded={!folded} onClick={() => toggleFold(g.key, folded)}>
                   <ChevronRight size={16} className={folded ? "" : "open"} aria-hidden="true" />
                   <strong>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span>
+                  {/* 16 Des 2026 (2.1): ajakan mengisi deadline. */}
+                  {g.key === "tanpa" && <span className="small muted mt-group-hint">Isi deadline supaya muncul di kalender.</span>}
                 </button>
               ) : (
                 <div className="bd-mt-head"><strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{g.items.length}</span></div>
@@ -212,6 +241,9 @@ export default function MyTasksPage() {
                     <Link to={it.href} className="grow stack bd-mt-title" style={{ gap: 2 }}>
                       <strong>{it.title}</strong>
                       <span className="small muted">{it.kind} · {it.crumb}</span>
+                      {/* 16 Des 2026 (2.1): alasan centang terkunci tertulis di baris (tooltip tidak tampil di HP). */}
+                      {it.sub && it.stagePos === "nanti" && <span className="small mt-stage-note">Bisa dicentang saat kartu di tahap {it.stageName}</span>}
+                      {it.sub && it.stagePos === "lalu" && <span className="small mt-stage-note">Tahap {it.stageName} sudah dilewati, masih bisa dicentang</span>}
                     </Link>
                     <span className="bd-mt-cell" aria-label="Tim">
                       {it.priv && <span className="tag mt-priv-tag">Pribadi</span>}
@@ -222,7 +254,12 @@ export default function MyTasksPage() {
                     <span className="bd-mt-due" aria-label="Deadline">
                       {b === "telat" ? <span className="badge badge-late">Lewat {daysBetween(parseDay(it.due), today())} hari</span>
                         : b === "hari" ? <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Hari ini</span>
-                        : <span className="small muted">{it.due ? fmtDayShort(it.due) : "–"}</span>}
+                        : it.due ? <span className="small muted">{fmtDayShort(it.due)}</span>
+                        : it.sub && it.canEdit ? (
+                          <DateInput className="btn btn-sm mt-add-due" placeholder="Deadline" aria-label={`Isi deadline: ${it.title}`} value=""
+                            min={it.sub.startDate || undefined} disabled={busy}
+                            onChange={(e) => e.target.value && run(() => updateSubtask(it.card, it.sub, { dueDate: e.target.value }), "Deadline subtask disimpan.")} />
+                        ) : <span className="small muted">–</span>}
                     </span>
                   </div>
                 );

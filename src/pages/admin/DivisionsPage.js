@@ -85,8 +85,8 @@ function NewDivisionDialog({ run, busy, onClose, onCreated }) {
 }
 
 // Anggota baru langsung ke tim di divisi ini (peran Anggota). Email Anggota yang sudah terdaftar cukup ditambahkan ke timnya.
-function NewMemberForm({ teams, run, busy }) {
-  const [f, setF] = useState({ email: "", name: "", color: MEMBER_COLORS[0], boards: teams[0] ? [teams[0].id] : [] });
+function NewMemberForm({ teams, run, busy, preset }) {
+  const [f, setF] = useState({ email: "", name: "", color: MEMBER_COLORS[0], boards: preset ? [preset] : teams[0] ? [teams[0].id] : [] });
   const toggle = (id) => setF({ ...f, boards: f.boards.includes(id) ? f.boards.filter((x) => x !== id) : [...f.boards, id] });
   const submit = async (e) => {
     e.preventDefault();
@@ -134,6 +134,7 @@ export default function DivisionsPage() {
   const [dialog, setDialog] = useState(null); // "team" | "division"
   const [q, setQ] = useState("");
   const [renaming, setRenaming] = useState(null);
+  const [addTo, setAddTo] = useState(null); // tim yang dipilih lewat tombol Tambah anggota (6.3)
   const admin = isAdmin(member);
   // SPV hanya melihat divisinya.
   const divisions = admin ? allDivisions : allDivisions.filter((d) => member.spvDivisions?.includes(d.id));
@@ -223,15 +224,24 @@ export default function DivisionsPage() {
             {divBoards.map((b) => {
               const open = cards.filter((c) => c.boardId === b.id && !c.closed).length;
               const n = b.members.filter((m) => m.access === "anggota").length;
+              // 6.3 + 6.1 B (16 Des 2026): baris tim menyebut SPV; SPV tidak otomatis jadi anggota, jadi ditandai bila belum ditambahkan.
+              const spvLine = div.spvEmail ? `SPV ${nameOf(div.spvEmail)}${isMemberOf(b, div.spvEmail) ? "" : " (bukan anggota)"}` : "SPV belum ditentukan";
               const tamu = b.members.filter((m) => m.access === "tamu").length;
               const legacy = b.kind === "desain";
               return (
                 <div key={b.id} className="ad-team">
                   <span className="stack" style={{ gap: 2 }}>
                     <strong>{b.name}</strong>
-                    <span className="small muted">{legacy ? "Board Request → On Progress → Delay → Finish, form request publik" : `${b.columns.length} kolom · ${open} ${b.cardLabel.toLowerCase()} aktif`} · {n} anggota{tamu ? ` · ${tamu} tamu` : ""}</span>
+                    <span className={`small ${n ? "muted" : "ad-team-empty"}`}>{n ? `${n} anggota` : "Belum ada anggota"}{tamu ? ` · ${tamu} tamu` : ""} · {spvLine}</span>
+                    <span className="small muted">{legacy ? "Board Request → On Progress → Delay → Finish, form request publik" : `${b.columns.length} kolom · ${open} ${b.cardLabel.toLowerCase()} aktif`}</span>
                   </span>
                   <span className="row" style={{ gap: 8 }}>
+                    {!n && (
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => {
+                        setAddTo(b.id);
+                        setTimeout(() => { document.getElementById("ad-new")?.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("ad-new-email")?.focus({ preventScroll: true }); }, 50);
+                      }}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
+                    )}
                     <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
                     <Link to={`/tim/atur-board/${b.slug}`} className="btn btn-outline btn-sm">{legacy ? "Atur anggota" : "Atur board"}</Link>
                   </span>
@@ -262,7 +272,9 @@ export default function DivisionsPage() {
                         <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
                         <td>{spvHere ? "SPV" : roleLabel(m.role)}</td>
                         <td>
-                          {spvHere ? <span className="small muted">Semua tim {div.name} (otomatis)</span> : (
+                          {/* 6.1 B (16 Des 2026): SPV melihat semua tim otomatis, tetapi baru bisa jadi PIC setelah dicentang sebagai anggota tim. */}
+                          {spvHere && <span className="small muted" style={{ display: "block", marginBottom: 4 }}>Melihat semua tim {div.name}. Centang tim supaya bisa dipilih jadi PIC.</span>}
+                          {(
                             <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                               {divBoards.map((b) => (
                                 <label key={b.id} className={`ad-team-check ${isMemberOf(b, m.email) ? "on" : ""}`}>
@@ -290,7 +302,7 @@ export default function DivisionsPage() {
             {memPages > 1 && <div style={{ padding: "8px 16px 12px" }}><Pager label={`anggota ${div.name}`} unit="orang" pageSize={MEM_PAGE} page={memNow} pages={memPages} total={matchedMembers.length} onPage={setMemPage} /></div>}
           </section>
 
-          {divBoards.length > 0 && <NewMemberForm key={div.id} teams={divBoards} run={run} busy={busy} />}
+          {divBoards.length > 0 && <NewMemberForm key={`${div.id}-${addTo || ""}`} preset={divBoards.some((b) => b.id === addTo) ? addTo : null} teams={divBoards} run={run} busy={busy} />}
 
           <section className="card card-pad-lg" aria-labelledby="ad-roles">
             <h2 id="ad-roles" className="h-section">Peran</h2>

@@ -45,8 +45,19 @@ export function scheduleColor(c) {
   const key = parseInt(String(c).replace("#", ""), 16) || 0;
   return NOT_GREEN[key % NOT_GREEN.length];
 }
-const fill = (it) => (it.late || it.done ? undefined : scheduleColor(it.color));
+const fill = (it) => (it.late || it.done || it.held ? undefined : scheduleColor(it.color));
 const Done = ({ it }) => (it.done ? <Check size={12} strokeWidth={3} aria-hidden="true" className="sch-check" /> : null);
+// Tertahan / Delay (7.2–7.3, 16 Des 2026): oranye bergaris miring plus kata di depan judul, supaya tidak bergantung warna saja.
+const heldWord = (it) => it.heldWord || "Tertahan";
+const titleOf = (it) => (it.held && !it.done ? `${heldWord(it)} · ${it.title}` : it.title);
+const stCls = (it) => `${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.held && !it.done && !it.late ? "held" : ""}`;
+const fmtDay = (s) => { const d = parseYmd(s); return d ? `${DAYS_SHORT[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MONTHS[d.getMonth()]}` : ""; };
+// Keterangan baris di daftar Kalender: rentang, atau tanggal deadline (7.5, 16 Des 2026: dulu hanya "deadline" tanpa tanggal).
+const whenText = (it) => (it.start && it.end && it.start !== it.end ? ` · ${fmtShort(parseYmd(it.start))} – ${fmtShort(parseYmd(it.end))}` : (it.end || it.start) && !it.done ? ` · ${it.target ? "target" : "deadline"} ${fmtDay(it.end || it.start)}` : "");
+const heldLegend = (items) => (items.some((it) => it.heldWord === "Delay") ? "Delay (tertahan)" : "Tertahan");
+// Pilihan "Sembunyikan yang sudah selesai" di Timeline diingat di perangkat ini (7.1).
+const HIDE_DONE_KEY = "infarm_timeline_hide_done";
+const readHideDone = () => { try { return localStorage.getItem(HIDE_DONE_KEY) !== "0"; } catch { return true; } };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const MONTHS_LONG = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -132,6 +143,7 @@ function tipStatus(it) {
   if (it.plan) return { text: "Rencana tahap (tidak mengikat)", cls: "" };
   if (it.done) return { text: it.summary ? "Semua subtask selesai" : "Selesai", cls: "" };
   if (it.late) return { text: it.summary ? "Ada subtask lewat deadline" : "Lewat deadline", cls: "late" };
+  if (it.held) return { text: heldLegend([it]), cls: "warn" };
   const end = itemSpan(it)[1];
   if (end) {
     const left = dayDiff(new Date(), parseYmd(end));
@@ -187,17 +199,17 @@ function useTip() {
 
 function Bar({ p, top, tip }) {
   const { it } = p;
-  const cls = `tl-bar ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.summary ? "summary" : ""}`;
-  const title = `${it.title}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
+  const cls = `tl-bar ${stCls(it)} ${it.summary ? "summary" : ""}`;
+  const title = `${titleOf(it)}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
   const h = tip(it);
   const outStyle = p.point
     ? (p.left ? { right: `calc(100% - ${p.cx - 12}px)`, top: top + 4 } : { left: p.cx + 12, top: top + 4 })
     : (p.left ? { right: `calc(100% - ${p.L - 6}px)`, top: top + 4 } : { left: p.L + p.barW + 6, top: top + 4 });
-  const label = <span className={`tl-out ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={outStyle}><Done it={it} />{it.title}</span>;
+  const label = <span className={`tl-out ${stCls(it)}`} style={outStyle}><Done it={it} />{titleOf(it)}</span>;
   if (p.point) {
     return (
       <Link to={it.href || "#"} className="tl-link" {...h}>
-        <span className={`tl-point ${it.late ? "late" : ""} ${it.done ? "done" : ""}`} style={{ left: p.cx - 5, top: top + 7, background: fill(it) }} aria-hidden="true" />
+        <span className={`tl-point ${stCls(it)}`} style={{ left: p.cx - 5, top: top + 7, background: fill(it) }} aria-hidden="true" />
         {label}
         <span className="sr-only">{title}</span>
       </Link>
@@ -205,7 +217,7 @@ function Bar({ p, top, tip }) {
   }
   return (
     <Link to={it.href || "#"} className="tl-link" {...h}>
-      <span className={cls} style={{ left: p.L, width: p.barW, top, background: fill(it) }}>{p.inside ? <><Done it={it} />{it.title}</> : <Done it={it} />}</span>
+      <span className={cls} style={{ left: p.L, width: p.barW, top, background: fill(it) }}>{p.inside ? <><Done it={it} />{titleOf(it)}</> : <Done it={it} />}</span>
       {!p.inside && label}
       <span className="sr-only">{title}</span>
     </Link>
@@ -243,6 +255,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   const labelW = narrow ? LABEL_W_NARROW : LABEL_W;
   const [shift, setShift] = useState(0);
   const [hideEmpty, setHideEmpty] = useState(true);
+  const [hideDone, setHideDoneState] = useState(readHideDone);
+  const setHideDone = (v) => { setHideDoneState(v); try { localStorage.setItem(HIDE_DONE_KEY, v ? "1" : "0"); } catch { /* abaikan */ } };
   const [page, setPage] = useState(0);
   const [tipNode, tip] = useTip();
   // Lebar hari menyesuaikan lebar kartu (minimal sesuai skala) supaya timeline mengisi ruang.
@@ -268,23 +282,28 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   const fromY = ymd(period.from);
   const toY = ymd(period.to);
 
+  // 7.1 (16 Des 2026): yang sudah selesai disembunyikan bawaannya supaya pekerjaan aktif tidak tenggelam; jumlahnya disebut di centang.
+  const doneIds = useMemo(() => new Set(rows.flatMap((r) => [...(r.items || []), ...(r.scan || [])]).filter((it) => it.done && !it.plan).map((it) => it.id)), [rows]);
+  const shownRows = useMemo(() => (hideDone && doneIds.size
+    ? rows.map((r) => (r.head ? r : { ...r, items: r.items.filter((it) => !it.done || it.plan), ...(r.scan ? { scan: r.scan.filter((it) => !it.done || it.plan) } : {}) }))
+    : rows), [rows, hideDone, doneIds]);
   // Satuan halaman: satu baris utama beserta baris anaknya; judul kelompok ikut tampil di atas satuan pertamanya di halaman itu.
   const units = useMemo(() => {
     const out = [];
     let head = null;
-    rows.forEach((r) => {
+    shownRows.forEach((r) => {
       if (r.head) head = r;
       else if (r.sub && out.length) out[out.length - 1].rows.push(r);
       else out.push({ head, rows: [r] });
     });
     return out;
-  }, [rows]);
+  }, [shownRows]);
   const hasDates = (u) => u.rows.some((r) => (r.scan || r.items).some((it) => inRange(it, fromY, toY)));
   const visible = hideEmpty ? units.filter(hasDates) : units;
   const hidden = units.length - visible.length;
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
   const pageNow = Math.min(page, pages - 1);
-  useEffect(() => setPage(0), [scale, shift, hideEmpty, units.length]);
+  useEffect(() => setPage(0), [scale, shift, hideEmpty, hideDone, units.length]);
   const pageRows = [];
   let lastHead = null;
   visible.slice(pageNow * PAGE_SIZE, (pageNow + 1) * PAGE_SIZE).forEach((u) => {
@@ -295,7 +314,10 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 
   const months = scale === "kuartal" ? days.map((d, i) => (d.getDate() === 1 ? { i, label: `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` } : null)).filter(Boolean) : [];
   const twoLine = narrow && scale === "minggu";
-  const headH = scale === "kuartal" ? 46 : twoLine ? 40 : 32;
+  // 7.4 (16 Des 2026): label "Hari ini" di baris tanggal; di badan timeline hanya garisnya, jadi tidak menutupi batang.
+  const todayIn = todayX >= 0 && todayX < width;
+  const lab = todayIn ? 16 : 0;
+  const headH = (scale === "kuartal" ? 46 : twoLine ? 40 : 32) + lab;
 
   const rendered = pageRows.map((r) => {
     if (r.head) return { r, h: 34 };
@@ -320,7 +342,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                 <div className="tl-row tl-header">
                   <div className="tl-label tl-label-head">{labelTitle}</div>
                   <div className="tl-area" style={{ width, height: headH }}>
-                    {months.map((m) => <span key={m.i} className="tl-month" style={{ left: m.i * dw }}>{m.label}</span>)}
+                    {todayIn && <span className="tl-today-label" style={{ left: Math.min(Math.max(todayX + dw / 2, 28), width - 28) }}>Hari ini</span>}
+                    {months.map((m) => <span key={m.i} className="tl-month" style={{ left: m.i * dw, top: 4 + lab }}>{m.label}</span>)}
                     {days.map((d, i) => {
                       const mon = d.getDay() === 1;
                       if (scale === "kuartal" && !mon) return null;
@@ -328,7 +351,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                       const text = twoLine ? <>{DAYS_SHORT[(d.getDay() + 6) % 7]}<br />{d.getDate()}</> : scale === "minggu" ? `${DAYS_SHORT[(d.getDay() + 6) % 7]} ${d.getDate()}` : d.getDate();
                       return (
                         <span key={i} className={`tl-tick ${scale !== "kuartal" ? "full" : ""} ${wk ? "wk" : ""} ${ymd(d) === today ? "today" : ""}`}
-                          style={{ left: i * dw, width: scale === "kuartal" ? undefined : dw, top: scale === "kuartal" ? 26 : twoLine ? 4 : 8, lineHeight: twoLine ? 1.25 : undefined }}>{text}</span>
+                          style={{ left: i * dw, width: scale === "kuartal" ? undefined : dw, top: (scale === "kuartal" ? 26 : twoLine ? 4 : 8) + lab, lineHeight: twoLine ? 1.25 : undefined }}>{text}</span>
                       );
                     })}
                   </div>
@@ -339,7 +362,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                     {/* 12 Des 2026: garis bayang putus-putus antar tanggal (Kuartal: tiap Senin supaya tidak terlalu rapat). */}
                     {days.map((d, i) => (i > 0 && (dw >= 14 || d.getDay() === 1) ? <span key={`s${i}`} className="tl-daysep" style={{ left: i * dw }} /> : null))}
                     {months.slice(1).map((m) => <span key={m.i} className="tl-monthline" style={{ left: m.i * dw }} />)}
-                    {todayX >= 0 && todayX < width && <span className="tl-today" style={{ left: todayX + dw / 2 }} />}
+                    {todayIn && <span className="tl-today" style={{ left: todayX + dw / 2 }} />}
                   </div>
                   {rendered.map(({ r, pPlan, pWork, planH, h }) => (r.head ? (
                     <div key={r.key} className="tl-row tl-group"><div className="tl-label">{r.label}</div><div className="tl-area" style={{ width, height: h }} /></div>
@@ -369,10 +392,18 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
             </div>
           </div>
           <div className="tl-footer">
+            <span className="row" style={{ gap: 16, flexWrap: "wrap" }}>
+            {doneIds.size > 0 && (
+              <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
+                <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+                Sembunyikan yang sudah selesai ({doneIds.size})
+              </label>
+            )}
             <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
               <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
               Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
             </label>
+            </span>
             {visible.length > PAGE_SIZE && <Pager label="timeline" unit={unit} pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={visible.length} onPage={setPage} />}
           </div>
         </div>
@@ -391,11 +422,12 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
       </div>
       {tipNode}
       <div className="tl-legend small muted">
-        <span><i className="lg-bar" /> Rentang (mulai sampai deadline)</span>
-        <span><i className="lg-point" /> Hanya deadline</span>
-        <span><i className="lg-plan" /> Rencana tahap</span>
-        <span><i className="lg-late" /> Lewat deadline</span>
+        <span><i className="lg-bar" /> Dikerjakan (warna PIC, mulai sampai deadline)</span>
+        <span><i className="lg-held" /> {heldLegend(rows.flatMap((r) => r.items || []))}</span>
         <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai (sampai tanggal selesai)</span>
+        <span><i className="lg-late" /> Lewat deadline</span>
+        <span><i className="lg-point" /> Hanya deadline</span>
+        {rows.some((r) => (r.items || []).some((it) => it.plan)) && <span><i className="lg-plan" /> Rencana tahap</span>}
         {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask</span>}
       </div>
     </div>
@@ -435,6 +467,14 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
     <PeriodBar toolbar={toolbar} scales={[["minggu", "Minggu"], ["bulan", "Bulan"]]} scale={view} onScale={(k) => { setView(k); setShift(0); }}
       label={title} unit={view === "bulan" ? "Bulan" : "Minggu"} onPrev={() => setShift(shift - 1)} onNext={() => setShift(shift + 1)}
       onToday={() => { setShift(0); setSelected(today); }} />
+    {/* 7.6 (16 Des 2026): keterangan warna juga di Kalender. */}
+    <div className="tl-legend small muted cal-legend">
+      <span><i className="lg-bar" /> Dikerjakan (warna PIC)</span>
+      <span><i className="lg-held" /> {heldLegend(items)}</span>
+      <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai</span>
+      <span><i className="lg-late" /> Lewat deadline</span>
+      {items.some((it) => it.plan) && <span><i className="lg-plan" /> Rencana tahap</span>}
+    </div>
     <div className={sidebar !== false ? "cal-layout" : ""}>
       <div className="stack" style={{ gap: 10, minWidth: 0 }}>
         {agenda ? (
@@ -450,9 +490,9 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   <div className="cal-aday-items">
                     {!list.length && <span className="small muted cal-aday-empty">Tidak ada jadwal</span>}
                     {list.map((it) => (
-                      <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : scheduleColor(it.color) }}>
-                        <strong className={it.done ? "done" : ""}><Done it={it} />{it.title}</strong>
-                        <span className="small muted">{it.sub}{it.start && it.end && it.start !== it.end ? ` · ${fmtShort(parseYmd(it.start))} – ${fmtShort(parseYmd(it.end))}` : " · deadline"}{it.late ? " · lewat deadline" : ""}</span>
+                      <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
+                        <strong className={it.done ? "done" : ""}><Done it={it} />{titleOf(it)}</strong>
+                        <span className="small muted">{it.sub}{whenText(it)}{it.late ? " · lewat deadline" : ""}</span>
                       </Link>
                     ))}
                   </div>
@@ -489,8 +529,8 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   );
                 })}
                 {spans.filter((sp) => sp.lane < shownLanes).map((sp) => (
-                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${sp.it.late ? "late" : ""} ${sp.it.done ? "done" : ""} ${sp.it.plan ? "plan" : ""}`}
-                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, ...(sp.it.plan ? { borderLeftColor: scheduleColor(sp.it.color) } : { background: fill(sp.it) }) }}><Done it={sp.it} />{sp.it.title}</Link>
+                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${stCls(sp.it)} ${sp.it.plan ? "plan" : ""}`}
+                    style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, ...(sp.it.plan ? { borderLeftColor: scheduleColor(sp.it.color) } : { background: fill(sp.it) }) }}><Done it={sp.it} />{titleOf(sp.it)}</Link>
                 ))}
                 {wDays.map((d, i) => {
                   const list = dayItems(d);
@@ -498,7 +538,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   return (
                     <div key={d} className="cal-cell" style={{ gridColumn: i + 1, gridRow: shownLanes + 2 }}>
                       {list.slice(0, chipCap).map((it) => (
-                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${it.late ? "late" : ""} ${it.done ? "done" : ""} ${it.plan ? "plan" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{it.title}</Link>
+                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${stCls(it)} ${it.plan ? "plan" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{titleOf(it)}</Link>
                       ))}
                       {list.length + hidden > chipCap && <button type="button" className="cal-more" onClick={() => setSelected(d)}>+{list.length - Math.min(list.length, chipCap) + hidden} lainnya</button>}
                     </div>
@@ -517,9 +557,9 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
           <strong>{parseYmd(selected).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</strong>
           {onDay(selected).length === 0 && <span className="small muted">Tidak ada pekerjaan di tanggal ini.</span>}
           {onDay(selected).map((it) => (
-            <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : scheduleColor(it.color) }}>
-              <strong className={it.done ? "done" : ""}><Done it={it} />{it.title}</strong>
-              <span className="small muted">{it.sub}{it.start && it.end && it.start !== it.end ? ` · ${fmtShort(parseYmd(it.start))} – ${fmtShort(parseYmd(it.end))}` : " · deadline"}{it.late ? " · lewat deadline" : ""}</span>
+            <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
+              <strong className={it.done ? "done" : ""}><Done it={it} />{titleOf(it)}</strong>
+              <span className="small muted">{it.sub}{whenText(it)}{it.late ? " · lewat deadline" : ""}</span>
             </Link>
           ))}
           {sidebar}
