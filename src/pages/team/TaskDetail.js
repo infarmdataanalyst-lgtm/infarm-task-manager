@@ -14,6 +14,7 @@ import { newId, prepareAttachment } from "../../lib/images";
 import { displayUrl, normalizeUrl } from "../../lib/links";
 import { fmtDuration, isTimerRunning, stageMinutes } from "../../lib/worktime";
 import { AttachmentList, Avatar, InactiveTag, LinkList, Modal, StatusBadge, nameLabel } from "../../components/ui";
+import { TourButton } from "../../components/Tour";
 import { Select, DateInput } from "../../components/Controls";
 
 function LinksEditor({ links, onChange, label }) {
@@ -162,7 +163,7 @@ function Checklist({ task, designers, colorOf, run, readOnly }) {
     if (await run(() => actions.addChecklistItem(task.id, text.trim(), assignee))) setText("");
   };
   return (
-    <section className="stack">
+    <section className="stack" data-tour="td-checklist">
       <div className="row" style={{ gap: 12 }}>
         <h3 className="eyebrow">Checklist{task.checklist.length ? ` (${done} dari ${task.checklist.length})` : ""}</h3>
         {people.map((p) => (
@@ -209,7 +210,7 @@ function History({ task }) {
     };
   }, [task.id, task.updatedAt, task.checklist]);
   return (
-    <section className="stack">
+    <section className="stack" data-tour="td-riwayat">
       <h3 className="eyebrow">Riwayat</h3>
       {entries === null && <p className="muted">Memuat…</p>}
       {entries?.length === 0 && <p className="muted">Belum ada riwayat.</p>}
@@ -254,6 +255,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             {late && <span className="badge badge-late">Terlambat {daysLate(task)} hari</span>}
             <span className={`tag ${late ? "tag-due late" : "tag-due"}`} style={{ marginLeft: 0 }}>Deadline {fmtDay(task.dueDate)}</span>
             <div className="detail-icons">
+              <TourButton tourKey="task" />
               {!readOnly && (
                 <>
                   <button type="button" className="icon-btn icon-btn-edit" aria-label="Ubah task" title="Ubah" disabled={editing} onClick={() => setEditing(true)}><Pencil size={17} /></button>
@@ -330,14 +332,14 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
             </>
           )}
 
-          <section className="stack">
+          <section className="stack" data-tour="td-lampiran">
             <Attachments task={task} run={run} busy={busy} readOnly={readOnly} />
             {!editing && <LinkList links={task.referenceLinks} />}
           </section>
 
           <Checklist key={task.id} task={task} designers={designers} colorOf={colorOf} run={run} readOnly={readOnly} />
 
-          <section className="stack">
+          <section className="stack" data-tour="td-hasil">
             <div className="row-between">
               <h3 className="eyebrow">Link hasil desain</h3>
               {task.status === "finish" && !editingResults && !readOnly && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditingResults(true)}>Ubah</button>}

@@ -76,7 +76,16 @@ export function PageTour({ steps, onClose }) {
     const bottomRoom = isPhone() ? (popRef.current?.offsetHeight || 230) + 16 : 24;
     const room = vh - HEADER - bottomRoom;
     const fits = r.top >= HEADER && r.bottom <= vh - bottomRoom;
-    if (!fits) {
+    // Bagian di dalam pop-up (detail kartu/task) digulir di dalam isi pop-up itu, bukan halamannya (16 Des 2026).
+    const inModal = els[0].closest(".modal");
+    if (inModal) {
+      const mr = inModal.getBoundingClientRect();
+      if (isPhone()) {
+        // HP: bagian dibawa ke dekat atas pop-up supaya tidak tertutup lembar langkah di bawah.
+        const scroller = els[0].closest(".detail-body") || inModal;
+        if (r.top < mr.top + 60 || r.bottom > vh - bottomRoom) scroller.scrollBy({ top: r.top - mr.top - 110, behavior: "smooth" });
+      } else if (r.top < mr.top || r.bottom > mr.bottom) els[0].scrollIntoView({ block: r.height > mr.height / 2 ? "start" : "center", behavior: "smooth" });
+    } else if (!fits) {
       const top = r.height > room ? r.top - HEADER - 8 : r.top - HEADER - (room - r.height) / 2;
       // Jarak jauh langsung melompat supaya sorotan tidak tertinggal; jarak dekat digulir halus.
       window.scrollBy({ top, behavior: Math.abs(top) > 600 ? "auto" : "smooth" });
@@ -92,6 +101,14 @@ export function PageTour({ steps, onClose }) {
     window.addEventListener("scroll", measure, true);
     return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure, true); };
   }, [measure]);
+
+  // HP: lembar langkah pindah ke atas layar bila bagian yang disorot ada di bawah dan akan tertutup (mis. tombol di kaki pop-up).
+  const [sheetTop, setSheetTop] = useState(false);
+  useLayoutEffect(() => {
+    if (!rect || !phone || !popRef.current) return;
+    const h = popRef.current.offsetHeight;
+    setSheetTop(rect.bottom + PAD > window.innerHeight - h && rect.top - PAD > h);
+  }, [rect, phone, i]);
 
   // Posisi kotak langkah: di bawah bagian yang disorot, di atasnya bila tidak muat, atau di pojok kanan bawah layar.
   useLayoutEffect(() => {
@@ -134,7 +151,7 @@ export function PageTour({ steps, onClose }) {
       {/* Lapisan penahan: selama tur halaman tidak bisa diklik; klik di luar kotak tidak menutup tur. */}
       <div className="tour-block" aria-hidden="true" />
       {hole && <div className="tour-hole" style={hole} aria-hidden="true" />}
-      <div ref={popRef} className={`tour-pop ${phone ? "sheet" : ""}`} style={popStyle} role="dialog" aria-modal="true"
+      <div ref={popRef} className={`tour-pop ${phone ? `sheet${sheetTop ? " sheet-top" : ""}` : ""}`} style={popStyle} role="dialog" aria-modal="true"
         aria-labelledby="tour-title" aria-describedby="tour-text">
         {!phone && pos && pos.side !== "inside" && <span className={`tour-arrow ${pos.side}`} style={{ left: pos.arrow }} aria-hidden="true" />}
         <span className="tour-count" aria-live="polite">Langkah {i + 1} dari {steps.length}</span>
@@ -220,5 +237,19 @@ export function TourWelcome({ canTour, onStart, onLater }) {
         </div>
       </div>
     </Modal>
+  );
+}
+
+// Tur pop-up (16 Des 2026): tombol tanda tanya di kepala pop-up detail kartu/task. Tombol header tertutup pop-up,
+// jadi tur dimulai lewat event yang didengar TeamLayout (TOURS[tourKey]).
+export function requestTour(tourKey) {
+  window.dispatchEvent(new CustomEvent("infarm-tour", { detail: tourKey }));
+}
+
+export function TourButton({ tourKey, label = "Tur pop-up ini" }) {
+  return (
+    <button type="button" className="icon-btn icon-btn-plain tour-btn" data-tour="tur-popup" aria-label={label} title={label} onClick={() => requestTour(tourKey)}>
+      <CircleHelp size={18} aria-hidden="true" />
+    </button>
   );
 }

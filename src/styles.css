@@ -1936,6 +1936,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .tour-pop.sheet .tour-foot .btn { min-height: 44px; }
   .tour-pop.sheet .tour-dots { flex-basis: 100%; margin-bottom: 4px; }
   .tour-pop.sheet .tour-skip { margin-right: auto; }
+  .tour-pop.sheet.sheet-top { top: 0; bottom: auto; border-radius: 0 0 18px 18px; padding-top: calc(16px + env(safe-area-inset-top)); }
   .help-menu { right: -48px; }
 }
 
