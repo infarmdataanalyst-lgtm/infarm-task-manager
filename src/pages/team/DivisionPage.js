@@ -54,7 +54,7 @@ export default function DivisionPage() {
       </DashPart>
 
       <DashPart id="dv-teams" title="Kinerja tim" desc="Penyelesaian, antrean, dan ketepatan waktu tiap tim. Klik kartu untuk membuka ringkasan timnya." right={<FlowLegend />}>
-        <div className="dh-grid">
+        <div className="dh-grid" data-tour="kartu-tim">
           {r.rows.map((t) => <AreaCard key={t.key} to={`${t.summary}${search}`} title={t.name} r={{ ...t, done: t.perf.done, pct: t.perf.pct, inWeekly: t.perf.inWeekly, outWeekly: t.perf.outWeekly }} period={period} />)}
         </div>
 

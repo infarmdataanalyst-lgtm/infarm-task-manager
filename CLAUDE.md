@@ -406,6 +406,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > → **pada**, "Dipindah ke" → **Dipindahkan ke**, "jadi PIC" → **menjadi PIC**, "tapi" → tetapi, "kalau perlu" → bila perlu, "filter" → saringan, "Muat lebih banyak" → Tampilkan lebih banyak, "Aksi ini tidak diizinkan untuk akunmu" →
 > "Akun ini tidak punya akses untuk tindakan ini", "Siapa mengubah apa dan kapan" → "Daftar perubahan beserta pelaku dan waktunya", tur "Kamu sedang di …" → "Tampilan yang sedang dibuka: …", "Satu kartu satu pekerjaan" →
 > "Setiap kartu berisi satu pekerjaan", "tone" di petunjuk brief → nuansa. Teks baru mengikuti aturan ini. Istilah board/task/subtask/deadline/Request/On Progress/Delay/Finish/Export CSV tetap.
+> **16 Des 2026, sorotan tur sesuai penjelasan (laporan pemilik proyek):** langkah yang menyorot seluruh bagian Dashboard padahal hanya menjelaskan kartu kini menyorot kartunya saja
+> (`data-tour="kartu-divisi"`/`"kartu-tim"` pada `.dh-grid`, target `> *`; dulu "Kinerja divisi" ikut menyorot Kondisi divisi, "Kinerja tim" ikut menyorot tiga grafik). Langkah baru: Perbandingan tim, Pekerjaan selesai per hari
+> (divisi), Kinerja tim/Hari di tiap kolom/Selesai per bulan/Per kategori (tab Kinerja; `data-tour="an-kategori"` di Kinerja Desain). Selektor tab Sekarang/Kinerja kini `.segmented[aria-label="Ringkasan tim"]`
+> (dulu ikut mengenai ringkasan Kinerja Desain yang ber-aria-label sama sehingga sorotannya melebar). Diperiksa otomatis: tiap langkah semua tur, judul bagian yang ikut tersorot dibandingkan teks langkah.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

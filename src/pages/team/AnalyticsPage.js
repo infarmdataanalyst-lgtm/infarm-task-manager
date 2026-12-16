@@ -652,7 +652,7 @@ export default function AnalyticsPage() {
         ))}
       </section>
 
-      <section className="grid-auto-340 no-print">
+      <section className="grid-auto-340 no-print" data-tour="an-kategori">
         {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
           <div key={title} className="card card-pad stack">
             <h3 className="dh-h2">{title}</h3>
