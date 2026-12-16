@@ -22,7 +22,7 @@ export const TOURS = {
     DONE,
   ],
   desain: [
-    { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom, yang terlambat, dan yang selesai 30 hari terakhir." },
+    { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom, yang terlambat, dan yang selesai 30 hari terakhir. Kartu bisa ditekan untuk menyaring; klik lagi untuk melepas." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring deadline"]', title: "Saringan", text: "Tampilkan tugasmu saja atau semua, lalu saring per PIC dan deadline." },
     { target: '[data-tour="tentukan-pic"]', first: true, when: (c) => !c.readOnly, title: "Tentukan PIC", text: "Request baru belum punya PIC. Klik nama desainer; kartu tetap di Request sampai mulai dikerjakan." },
     { target: '[data-tour="mulai"]', first: true, when: (c) => !c.readOnly, title: "Mulai kerjakan", text: "Hanya PIC, SPV, atau Admin yang bisa memulai. Task lalu pindah ke On Progress." },
@@ -33,7 +33,7 @@ export const TOURS = {
   ],
   board: [
     { target: ".brand-slot:has(.brand-switch)", title: "Ganti tim", text: "Klik nama tim untuk pindah ke board tim lain." },
-    { target: '[aria-label="Saring tahap"]', title: "Saring per tahap", text: "Pilih tab untuk menampilkan kartu di tahap itu saja. Semua melepas saringan tahap." },
+    { target: "section.chips", title: "Kartu angka", text: "Kartu yang timbul bisa ditekan: klik untuk menampilkan kartu di tahap itu saja (kartu tampak tertekan), klik lagi untuk melepas." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartumu saja, atau saring per PIC dan kategori." },
     { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
     { target: ".filter-bar .btn-add", title: "Tambah kartu", text: "Kartu baru masuk ke kolom pertama." },
