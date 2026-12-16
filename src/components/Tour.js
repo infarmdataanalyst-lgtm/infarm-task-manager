@@ -37,8 +37,25 @@ export function resolveSteps(steps, ctx) {
   return (steps || []).filter((s) => (!s.when || s.when(ctx)) && targetsOf(s).length > 0);
 }
 
+// Bagian yang tertutup kotak gulir (kolom board yang digeser, isi pop-up, tabel lebar) tidak ikut disorot:
+// kotak sorotan dipotong ke area yang benar-benar terlihat (16 Des 2026).
+function visibleRect(el) {
+  const r = el.getBoundingClientRect();
+  let { top, left, right, bottom } = r;
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    const st = getComputedStyle(p);
+    if (/(auto|scroll|hidden|clip)/.test(st.overflow + st.overflowX + st.overflowY)) {
+      const pr = p.getBoundingClientRect();
+      top = Math.max(top, pr.top); left = Math.max(left, pr.left);
+      right = Math.min(right, pr.right); bottom = Math.max(top, Math.min(bottom, pr.bottom));
+    }
+  }
+  return { top, left, right: Math.max(left, right), bottom };
+}
+
 function unionRect(els) {
-  const rs = els.map((e) => e.getBoundingClientRect());
+  const rs = els.map(visibleRect).filter((r) => r.right > r.left && r.bottom > r.top);
+  if (!rs.length) rs.push(els[0].getBoundingClientRect());
   const top = Math.min(...rs.map((r) => r.top));
   const left = Math.min(...rs.map((r) => r.left));
   const right = Math.max(...rs.map((r) => r.right));
@@ -66,6 +83,13 @@ export function PageTour({ steps, onClose }) {
     setRect(unionRect(els));
     setPhone(isPhone());
   }, [step]);
+
+  // Selama tur, halaman diberi ruang kosong di bawah supaya bagian paling bawah tetap bisa digulir ke tengah layar
+  // (tanpa ini bagian di dasar halaman terpotong, 16 Des 2026).
+  useEffect(() => {
+    document.body.classList.add("tour-on");
+    return () => document.body.classList.remove("tour-on");
+  }, []);
 
   // Gulir ke bagian yang dibahas bila belum terlihat penuh (memperhitungkan header di atas dan lembar langkah di HP).
   useEffect(() => {
@@ -141,9 +165,16 @@ export function PageTour({ steps, onClose }) {
   }, [go, last, onClose]);
 
   if (!step) return null;
-  const hole = rect && {
-    top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2,
-  };
+  // Sorotan tidak melewati tepi layar (bingkainya tetap terlihat utuh untuk bagian yang selebar/setinggi layar).
+  const hole = rect && (() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const top = Math.max(3, rect.top - PAD);
+    const left = Math.max(3, rect.left - PAD);
+    const right = Math.min(vw - 3, rect.right + PAD);
+    const bottom = Math.min(vh - 3, rect.bottom + PAD);
+    return { top, left, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+  })();
   const popStyle = phone ? undefined : pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 };
 
   return createPortal(
@@ -160,10 +191,10 @@ export function PageTour({ steps, onClose }) {
           {step.text}
           {step.guide && <> <Link to="/tim/panduan" onClick={onClose}>Panduan penggunaan</Link>.</>}
         </p>
+        {/* Garis kemajuan di baris sendiri (16 Des 2026): dulu titik per langkah sebaris dengan tombol, sehingga tur
+            yang panjang (13 langkah) mendorong tombol Lanjut keluar kotak. */}
+        <span className="tour-progress" aria-hidden="true"><i style={{ width: `${((i + 1) / steps.length) * 100}%` }} /></span>
         <div className="tour-foot">
-          <span className="tour-dots" aria-hidden="true">
-            {steps.map((s, k) => <i key={k} className={k === i ? "on" : ""} />)}
-          </span>
           <button type="button" className="btn btn-text btn-sm tour-skip" onClick={onClose}>Lewati tur</button>
           {i > 0 && <button type="button" className="btn btn-outline btn-sm" onClick={() => go(-1)}>Kembali</button>}
           <button ref={nextRef} type="button" className="btn btn-primary btn-sm" onClick={() => (last ? onClose() : go(1))}>{last ? "Selesai" : "Lanjut"}</button>

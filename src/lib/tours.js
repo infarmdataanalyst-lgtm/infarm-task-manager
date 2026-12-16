@@ -193,7 +193,9 @@ export const TOURS = {
   kalender: [
     { target: '[aria-label="Tampilan"]', first: true, title: "Tampilan", text: "Kamu sedang di Kalender. Kembali ke tampilan lain kapan saja dari sini." },
     { target: ".tl-period", first: true, title: "Periode", text: "Pilih skala, lalu geser dengan tombol panah. Hari ini kembali ke tanggal sekarang." },
-    { target: ".cal-card", first: true, title: "Kalender", text: "Bar berarti pekerjaan dengan tanggal mulai, kotak kecil berarti hanya deadline, hijau dengan centang berarti sudah selesai. Klik angka tanggal untuk melihat daftarnya." },
+    { target: ".cal-card:not(.cal-agenda-list)", first: true, title: "Kalender", text: "Bar berarti pekerjaan dengan tanggal mulai, kotak kecil berarti hanya deadline, hijau dengan centang berarti sudah selesai. Klik angka tanggal untuk melihat daftarnya." },
+    // HP, skala Minggu: kalender tampil sebagai daftar per hari (16 Des 2026).
+    { target: ".cal-agenda-list", first: true, title: "Daftar per hari", text: "Pekerjaan minggu ini per hari. Pekerjaan yang berlangsung beberapa hari ditulis sekali di hari pertamanya. Ketuk pekerjaan untuk membukanya; pilih Bulan untuk kalender penuh." },
     { target: ".cal-layout > aside", first: true, title: "Pekerjaan di tanggal ini", text: "Daftar pekerjaan di tanggal yang dipilih. Klik untuk membukanya." },
     DONE,
   ],
