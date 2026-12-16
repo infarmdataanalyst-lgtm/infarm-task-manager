@@ -286,7 +286,7 @@ export default function DashboardPage() {
       </DashPart>
 
       <DashPart id="db-divs" title="Kinerja divisi" desc="Penyelesaian, antrean, dan ketepatan waktu tiap divisi. Klik kartu untuk membuka divisinya." right={<FlowLegend />}>
-        <div className="dh-grid">
+        <div className="dh-grid" data-tour="kartu-divisi">
           {perDiv.map((d) => <AreaCard key={d.id} to={`/tim/dashboard/divisi/${d.id}${search}`} title={d.name} sub={`${d.teams.length} tim · ${d.people} orang`} r={d.r} period={period} />)}
         </div>
         {!teams.length && <p className="empty-box">Belum ada tim yang bisa dilihat akun ini.</p>}
