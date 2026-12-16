@@ -6,6 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ExternalLink, Hand, Lock, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { AttachmentList, Avatar, InactiveTag, isInactiveName, LinkList, Modal, nameLabel } from "../../components/ui";
+import { TourButton } from "../../components/Tour";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
 import { canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
@@ -371,6 +372,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
           {lateN > 0 && <span className="badge badge-late">{lateN} subtask terlambat</span>}
           {isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
           <div className="detail-icons">
+            <TourButton tourKey="kartu" />
             {canEdit && <button type="button" className="icon-btn icon-btn-edit" aria-label="Ubah kartu" title="Ubah" onClick={onEdit}><Pencil size={17} /></button>}
             {access === "edit" && <button type="button" className="icon-btn icon-btn-delete" aria-label="Hapus kartu" title="Hapus" onClick={() => setDialog("delete")}><Trash2 size={17} /></button>}
             <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" title="Tutup" onClick={onClose}><X size={18} /></button>
@@ -568,7 +570,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
           )}
         </section>
 
-        <section className="stack">
+        <section className="stack" aria-label="Riwayat kartu">
           <h3 className="cd-h3">Riwayat</h3>
           <ol className="bd-history">
             {history.map((h) => (

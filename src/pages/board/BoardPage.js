@@ -557,7 +557,7 @@ export default function BoardPage() {
         <BoardCalendar board={board} cards={shown} colorOf={colorOf} suffix={viewSuffix} />
       )}
 
-      <div className="card card-pad-lg row-between" style={{ padding: "12px 16px" }}>
+      <div className="card card-pad-lg row-between bd-closed-row" style={{ padding: "12px 16px" }}>
         <span><strong>{q.trim() ? `Ditutup yang cocok (${closed.length} dari ${closedAll.length})` : `Ditutup (${closed.length})`}</strong> <span className="muted">· {Object.entries(CLOSED).map(([k, v]) => `${v.label} ${closed.filter((c) => c.closed === k).length}`).join(" · ")}. Kartu yang ditutup keluar dari board, alasannya tersimpan.</span></span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchive(true)}>Lihat arsip</button>
       </div>

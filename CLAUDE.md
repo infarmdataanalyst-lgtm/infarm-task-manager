@@ -389,6 +389,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (8) **Panduan**: isi selebar 760px (teks 14px, jarak baris 1,7), daftar isi tanpa kotak, menempel, bagian yang sedang dibaca ditandai (IntersectionObserver), dropdown "Untuk peranku: <peran> / Semua peran".
 > (9) **Lonceng**: ikon jenis dalam lingkaran netral, belum dibaca = titik hijau + latar sangat muda, tab bergaris bawah, Tandai semua dibaca di kanan judul (HP tetap baris sendiri). **Menu akun**: nama, lalu email · peran;
 > aksi teks bersekat (Panduan penggunaan, Salin link form request bila bisa melihat Desain, Keluar). **Menu bawah HP**: halaman aktif diberi garis kecil di bawah label.
+> **16 Des 2026, tur dilengkapi (permintaan pemilik proyek):** audit otomatis semua langkah tur per halaman dan peran (langkah hilang karena tata letak 21.x). Ditambahkan: tur **pop-up kartu** (`TOURS.kartu`) dan
+> **pop-up task Desain** (`TOURS.task`), dimulai dari tombol tanda tanya di kepala pop-up (`TourButton`/`requestTour()` di `Tour.js`, event `infarm-tour` didengar `TeamLayout`; langkah penutup `DONE_POPUP`); tur **List** board tim
+> (`TOURS.list`, dipilih `pickTour` bila `.bd-list` terlihat), **profil orang** (`TOURS.orang`), **form bantuan desain** (`TOURS.mintaDesain`); langkah **header** bersama (`HEADER`: menu utama, cari, lonceng, menu akun) di tur
+> Tugas saya, board, board Desain, dan Dashboard; board tim: tugas pribadi, tombol tepi kolom, Export CSV, arsip; Tugas saya: Kelompokkan, subtask terkunci, isi deadline, panel bantuan/komentar terpisah; Atur board: pilih board + isi
+> setiap tab (hanya tab yang terbuka); Audit: Perlu dicek, tab Pengaturan (jenis, perubahan penting, daftar); Timeline: centang tanpa jadwal di baris alat, batang ringkasan per keadaan, centang selesai di kaki.
+> `PageTour`: bagian di dalam pop-up digulir di dalam pop-up itu; di HP lembar langkah pindah ke atas (`.sheet-top`) bila bagian yang disorot ada di bawah. `TaskDetail` diberi `data-tour` td-lampiran/td-checklist/td-hasil/td-riwayat;
+> riwayat kartu `aria-label="Riwayat kartu"`; baris arsip board `.bd-closed-row`.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

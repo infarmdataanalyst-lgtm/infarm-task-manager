@@ -18,7 +18,7 @@ import { listImportantSettings } from "../../data/auditStore";
 import { describeSetting } from "../../lib/audit";
 import NotificationBell from "../../components/NotificationBell";
 import { HelpMenu, PageTour, TourWelcome, resolveSteps } from "../../components/Tour";
-import { pickTour, tourKeyFor } from "../../lib/tours";
+import { TOURS, pickTour, tourKeyFor } from "../../lib/tours";
 import { hasSeenTour, markTourSeen } from "../../data/tourSeen";
 import HeaderSearch from "../../components/HeaderSearch";
 import { boardAccess, columnOf, matchesCard } from "../../data/boardModel";
@@ -393,6 +393,15 @@ function TeamApp({ auth }) {
     return () => clearTimeout(t);
   }, [boardsLoading, allowedHere, auth.member]);
   useEffect(() => { setTour(null); }, [pathname]);
+  // Tur pop-up (detail kartu/task) dimulai dari tombol di kepala pop-up (requestTour di Tour.js).
+  useEffect(() => {
+    const onReq = (e) => {
+      const steps = resolveSteps(TOURS[e.detail], tourCtx);
+      if (steps.length) setTour(steps);
+    };
+    window.addEventListener("infarm-tour", onReq);
+    return () => window.removeEventListener("infarm-tour", onReq);
+  }, [tourCtx]);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -552,7 +561,7 @@ function TeamApp({ auth }) {
           onLater={() => { setWelcome(false); markTourSeen(auth.member); }}
           onStart={() => { setWelcome(false); markTourSeen(auth.member); setTimeout(startTour, 200); }} />
       )}
-      {tour && <PageTour key={pathname} steps={tour} onClose={() => setTour(null)} />}
+      {tour && <PageTour key={`${pathname}-${tour.length}-${tour[0]?.title}`} steps={tour} onClose={() => setTour(null)} />}
       {toast}
     </>
   );

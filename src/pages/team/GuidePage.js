@@ -157,7 +157,9 @@ const SECTIONS = [
             "Klik Lewati tur atau tekan Esc untuk berhenti kapan saja.",
           ]}
         />
-        <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), Divisi &amp; tim, Atur board, Anggota, dan Audit. Saat tampilan Timeline atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu (periode, kelompok, arti batang dan warna, pekerjaan yang belum dijadwalkan). Langkah yang tidak berlaku untuk peranmu, atau bagian yang tidak tampil di layar HP, dilewati otomatis. Menu yang sama juga membuka Panduan penggunaan ini.</p>
+        <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), profil orang, Divisi &amp; tim, Atur board, Anggota, Audit, dan form bantuan ke Tim Desain. Saat tampilan List, Timeline, atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu. Di Atur board dan Audit, tur membahas tab yang sedang terbuka. Tur Tugas saya, board, dan Dashboard juga mengenalkan header: menu utama, kotak cari, lonceng, dan menu akun.</p>
+        <p>Pop-up detail kartu dan pop-up task Desain punya tur sendiri: klik ikon tanda tanya di kepala pop-up, di samping ikon Ubah. Tur itu membahas PIC, waktu di tiap kolom, subtask per tahap atau checklist, lampiran, bantuan, komentar, riwayat, dan tombol pindah.</p>
+        <p>Langkah yang tidak berlaku untuk peranmu, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini.</p>
       </>
     ),
   },
