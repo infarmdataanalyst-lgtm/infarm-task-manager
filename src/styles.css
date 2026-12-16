@@ -989,6 +989,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .bd-board-wrap { position: relative; }
 .bd-viewbar { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .bd-pager { display: inline-flex; align-items: center; gap: 6px; }
+/* Tempat tetap untuk penggeser kolom (16 Des 2026): lebar sama di semua tampilan supaya baris saringan tidak bergeser. */
+.bd-pager-slot { display: inline-flex; justify-content: flex-end; width: 360px; }
+.bd-pager-slot.is-empty { visibility: hidden; }
+.bd-pager-slot .bd-pager { flex-wrap: nowrap; white-space: nowrap; }
 .bd-pager .btn { min-height: 32px; }
 .bd-pager-prev { padding: 0 8px; }
 .bd-pager .btn:disabled { opacity: .45; cursor: default; }

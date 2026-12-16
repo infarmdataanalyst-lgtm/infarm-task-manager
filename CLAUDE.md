@@ -351,7 +351,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (3) **Tugas saya**: keterangan tahap per baris, tombol "Deadline" di kelompok Tanpa deadline, label "Semua tugasku" bila akun belum anggota tim mana pun (mis. SPV), keadaan kosong
 > tiga langkah (`EmptyTasks`). (4) **Board tim** (`pages/board/BoardPage.js`, bukan board Desain): kotak angka diganti tab saringan `.bd-stat-tabs`; baris "Menampilkan X dari Y kartu"
 > dengan chip + "Hapus semua saringan"; wajah kartu: baris PIC (PIC subtask bila PIC kartu kosong, tag "PIC subtask"), "N komentar · N hari di tahap ini" + tombol "Pindah";
-> satu penggeser kolom `.bd-pager` di kanan pilihan tampilan (titik dan tombol bulat dihapus). (5) **Detail kartu**: tombol "Jadikan X PIC kartu" (4.1 B), tanda "bukan anggota tim" + Ganti PIC
+> satu penggeser kolom `.bd-pager` di kanan pilihan tampilan (titik dan tombol bulat dihapus); tempatnya (`.bd-pager-slot`, lebar tetap) disediakan juga di List/Timeline/Kalender supaya baris saringan tidak bergeser saat pindah tampilan. (5) **Detail kartu**: tombol "Jadikan X PIC kartu" (4.1 B), tanda "bukan anggota tim" + Ganti PIC
 > (4.4 A, hanya tampilan; PIC tidak pernah dikosongkan otomatis), deadline subtask baru dari akhir rencana tahap (4.5), `NoPeopleHint` bila tim belum punya anggota (6.2, di `CardDialogs.js`).
 > Form kartu baru: PIC "(kamu)" + keterangan terisi otomatis (4.1 A; logika bawaan tidak berubah). Dialog Pindah: kalimat jumlah + tahap, tombol "Tandai selesai dan pindah" bila semua
 > subtask penahan boleh dicentang (4.3; tetap menahan). (6) **Dashboard**: kotak Aktif dan Tertahan terpisah (`DashKpis`, prop `heldBy`), legenda Masuk/Selesai di judul grafik ringkasan
