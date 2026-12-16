@@ -4,11 +4,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ChevronDown, ChevronRight, ExternalLink, Hand, Lock, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { AttachmentList, Avatar, InactiveTag, isInactiveName, LinkList, Modal, nameLabel } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { activeStageId, canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
+import { canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog, NoPeopleHint } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -140,8 +140,8 @@ function StagePlanDialog({ board, card, run, busy, onClose }) {
 
 // Tambah subtask (9 Des 2026): tahap wajib dipilih dari semua tahap kartu (bukan hanya kolom "berjalan");
 // Tertahan bukan tahap kerja. Bawaan = tahap kartu sekarang. Tombol Tambah nonaktif sampai tahap dipilih.
-function AddSubtask({ board, card, people, me, run, busy, onClose }) {
-  const firstStage = stageIds(board).includes(card.columnId) ? card.columnId : "";
+function AddSubtask({ board, card, people, me, run, busy, onClose, stage }) {
+  const firstStage = stage && stageIds(board).includes(stage) ? stage : stageIds(board).includes(card.columnId) ? card.columnId : "";
   // 16 Des 2026 (mockup kemudahan 4.5): deadline terisi dari akhir rencana tahap yang dipilih (bila ada); tetap bisa diubah.
   const planEnd = (colId) => planOf(card, colId)?.end || "";
   const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: planEnd(firstStage), columnId: firstStage });
@@ -198,7 +198,7 @@ function GuestPanel({ card, guestPeople, canEdit, colorOf, run, busy }) {
   if (!guestPeople.length && !card.guests.length) return null;
   return (
     <section className="stack" aria-labelledby="cd-guests" style={{ gap: 8 }}>
-      <h3 id="cd-guests" className="eyebrow">Tamu kartu ini</h3>
+      <h3 id="cd-guests" className="cd-h3">Tamu kartu ini</h3>
       <span className="small muted">Tamu board hanya melihat kartu yang diundang, kartu tempat dia PIC, atau yang pernah dia komentari.</span>
       {invited.map((m) => (
         <span key={m.email} className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
@@ -237,7 +237,7 @@ function TimeSection({ board, card, col }) {
   if (board.columns.length <= MAX_BOXES) {
     return (
       <section className="stack" aria-label="Waktu di tiap kolom">
-        <h3 className="eyebrow">Waktu di tiap kolom · {state}</h3>
+        <h3 className="cd-h3">Waktu di tiap kolom · {state}</h3>
         <dl className="time-grid" style={{ gridTemplateColumns: `repeat(${board.columns.length + 1}, minmax(0, 1fr))` }}>
           {board.columns.map((c) => (
             <div key={c.id} className={c.id === card.columnId && !card.closed ? "running" : ""}>
@@ -257,7 +257,7 @@ function TimeSection({ board, card, col }) {
   return (
     <section className="stack" aria-label="Waktu di tiap kolom">
       <div className="row-between">
-        <h3 className="eyebrow">Waktu di tiap kolom · {state}</h3>
+        <h3 className="cd-h3">Waktu di tiap kolom · {state}</h3>
         <span className="small"><span className="muted">{totalLabel.replace(/^Total /, "Total ")}</span> <strong>{fmtSpan(t.total)}</strong></span>
       </div>
       <ol className="cd-steps">
@@ -319,26 +319,18 @@ export default function CardDetail({ source = null, board, boards, card, access,
   const [allHistory, setAllHistory] = useState(false);
   const [allComments, setAllComments] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [addStage, setAddStage] = useState(null);
   useEffect(() => {
     let alive = true;
     helpStatus([card.id]).then((h) => alive && setHelp(h)).catch(() => {});
     return () => { alive = false; };
   }, [card.id, card.history.length]);
 
-  const groups = [...board.columns.filter((c) => card.subtasks.some((s) => s.columnId === c.id) || (c.group !== "tertahan" && planOf(card, c.id))).map((c) => ({ id: c.id, name: c.name })),
+  // 21.06 (16 Des 2026): tahap sekarang selalu tampil walau belum punya subtask, supaya ada ajakan "Tambah subtask".
+  const groups = [...board.columns.filter((c) => card.subtasks.some((s) => s.columnId === c.id) || (c.group !== "tertahan" && (planOf(card, c.id) || (c.id === card.columnId && !card.closed)))).map((c) => ({ id: c.id, name: c.name })),
     ...(card.subtasks.some((s) => !s.columnId || !board.columns.some((c) => c.id === s.columnId)) ? [{ id: null, name: "Tanpa tahap" }] : [])];
   const subsOf = (g) => card.subtasks.filter((s) => (g.id ? s.columnId === g.id : !s.columnId || !board.columns.some((c) => c.id === s.columnId)));
   const isOpen = (g) => openGroups[g.id] ?? (g.id === card.columnId || subsOf(g).some((s) => !s.done && (isSubtaskLate(s) || g.id === card.columnId)));
-  const stageNow = activeStageId(board, card);
-  // Keterangan kepala kelompok tahap (16 Des 2026, 4.2 A): tahap depan terkunci, tahap yang dilewati tetap bisa dicentang.
-  const groupNote = (g, subs) => {
-    if (!g.id) return "";
-    if (g.id === card.columnId) return " · kolom sekarang";
-    if (g.id === stageNow) return " · tahap sebelum tertahan";
-    if (!subs.some((x) => !x.done)) return "";
-    const pos = subtaskStage(board, card, { columnId: g.id });
-    return pos === "nanti" ? " · bisa dicentang saat kartu sampai di tahap ini" : pos === "lalu" ? " · sudah dilewati, masih bisa dicentang" : "";
-  };
   const doneN = card.subtasks.filter((s) => s.done).length;
   const lateN = card.subtasks.filter(isSubtaskLate).length;
   const order = board.columns.filter((c) => c.group !== "tertahan");
@@ -446,58 +438,73 @@ export default function CardDetail({ source = null, board, boards, card, access,
           <>
             {/* Board Desain (uji coba): isi request asli dari task sumber (hanya dibaca; datanya tetap di board Desain). */}
             <section className="stack">
-              <h3 className="eyebrow">Brief</h3>
+              <h3 className="cd-h3">Brief</h3>
               <p className="small muted" style={{ margin: 0 }}>{source.requesterName} · {source.division} · {source.category}</p>
               <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{source.description || "Tidak ada brief."}</p>
             </section>
             <section className="stack">
-              <h3 className="eyebrow">Lampiran dan referensi</h3>
+              <h3 className="cd-h3">Lampiran dan referensi</h3>
               <AttachmentList task={source} />
               <LinkList links={source.referenceLinks} />
             </section>
           </>
         ) : (
         <section className="stack">
-          <h3 className="eyebrow">Deskripsi</h3>
+          <h3 className="cd-h3">Deskripsi</h3>
           <p style={{ margin: 0, color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{(origin ? origin.rest : card.description) || "Tidak ada deskripsi."}</p>
         </section>
         )}
 
         <section className="stack" aria-labelledby="cd-subs">
           <div className="row-between">
-            <h3 id="cd-subs" className="eyebrow">Subtask ({doneN} dari {card.subtasks.length})</h3>
+            <h3 id="cd-subs" className="cd-h3">Subtask <span className="cd-h3-meta">{doneN} dari {card.subtasks.length} selesai</span></h3>
             {canEdit && (
               <span className="row" style={{ gap: 6 }}>
-                <button type="button" className="btn btn-neutral btn-sm" onClick={() => setPlanOpen(true)}><CalendarDays size={14} aria-hidden="true" /> Rencana tahap</button>
-                <button type="button" className="btn btn-primary btn-sm" aria-expanded={addOpen} onClick={() => setAddOpen(!addOpen)}><Plus size={14} aria-hidden="true" /> Subtask</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPlanOpen(true)}><CalendarDays size={14} aria-hidden="true" /> Rencana tahap</button>
+                <button type="button" className="btn btn-secondary btn-sm" aria-expanded={addOpen} onClick={() => { setAddStage(null); setAddOpen(!addOpen); }}><Plus size={14} aria-hidden="true" /> Subtask</button>
               </span>
             )}
           </div>
-          {canEdit && addOpen && <AddSubtask board={board} card={card} people={people} me={me} run={run} busy={busy} onClose={() => setAddOpen(false)} />}
-          {card.subtasks.length === 0 && <p className="muted small" style={{ margin: 0 }}>Belum ada subtask. Pecah pekerjaan kartu ini menjadi langkah dengan PIC dan deadline.</p>}
-          {groups.map((g) => {
-            const subs = subsOf(g);
-            const open = isOpen(g);
-            return (
-              <div key={g.id || "none"} className="bd-group">
-                <button type="button" className="bd-group-head" aria-expanded={open} onClick={() => setOpenGroups({ ...openGroups, [g.id]: !open })}>
-                  <span className="row" style={{ gap: 8 }}>
-                    <strong>{open ? "▾" : "▸"} {g.name}</strong>
-                    {g.id && planOf(card, g.id) && <span className="bd-plan-chip"><CalendarDays size={12} aria-hidden="true" /> {fmtRange(planOf(card, g.id).start, planOf(card, g.id).end)}</span>}
-                  </span>
-                  <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{groupNote(g, subs)}</span>
-                </button>
-                {open && <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} board={board} card={card} s={s} canEdit={canEdit} people={people} colorOf={colorOf} run={run} busy={busy} />)}</ul>}
-              </div>
-            );
-          })}
+          {/* 21.06: aturan centang cukup ditulis sekali, tiap tahap yang terkunci diberi ikon gembok. */}
+          {canEdit && groups.some((g) => g.id && subtaskStage(board, card, { columnId: g.id }) === "nanti" && subsOf(g).some((x) => !x.done)) && (
+            <p className="cd-lock-note"><Lock size={13} aria-hidden="true" /> Subtask di tahap berikutnya bisa dicentang setelah kartu pindah ke tahap itu.</p>
+          )}
+          {canEdit && addOpen && <AddSubtask key={addStage || "x"} stage={addStage} board={board} card={card} people={people} me={me} run={run} busy={busy} onClose={() => setAddOpen(false)} />}
+          {card.subtasks.length === 0 && groups.length === 0 && <p className="muted small" style={{ margin: 0 }}>Belum ada subtask. Pecah pekerjaan kartu ini menjadi langkah dengan PIC dan deadline.</p>}
+          {groups.length > 0 && (
+            <div className="cd-stages">
+              {groups.map((g) => {
+                const subs = subsOf(g);
+                const open = isOpen(g);
+                const p = g.id ? planOf(card, g.id) : null;
+                const locked = !!g.id && subtaskStage(board, card, { columnId: g.id }) === "nanti" && subs.some((x) => !x.done);
+                return (
+                  <div key={g.id || "none"} className="cd-stage">
+                    <button type="button" className="cd-stage-head" aria-expanded={open} onClick={() => setOpenGroups({ ...openGroups, [g.id]: !open })}>
+                      {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+                      <strong>{g.name}</strong>
+                      {p && <span className="cd-stage-date">{fmtRange(p.start, p.end)}</span>}
+                      {g.id === card.columnId && <span className="sr-only">(tahap sekarang)</span>}
+                      <span className="cd-stage-count">
+                        {subs.length ? `${subs.filter((s) => s.done).length} dari ${subs.length}` : "belum ada subtask"}
+                        {locked && <Lock size={13} aria-label="terkunci sampai kartu pindah ke tahap ini" />}
+                      </span>
+                    </button>
+                    {open && (subs.length
+                      ? <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} board={board} card={card} s={s} canEdit={canEdit} people={people} colorOf={colorOf} run={run} busy={busy} />)}</ul>
+                      : <p className="cd-stage-empty">Tahap ini belum punya subtask.{canEdit && g.id && <> <button type="button" className="link-btn" onClick={() => { setAddStage(g.id); setAddOpen(true); }}>Tambah subtask</button></>}</p>)}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         <GuestPanel card={card} guestPeople={guestPeople} canEdit={canEdit} colorOf={colorOf} run={run} busy={busy} />
 
         {!card.privateOwner && (board.features?.bantuan || help.length > 0) && (
           <section className="stack" aria-labelledby="cd-help">
-            <h3 id="cd-help" className="eyebrow">Bantuan tim lain</h3>
+            <h3 id="cd-help" className="cd-h3">Bantuan tim lain</h3>
             {help.length === 0 && <p className="small muted" style={{ margin: 0 }}>Belum ada permintaan bantuan.</p>}
             {help.map((h) => (
               <div key={h.id} className={`bd-help-item ${h.group === "selesai" ? "done" : ""}`}>
@@ -526,7 +533,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
 
         <section className="stack" aria-labelledby="cd-com">
           <div className="row-between">
-            <h3 id="cd-com" className="eyebrow">Komentar dan masukan ({card.comments.length})</h3>
+            <h3 id="cd-com" className="cd-h3">Komentar dan masukan ({card.comments.length})</h3>
             {newComments.length > 0 && <span className="cond-badge" style={{ background: "#2563eb", color: "#fff" }}>{newComments.length} baru</span>}
           </div>
           {card.comments.length === 0 && !canComment && <p className="small muted" style={{ margin: 0 }}>Belum ada komentar.</p>}
@@ -562,7 +569,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
         </section>
 
         <section className="stack">
-          <h3 className="eyebrow">Riwayat</h3>
+          <h3 className="cd-h3">Riwayat</h3>
           <ol className="bd-history">
             {history.map((h) => (
               <li key={h.id}><Avatar name={h.actorName || "?"} color={colorOf(h.actorName)} size={18} /> <strong>{h.actorName || "sistem"}</strong> {describeHistory(h)} <span className="muted">· {fmtDateTime(h.createdAt)}</span></li>

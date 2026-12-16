@@ -3,12 +3,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, CircleAlert, Hand, Inbox, MessageSquare, ArrowLeftRight, ShieldAlert, UserRound, X } from "lucide-react";
 
+// 21.23 (16 Des 2026): ikon jenis dalam lingkaran netral; warna ikon mengikuti jenis (bukan latar berwarna).
 const KIND = {
-  komentar: { icon: MessageSquare, bg: "#2563eb" },
-  bantuan: { icon: Hand, bg: "#00843b" },
-  pic: { icon: UserRound, bg: "#7c3aed" },
-  pindah: { icon: ArrowLeftRight, bg: "#71717a" },
-  tutup: { icon: CircleAlert, bg: "#e11d48" },
+  komentar: { icon: MessageSquare, bg: "#00843b" },
+  bantuan: { icon: Hand, bg: "#b45309" },
+  pic: { icon: UserRound, bg: "#166534" },
+  pindah: { icon: ArrowLeftRight, bg: "#6b4e3d" },
+  tutup: { icon: CircleAlert, bg: "#be123c" },
   request: { icon: Inbox, bg: "#00843b" },
   pengaturan: { icon: ShieldAlert, bg: "#b45309" },
 };
@@ -58,6 +59,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
         <div className="notif-panel" role="dialog" aria-label="Notifikasi">
           <div className="notif-head">
             <strong>Notifikasi</strong>
+            {unread > 0 && <button type="button" className="link-btn notif-markall-top hide-mobile" onClick={() => onMarkAll(items.filter((n) => n.unread))}>Tandai semua dibaca</button>}
             <button type="button" className="icon-btn icon-btn-plain show-mobile" aria-label="Tutup notifikasi" onClick={() => setOpen(false)}><X size={16} /></button>
           </div>
           <div className="notif-tabs" role="tablist">
@@ -72,7 +74,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
           </div>
           {/* 14 Des 2026: dipisah dari baris judul supaya tidak menimpa tombol tutup di HP. */}
           {unread > 0 && (
-            <div className="notif-markall">
+            <div className="notif-markall show-mobile">
               <button type="button" className="btn btn-text btn-sm" onClick={() => onMarkAll(items.filter((n) => n.unread))}><CheckCheck size={15} aria-hidden="true" /> Tandai semua dibaca</button>
             </div>
           )}
@@ -88,14 +90,14 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
                 <React.Fragment key={n.id}>
                   {header}
                   <button type="button" className={`notif-item ${n.unread ? "unread" : ""}`} onClick={() => { setOpen(false); onOpen(n); }}>
-                    <span className="notif-icon" style={{ background: k.bg }} aria-hidden="true"><Icon size={15} /></span>
+                    <span className="notif-icon" style={{ color: k.bg }} aria-hidden="true"><Icon size={15} /></span>
                     <span className="notif-body">
                       <span><strong>{n.actor || "Seseorang"}</strong> {n.text}</span>
                       <span className="small"><strong>{n.card.title}</strong>{n.board?.name ? ` · ${n.board.name}` : ""}</span>
                       {n.quote && <span className="notif-quote">"{n.quote.length > 140 ? `${n.quote.slice(0, 140)}…` : n.quote}"</span>}
                       <span className="notif-time">{timeLabel(n.createdAt)}</span>
                     </span>
-                    {n.unread && <span className="notif-dot" aria-label="Belum dibaca" />}
+                    {n.unread && <span className="notif-dot" role="img" aria-label="Belum dibaca" />}
                   </button>
                 </React.Fragment>
               );

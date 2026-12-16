@@ -3,7 +3,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { BookOpen, ChevronDown, Lock, Link as LinkIcon, Download, ListChecks, LayoutDashboard, LogOut, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
+import { ChevronDown, Lock, ListChecks, LayoutDashboard, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
 import { STORAGE_MODE } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { computeIdentity, personColor, setIdentity } from "../../lib/identity";
@@ -124,23 +124,20 @@ function LoginScreen({ auth }) {
 }
 
 function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
+  // 21.23 (16 Des 2026): nama, email, dan peran dalam satu blok; aksi berupa teks bersekat garis tipis.
   const content = (
     <>
-      <div className="row" style={{ gap: 10, padding: "6px 10px 10px", borderBottom: "1px solid var(--zinc-100)", marginBottom: 4, flexWrap: "nowrap" }}>
+      <div className="acct-who">
         <Avatar name={auth.member.name} email={auth.member.email} color={auth.member.color} size={36} />
         <span style={{ minWidth: 0 }}>
-          <strong style={{ display: "block" }}>{auth.member.name} · {roleLabel(auth.member.role)}</strong>
-          <span className="small muted" style={{ overflowWrap: "anywhere" }}>{auth.email}</span>
+          <strong style={{ display: "block" }}>{auth.member.name}</strong>
+          <span className="small muted" style={{ overflowWrap: "anywhere" }}>{auth.email} · {roleLabel(auth.member.role)}</span>
         </span>
       </div>
-      {mobile && auth.designTools && (
-        <>
-          <button type="button" className="menu-item" onClick={onCopy}><LinkIcon size={16} aria-hidden="true" /> Salin link form request</button>
-          {auth.canExport && <button type="button" className="menu-item" onClick={onExport}><Download size={16} aria-hidden="true" /> Export CSV</button>}
-        </>
-      )}
-      <Link to="/tim/panduan" className="menu-item" onClick={() => onClose?.()}><BookOpen size={16} aria-hidden="true" /> Panduan penggunaan</Link>
-      <button type="button" className="menu-item" style={{ color: "var(--rose-700)" }} onClick={signOut}><LogOut size={16} aria-hidden="true" /> Keluar</button>
+      <Link to="/tim/panduan" className="menu-item" onClick={() => onClose?.()}>Panduan penggunaan</Link>
+      {auth.designTools && <button type="button" className="menu-item" onClick={() => { onCopy(); onClose?.(); }}>Salin link form request</button>}
+      {mobile && auth.designTools && auth.canExport && <button type="button" className="menu-item" onClick={onExport}>Export CSV</button>}
+      <button type="button" className="menu-item" onClick={signOut}>Keluar</button>
     </>
   );
   if (mobile) {
@@ -522,7 +519,7 @@ function TeamApp({ auth }) {
           {classic && groups.length > 1 && showSubnav && <span className="nav-sep hide-mobile" aria-hidden="true">|</span>}
           {showSubnav && (
             <nav className="subnav" aria-label={`Pilih ${group.label.toLowerCase()}`}>
-              <span className="subnav-label">{group.label}:</span>
+              <span className="sr-only">{group.label}:</span>
               {group.pages.map((k) => (
                 <Link key={k} to={ALL[k].to} className={`tab ${section === k ? "active" : ""}`} aria-current={section === k ? "page" : undefined}>{ALL[k].label}</Link>
               ))}

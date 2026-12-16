@@ -249,6 +249,20 @@ export function Modal({ labelledBy, onClose, className = "", children }) {
   );
 }
 
+// Pola dialog bersama (mockup 21.10, 16 Des 2026): judul menyebut objeknya + tombol tutup di kepala bergaris bawah,
+// isi berupa isian berlabel, tombol Batal + tombol utama di kanan bawah. Dipakai dengan <Modal className="dlg">.
+export function DialogHead({ id, title, sub, onClose }) {
+  return (
+    <div className="dlg-head">
+      <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+        <h2 id={id} className="h-section" style={{ margin: 0 }}>{title}</h2>
+        {sub && <span className="small muted">{sub}</span>}
+      </div>
+      <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" title="Tutup" onClick={onClose}><X size={18} aria-hidden="true" /></button>
+    </div>
+  );
+}
+
 // Pratinjau foto layar penuh. images: [{ name, url }]; bisa digeser dengan tombol, panah keyboard, atau geser jari.
 export function Lightbox({ images, index: startIndex = 0, onClose }) {
   const [index, setIndex] = useState(startIndex);

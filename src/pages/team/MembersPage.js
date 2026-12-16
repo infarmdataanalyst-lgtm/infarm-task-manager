@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, removeMember, renameMember, updateMember } from "../../data/members";
 import { Avatar, Modal, Pager, useAction } from "../../components/ui";
@@ -16,7 +16,7 @@ function roleOptions() {
   return ROLE_ORDER.map((r) => <option key={r} value={r}>{roleLabel(r)}</option>);
 }
 
-// Keterangan peran + tim di bawah email (9 Des 2026): siapa dia dan masuk tim mana, bukan sekadar "Sesuai tim".
+// Kolom Tim (21.18, 16 Des 2026): teks biasa, bukan pil hijau; "belum masuk tim" oranye tua supaya terlihat.
 function MemberScope({ m, boards, divisions }) {
   const a = withAccess(m, boards, divisions);
   const divName = (id) => divisions.find((d) => d.id === id)?.name || id;
@@ -24,22 +24,20 @@ function MemberScope({ m, boards, divisions }) {
   const teams = a.teams.filter((t) => t.access === "anggota");
   const guest = a.teams.filter((t) => t.access === "tamu");
   let main;
-  if (m.role === "admin") main = <span>Mengatur semua divisi, tim, dan akun</span>;
-  else if (m.role === "bod") main = <span>Melihat semua divisi tanpa mengubah apa pun</span>;
+  if (m.role === "admin") main = "Mengatur semua divisi, tim, dan akun";
+  else if (m.role === "bod") main = "Melihat semua divisi tanpa mengubah";
   else if (m.role === "spv") {
-    main = a.spvDivisions.length
-      ? <span>SPV divisi {a.spvDivisions.map((id) => <span key={id} className="tag member-team">{divName(id)}</span>)}</span>
+    main = a.spvDivisions.length ? `SPV divisi ${a.spvDivisions.map(divName).join(", ")}`
       : <span className="member-warn">Belum menjadi SPV divisi mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
   } else {
-    main = teams.length
-      ? <span>Anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>
-      : <span className="member-warn">Belum masuk tim mana pun: atur di <Link to="/tim/divisi">Divisi &amp; tim</Link></span>;
+    main = teams.length ? teams.map(teamName).join(", ")
+      : <span className="member-warn">Belum masuk tim mana pun</span>;
   }
   return (
     <span className="member-scope small">
-      {main}
-      {m.role !== "anggota" && teams.length > 0 && <span>Juga anggota tim {teams.map((t) => <span key={t.boardId} className="tag member-team">{teamName(t)}</span>)}</span>}
-      {guest.length > 0 && <span className="muted">Tamu di {guest.map((t) => teamName(t)).join(", ")}</span>}
+      <span>{main}</span>
+      {m.role !== "anggota" && teams.length > 0 && <span className="muted">Juga anggota {teams.map(teamName).join(", ")}</span>}
+      {guest.length > 0 && <span className="muted">Tamu di {guest.map(teamName).join(", ")}</span>}
     </span>
   );
 }
@@ -97,24 +95,29 @@ export default function MembersPage() {
 
   const add = async (e) => {
     e.preventDefault();
-    if (sameName(form.name) > 0) return showToast(`Nama ${form.name.trim()} sudah dipakai akun lain. Pakai nama yang berbeda, karena nama dipakai sebagai PIC.`, "error");
+    if (sameName(form.name) > 0) { showToast(`Nama ${form.name.trim()} sudah dipakai akun lain. Pakai nama yang berbeda, karena nama dipakai sebagai PIC.`, "error"); return false; }
     const ok = await run(async () => {
       await addMember(form);
       refreshAuth();
     }, `${form.name.trim()} ditambahkan.`);
     if (ok) setForm({ email: "", name: "", role: "anggota" });
+    return ok;
   };
 
   const activeTasks = (name) => tasks.filter((t) => t.pic === name && t.status !== "finish").length;
 
+  const [adding, setAdding] = useState(false);
   return (
     <>
-      <p style={{ color: "var(--zinc-700)" }}>
-        Hanya email di daftar ini yang bisa masuk dengan akun Google. Empat peran: <strong>Anggota</strong> (melihat timnya),
-        <strong>SPV</strong> (satu divisi, seperti Admin di divisinya), <strong>Direksi</strong> (melihat semua tanpa mengubah), dan <strong>Admin</strong>.
-        Tim setiap anggota dan SPV setiap divisi diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>; SPV juga bisa menambah Anggota baru di divisinya.
-        Menonaktifkan anggota langsung mengeluarkannya dari semua perangkat; task dan riwayat kerjanya tetap tersimpan.
-      </p>
+      {/* 21.18 (16 Des 2026): judul + Tambah anggota di kanan atas (dialog); saringan sebaris dengan ringkasan jumlah per peran;
+          tabel berkolom tetap Orang · Peran · Tim · Status; aktif/nonaktif lewat tautan, bukan centang yang mudah tersentuh. */}
+      <div className="pd-title-row">
+        <div className="stack" style={{ gap: 4 }}>
+          <h1 className="h-page" style={{ margin: 0 }}>Anggota</h1>
+          <p className="small muted" style={{ margin: 0 }}>Hanya email di daftar ini yang bisa masuk. Peran menentukan akses; tim diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>.</p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Tambah anggota</button>
+      </div>
 
       <div className="member-filter">
         <input className="input" type="search" placeholder="Cari nama atau email" aria-label="Cari anggota" value={filter.q} onChange={(e) => setF({ q: e.target.value })} />
@@ -131,82 +134,87 @@ export default function MembersPage() {
           <option value="aktif">Aktif</option>
           <option value="nonaktif">Nonaktif</option>
         </Select>
-      </div>
-      <div className="member-chips" role="group" aria-label="Jumlah per peran">
-        {ROLE_ORDER.map((r) => {
-          const n = allMembers.filter((m) => m.role === r).length;
-          return <button key={r} type="button" className={`chip-filter ${filter.role === r ? "on" : ""}`} aria-pressed={filter.role === r} onClick={() => setF({ role: filter.role === r ? "" : r })}>{roleLabel(r)} {n}</button>;
-        })}
-        {unsetCount > 0 && <button type="button" className={`chip-filter warn ${filter.unset ? "on" : ""}`} aria-pressed={filter.unset} onClick={() => setF({ unset: !filter.unset })}>Belum masuk tim {unsetCount}</button>}
-        <span className="small muted">{filtered.length} dari {allMembers.length} orang</span>
+        <span className="member-counts small" role="group" aria-label="Jumlah per peran (klik untuk menyaring)">
+          {ROLE_ORDER.map((r, i) => (
+            <React.Fragment key={r}>{i > 0 && " · "}
+              <button type="button" className={`link-plain ${filter.role === r ? "on" : ""}`} aria-pressed={filter.role === r} onClick={() => setF({ role: filter.role === r ? "" : r })}>{roleLabel(r)} {allMembers.filter((m) => m.role === r).length}</button>
+            </React.Fragment>
+          ))}
+          {unsetCount > 0 && <> · <button type="button" className={`link-plain warn ${filter.unset ? "on" : ""}`} aria-pressed={filter.unset} onClick={() => setF({ unset: !filter.unset })}>{unsetCount} belum masuk tim</button></>}
+        </span>
       </div>
 
-      <section className="card member-list" aria-label="Daftar anggota">
+      <section className="card member-table" aria-label="Daftar anggota">
+        <div className="mbr-row mbr-head" aria-hidden="true"><span>Orang</span><span>Peran</span><span>Tim</span><span>Status</span><span /></div>
         {!shown.length && <p className="muted card-pad">Tidak ada anggota yang cocok dengan saringan ini.</p>}
         {shown.map(({ m }) => {
           const self = m.email === me.email;
           return (
-            <div key={m.email} className={`member-row ${m.active ? "" : "inactive"}`}>
-              <Avatar name={m.name} email={m.email} color={m.color} size={36} />
-              <span className="grow member-who">
-                <span className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-                  <strong>{m.name}{self ? " (kamu)" : ""}</strong>
-                  <button type="button" className="icon-btn icon-btn-plain member-rename" aria-label={`Ganti nama ${m.name}`} title="Ganti nama" disabled={busy}
-                    onClick={() => setRenaming({ m, name: m.name })}><Pencil size={14} /></button>
+            <div key={m.email} className={`mbr-row ${m.active ? "" : "inactive"}`}>
+              <span className="mbr-who">
+                <Avatar name={m.name} email={m.email} color={m.color} size={28} />
+                <span className="stack" style={{ gap: 0, minWidth: 0 }}>
+                  <span className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
+                    <strong>{m.name}</strong>
+                    <button type="button" className="icon-btn icon-btn-plain member-rename" aria-label={`Ganti nama ${m.name}`} title="Ganti nama" disabled={busy}
+                      onClick={() => setRenaming({ m, name: m.name })}><Pencil size={13} /></button>
+                  </span>
+                  <span className="small muted mbr-email">{m.email}</span>
+                  {sameName(m.name) > 1 && <span className="small member-warn">Nama sama dengan {sameName(m.name) - 1} akun lain</span>}
+                  {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif</span>}
                 </span>
-                <span className="small muted">{m.email}</span>
-                <MemberScope m={m} boards={boards} divisions={divisions} />
-                {sameName(m.name) > 1 && <span className="small" style={{ color: "var(--amber-700, #b45309)" }}>Nama sama dengan {sameName(m.name) - 1} akun lain: PIC dan foto dengan nama ini tidak bisa dibedakan.</span>}
-                {activeTasks(m.name) > 0 && <span className="small muted">{activeTasks(m.name)} task desain aktif sebagai PIC</span>}
               </span>
-              <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
-                title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
-                onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
-                {roleOptions()}
-              </Select>
-              <label className="member-active" title={self ? "Akunmu sendiri tidak bisa dinonaktifkan" : undefined}>
-                <input type="checkbox" className="checkbox" checked={m.active} disabled={busy || self}
-                  onChange={(e) => change(m, { active: e.target.checked }, `${m.name} ${e.target.checked ? "diaktifkan" : "dinonaktifkan"}.`)} />
-                Aktif
-              </label>
-              {!m.active && (
-                <button type="button" className="icon-btn icon-btn-plain" style={{ color: "var(--rose-600)" }} aria-label={`Hapus ${m.name}`} onClick={() => setConfirmRemove(m)}>
-                  <Trash2 size={16} />
-                </button>
-              )}
+              <span>
+                <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
+                  title={self ? "Peranmu sendiri tidak bisa diubah dari sini" : undefined}
+                  onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
+                  {roleOptions()}
+                </Select>
+              </span>
+              <MemberScope m={m} boards={boards} divisions={divisions} />
+              <span className={`mbr-status ${m.active ? "on" : ""}`}>{m.active ? <><Check size={14} aria-hidden="true" /> Aktif</> : <><span className="sq" aria-hidden="true" /> Nonaktif</>}</span>
+              <span className="mbr-act">
+                {self ? <span className="small muted">akunmu</span> : (
+                  <>
+                    <button type="button" className="link-btn" disabled={busy} onClick={() => change(m, { active: !m.active }, `${m.name} ${m.active ? "dinonaktifkan" : "diaktifkan"}.`)}>{m.active ? "Nonaktifkan" : "Aktifkan"}</button>
+                    {!m.active && <button type="button" className="icon-btn icon-btn-plain" style={{ color: "var(--rose-600)" }} aria-label={`Hapus ${m.name}`} title="Hapus dari daftar" onClick={() => setConfirmRemove(m)}><Trash2 size={15} /></button>}
+                  </>
+                )}
+              </span>
             </div>
           );
         })}
         {pages > 1 && <Pager label="daftar anggota" unit="orang" pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={filtered.length} onPage={setPage} />}
       </section>
 
-      <form className="card card-pad stack" onSubmit={add} aria-labelledby="tambah-anggota">
-        <h2 id="tambah-anggota" className="h-section">Tambah anggota</h2>
-        <div className="member-form">
-          <div className="field">
-            <label className="label" htmlFor="m-email">Email Google</label>
-            <input id="m-email" className="input" type="email" required placeholder="nama@gmail.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="m-name">Nama tampilan</label>
-            <input id="m-name" className="input" required placeholder="Contoh: Rina" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="m-role">Peran</label>
-            <Select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              {roleOptions()}
-            </Select>
-          </div>
-        </div>
-        <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-start" }} disabled={busy}>
-          <UserPlus size={16} aria-hidden="true" /> Tambah
-        </button>
-        <p className="hint">
-          Bila Google Cloud (Google Auth Platform → Audience) masih berstatus Testing, tambahkan juga Gmail ini di Test users.
-          Nama bisa diganti lewat ikon pensil; PIC dan pengerja checklist yang memakai nama lama ikut diganti. Pakai nama yang berbeda untuk setiap akun. Avatar memakai foto akun Google setelah orang itu masuk; sebelum itu inisial dua huruf dengan warna otomatis.
-        </p>
-      </form>
-
+      {adding && (
+        <Modal labelledBy="tambah-anggota" onClose={() => setAdding(false)}>
+          <form className="stack-lg" onSubmit={async (e) => { if (await add(e)) setAdding(false); }}>
+            <h2 id="tambah-anggota" className="h-section">Tambah anggota</h2>
+            <div className="field">
+              <label className="label" htmlFor="m-email">Email Google</label>
+              <input id="m-email" className="input" type="email" required autoFocus placeholder="nama@gmail.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="m-name">Nama tampilan</label>
+              <input id="m-name" className="input" required placeholder="Contoh: Rina" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <span className="hint">Dipakai sebagai PIC, jadi pakai nama yang berbeda untuk setiap akun.</span>
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="m-role">Peran</label>
+              <Select id="m-role" className="select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                {roleOptions()}
+              </Select>
+              <span className="hint">Tim Anggota dan divisi SPV diatur di Divisi &amp; tim.</span>
+            </div>
+            <p className="hint" style={{ margin: 0 }}>Bila Google Cloud (Google Auth Platform › Audience) masih berstatus Testing, tambahkan juga Gmail ini di Test users.</p>
+            <div className="modal-actions">
+              <button type="button" className="btn btn-neutral" onClick={() => setAdding(false)}>Batal</button>
+              <button type="submit" className="btn btn-primary" disabled={busy}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {renaming && (
         <Modal labelledBy="ganti-nama" onClose={() => setRenaming(null)}>
           <form className="stack" onSubmit={saveName}>

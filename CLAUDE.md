@@ -367,6 +367,28 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > bayangan + tepi bawah lebih gelap, terangkat saat disentuh kursor, tampak tertekan (bayangan ke dalam, latar hijau muda) saat aktif; klik lagi = lepas. Board tim kembali memakai kartu angka (`section.chips`,
 > menggantikan tab saringan `.bd-stat-tabs` 3.1; tanpa kartu "Semua"). (2) Penggeser kolom board tim tidak lagi memakan baris: baris `.bd-pager-row` dihapus, diganti tombol tepi di dalam `.bd-board-wrap`
 > (`.bd-edge`: › hijau bulat + "+N" di tepi kanan di atas kolom yang mengintip, ‹ putih di tepi kiri setelah digeser; `position: sticky` 45vh sehingga ikut turun saat digulir; desktop saja).
+> **16 Des 2026, mockup 21 diterapkan (21.06 subtask, 21.07 List, 21.08 Timeline, 21.10, 21.11, 21.18–21.23; keputusan pemilik proyek):**
+> (1) **Pop-up kartu**: judul bagian huruf biasa (`.cd-h3`, dulu `eyebrow` HURUF BESAR); Subtask = "Subtask N dari M selesai", aturan centang ditulis sekali (ikon gembok), tahap = baris datar bersekat
+> (`.cd-stage`: chevron, nama, rentang rencana, "x dari y" + gembok bila tahap belum dicapai; tahap sekarang selalu tampil, kosong = "Tahap ini belum punya subtask. Tambah subtask" yang membuka form dengan tahap itu).
+> (2) **List board tim**: satu kartu, kelompok per kolom bisa dilipat, kolom Kartu · Keadaan · PIC · Target · Subtask · Di tahap ini (lebar tetap; `cardState()`: subtask terlambat/lewat target merah, alasan tertahan oranye),
+> judul tebal hitam, seluruh baris membuka kartu; baris subtask di List dihapus (subtask di pop-up).
+> (3) **Timeline** (`Schedule.js`, semua Timeline): baris alat di dalam kartu (Kelompokkan + "Sembunyikan … tanpa jadwal" kiri, periode kanan; ‹ label › dalam satu kotak `.tl-nav-btn`), legenda + halaman di kaki kartu,
+> "Sembunyikan yang sudah selesai" pindah ke kaki; hari ini = tanggal merah + garis merah 1px (label "Hari ini" dihapus), garis bantu putus-putus tiap Senin (skala Minggu tiap hari), arsiran akhir pekan dihapus.
+> Board tim per kartu: baris tertutup = satu batang ringkasan berwarna keadaan (`sumState`: run/wait/held/late/done, `.sum-*`), rencana tahap hanya saat baris dibuka (atau bila belum ada jadwal subtask).
+> (4) **Pola dialog** (`DialogHead` di `ui.js`, `Modal className="dlg"`, `.dlg-head/.dlg-body/.dlg-foot`): kartu baru (Nama; Kategori + Target sebaris; PIC; "Pakai N subtask bawaan …"; tombol Buat kartu),
+> Pindah (judul "Pindah <kartu>", "Sekarang di …", radio besar kolom selain kolom sekarang dengan keterangan mundur/berikutnya/lompat/alasan wajib, subtask penahan dengan gembok merah, tutup kartu = tautan
+> "Atau tutup kartu: Dihentikan · Gagal launching"; "Tandai selesai dan pindah" tetap), Minta bantuan ("Untuk kartu …"), Arsip = tabel (Kartu · Ditutup · Alasan · Buka lagi), Anggota baru (Divisi & tim).
+> (5) **Tugas saya**: satu kartu bersekat, kelompok kosong tetap tertulis ("Hari ini · tidak ada"), tim = kotak warna + teks, tahap teks biasa, deadline teks tebal ("lewat 2 hari" merah, "hari ini" oranye),
+> baris kedua "Subtask · <kartu>"; bila tugas > 30 yang dilipat hanya Nanti dan Tanpa deadline; panel kanan bersekat, status bantuan berupa teks, waktu komentar "hari ini 11.37"/"kemarin"/tanggal.
+> Saringan Semua/Hari ini/Minggu ini/Terlambat dipertahankan (usulan 21.11 nomor 1 mengubah perilaku, belum diputuskan).
+> (6) **Anggota**: judul + Tambah anggota (dialog) di kanan atas, saringan sebaris dengan jumlah per peran (tautan saring), tabel Orang · Peran · Tim · Status + tautan Nonaktifkan/Aktifkan ("akunmu" untuk akun sendiri).
+> (7) **Admin**: subnav Admin = tab bergaris bawah selebar halaman (`.subnav`; tab isi halaman `.ul-tabs`). **Divisi & tim**: divisi terpilih bergaris kiri hijau, kartu divisi (Ganti nama, SPV divisi), tabel Tim (nama → board, urutan kolom,
+> anggota, Atur board), matriks Anggota (satu kolom centang per tim, SPV tetap bisa dicentang sesuai 6.1 B), kartu Peran dihapus (ada di Panduan). **Atur board**: tab Info · Kolom · Kategori kartu · Anggota · Fitur · Hapus board
+> (`?bagian=`, bawaan Kolom; board Desain hanya Anggota) + panel "Yang diatur di tab lain"; kolom sebagai tabel (Isi = jumlah kartu, + Kolom di kanan atas). **Audit**: periode + Export CSV di kanan judul, tab bergaris bawah,
+> aksi teks tebal (bukan pil), Perlu dicek/Perubahan penting oranye tua + ikon tanpa latar baris, pelaku tanpa email (email di tooltip), seluruh baris membuka task/kartu.
+> (8) **Panduan**: isi selebar 760px (teks 14px, jarak baris 1,7), daftar isi tanpa kotak, menempel, bagian yang sedang dibaca ditandai (IntersectionObserver), dropdown "Untuk peranku: <peran> / Semua peran".
+> (9) **Lonceng**: ikon jenis dalam lingkaran netral, belum dibaca = titik hijau + latar sangat muda, tab bergaris bawah, Tandai semua dibaca di kanan judul (HP tetap baris sendiri). **Menu akun**: nama, lalu email · peran;
+> aksi teks bersekat (Panduan penggunaan, Salin link form request bila bisa melihat Desain, Keluar). **Menu bawah HP**: halaman aktif diberi garis kecil di bawah label.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

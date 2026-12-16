@@ -5,8 +5,8 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { Plus, Search, UserPlus } from "lucide-react";
-import { Avatar, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
+import { Check, Plus, Search, UserPlus } from "lucide-react";
+import { Avatar, DialogHead, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useBoards } from "../../data/useBoards";
 import { openWorkOf, removedMessage } from "../../data/boardModel";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
@@ -84,8 +84,8 @@ function NewDivisionDialog({ run, busy, onClose, onCreated }) {
   );
 }
 
-// Anggota baru langsung ke tim di divisi ini (peran Anggota). Email Anggota yang sudah terdaftar cukup ditambahkan ke timnya.
-function NewMemberForm({ teams, run, busy, preset }) {
+// Anggota baru langsung ke tim di divisi ini (peran Anggota), lewat dialog (21.19). Email Anggota yang sudah terdaftar cukup ditambahkan ke timnya.
+function NewMemberDialog({ division, teams, run, busy, preset, onClose }) {
   const [f, setF] = useState({ email: "", name: "", color: MEMBER_COLORS[0], boards: preset ? [preset] : teams[0] ? [teams[0].id] : [] });
   const toggle = (id) => setF({ ...f, boards: f.boards.includes(id) ? f.boards.filter((x) => x !== id) : [...f.boards, id] });
   const submit = async (e) => {
@@ -94,34 +94,39 @@ function NewMemberForm({ teams, run, busy, preset }) {
       await addTeamMember(f, f.boards);
       refreshAuth();
     }, `${f.name.trim() || f.email.trim()} ditambahkan ke tim.`);
-    if (ok) setF({ ...f, email: "", name: "" });
+    if (ok) onClose();
   };
   return (
-    <form className="card card-pad-lg stack" onSubmit={submit} aria-labelledby="ad-new">
-      <h2 id="ad-new" className="h-section" style={{ margin: 0 }}>Anggota baru</h2>
-      <div className="pf-grid">
-        <div className="field">
-          <label className="label" htmlFor="ad-new-email">Gmail</label>
-          <input id="ad-new-email" className="input" type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@gmail.com" />
+    <Modal labelledBy="ad-new" onClose={onClose} className="dlg">
+      <form className="dlg-form" onSubmit={submit}>
+        <DialogHead id="ad-new" title={`Anggota baru di ${division.name}`} onClose={onClose} />
+        <div className="dlg-body">
+          <div className="field">
+            <label className="label" htmlFor="ad-new-email">Gmail</label>
+            <input id="ad-new-email" className="input" type="email" required autoFocus value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@gmail.com" />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="ad-new-name">Nama</label>
+            <input id="ad-new-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nama panggilan (dipakai sebagai PIC)" />
+          </div>
+          <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="label">Tim</legend>
+            <span className="stack" style={{ gap: 6 }}>
+              {teams.map((t) => (
+                <label key={t.id} className="row" style={{ gap: 8, cursor: "pointer" }}>
+                  <input type="checkbox" className="checkbox" checked={f.boards.includes(t.id)} onChange={() => toggle(t.id)} /> {t.name.replace(/^Tim /, "")}
+                </label>
+              ))}
+            </span>
+          </fieldset>
+          <p className="small muted" style={{ margin: 0 }}>Peran: Anggota. Akun SPV, Direksi, dan Admin dibuat oleh Admin di halaman Anggota. Email Anggota yang sudah terdaftar cukup ditambahkan ke tim yang dicentang.</p>
         </div>
-        <div className="field">
-          <label className="label" htmlFor="ad-new-name">Nama</label>
-          <input id="ad-new-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nama panggilan (dipakai sebagai PIC)" />
+        <div className="modal-actions dlg-foot">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || !f.boards.length}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
         </div>
-      </div>
-      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label">Tim</legend>
-        <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          {teams.map((t) => (
-            <label key={t.id} className={`ad-team-check ${f.boards.includes(t.id) ? "on" : ""}`}>
-              <input type="checkbox" checked={f.boards.includes(t.id)} onChange={() => toggle(t.id)} /> {t.name.replace(/^Tim /, "")}
-            </label>
-          ))}
-        </span>
-      </fieldset>
-      <p className="small muted" style={{ margin: 0 }}>Peran: Anggota. Akun SPV, Direksi, dan Admin dibuat oleh Admin di halaman Anggota. Email Anggota yang sudah terdaftar cukup ditambahkan ke tim yang dicentang.</p>
-      <button type="submit" className="btn btn-primary" style={{ alignSelf: "flex-end" }} disabled={busy || !f.boards.length}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
-    </form>
+      </form>
+    </Modal>
   );
 }
 
@@ -159,27 +164,26 @@ export default function DivisionsPage() {
   const shownMembers = matchedMembers.slice(memNow * MEM_PAGE, (memNow + 1) * MEM_PAGE);
   const subtitle = (d) => {
     const n = boards.filter((b) => b.divisionId === d.id).length;
-    return [n ? `${n} tim` : "belum ada tim", d.spvEmail ? `SPV ${nameOf(d.spvEmail)}` : "SPV belum ditentukan"].join(" · ");
+    return [n ? `${n} tim` : "belum ada tim", d.spvEmail ? `SPV: ${nameOf(d.spvEmail)}` : "SPV belum ditentukan"].join(" · ");
   };
   const isMemberOf = (b, email) => b.members.some((x) => x.email === email && x.access === "anggota");
   const toggleTeam = (b, m) => run(() => setBoardMember(b, m.email, isMemberOf(b, m.email) ? null : "anggota"),
     isMemberOf(b, m.email) ? removedMessage(m.name, b.name, openWorkOf(b, cards, m.name)) : `${m.name} masuk ${b.name}.`);
 
+  const openAdd = (boardId) => { setAddTo(boardId || null); setDialog("member"); };
+  const colsText = (b) => (b.kind === "desain" ? ["Request", "On Progress", "Delay", "Finish"] : b.columns.map((c) => c.name));
+
+  // 21.19 (16 Des 2026): divisi terpilih bergaris kiri hijau; kartu divisi (nama, SPV); tim sebagai tabel dengan urutan kolom
+  // board-nya; keanggotaan berupa matriks centang per tim; penjelasan peran pindah ke Panduan penggunaan.
   return (
     <>
       {error && <LoadError title="Data gagal dimuat" message={error} onRetry={retry} />}
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
-          <h1 className="h-page" style={{ margin: 0 }}>{admin ? "Divisi, tim & anggota" : `Divisi ${div.name}: tim & anggota`}</h1>
-          <p className="small muted" style={{ margin: 0 }}>
-            Setiap tim punya satu board. Centang tim untuk mengatur anggota masuk ke tim mana; satu orang boleh di lebih dari satu tim.
-            {admin ? <> Akun SPV, Direksi, dan Admin diatur di <Link to="/tim/anggota">Anggota</Link>.</> : " Divisi lain tidak tampil."}
-          </p>
+          <h1 className="h-page" style={{ margin: 0 }}>{admin ? "Divisi, tim, dan anggota" : `Divisi ${div.name}: tim dan anggota`}</h1>
+          <p className="small muted" style={{ margin: 0 }}>Setiap tim punya satu board. Satu orang boleh menjadi anggota lebih dari satu tim.{admin ? "" : " Divisi lain tidak tampil."}</p>
         </div>
-        <span className="row" style={{ gap: 8 }}>
-          <button type="button" className="btn btn-secondary" data-tour="tim-baru" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
-          {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
-        </span>
+        {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
       </div>
 
       <div className={admin || divisions.length > 1 ? "ad-layout" : ""}>
@@ -194,75 +198,93 @@ export default function DivisionsPage() {
         )}
 
         <div className="stack-lg" style={{ minWidth: 0 }}>
-          <section className="card card-pad-lg stack" aria-labelledby="ad-div-title">
-            <div className="row-between" style={{ flexWrap: "wrap", gap: 10 }}>
-              {renaming !== null ? (
-                <form className="row" style={{ gap: 8 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => updateDivision(div, { name: renaming }), "Nama divisi diubah.")) setRenaming(null); }}>
-                  <label className="sr-only" htmlFor="ad-rename">Nama divisi</label>
-                  <input id="ad-rename" className="input" value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Simpan</button>
-                  <button type="button" className="btn btn-neutral btn-sm" onClick={() => setRenaming(null)}>Batal</button>
-                </form>
-              ) : (
-                <h2 id="ad-div-title" className="h-section" style={{ margin: 0 }}>
-                  Tim di {div.name} {admin && <button type="button" className="btn btn-text btn-sm" onClick={() => setRenaming(div.name)}>Ubah nama divisi</button>}
-                </h2>
-              )}
-              {admin ? (
-                <label className="row small" style={{ gap: 8 }}>
-                  <strong>SPV divisi</strong>
-                  <Select className="select" value={div.spvEmail || ""} disabled={busy}
-                    onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
-                    <option value="">Belum ditentukan</option>
-                    {people.filter((m) => m.active && m.role === "spv").map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
-                  </Select>
-                </label>
-              ) : <span className="small muted">SPV: {nameOf(div.spvEmail)}</span>}
-            </div>
-            {admin && !people.some((m) => m.active && m.role === "spv") && <p className="small muted" style={{ margin: 0 }}>Belum ada akun berperan SPV. Ubah peran akunnya di Anggota dulu.</p>}
-
-            {divBoards.map((b) => {
-              const open = cards.filter((c) => c.boardId === b.id && !c.closed).length;
-              const n = b.members.filter((m) => m.access === "anggota").length;
-              // 6.3 + 6.1 B (16 Des 2026): baris tim menyebut SPV; SPV tidak otomatis jadi anggota, jadi ditandai bila belum ditambahkan.
-              const spvLine = div.spvEmail ? `SPV ${nameOf(div.spvEmail)}${isMemberOf(b, div.spvEmail) ? "" : " (bukan anggota)"}` : "SPV belum ditentukan";
-              const tamu = b.members.filter((m) => m.access === "tamu").length;
-              const legacy = b.kind === "desain";
-              return (
-                <div key={b.id} className="ad-team">
-                  <span className="stack" style={{ gap: 2 }}>
-                    <strong>{b.name}</strong>
-                    <span className={`small ${n ? "muted" : "ad-team-empty"}`}>{n ? `${n} anggota` : "Belum ada anggota"}{tamu ? ` · ${tamu} tamu` : ""} · {spvLine}</span>
-                    <span className="small muted">{legacy ? "Board Request → On Progress → Delay → Finish, form request publik" : `${b.columns.length} kolom · ${open} ${b.cardLabel.toLowerCase()} aktif`}</span>
-                  </span>
-                  <span className="row" style={{ gap: 8 }}>
-                    {!n && (
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => {
-                        setAddTo(b.id);
-                        setTimeout(() => { document.getElementById("ad-new")?.scrollIntoView({ behavior: "smooth", block: "start" }); document.getElementById("ad-new-email")?.focus({ preventScroll: true }); }, 50);
-                      }}><UserPlus size={16} aria-hidden="true" /> Tambah anggota</button>
-                    )}
-                    <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
-                    <Link to={`/tim/atur-board/${b.slug}`} className="btn btn-outline btn-sm">{legacy ? "Atur anggota" : "Atur board"}</Link>
-                  </span>
-                </div>
-              );
-            })}
-            {!divBoards.length && <p className="muted small" style={{ margin: 0 }}>Divisi ini belum punya tim.</p>}
+          <section className="card ad-card ad-divhead" aria-labelledby="ad-div-title">
+            {renaming !== null ? (
+              <form className="row" style={{ gap: 8 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => updateDivision(div, { name: renaming }), "Nama divisi diubah.")) setRenaming(null); }}>
+                <label className="sr-only" htmlFor="ad-rename">Nama divisi</label>
+                <input id="ad-rename" className="input" value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Simpan</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenaming(null)}>Batal</button>
+              </form>
+            ) : (
+              <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
+                <h2 id="ad-div-title" className="ad-div-name">{div.name}</h2>
+                {admin && <button type="button" className="link-btn small" style={{ textDecoration: "underline" }} onClick={() => setRenaming(div.name)}>Ganti nama</button>}
+              </span>
+            )}
+            {admin ? (
+              <label className="row small ad-spv" style={{ gap: 10 }}>
+                <span className="muted">SPV divisi</span>
+                <Select className="select" value={div.spvEmail || ""} disabled={busy}
+                  onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
+                  <option value="">Belum ditentukan</option>
+                  {people.filter((m) => m.active && m.role === "spv").map((m) => <option key={m.email} value={m.email}>{m.name}</option>)}
+                </Select>
+              </label>
+            ) : <span className="small muted">SPV divisi: {nameOf(div.spvEmail)}</span>}
+            {admin && !people.some((m) => m.active && m.role === "spv") && <p className="small muted" style={{ margin: 0, flexBasis: "100%" }}>Belum ada akun berperan SPV. Ubah peran akunnya di Anggota dulu.</p>}
           </section>
 
-          <section className="card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
-            <div className="row-between" style={{ padding: "14px 16px 10px", flexWrap: "wrap", gap: 8 }}>
-              <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} ({divPeople.length})</h2>
-              <label className="pd-search" style={{ width: 260 }}>
-                <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
-                <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => { setQ(e.target.value); setMemPage(0); }} />
-              </label>
+          <section className="card ad-card" aria-labelledby="ad-teams-title">
+            <div className="row-between" style={{ gap: 10 }}>
+              <h2 id="ad-teams-title" className="h-section" style={{ margin: 0 }}>Tim di {div.name}</h2>
+              <button type="button" className="btn btn-secondary" data-tour="tim-baru" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
+            </div>
+            {divBoards.length ? (
+              <div className="table-scroll">
+                <table className="data-table ad-teams">
+                  <colgroup><col style={{ width: "24%" }} /><col /><col style={{ width: "22%" }} /><col style={{ width: 120 }} /></colgroup>
+                  <thead><tr><th scope="col">Tim</th><th scope="col">Kolom</th><th scope="col">Anggota</th><th scope="col"><span className="sr-only">Aksi</span></th></tr></thead>
+                  <tbody>
+                    {divBoards.map((b) => {
+                      const names = b.members.filter((m) => m.access === "anggota").map((m) => nameOf(m.email));
+                      const tamu = b.members.filter((m) => m.access === "tamu").length;
+                      const legacy = b.kind === "desain";
+                      const spvOut = div.spvEmail && !isMemberOf(b, div.spvEmail);
+                      return (
+                        <tr key={b.id}>
+                          <td>
+                            <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="ad-team-name">{b.name.replace(/^Tim /, "")}</Link>
+                            {legacy && <span className="bd-list-sub">form request publik</span>}
+                          </td>
+                          <td className="ad-cols">{colsText(b).map((c, i) => <React.Fragment key={i}>{i > 0 && <span className="muted" aria-hidden="true"> → </span>}{c}</React.Fragment>)}</td>
+                          <td>
+                            {names.length ? names.join(", ") : <span className="ad-team-empty">Belum ada anggota</span>}
+                            {(tamu > 0 || spvOut) && <span className="bd-list-sub">{[tamu ? `${tamu} tamu` : "", spvOut ? `SPV (${nameOf(div.spvEmail)}) bukan anggota` : ""].filter(Boolean).join(" · ")}</span>}
+                          </td>
+                          <td className="ad-team-act">
+                            {!names.length && <button type="button" className="btn btn-primary btn-sm" onClick={() => openAdd(b.id)}><UserPlus size={15} aria-hidden="true" /> Tambah</button>}
+                            <Link to={`/tim/atur-board/${b.slug}`} className="ad-link">{legacy ? "Atur anggota" : "Atur board"}</Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : <p className="muted small" style={{ margin: 0 }}>Divisi ini belum punya tim. Buat tim pertama dengan tombol Tim baru.</p>}
+          </section>
+
+          <section className="card ad-card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
+            <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
+              <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} <span className="muted" style={{ fontWeight: 500, fontSize: 14 }}>{divPeople.length}</span></h2>
+              <span className="row" style={{ gap: 8 }}>
+                <label className="pd-search" style={{ width: 240 }}>
+                  <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
+                  <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => { setQ(e.target.value); setMemPage(0); }} />
+                </label>
+                {divBoards.length > 0 && <button type="button" className="btn btn-secondary" onClick={() => openAdd(null)}><Plus size={16} aria-hidden="true" /> Anggota baru</button>}
+              </span>
             </div>
             <div className="table-scroll">
-              <table className="data-table ad-table">
-                <colgroup><col style={{ width: "30%" }} /><col style={{ width: "12%" }} /><col style={{ width: "44%" }} /><col style={{ width: "14%" }} /></colgroup>
-                <thead><tr><th scope="col">Nama</th><th scope="col">Peran</th><th scope="col">Tim</th><th scope="col">Status</th></tr></thead>
+              <table className="data-table ad-table ad-matrix">
+                <thead>
+                  <tr>
+                    <th scope="col">Orang</th><th scope="col">Peran</th>
+                    {divBoards.map((b) => <th key={b.id} scope="col" className="ad-mcol">{b.name.replace(/^Tim /, "")}</th>)}
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {shownMembers.map((m) => {
                     const spvHere = m.email === div.spvEmail;
@@ -270,54 +292,39 @@ export default function DivisionsPage() {
                     return (
                       <tr key={m.email} className={m.active ? "" : "inactive"}>
                         <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
-                        <td>{spvHere ? "SPV" : roleLabel(m.role)}</td>
-                        <td>
-                          {/* 6.1 B (16 Des 2026): SPV melihat semua tim otomatis, tetapi baru bisa jadi PIC setelah dicentang sebagai anggota tim. */}
-                          {spvHere && <span className="small muted" style={{ display: "block", marginBottom: 4 }}>Melihat semua tim {div.name}. Centang tim supaya bisa dipilih jadi PIC.</span>}
-                          {(
-                            <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                              {divBoards.map((b) => (
-                                <label key={b.id} className={`ad-team-check ${isMemberOf(b, m.email) ? "on" : ""}`}>
-                                  <input type="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)} /> {b.name.replace(/^Tim /, "")}
-                                </label>
-                              ))}
-                            </span>
-                          )}
+                        <td data-label="Peran">
+                          {spvHere ? "SPV" : roleLabel(m.role)}
+                          {/* 6.1 B (16 Des 2026): SPV melihat semua tim, tetapi baru bisa jadi PIC setelah dicentang sebagai anggota tim. */}
+                          {spvHere && <span className="bd-list-sub">melihat semua tim; centang supaya bisa jadi PIC</span>}
                         </td>
-                        <td>
-                          {canToggleActive ? (
-                            <button type="button" className="btn btn-text btn-sm" disabled={busy}
+                        {divBoards.map((b) => (
+                          <td key={b.id} className="ad-mcol" data-label={b.name.replace(/^Tim /, "")}>
+                            <input type="checkbox" className="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)}
+                              aria-label={`${m.name} anggota ${b.name}`} />
+                          </td>
+                        ))}
+                        <td data-label="Status">
+                          <span className={`mbr-status ${m.active ? "on" : ""}`}>{m.active ? <><Check size={14} aria-hidden="true" /> Aktif</> : <><span className="sq" aria-hidden="true" /> Nonaktif</>}</span>
+                          {canToggleActive && (
+                            <button type="button" className="link-btn small ad-toggle" disabled={busy}
                               onClick={() => run(async () => { await setMemberActive(m.email, !m.active); refreshAuth(); }, m.active ? `${m.name} dinonaktifkan.` : `${m.name} diaktifkan lagi.`)}>
-                              {m.active ? "Aktif · nonaktifkan" : "Nonaktif · aktifkan"}
+                              {m.active ? "Nonaktifkan" : "Aktifkan"}
                             </button>
-                          ) : <span className="small muted">{m.active ? "Aktif" : "Nonaktif"}</span>}
+                          )}
                         </td>
                       </tr>
                     );
                   })}
-                  {!shownMembers.length && <tr><td colSpan={4} className="muted small">Belum ada anggota di divisi ini.</td></tr>}
+                  {!shownMembers.length && <tr><td colSpan={divBoards.length + 3} className="muted small">Belum ada anggota di divisi ini.</td></tr>}
                 </tbody>
               </table>
             </div>
-            {memPages > 1 && <div style={{ padding: "8px 16px 12px" }}><Pager label={`anggota ${div.name}`} unit="orang" pageSize={MEM_PAGE} page={memNow} pages={memPages} total={matchedMembers.length} onPage={setMemPage} /></div>}
-          </section>
-
-          {divBoards.length > 0 && <NewMemberForm key={`${div.id}-${addTo || ""}`} preset={divBoards.some((b) => b.id === addTo) ? addTo : null} teams={divBoards} run={run} busy={busy} />}
-
-          <section className="card card-pad-lg" aria-labelledby="ad-roles">
-            <h2 id="ad-roles" className="h-section">Peran</h2>
-            <dl className="ad-roles">
-              {[
-                ["Anggota", "Melihat dan mengerjakan tim tempat dia dicentang, dengan saringan Tugas saya. Bisa menjadi tamu di board lain (melihat dan berkomentar)."],
-                ["SPV", "Satu per divisi. Bisa semua yang bisa dilakukan Admin, tetapi hanya di divisinya: tim, board, anggota, dan audit."],
-                ["Direksi", "Melihat semua divisi dan tim, tanpa bisa mengubah."],
-                ["Admin", "Semua, termasuk divisi baru, akun SPV/Direksi/Admin, dan pengaturan sistem."],
-              ].map(([r, d]) => <React.Fragment key={r}><dt>{r}</dt><dd>{d}</dd></React.Fragment>)}
-            </dl>
+            {memPages > 1 && <Pager label={`anggota ${div.name}`} unit="orang" pageSize={MEM_PAGE} page={memNow} pages={memPages} total={matchedMembers.length} onPage={setMemPage} />}
           </section>
         </div>
       </div>
 
+      {dialog === "member" && <NewMemberDialog division={div} preset={divBoards.some((b) => b.id === addTo) ? addTo : null} teams={divBoards} run={run} busy={busy} onClose={() => setDialog(null)} />}
       {dialog === "team" && <NewTeamDialog division={div} boards={boards.filter((b) => b.kind !== "desain")} run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(slug) => navigate(`/tim/atur-board/${slug}`)} />}
       {dialog === "division" && <NewDivisionDialog run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); setParams({ divisi: id }); }} />}
     </>

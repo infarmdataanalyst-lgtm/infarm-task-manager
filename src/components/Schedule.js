@@ -199,7 +199,8 @@ function useTip() {
 
 function Bar({ p, top, tip }) {
   const { it } = p;
-  const cls = `tl-bar ${stCls(it)} ${it.summary ? "summary" : ""}`;
+  // 21.08 (16 Des 2026): ringkasan kartu diwarnai menurut keadaannya (berjalan, tertahan, ada yang terlambat, selesai).
+  const cls = it.sumState ? `tl-bar summary sum-${it.sumState}` : `tl-bar ${stCls(it)} ${it.summary ? "summary" : ""}`;
   const title = `${titleOf(it)}${it.sub ? ` · ${it.sub}` : ""}${it.start && it.end ? ` · ${it.start} s.d. ${it.end}` : it.end ? ` · ${it.end}` : ""}`;
   const h = tip(it);
   const outStyle = p.point
@@ -217,7 +218,7 @@ function Bar({ p, top, tip }) {
   }
   return (
     <Link to={it.href || "#"} className="tl-link" {...h}>
-      <span className={cls} style={{ left: p.L, width: p.barW, top, background: fill(it) }}>{p.inside ? <><Done it={it} />{titleOf(it)}</> : <Done it={it} />}</span>
+      <span className={cls} style={{ left: p.L, width: p.barW, top, background: it.sumState ? undefined : fill(it) }}>{p.inside ? <>{it.sumState === "done" ? <Check size={12} strokeWidth={3} aria-hidden="true" className="sch-check" /> : <Done it={it} />}{titleOf(it)}</> : <Done it={it} />}</span>
       {!p.inside && label}
       <span className="sr-only">{title}</span>
     </Link>
@@ -237,11 +238,11 @@ export function PeriodBar({ toolbar = null, scales, scale, onScale, label, unit,
         <span className="segmented" role="group" aria-label="Skala">
           {scales.map(([k, l]) => <button key={k} type="button" aria-pressed={scale === k} onClick={() => onScale(k)}>{l}</button>)}
         </span>
-        <button type="button" className="btn btn-neutral btn-sm" disabled={todayDisabled} onClick={onToday}>Hari ini</button>
+        <button type="button" className="btn btn-secondary btn-sm" disabled={todayDisabled} onClick={onToday}>Hari ini</button>
         <span className="tl-nav">
-          <button type="button" className="btn btn-neutral btn-sm" aria-label={`${unit} sebelumnya`} onClick={onPrev}><ChevronLeft size={16} aria-hidden="true" /></button>
+          <button type="button" className="tl-nav-btn" aria-label={`${unit} sebelumnya`} onClick={onPrev}><ChevronLeft size={16} aria-hidden="true" /></button>
           <strong className="tl-period-label" aria-live="polite">{label}</strong>
-          <button type="button" className="btn btn-neutral btn-sm" aria-label={`${unit} berikutnya`} onClick={onNext}><ChevronRight size={16} aria-hidden="true" /></button>
+          <button type="button" className="tl-nav-btn" aria-label={`${unit} berikutnya`} onClick={onNext}><ChevronRight size={16} aria-hidden="true" /></button>
         </span>
       </div>
     </div>
@@ -316,7 +317,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
   const twoLine = narrow && scale === "minggu";
   // 7.4 (16 Des 2026): label "Hari ini" di baris tanggal; di badan timeline hanya garisnya, jadi tidak menutupi batang.
   const todayIn = todayX >= 0 && todayX < width;
-  const lab = todayIn ? 16 : 0;
+  // 21.08 (16 Des 2026): hari ini cukup tanggal merah tebal + satu garis merah tipis (tanpa label bulat).
+  const lab = 0;
   const headH = (scale === "kuartal" ? 46 : twoLine ? 40 : 32) + lab;
 
   const rendered = pageRows.map((r) => {
@@ -332,17 +334,24 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 
   return (
     <div className="stack" style={{ gap: 10 }}>
-      <PeriodBar toolbar={toolbar} scales={Object.entries(SCALES).map(([k, x]) => [k, x.label])} scale={scale} onScale={(k) => { setScale(k); setShift(0); }}
-        label={period.label} unit={SCALES[scale].label} onPrev={() => setShift(shift - 1)} onNext={() => setShift(shift + 1)} onToday={() => setShift(0)} todayDisabled={shift === 0} />
       <div className={unscheduled.length ? "tl-layout" : ""}>
         <div className="stack" style={{ gap: 10, minWidth: 0 }}>
           <div className="card tl-card" ref={boxRef}>
+            {/* 21.08 (16 Des 2026): baris alat di dalam kartu Timeline; centang sembunyikan sebaris dengan Kelompokkan. */}
+            <PeriodBar scales={Object.entries(SCALES).map(([k, x]) => [k, x.label])} scale={scale} onScale={(k) => { setScale(k); setShift(0); }}
+              label={period.label} unit={SCALES[scale].label} onPrev={() => setShift(shift - 1)} onNext={() => setShift(shift + 1)} onToday={() => setShift(0)} todayDisabled={shift === 0}
+              toolbar={<>
+                {toolbar}
+                <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
+                  <input type="checkbox" className="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
+                  Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
+                </label>
+              </>} />
             <div className="tl-scroll">
               <div className="tl-grid" style={{ width: labelW + width, "--tl-label-w": `${labelW}px` }}>
                 <div className="tl-row tl-header">
                   <div className="tl-label tl-label-head">{labelTitle}</div>
                   <div className="tl-area" style={{ width, height: headH }}>
-                    {todayIn && <span className="tl-today-label" style={{ left: Math.min(Math.max(todayX + dw / 2, 28), width - 28) }}>Hari ini</span>}
                     {months.map((m) => <span key={m.i} className="tl-month" style={{ left: m.i * dw, top: 4 + lab }}>{m.label}</span>)}
                     {days.map((d, i) => {
                       const mon = d.getDay() === 1;
@@ -358,9 +367,8 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                 </div>
                 <div className="tl-body">
                   <div className="tl-overlay" style={{ left: labelW, width }} aria-hidden="true">
-                    {days.map((d, i) => (d.getDay() === 0 || d.getDay() === 6 ? <span key={i} className="tl-weekend" style={{ left: i * dw, width: dw }} /> : null))}
-                    {/* 12 Des 2026: garis bayang putus-putus antar tanggal (Kuartal: tiap Senin supaya tidak terlalu rapat). */}
-                    {days.map((d, i) => (i > 0 && (dw >= 14 || d.getDay() === 1) ? <span key={`s${i}`} className="tl-daysep" style={{ left: i * dw }} /> : null))}
+                    {/* 21.08 (16 Des 2026): garis bantu putus-putus per minggu (tiap Senin); skala Minggu tiap hari. */}
+                    {days.map((d, i) => (i > 0 && (scale === "minggu" || d.getDay() === 1) ? <span key={`s${i}`} className="tl-daysep" style={{ left: i * dw }} /> : null))}
                     {months.slice(1).map((m) => <span key={m.i} className="tl-monthline" style={{ left: m.i * dw }} />)}
                     {todayIn && <span className="tl-today" style={{ left: todayX + dw / 2 }} />}
                   </div>
@@ -370,7 +378,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                     <div key={r.key} className={`tl-row ${r.sub ? "tl-subrow" : ""} ${r.open ? "open" : ""}`}>
                       {r.onToggle ? (
                         <div className="tl-label tl-label-click" style={{ minHeight: h }}>
-                          <button type="button" className="tl-label-btn" aria-expanded={!!r.open} onClick={r.onToggle} title={r.open ? "Klik untuk menutup subtask" : "Klik untuk melihat subtask"}>{r.label}</button>
+                          <button type="button" className="tl-label-btn" aria-expanded={!!r.open} onClick={r.onToggle} title={r.open ? "Klik untuk menutup" : "Klik untuk melihat subtask dan rencana tahap"}>{r.label}</button>
                           {r.open && r.href && <Link to={r.href} className="tl-open-link" aria-label="Buka detail" title="Buka detail"><ExternalLink size={14} aria-hidden="true" /></Link>}
                         </div>
                       ) : (
@@ -390,21 +398,35 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                 </div>
               </div>
             </div>
-          </div>
-          <div className="tl-footer">
-            <span className="row" style={{ gap: 16, flexWrap: "wrap" }}>
-            {doneIds.size > 0 && (
-              <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
-                <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
-                Sembunyikan yang sudah selesai ({doneIds.size})
-              </label>
-            )}
-            <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
-              <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
-              Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
-            </label>
-            </span>
-            {visible.length > PAGE_SIZE && <Pager label="timeline" unit={unit} pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={visible.length} onPage={setPage} />}
+            <div className="tl-footer">
+              <div className="tl-legend small muted">
+                {doneIds.size > 0 && (
+                  <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer", color: "var(--zinc-700)" }}>
+                    <input type="checkbox" className="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+                    Sembunyikan yang sudah selesai ({doneIds.size})
+                  </label>
+                )}
+                {rows.some((r) => (r.items || []).some((it) => it.sumState)) ? (
+                  <>
+                    <span><i className="lg-sum run" /> Berjalan</span>
+                    <span><i className="lg-sum held" /> Tertahan</span>
+                    <span><i className="lg-sum late" /> Ada yang terlambat</span>
+                    <span><i className="lg-sum done" /> Selesai (sampai tanggal selesai)</span>
+                  </>
+                ) : (
+                  <>
+                    <span><i className="lg-bar" /> Dikerjakan (warna PIC)</span>
+                    <span><i className="lg-held" /> {heldLegend(rows.flatMap((r) => r.items || []))}</span>
+                    <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai (sampai tanggal selesai)</span>
+                    <span><i className="lg-late" /> Lewat deadline</span>
+                  </>
+                )}
+                <span><i className="lg-point" /> Hanya deadline</span>
+                {rows.some((r) => (r.items || []).some((it) => it.plan)) && <span><i className="lg-plan" /> Rencana tahap</span>}
+                {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask dan rencana tahap</span>}
+              </div>
+              {visible.length > PAGE_SIZE && <Pager label="timeline" unit={unit} pageSize={PAGE_SIZE} page={pageNow} pages={pages} total={visible.length} onPage={setPage} />}
+            </div>
           </div>
         </div>
         {unscheduled.length > 0 && (
@@ -421,15 +443,6 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
         )}
       </div>
       {tipNode}
-      <div className="tl-legend small muted">
-        <span><i className="lg-bar" /> Dikerjakan (warna PIC, mulai sampai deadline)</span>
-        <span><i className="lg-held" /> {heldLegend(rows.flatMap((r) => r.items || []))}</span>
-        <span><i className="lg-done"><Check size={9} strokeWidth={3} aria-hidden="true" /></i> Selesai (sampai tanggal selesai)</span>
-        <span><i className="lg-late" /> Lewat deadline</span>
-        <span><i className="lg-point" /> Hanya deadline</span>
-        {rows.some((r) => (r.items || []).some((it) => it.plan)) && <span><i className="lg-plan" /> Rencana tahap</span>}
-        {rows.some((r) => r.onToggle) && <span>Klik nama di kiri untuk melihat subtask</span>}
-      </div>
     </div>
   );
 }

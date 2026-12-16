@@ -5,8 +5,8 @@
 // Akses: Admin dan Direksi semua divisi (Direksi lihat saja), SPV divisinya (ditegakkan RLS). Riwayat tidak bisa diubah siapa pun.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext, useSearchParams } from "react-router-dom";
-import { Download, RotateCcw, Search } from "lucide-react";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
+import { AlertCircle, Download, RotateCcw, Search } from "lucide-react";
 import * as actions from "../../data/taskActions";
 import { listAuditSettings, listAuditWork } from "../../data/auditStore";
 import { listDeletedCards, restoreCard } from "../../data/boardStore";
@@ -33,13 +33,16 @@ function useDebounced(value, ms = 300) {
   return v;
 }
 
-const Tone = ({ tone, children }) => <span className={`au-pill tone-${tone}`}>{children}</span>;
+// 21.21 (16 Des 2026): aksi berupa teks tebal tanpa pil berwarna; warna hanya untuk penanda Perlu dicek (oranye tua + ikon).
+// Nama pelaku sekali (email di tooltip), baris yang perlu dicek tidak diberi latar merah muda.
+const Tone = ({ children }) => <strong className="au-act">{typeof children === "string" ? children.charAt(0).toUpperCase() + children.slice(1) : children}</strong>;
 const Who = ({ name, email }) => (
-  <span className="au-who">
-    <Avatar name={name || "sistem"} email={email || undefined} size={26} />
-    <span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{name || "sistem"}</strong><span className="small muted">{email || "otomatis"}</span></span>
+  <span className="au-who" title={email || "otomatis"}>
+    <Avatar name={name || "sistem"} email={email || undefined} size={24} />
+    <strong>{name || "sistem"}</strong>
   </span>
 );
+const Flag = ({ children }) => <span className="au-flag"><AlertCircle size={13} aria-hidden="true" /> {children}</span>;
 const itemHref = (r) => (r.kind === "task" ? `/tim/task/${r.itemId}` : r.boardName === "Tugas pribadi" ? `/tim/tugas/kartu/${r.itemId}` : `/tim/board/${r.boardSlug}/kartu/${r.itemId}`);
 
 export default function AuditPage() {
@@ -49,6 +52,7 @@ export default function AuditPage() {
   const [tab, setTab] = useState(() => (TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "pekerjaan"));
   const period = useDashPeriod();
   const range = period.cmp.current;
+  const exportRef = useRef(null);
   const sub = member.role === "bod" ? "Direksi · semua divisi, lihat saja" : isAdmin(member) ? "Admin · semua divisi" : "SPV · divisimu";
 
   return (
@@ -58,14 +62,17 @@ export default function AuditPage() {
           <h1 className="h-page" style={{ margin: 0 }}>Audit</h1>
           <p className="small muted" style={{ margin: 0 }}>{sub} · riwayat ditulis otomatis oleh database dan tidak bisa diubah atau dihapus siapa pun.</p>
         </div>
+        {tab !== "terhapus" && (
+          <span className="row au-top" style={{ gap: 8 }}>
+            <PeriodControl period={period} />
+            {tab === "pekerjaan" && <button type="button" className="btn btn-secondary au-export" onClick={() => exportRef.current?.()}><Download size={16} aria-hidden="true" /> Export CSV</button>}
+          </span>
+        )}
       </div>
-      <div className="row" style={{ gap: 8, justifyContent: "space-between" }}>
-        <div className="segmented" role="group" aria-label="Bagian audit">
-          {TABS.map(([k, label]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)}>{label}</button>)}
-        </div>
-        {tab !== "terhapus" && <PeriodControl period={period} />}
-      </div>
-      {tab === "pekerjaan" && <WorkTab range={range} boards={boards} divisions={divisions} member={member} showToast={showToast} />}
+      <nav className="ul-tabs" role="tablist" aria-label="Bagian audit">
+        {TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>)}
+      </nav>
+      {tab === "pekerjaan" && <WorkTab range={range} boards={boards} divisions={divisions} member={member} showToast={showToast} exportRef={exportRef} />}
       {tab === "pengaturan" && <SettingsTab range={range} members={allMembers} member={member} showToast={showToast} initialImportant={params.get("penting") === "1"} />}
       {tab === "terhapus" && <DeletedTab allTasks={allTasks} allMembers={allMembers} boards={boards} member={member} showToast={showToast} />}
     </>
@@ -75,7 +82,8 @@ export default function AuditPage() {
 // Divisi yang boleh dilihat: Admin/Direksi semua, SPV divisinya.
 const visibleDivisions = (divisions, member) => (member.role === "spv" ? divisions.filter((d) => (member.spvDivisions || []).includes(d.id)) : divisions);
 
-function WorkTab({ range, boards, divisions, member, showToast }) {
+function WorkTab({ range, boards, divisions, member, showToast, exportRef }) {
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const dq = useDebounced(q);
   const [div, setDiv] = useState("");
@@ -121,6 +129,7 @@ function WorkTab({ range, boards, divisions, member, showToast }) {
     downloadText(`﻿${[head.map(esc).join(","), ...lines].join("\r\n")}`, `infarm-audit-pekerjaan-${new Date().toISOString().slice(0, 10)}.csv`);
     showToast(`${rows.length} perubahan diekspor.`);
   };
+  if (exportRef) exportRef.current = exportCsv;
 
   return (
     <>
@@ -144,8 +153,7 @@ function WorkTab({ range, boards, divisions, member, showToast }) {
           <option value="">Semua aksi</option>
           {WORK_ACTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </Select>
-        <label className="au-check"><input type="checkbox" className="checkbox" checked={flagOnly} onChange={(e) => setFlagOnly(e.target.checked)} /> Hanya yang perlu dicek{flagCount !== null ? ` (${flagCount})` : ""}</label>
-        <button type="button" className="btn btn-outline au-export" onClick={exportCsv}><Download size={16} aria-hidden="true" /> Export CSV</button>
+        <label className="au-check au-check-right"><input type="checkbox" className="checkbox" checked={flagOnly} onChange={(e) => setFlagOnly(e.target.checked)} /> Hanya yang perlu dicek{flagCount !== null ? ` (${flagCount})` : ""}</label>
       </div>
       <section className="card au-list" aria-label="Daftar perubahan pekerjaan" ref={listRef}>
         <div className="au-head" aria-hidden="true"><span>Waktu</span><span>Pelaku</span><span>Divisi › Tim</span><span>Pekerjaan</span><span>Aksi</span><span>Perubahan</span></div>
@@ -154,13 +162,13 @@ function WorkTab({ range, boards, divisions, member, showToast }) {
         {data?.rows.map((r) => {
           const d = describeWork(r);
           return (
-            <div key={r.key} className={`au-row ${r.flag ? "flag" : ""}`}>
+            <div key={r.key} className={`au-row ${r.itemDeleted ? "" : "click"}`} onClick={r.itemDeleted ? undefined : (e) => { if (!e.target.closest("a")) navigate(itemHref(r)); }}>
               <span className="au-when">{fmtDateTime(r.createdAt)}</span>
               <Who name={r.actorName} email={r.actorEmail} />
               <span className="small">{r.divisionName ? `${r.divisionName} › ` : ""}{r.boardName}</span>
               <span className="au-item">{r.itemDeleted ? <strong>{r.itemTitle} <span className="muted">(terhapus)</span></strong> : <Link to={itemHref(r)}>{r.itemTitle}</Link>}</span>
-              <span><Tone tone={d.tone}>{d.label}</Tone></span>
-              <span className="small au-change">{d.text}{r.flag && <span className="au-flag">Perlu dicek: {r.flag}</span>}</span>
+              <span><Tone>{d.label}</Tone></span>
+              <span className="small au-change">{d.text}{r.flag && <Flag>Perlu dicek: {r.flag}</Flag>}</span>
             </div>
           );
         })}
@@ -228,18 +236,18 @@ function SettingsTab({ range, members, member, showToast, initialImportant }) {
         {data?.rows.map((r) => {
           const d = describeSetting(r);
           return (
-            <div key={r.key} className={`au-row ${r.important ? "flag" : ""}`}>
+            <div key={r.key} className="au-row">
               <span className="au-when">{fmtDateTime(r.createdAt)}</span>
               <Who name={r.actorName} email={r.actorEmail} />
-              <span><span className="au-pill tone-n">{AREAS.find(([k]) => k === r.area)?.[1] || r.area}</span></span>
+              <span className="small">{AREAS.find(([k]) => k === r.area)?.[1] || r.area}</span>
               <span className="au-item"><strong>{r.target}</strong></span>
-              <span><Tone tone={d.tone}>{d.label}</Tone></span>
+              <span><Tone>{d.label}</Tone></span>
               <span className="small au-change">
                 {d.text && <span>{d.text}{d.changes.length ? " · " : ""}</span>}
                 {d.changes.map((c, i) => (
                   <span key={i}>{i > 0 && " · "}{c.only ? <>{c.label}: <strong>{c.after === "(kosong)" ? c.before : c.after}</strong></> : <>{c.label}: <s className="muted">{c.before}</s> → <strong>{c.after}</strong></>}</span>
                 ))}
-                {r.important && <span className="au-flag">Perubahan penting</span>}
+                {r.important && <Flag>Perubahan penting</Flag>}
               </span>
             </div>
           );
