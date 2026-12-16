@@ -248,7 +248,7 @@ function TimeSection({ board, card, col }) {
           ))}
           <div className="total"><dt>{totalLabel}</dt><dd>{fmtSpan(t.total)}</dd></div>
         </dl>
-        <p className="hint">Hari kalender, berhenti saat kartu selesai atau ditutup.</p>
+        <p className="hint">Waktu kalender (termasuk malam dan akhir pekan), berhenti saat kartu selesai atau ditutup.</p>
       </section>
     );
   }
@@ -267,7 +267,7 @@ function TimeSection({ board, card, col }) {
           const r = t.range[c.id];
           const plan = planOf(card, c.id);
           const note = st === "next" ? (plan ? fmtRange(plan.start, plan.end) : "")
-            : st === "now" ? (r ? (col?.group === "tertahan" && r.end ? fmtRange(ymd(r.start), ymd(r.end)) : `sejak ${fmtDayShort(ymd(r.start))}`) : "")
+            : st === "now" ? (r ? (col?.group === "tertahan" && r.end ? fmtRange(ymd(r.start), ymd(r.end)) : `sejak ${fmtDayShort(ymd(r.last || r.start))}`) : "")
             : c.group === "selesai" && r ? fmtDayShort(ymd(r.start))
             : r ? fmtRange(ymd(r.start), ymd(r.end) || ymd(r.start)) : "";
           const hold = t.holdMs[c.id];
@@ -282,7 +282,7 @@ function TimeSection({ board, card, col }) {
           );
         })}
       </ol>
-      <p className="hint">Hari kalender. Hari di Tertahan dihitung di tahap tempat kartu berhenti.</p>
+      <p className="hint">Waktu kalender (termasuk malam dan akhir pekan). Waktu di Tertahan dihitung di tahap tempat kartu berhenti.</p>
     </section>
   );
 }
@@ -343,7 +343,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
   const creator = allMembers.find((m) => m.email === card.createdBy)?.name || card.history.find((h) => h.action === "dibuat")?.actorName || card.createdBy || "";
   const otherPics = [...new Set(card.subtasks.map((s) => s.pic).filter((n) => n && n !== card.pic))];
   // 16 Des 2026 (mockup kemudahan 4.1 B): PIC kartu kosong → tampilkan PIC subtask yang berjalan + tombol jadikan PIC kartu.
-  const subPic = !card.pic && !card.privateOwner ? (currentSubtask(card)?.pic || card.subtasks.find((x) => !x.done && x.pic)?.pic || "") : "";
+  const subPic = !card.pic && !card.privateOwner ? (currentSubtask(card, board)?.pic || card.subtasks.find((x) => !x.done && x.pic)?.pic || "") : "";
   // 4.4 A: PIC yang sudah bukan anggota tim tetap tertulis, diberi tanda dan ajakan mengganti (akun nonaktif sudah punya tanda sendiri).
   const picOutside = !!card.pic && !card.privateOwner && !card.closed && !isInactiveName(card.pic) && !people.some((p) => p.name === card.pic);
   const plan = planOf(card, card.columnId);
@@ -517,7 +517,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
                   </span>
                 </span>
                 <span className="small muted">ke <strong>{h.targetName}</strong> · diminta {h.createdByName}{h.createdAt ? `, ${fmtDayShort(toYmd(new Date(h.createdAt)))}` : ""} · {h.pic ? `PIC ${h.pic}` : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}</span>
-                {(h.resultLinks.length > 0 || h.resultNote) && <span className="eyebrow" style={{ fontSize: 11 }}>Hasil</span>}
+                {(h.resultLinks.length > 0 || h.resultNote) && <span className="cd-h3" style={{ fontSize: 13 }}>Hasil</span>}
                 {h.resultLinks.map((l, i) => (
                   <a key={l.id || i} className="help-result" href={l.url} target="_blank" rel="noopener noreferrer">
                     <LinkIcon size={14} aria-hidden="true" />

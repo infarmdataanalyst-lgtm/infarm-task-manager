@@ -2320,3 +2320,13 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 960px) { .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; } .guide-toc { position: static; } }
 .ab-members li > .ctl-btn { flex: 0 0 auto !important; width: 240px; margin-left: auto; } .ab-members li > strong { flex: 1 1 auto; } @media (max-width: 720px) { .ab-members li > .ctl-btn { width: 150px; } }
 body.tour-on { padding-bottom: 60vh; }
+
+/* 16 Des 2026, kejanggalan develop: tab lonceng tetap satu baris (dulu Bantuan/Pengaturan turun ke baris kedua),
+   judul header panjang ("Product Development › Produk Baru") diperkecil supaya tidak terpotong,
+   label kelompok Tugas saya yang kosong tidak berwarna. */
+.notif-panel { width: 460px; }
+.notif-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 14px; }
+.notif-tabs::-webkit-scrollbar { display: none; }
+.notif-tabs button { flex: none; white-space: nowrap; }
+@media (max-width: 720px) { .notif-panel { width: auto; } }
+@media (min-width: 721px) { .app-header:not(.classic) .brand-heading.long { font-size: 14.5px; } .app-header:not(.classic) .brand-heading.xlong { font-size: 13px; } }

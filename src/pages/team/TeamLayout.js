@@ -179,7 +179,7 @@ const DESIGN_PAGES = ["kanban"];
 // Kotak cari di header hanya di halaman kanban (board Desain dan board tim): menyaring task/kartu di board itu.
 // 10 Des 2026: kotak cari tampil di semua halaman (header tidak berubah); di halaman lain mencari kartu dan task di semua board.
 const searchHint = (section) => (section === "kanban" ? "Cari judul, brief, requester, atau divisi"
-  : section.startsWith("board:") ? "Cari kartu, subtask, PIC, deskripsi, atau komentar" : "Cari kartu atau task di semua board");
+  : section.startsWith("board:") ? "Cari kartu, subtask, PIC, atau komentar" : "Cari kartu atau task di semua board");
 
 // Menu utama (desktop: tab; HP: menu bawah). Kelompok berisi > 1 halaman menampilkan pilihan tim di bawahnya,
 // mis. Kanban → Semua tim · Desain · Prodev (8 Des 2026). Kelompok satu halaman langsung membuka halaman itu.
@@ -271,7 +271,7 @@ function TeamApp({ auth }) {
       const ch = d.changes[0];
       const val = ch ? (ch.only ? `: ${ch.after}` : `: ${ch.before} → ${ch.after}`) : "";
       return { id: `p-${r.id}`, kind: "pengaturan", actor: r.actorName || "sistem", text: `${d.label.toLowerCase()}${val}`,
-        quote: null, card: { id: `p-${r.id}`, title: r.target }, board: { name: "Riwayat pengaturan" }, createdAt: r.createdAt, unread: !settingsSeen || r.createdAt > settingsSeen };
+        quote: null, card: { id: `p-${r.id}`, title: (r.target || "").replace(/\s*\([^()]*@[^()]*\)/g, "") }, board: { name: "Riwayat pengaturan" }, createdAt: r.createdAt, unread: !settingsSeen || r.createdAt > settingsSeen };
     });
     return [...base, ...settings].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   }, [cardReads.ready, cardReads.readAt, boardCards, boards, auth.member, help.list, requestTasks, isNew, important, settingsSeen]);

@@ -410,6 +410,13 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (`data-tour="kartu-divisi"`/`"kartu-tim"` pada `.dh-grid`, target `> *`; dulu "Kinerja divisi" ikut menyorot Kondisi divisi, "Kinerja tim" ikut menyorot tiga grafik). Langkah baru: Perbandingan tim, Pekerjaan selesai per hari
 > (divisi), Kinerja tim/Hari di tiap kolom/Selesai per bulan/Per kategori (tab Kinerja; `data-tour="an-kategori"` di Kinerja Desain). Selektor tab Sekarang/Kinerja kini `.segmented[aria-label="Ringkasan tim"]`
 > (dulu ikut mengenai ringkasan Kinerja Desain yang ber-aria-label sama sehingga sorotannya melebar). Diperiksa otomatis: tiap langkah semua tur, judul bagian yang ikut tersorot dibandingkan teks langkah.
+> **16 Des 2026, kejanggalan di website develop (penelusuran pemilik proyek; daftar divisi/kategori form publik sengaja tidak diubah):** (1) Kinerja Desain › Request per divisi/kategori
+> ikut menghitung nilai di luar daftar form (mis. divisi "Product Development" dari request bantuan; dulu dibuang sehingga kosong). (2) Wajah kartu "Sekarang:" tidak lagi memilih subtask di tahap yang
+> belum dicapai kartu (`currentSubtask(card, board)`). (3) Waktu di tiap kolom: "sejak" = masuk terakhir ke kolom itu (`range[col].last`), keterangan "Waktu kalender (termasuk malam dan akhir pekan)".
+> (4) Ringkasan tim › Pekerjaan per orang: baris "Belum ada PIC" untuk pekerjaan tanpa PIC (`withNoPic` di `teamOverview.js`). (5) Judul header "Divisi › Tim" panjang diperkecil (`.brand-heading.long/.xlong`)
+> + tooltip nama lengkap; placeholder cari board tim dipersingkat; tab lonceng satu baris (panel 460px, tab "Request desain" → "Request", sisa digeser); label Terlambat di Tugas saya tidak merah bila kosong.
+> (6) Teks: aksi Audit di luar pilihan saringan diberi label baku ("Subtask ditambahkan", dll.), "Masuk tahap ini hari ini", "sedang dikerjakan", judul "Task selesai per hari" dan "Hasil" tidak lagi
+> huruf besar semua, judul tab form publik "· Infarm Task Manager", notifikasi pengaturan tanpa email.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

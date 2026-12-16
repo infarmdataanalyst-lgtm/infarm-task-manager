@@ -215,8 +215,8 @@ const SECTIONS = [
         <Points
           items={[
             "Isinya dari kartu yang Anda ikuti (Anda PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindahkan atau ditutup, Anda dijadikan PIC kartu atau subtask, dan bantuan yang Anda minta sudah selesai (beserta jumlah link hasil). Beberapa komentar atau penugasan di kartu yang sama digabung menjadi satu baris (mis. \"menulis 5 komentar baru\").",
-            "Request desain baru: anggota Tim Desain, SPV Marketing, dan Admin menerima notifikasi setiap request yang masuk dari form (tab Request desain). Klik untuk membuka task di board Desain; notifikasi itu terbaca setelah task dibuka. Direksi tidak menerimanya.",
-            "Pilih Belum dibaca, Semua, Request desain, Komentar, atau Bantuan. Setiap baris diawali ikon jenisnya (komentar, pindah, bantuan, penugasan) dan, untuk komentar, kutipan isinya; yang belum dibaca bertitik hijau. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca (kanan atas panel) menghapus angka merah. Panel memuat 30 hari terakhir, 20 baris pertama lalu Tampilkan lebih banyak.",
+            "Request desain baru: anggota Tim Desain, SPV Marketing, dan Admin menerima notifikasi setiap request yang masuk dari form (tab Request). Klik untuk membuka task di board Desain; notifikasi itu terbaca setelah task dibuka. Direksi tidak menerimanya.",
+            "Pilih Belum dibaca, Semua, Request, Komentar, Bantuan, atau Pengaturan (hanya Admin). Setiap baris diawali ikon jenisnya (komentar, pindah, bantuan, penugasan) dan, untuk komentar, kutipan isinya; yang belum dibaca bertitik hijau. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca (kanan atas panel) menghapus angka merah. Panel memuat 30 hari terakhir, 20 baris pertama lalu Tampilkan lebih banyak.",
             "Di board, kartu dengan komentar yang belum dibaca diberi garis biru dan label N komentar baru. Di detail kartu, komentar itu disorot biru di bawah pemisah Belum dibaca.",
             "Bagian Komentar dan masukan di detail kartu menampilkan 3 komentar terbaru (ditambah semua yang belum dibaca). Klik Tampilkan N komentar sebelumnya untuk melihat semuanya.",
             "Status dibaca dicatat per akun: membuka kartu tidak menghilangkan tanda untuk orang lain. Kartu dianggap dibaca saat detailnya dibuka.",
@@ -242,7 +242,7 @@ const SECTIONS = [
         <p>Alur kerja harian:</p>
         <Steps
           items={[
-            "Request baru masuk ke lonceng notifikasi (tab Request desain). Kartu yang belum pernah dibuka akun ini diberi tanda Baru di kolom Request.",
+            "Request baru masuk ke lonceng notifikasi (tab Request). Kartu yang belum pernah dibuka akun ini diberi tanda Baru di kolom Request.",
             "Tentukan PIC dengan tombol nama desainer di kartu. PIC bisa diganti selama kartu masih di Request.",
             "PIC klik Mulai kerjakan untuk memindahkan kartu ke On Progress. Hanya PIC sendiri atau SPV/Admin yang bisa memulai task milik orang lain.",
             "Pindahkan kartu dengan menggeser (desktop) atau tombol Pindah ke… (desktop dan HP). Saat ke Delay, alasan boleh ditulis. Saat ke Finish, isi link hasil bila ada.",

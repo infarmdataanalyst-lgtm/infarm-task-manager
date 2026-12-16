@@ -187,7 +187,7 @@ export default function RequestPage() {
     setFormKey((k) => k + 1);
   };
 
-  useDocumentTitle(sent ? "Request sudah masuk" : "Request desain", "infarm.id");
+  useDocumentTitle(sent ? "Request sudah masuk" : "Request desain");
 
   return (
     <>

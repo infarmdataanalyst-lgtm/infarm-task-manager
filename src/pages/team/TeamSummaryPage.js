@@ -125,17 +125,17 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
             </section>
           </div>
 
-          <PartHead id="ts-part-people" title="Pekerjaan per orang" desc="Yang sedang dipegang tiap PIC saat ini. Kinerja per periode ada di tab Kinerja." />
+          <PartHead id="ts-part-people" title="Pekerjaan per orang" desc="Pekerjaan yang sedang dikerjakan tiap PIC saat ini. Kinerja per periode ada di tab Kinerja." />
           <div className="db-grid one">
             <section className="card card-pad-lg stack" aria-label="Pekerjaan per orang saat ini">
-              {info.people.length === 0 ? <p className="muted" style={{ margin: 0 }}>Belum ada pekerjaan ber-PIC yang belum selesai.</p> : (
+              {info.people.length === 0 ? <p className="muted" style={{ margin: 0 }}>Tidak ada pekerjaan yang belum selesai.</p> : (
                 <div className="table-scroll">
                   <table className="data-table">
                     <thead><tr><th scope="col">PIC</th><th scope="col">{info.waitLabel}</th><th scope="col">{info.activeLabel}</th><th scope="col">{info.heldLabel}</th><th scope="col">Terlambat</th></tr></thead>
                     <tbody>
                       {info.people.map((p) => (
-                        <tr key={p.name}>
-                          <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong>{notInTeam(p.name) && <span className="badge badge-muted" title="Sudah dikeluarkan dari tim ini. Ganti PIC pekerjaannya di board.">bukan anggota tim</span>}</span></td>
+                        <tr key={p.name || "-"}>
+                          <td>{p.noPic ? <span className="muted"><em>Belum ada PIC</em></span> : <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={p.name} color={colorOf(p.name)} size={22} /><strong>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</strong>{notInTeam(p.name) && <span className="badge badge-muted" title="Sudah dikeluarkan dari tim ini. Ganti PIC pekerjaannya di board.">bukan anggota tim</span>}</span>}</td>
                           <td>{p.request}</td><td>{p.active}</td>
                           <td style={{ color: p.held ? "#c2410c" : undefined }}>{p.held}</td>
                           <td>{p.late ? <span className="badge badge-late">{p.late}</span> : 0}</td>
