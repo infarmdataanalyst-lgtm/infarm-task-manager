@@ -573,7 +573,7 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .account-btn .name, .account-btn .chev { display: none; }
   .page { padding-bottom: 96px; }
   .tabs.hide-mobile { display: none; }
-  .chips { overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; }
+  .chips { overflow-x: auto; margin: 0 -16px; padding: 4px 16px 10px; }
   .chip { flex: 0 0 auto; padding: 8px 12px; }
   .filter-bar .select { flex: 1 1 100%; }
   .scroll-row { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; }
@@ -1553,10 +1553,31 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .mv-block-list li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #fff; border: 1px solid #fde3c8; border-radius: 8px; }
 
 /* Kartu angka board tim sebagai saringan (10 Des 2026) */
-.chip-btn { font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
-.chip-btn:hover { border-color: var(--brand-primary); }
-.chip-btn[aria-pressed="true"] { border-color: var(--brand-primary); background: var(--brand-surface); box-shadow: inset 0 0 0 1px var(--brand-primary); }
-.chip-btn.late[aria-pressed="true"] { border-color: var(--rose-600); background: var(--rose-50); box-shadow: inset 0 0 0 1px var(--rose-600); }
+/* Kartu angka yang bisa diklik (16 Des 2026, mockup Page 25 pilihan D): timbul seperti tombol (bayangan + tepi bawah lebih gelap),
+   terangkat saat disentuh kursor, tampak tertekan saat aktif. Board Desain dan board tim. */
+.chip-btn { font: inherit; text-align: left; cursor: pointer; border-color: #dfe5d8; border-bottom: 3px solid #cfd8c6;
+  box-shadow: 0 6px 14px rgb(24 60 30 / .12), 0 2px 4px rgb(24 60 30 / .08); transform: translateY(-2px);
+  transition: transform .12s, box-shadow .12s, border-color .12s, background .12s; }
+.chip-btn.late { border-color: var(--rose-200); border-bottom-color: #fda4af; }
+.chip-btn:hover { transform: translateY(-4px); border-color: var(--brand-primary); box-shadow: 0 10px 22px rgb(24 60 30 / .18), 0 3px 6px rgb(24 60 30 / .1); }
+.chip-btn:active { transform: translateY(1px); }
+.chip-btn:focus-visible { outline: 3px solid rgb(0 132 59 / .35); outline-offset: 2px; }
+.chip-btn[aria-pressed="true"] { transform: translateY(1px); border: 2px solid var(--brand-primary); background: #e8f6ec; box-shadow: inset 0 2px 6px rgb(0 80 35 / .18); }
+.chip-btn[aria-pressed="true"] .label { color: #00632c; font-weight: 600; }
+.chip-btn.late[aria-pressed="true"] { border-color: var(--rose-600); background: var(--rose-50); box-shadow: inset 0 2px 6px rgb(190 18 60 / .18); }
+.chip-btn.late[aria-pressed="true"] .label { color: var(--rose-700); }
+.chips:has(.chip-btn) { padding-top: 2px; }
+/* Tombol tepi penggeser kolom board tim (16 Des 2026): menempel di tepi board, tidak memakan baris. */
+.bd-edge { position: absolute; top: 0; bottom: 0; width: 0; z-index: 4; pointer-events: none; }
+.bd-edge.right { right: 30px; }
+.bd-edge.left { left: 22px; }
+.bd-edge-btn { pointer-events: auto; position: sticky; top: 45vh; margin-top: 56px; transform: translateX(-50%); width: 44px; height: 44px; border-radius: 999px;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; border: 1px solid var(--zinc-200); background: #fff; color: var(--text);
+  box-shadow: 0 6px 16px rgb(0 0 0 / .18); cursor: pointer; font: inherit; }
+.bd-edge-btn.primary { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; width: 48px; height: 48px; }
+.bd-edge-btn:hover { filter: brightness(1.06); box-shadow: 0 8px 20px rgb(0 0 0 / .22); }
+.bd-edge-btn:focus-visible { outline: 3px solid rgb(0 132 59 / .35); outline-offset: 2px; }
+.bd-edge-n { font-size: 10px; font-weight: 700; line-height: 1; margin-top: -2px; }
 .chip-btn:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 
 /* Header tetap (10 Des 2026): judul halaman di slot berlebar tetap, jadi menu, cari, jam, lonceng, dan akun tidak bergeser

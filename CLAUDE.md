@@ -363,6 +363,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > legenda di Kalender. Alur board Desain tidak diubah. (9) **Panduan**: bagian pertama "Mulai di sini untuk Anggota" (5 langkah, `.guide-start`); tur board punya langkah aturan centang.
 > **16 Des 2026, baris saringan board tim (masukan pemilik proyek):** tombol tambah kartu (mis. "Usulan produk") kembali sebaris di paling kanan setelah Export CSV (dulu turun ke baris kedua karena baris penuh).
 > Penggeser kolom (`ColumnPager`) pindah dari baris tampilan ke baris sendiri tepat di atas kolom board, rata kanan (`.bd-pager-row`; hanya tampilan Board dan bila kolom > `MAX_FIT`; kosong = disembunyikan).
+> **16 Des 2026, kartu angka timbul + tombol tepi kolom (mockup Page 25 pilihan D, keputusan pemilik proyek):** (1) Kartu angka yang bisa diklik (`.chip-btn`, board Desain dan board tim) tampak timbul:
+> bayangan + tepi bawah lebih gelap, terangkat saat disentuh kursor, tampak tertekan (bayangan ke dalam, latar hijau muda) saat aktif; klik lagi = lepas. Board tim kembali memakai kartu angka (`section.chips`,
+> menggantikan tab saringan `.bd-stat-tabs` 3.1; tanpa kartu "Semua"). (2) Penggeser kolom board tim tidak lagi memakan baris: baris `.bd-pager-row` dihapus, diganti tombol tepi di dalam `.bd-board-wrap`
+> (`.bd-edge`: › hijau bulat + "+N" di tepi kanan di atas kolom yang mengintip, ‹ putih di tepi kiri setelah digeser; `position: sticky` 45vh sehingga ikut turun saat digulir; desktop saja).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

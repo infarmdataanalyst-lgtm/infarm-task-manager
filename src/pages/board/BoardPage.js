@@ -174,12 +174,26 @@ function ColumnPager({ scrollEl, columns }) {
   };
   if (view.start && view.end) return null; // semua kolom sudah terlihat
   const step = Math.max(1, view.last - view.first + 1);
+  const range = `Kolom ${view.first + 1}–${view.last + 1} dari ${columns.length}`;
+  // Tombol tepi (16 Des 2026, masukan pemilik proyek): tidak memakan baris sendiri. Tombol › hijau menempel di tepi kanan
+  // board (di atas kolom yang mengintip), ‹ putih di tepi kiri setelah digeser; keduanya ikut turun saat halaman digulir.
   return (
-    <div className="bd-pager hide-mobile" role="group" aria-label="Geser kolom">
-      <span className="small muted" aria-live="polite">Kolom {view.first + 1}–{view.last + 1} dari {columns.length}</span>
-      <button type="button" className="btn btn-secondary btn-sm bd-pager-prev" onClick={() => go(view.first - step)} disabled={view.start} aria-label="Kolom sebelumnya"><ChevronLeft size={16} aria-hidden="true" /></button>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => go(view.first + step)} disabled={view.end}>Kolom berikutnya <ChevronRight size={16} aria-hidden="true" /></button>
-    </div>
+    <>
+      <span className="sr-only" aria-live="polite">{range}</span>
+      {!view.start && (
+        <div className="bd-edge left hide-mobile">
+          <button type="button" className="bd-edge-btn" onClick={() => go(view.first - step)} title={`Kolom sebelumnya · ${range}`} aria-label="Kolom sebelumnya"><ChevronLeft size={20} aria-hidden="true" /></button>
+        </div>
+      )}
+      {!view.end && (
+        <div className="bd-edge right hide-mobile">
+          <button type="button" className="bd-edge-btn primary" onClick={() => go(view.first + step)} title={`Kolom berikutnya · ${range}`} aria-label="Kolom berikutnya">
+            <ChevronRight size={20} aria-hidden="true" />
+            <span className="bd-edge-n">+{columns.length - 1 - view.last}</span>
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -390,15 +404,17 @@ export default function BoardPage() {
   return (
     <>
       {error && <LoadError title="Board gagal dimuat" message={error} onRetry={retry} />}
-      {/* Saringan tahap (16 Des 2026, mockup kemudahan 3.1): kotak angka diganti tab saringan supaya tidak terbaca sebagai
-          statistik Dashboard. Satu tab aktif; "Semua" melepas saringan tahap. */}
-      <div className="segmented bd-stat-tabs" role="group" aria-label="Saring tahap">
-        {statTabs.map((t) => (
-          <button key={t.key} type="button" aria-pressed={stat === t.key} className={t.late ? "late" : undefined} title={t.title} onClick={() => setStat(t.key)}>
-            {t.label} <span className="bd-tab-n">{t.n}</span>
+      {/* Kartu angka (16 Des 2026, mockup Page 25 pilihan D; menggantikan tab saringan 3.1): kartu timbul seperti tombol,
+          klik = saring tahap itu (tampak tertekan), klik lagi = lepas. */}
+      <section aria-label="Ringkasan, klik kartu untuk menyaring" className="chips">
+        {statTabs.filter((t) => t.key).map((t) => (
+          <button key={t.key} type="button" aria-pressed={stat === t.key} className={`chip chip-btn ${t.late ? "late" : ""}`} title={t.title || `Klik untuk menyaring: ${t.label}`} onClick={() => setStat(stat === t.key ? "" : t.key)}>
+            <span className="dot" style={{ background: t.late ? "var(--rose-600)" : t.key === "selesai" ? GROUPS.selesai.dot : GROUPS[t.key]?.dot }} />
+            <span className="label">{t.label}</span>
+            <strong>{t.n}</strong>
           </button>
         ))}
-      </div>
+      </section>
 
       <div className="filter-bar">
         {look ? (
@@ -469,11 +485,6 @@ export default function BoardPage() {
         </div>
       )}
 
-      {/* Penggeser kolom (16 Des 2026): baris sendiri di kanan, tepat di atas kolom board; hanya di tampilan Board dan bila
-          kolomnya lebih dari yang muat. Komponen kosong bila semua kolom sudah terlihat. */}
-      {view === "board" && boardCols.length > MAX_FIT && (
-        <div className="bd-pager-row hide-mobile"><ColumnPager scrollEl={scrollEl} columns={boardCols} /></div>
-      )}
 
       {view === "board" ? (
         <>
@@ -489,6 +500,7 @@ export default function BoardPage() {
           })}
         </nav>
         <div className="bd-board-wrap">
+        {boardCols.length > MAX_FIT && <ColumnPager scrollEl={scrollEl} columns={boardCols} />}
         <div className="bd-board-scroll" ref={setScrollEl}>
           <div className={`bd-board ${boardCols.length > MAX_FIT ? "wide" : "fit"}`} style={{ "--n": boardCols.length }}>
             {boardCols.map((col) => {
