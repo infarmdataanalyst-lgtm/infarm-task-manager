@@ -570,7 +570,7 @@ export async function updateSubtask(card, sub, fields) {
   if (!remote) {
     return localEdit(card.id, (c, b, log, m, raw) => {
       const s = c.subtasks.find((x) => x.id === sub.id);
-      // Meniru trigger subtasks_before: tandai selesai hanya saat kartu di tahap subtask itu.
+      // Meniru trigger subtasks_before: tandai selesai bila kartu sudah sampai di tahap subtask itu (16 Des 2026, 4.2 A).
       if (fields.done && !s.done) {
         const nc = normalizeCard(c);
         if (!canCheckSubtask(normLocalBoard(raw, b), nc, nc.subtasks.find((x) => x.id === s.id))) throw friendly({ message: "tahap_belum" });

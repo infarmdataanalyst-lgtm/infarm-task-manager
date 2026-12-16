@@ -5,12 +5,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeftRight, ArrowRight, CalendarDays, Check, ExternalLink, Hand, Link as LinkIcon, Pencil, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { AttachmentList, Avatar, InactiveTag, LinkList, Modal, nameLabel } from "../../components/ui";
+import { AttachmentList, Avatar, InactiveTag, isInactiveName, LinkList, Modal, nameLabel } from "../../components/ui";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { activeStageId, canCheckSubtask, CLOSED, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, usesCategory } from "../../data/boardModel";
+import { activeStageId, canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
-import { HelpDialog, MoveDialog } from "./CardDialogs";
+import { HelpDialog, MoveDialog, NoPeopleHint } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
 
 // Rentang tanggal singkat, mis. "2–6 Des" atau "28 Nov – 3 Des".
@@ -66,12 +66,16 @@ function SubtaskRow({ board, card, s, canEdit, people, colorOf, run, busy }) {
   const stageName = board.columns.find((c) => c.id === s.columnId)?.name || "";
   return (
     <li className={`bd-sub ${stageOk ? "" : "locked"}`}>
-      {/* Tandai selesai hanya saat kartu di tahap subtask ini (9 Des 2026 sore); membuka lagi selalu boleh. */}
+      {/* Tandai selesai bila kartu sudah sampai di tahap subtask ini atau melewatinya (16 Des 2026, mockup kemudahan 4.2 A;
+          dulu hanya tepat di tahapnya). Membuka lagi selalu boleh. Alasan centang terkunci tertulis di baris, bukan hanya tooltip. */}
       <input type="checkbox" className="checkbox" checked={s.done} disabled={!canEdit || busy || !stageOk}
-        aria-label={stageOk ? `Selesai: ${s.title}` : `${s.title}: kartu belum di tahap ${stageName}`}
-        title={stageOk ? undefined : `Bisa ditandai selesai setelah kartu dipindahkan ke tahap ${stageName}.`}
+        aria-label={stageOk ? `Selesai: ${s.title}` : `${s.title}: kartu belum sampai di tahap ${stageName}`}
+        title={stageOk ? undefined : `Bisa ditandai selesai setelah kartu sampai di tahap ${stageName}.`}
         onChange={(e) => run(() => updateSubtask(card, s, { done: e.target.checked }))} />
-      <span className={`grow ${s.done ? "done" : ""}`}>{s.title}</span>
+      <span className="grow stack" style={{ gap: 1 }}>
+        <span className={s.done ? "done" : ""}>{s.title}</span>
+        {!stageOk && <span className="small bd-sub-lock-note">Bisa dicentang saat kartu di tahap ini</span>}
+      </span>
       <span className="row small" style={{ gap: 6, flexWrap: "nowrap", minWidth: 110 }}>
         {s.pic ? <><Avatar name={s.pic} color={colorOf(s.pic)} size={20} />{s.pic}<InactiveTag name={s.pic} /></> : <span className="muted">Tanpa PIC</span>}
       </span>
@@ -136,10 +140,15 @@ function StagePlanDialog({ board, card, run, busy, onClose }) {
 
 // Tambah subtask (9 Des 2026): tahap wajib dipilih dari semua tahap kartu (bukan hanya kolom "berjalan");
 // Tertahan bukan tahap kerja. Bawaan = tahap kartu sekarang. Tombol Tambah nonaktif sampai tahap dipilih.
-function AddSubtask({ board, card, people, run, busy, onClose }) {
+function AddSubtask({ board, card, people, me, run, busy, onClose }) {
   const firstStage = stageIds(board).includes(card.columnId) ? card.columnId : "";
-  const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: "", columnId: firstStage });
+  // 16 Des 2026 (mockup kemudahan 4.5): deadline terisi dari akhir rencana tahap yang dipilih (bila ada); tetap bisa diubah.
+  const planEnd = (colId) => planOf(card, colId)?.end || "";
+  const blank = () => ({ title: "", pic: card.pic || "", startDate: "", dueDate: planEnd(firstStage), columnId: firstStage });
   const [f, setF] = useState(blank);
+  const setStage = (colId) => setF((x) => ({ ...x, columnId: colId, dueDate: !x.dueDate || x.dueDate === planEnd(x.columnId) ? planEnd(colId) : x.dueDate }));
+  const fromPlan = !!f.dueDate && f.dueDate === planEnd(f.columnId);
+  const stagePlan = planOf(card, f.columnId);
   // 10 Des 2026: PIC juga wajib (padanan subtasks_before: pic_wajib).
   const ok = stageIds(board).includes(f.columnId) && !!f.pic;
   const submit = async (e) => {
@@ -154,7 +163,7 @@ function AddSubtask({ board, card, people, run, busy, onClose }) {
         <label className="field"><span className="label">Nama subtask <span className="required">*</span></span>
           <input className="input" required autoFocus value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label className="field"><span className="label">Tahap <span className="required">*</span></span>
-          <Select className="select" required value={f.columnId} onChange={(e) => setF({ ...f, columnId: e.target.value })}>
+          <Select className="select" required value={f.columnId} onChange={(e) => setStage(e.target.value)}>
             <option value="">Pilih tahap…</option>
             {stageCols(board).map((c) => <option key={c.id} value={c.id}>{c.name}{c.id === card.columnId ? " (tahap sekarang)" : ""}</option>)}
           </Select></label>
@@ -162,12 +171,14 @@ function AddSubtask({ board, card, people, run, busy, onClose }) {
           <Select className="select" required value={f.pic} onChange={(e) => setF({ ...f, pic: e.target.value })}>
             <option value="">Pilih PIC…</option>
             {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
-          </Select></label>
+          </Select>
+          {!people.length && me && <NoPeopleHint me={me} />}</label>
         <label className="field"><span className="label">Mulai <span className="muted" style={{ fontWeight: 400 }}>(opsional)</span></span>
           <DateInput className="input" value={f.startDate} max={f.dueDate || undefined} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></label>
         <label className="field"><span className="label">Deadline</span>
           <DateInput className="input" value={f.dueDate} min={f.startDate || undefined} onChange={(e) => setF({ ...f, dueDate: e.target.value })} /></label>
       </div>
+      {fromPlan && <span className="small muted">Deadline diisi dari akhir rencana tahap {board.columns.find((c) => c.id === f.columnId)?.name} ({fmtRange(stagePlan.start, stagePlan.end)}). Bisa diubah.</span>}
       <div className="row" style={{ gap: 6 }}>
         {!ok && <span className="small" style={{ color: "var(--amber-800, #92400e)" }}>{!stageIds(board).includes(f.columnId) ? "Pilih tahap dulu: subtask selalu masuk ke salah satu tahap kartu." : "Pilih PIC dulu: setiap subtask punya penanggung jawab."}</span>}
         <span className="grow" />
@@ -319,6 +330,15 @@ export default function CardDetail({ source = null, board, boards, card, access,
   const subsOf = (g) => card.subtasks.filter((s) => (g.id ? s.columnId === g.id : !s.columnId || !board.columns.some((c) => c.id === s.columnId)));
   const isOpen = (g) => openGroups[g.id] ?? (g.id === card.columnId || subsOf(g).some((s) => !s.done && (isSubtaskLate(s) || g.id === card.columnId)));
   const stageNow = activeStageId(board, card);
+  // Keterangan kepala kelompok tahap (16 Des 2026, 4.2 A): tahap depan terkunci, tahap yang dilewati tetap bisa dicentang.
+  const groupNote = (g, subs) => {
+    if (!g.id) return "";
+    if (g.id === card.columnId) return " · kolom sekarang";
+    if (g.id === stageNow) return " · tahap sebelum tertahan";
+    if (!subs.some((x) => !x.done)) return "";
+    const pos = subtaskStage(board, card, { columnId: g.id });
+    return pos === "nanti" ? " · bisa dicentang saat kartu sampai di tahap ini" : pos === "lalu" ? " · sudah dilewati, masih bisa dicentang" : "";
+  };
   const doneN = card.subtasks.filter((s) => s.done).length;
   const lateN = card.subtasks.filter(isSubtaskLate).length;
   const order = board.columns.filter((c) => c.group !== "tertahan");
@@ -329,6 +349,10 @@ export default function CardDetail({ source = null, board, boards, card, access,
   const lastBeforeHold = backId ? board.columns.find((c) => c.id === backId && c.group !== "tertahan") : null;
   const creator = allMembers.find((m) => m.email === card.createdBy)?.name || card.history.find((h) => h.action === "dibuat")?.actorName || card.createdBy || "";
   const otherPics = [...new Set(card.subtasks.map((s) => s.pic).filter((n) => n && n !== card.pic))];
+  // 16 Des 2026 (mockup kemudahan 4.1 B): PIC kartu kosong → tampilkan PIC subtask yang berjalan + tombol jadikan PIC kartu.
+  const subPic = !card.pic && !card.privateOwner ? (currentSubtask(card)?.pic || card.subtasks.find((x) => !x.done && x.pic)?.pic || "") : "";
+  // 4.4 A: PIC yang sudah bukan anggota tim tetap tertulis, diberi tanda dan ajakan mengganti (akun nonaktif sudah punya tanda sendiri).
+  const picOutside = !!card.pic && !card.privateOwner && !card.closed && !isInactiveName(card.pic) && !people.some((p) => p.name === card.pic);
   const plan = planOf(card, card.columnId);
   const targetLate = !!card.targetDate && !card.closed && col?.group !== "selesai" && parseDay(card.targetDate) < today();
   const history = allHistory ? card.history : card.history.slice(0, 12);
@@ -378,7 +402,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
             <dd>
               {card.pic && <Avatar name={card.pic} color={colorOf(card.pic)} size={22} />}
               {canEdit && !card.privateOwner ? (
-                <Select className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={card.pic ? "Ganti PIC" : "Tentukan PIC"} value={card.pic || ""}
+                <Select id="cd-pic-select" className="select" style={{ minHeight: 28, padding: "0 4px", fontWeight: 700, border: 0, background: "transparent", width: "auto" }} aria-label={card.pic ? "Ganti PIC" : "Tentukan PIC"} value={card.pic || ""}
                   onChange={(e) => run(() => updateCard(card, { ...card, pic: e.target.value || null }), e.target.value ? `PIC diganti ke ${e.target.value}.` : "PIC dikosongkan.")}>
                   <option value="">{card.pic ? "Tanpa PIC" : "Belum ada, pilih…"}</option>
                   {people.map((p) => <option key={p.email} value={p.name}>{p.name}</option>)}
@@ -386,6 +410,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
                 </Select>
               ) : (card.pic || "-")}
               <InactiveTag name={card.pic} />
+              {picOutside && <span className="tag inactive-tag">bukan anggota tim</span>}
             </dd>
           </div>
           <div>
@@ -398,6 +423,22 @@ export default function CardDetail({ source = null, board, boards, card, access,
             <dd>{card.columnSince ? `${Math.max(0, daysBetween(card.columnSince, new Date()))} hari` : "-"}{plan?.end ? ` · rencana s.d. ${fmtDayShort(plan.end)}` : ""}</dd>
           </div>
         </dl>
+
+        {canEdit && !card.privateOwner && !people.length && me && <NoPeopleHint me={me} />}
+        {subPic && (
+          <div className="cd-pic-note">
+            <span className="small"><strong>Belum ada PIC kartu</strong> · PIC subtask: {subPic}</span>
+            {canEdit && people.some((p) => p.name === subPic) && (
+              <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => updateCard(card, { ...card, pic: subPic }), `PIC kartu: ${subPic}.`)}>Jadikan {subPic} PIC kartu</button>
+            )}
+          </div>
+        )}
+        {picOutside && (
+          <div className="cd-pic-note warn">
+            <span className="small">{card.pic} sudah tidak di tim {board.name.replace(/^Tim /, "")}. Ganti PIC bila pekerjaan masih berjalan.</span>
+            {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => document.getElementById("cd-pic-select")?.click()}>Ganti PIC</button>}
+          </div>
+        )}
 
         <TimeSection board={board} card={card} col={col} />
 
@@ -432,7 +473,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
               </span>
             )}
           </div>
-          {canEdit && addOpen && <AddSubtask board={board} card={card} people={people} run={run} busy={busy} onClose={() => setAddOpen(false)} />}
+          {canEdit && addOpen && <AddSubtask board={board} card={card} people={people} me={me} run={run} busy={busy} onClose={() => setAddOpen(false)} />}
           {card.subtasks.length === 0 && <p className="muted small" style={{ margin: 0 }}>Belum ada subtask. Pecah pekerjaan kartu ini menjadi langkah dengan PIC dan deadline.</p>}
           {groups.map((g) => {
             const subs = subsOf(g);
@@ -444,7 +485,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
                     <strong>{open ? "▾" : "▸"} {g.name}</strong>
                     {g.id && planOf(card, g.id) && <span className="bd-plan-chip"><CalendarDays size={12} aria-hidden="true" /> {fmtRange(planOf(card, g.id).start, planOf(card, g.id).end)}</span>}
                   </span>
-                  <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{g.id === card.columnId ? " · kolom sekarang" : g.id && g.id === stageNow ? " · tahap sebelum tertahan" : g.id && stageNow && subs.some((x) => !x.done) ? " · bisa dicentang setelah kartu pindah ke tahap ini" : ""}</span>
+                  <span className="small muted">{subs.filter((s) => s.done).length}/{subs.length}{groupNote(g, subs)}</span>
                 </button>
                 {open && <ul className="bd-subs">{subs.map((s) => <SubtaskRow key={s.id} board={board} card={card} s={s} canEdit={canEdit} people={people} colorOf={colorOf} run={run} busy={busy} />)}</ul>}
               </div>
