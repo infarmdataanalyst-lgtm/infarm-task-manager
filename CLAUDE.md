@@ -396,6 +396,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > setiap tab (hanya tab yang terbuka); Audit: Perlu dicek, tab Pengaturan (jenis, perubahan penting, daftar); Timeline: centang tanpa jadwal di baris alat, batang ringkasan per keadaan, centang selesai di kaki.
 > `PageTour`: bagian di dalam pop-up digulir di dalam pop-up itu; di HP lembar langkah pindah ke atas (`.sheet-top`) bila bagian yang disorot ada di bawah. `TaskDetail` diberi `data-tour` td-lampiran/td-checklist/td-hasil/td-riwayat;
 > riwayat kartu `aria-label="Riwayat kartu"`; baris arsip board `.bd-closed-row`.
+> **16 Des 2026, tur tidak terpotong (laporan pemilik proyek):** kotak langkah memakai garis kemajuan di baris sendiri (`.tour-progress`; dulu titik per langkah sebaris dengan tombol sehingga tur 13 langkah
+> mendorong Lanjut keluar kotak); sorotan dipotong ke area yang benar-benar terlihat di dalam kotak gulir (`visibleRect`) dan dibatasi tepi layar; `body.tour-on` menambah ruang 60vh di bawah halaman selama tur
+> supaya bagian paling bawah bisa digulir ke tengah; tur Kalender punya langkah khusus daftar per hari di HP (`.cal-agenda-list`). Diuji otomatis semua langkah semua tur di 360, 390, 1280, 1440, 1920px:
+> kotak di dalam layar, tombol di dalam kotak, sorotan tidak tertutup kotak/terpotong layar.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

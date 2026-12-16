@@ -1923,19 +1923,16 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .tour-count { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--zinc-500); }
 .tour-title { font-family: Montserrat, sans-serif; font-size: 16px; margin: 0; }
 .tour-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--zinc-700); }
-.tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
-.tour-dots { display: flex; gap: 4px; margin-right: auto; }
-.tour-dots i { width: 6px; height: 6px; border-radius: 99px; background: var(--zinc-200); transition: width 0.2s; }
-.tour-dots i.on { width: 16px; background: var(--brand-primary); }
-.tour-skip { color: var(--zinc-700); }
+.tour-progress { display: block; height: 4px; border-radius: 99px; background: var(--zinc-100); margin-top: 6px; overflow: hidden; }
+.tour-progress i { display: block; height: 100%; border-radius: 99px; background: var(--brand-primary); transition: width 0.2s; }
+.tour-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.tour-foot .btn { flex: none; }
+.tour-skip { color: var(--zinc-700); margin-right: auto; }
 .tour-welcome { max-width: 480px; }
 .tour-welcome-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--brand-surface); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 720px) {
   .tour-pop.sheet { left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
-  .tour-pop.sheet .tour-foot { flex-wrap: wrap; }
   .tour-pop.sheet .tour-foot .btn { min-height: 44px; }
-  .tour-pop.sheet .tour-dots { flex-basis: 100%; margin-bottom: 4px; }
-  .tour-pop.sheet .tour-skip { margin-right: auto; }
   .tour-pop.sheet.sheet-top { top: 0; bottom: auto; border-radius: 0 0 18px 18px; padding-top: calc(16px + env(safe-area-inset-top)); }
   .help-menu { right: -48px; }
 }
@@ -2322,3 +2319,4 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @media (max-width: 1100px) { .ab-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 960px) { .guide-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; } .guide-toc { position: static; } }
 .ab-members li > .ctl-btn { flex: 0 0 auto !important; width: 240px; margin-left: auto; } .ab-members li > strong { flex: 1 1 auto; } @media (max-width: 720px) { .ab-members li > .ctl-btn { width: 150px; } }
+body.tour-on { padding-bottom: 60vh; }
