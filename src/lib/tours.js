@@ -74,19 +74,17 @@ export const TOURS = {
   ],
   divisi: [
     { target: "nav.ad-divs", title: "Divisi", text: "Pilih divisi yang ingin diatur." },
-    { target: 'section[aria-labelledby="ad-div-title"]', title: "Divisi dan tim", text: "Nama divisi, SPV, dan tim di dalamnya. Buka board atau pengaturannya dari sini." },
+    { target: 'section[aria-labelledby="ad-div-title"]', title: "Divisi", text: "Nama divisi dan SPV-nya." },
+    { target: 'section[aria-labelledby="ad-teams-title"]', title: "Tim di divisi ini", text: "Urutan kolom dan anggota tiap tim. Klik nama tim untuk membuka board-nya, atau Atur board untuk pengaturannya." },
     { target: '[data-tour="tim-baru"]', title: "Tim baru", text: "Buat board tim baru dengan kolom bawaan, atau salin dari board lain." },
-    { target: 'section[aria-labelledby="ad-mem-title"]', title: "Orang di divisi ini", text: "Centang tim tiap orang; satu orang bisa masuk beberapa tim. Akun juga bisa dinonaktifkan dari sini." },
-    { target: 'form[aria-labelledby="ad-new"]', title: "Anggota baru", text: "Tambahkan Gmail sebagai Anggota, langsung ke tim yang dicentang." },
+    { target: 'section[aria-labelledby="ad-mem-title"]', title: "Orang di divisi ini", text: "Satu kolom centang per tim; satu orang bisa masuk beberapa tim. Anggota baru menambahkan Gmail langsung ke tim, dan akun bisa dinonaktifkan dari sini." },
     DONE,
   ],
   aturBoard: [
-    { target: 'section[aria-labelledby="ab-info"]', title: "Info board", text: "Nama tim, sebutan kartu, dan nama tombol tambah kartu." },
+    { target: '[aria-label="Bagian pengaturan board"]', title: "Bagian pengaturan", text: "Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board masing-masing punya tab sendiri." },
     { target: 'section[aria-labelledby="ab-cols"]', title: "Kolom", text: "Urutan kolom, kelompok status, dan alasan wajib. Kolom yang masih berisi kartu tidak bisa dihapus." },
-    { target: 'section[aria-labelledby^="cat-h-"]', first: true, title: "Kategori kartu", text: "Daftar kategori board ini dan subtask bawaan di tiap tahap." },
-    { target: 'section[aria-labelledby="ab-feat"]', title: "Fitur", text: "Nyalakan atau matikan minta dan menerima bantuan dari tim lain." },
     { target: 'section[aria-labelledby="ab-mem"]', title: "Anggota dan tamu", text: "Anggota mengerjakan kartu dan bisa jadi PIC. Tamu hanya melihat kartu terkait dan berkomentar." },
-    { target: 'section[aria-labelledby="ab-del"]', title: "Hapus board", text: "Hanya board yang belum pernah berisi kartu yang bisa dihapus." },
+    { target: ".ab-summary", title: "Ringkasan tab lain", text: "Pengaturan di tab lain terangkum di sini. Klik salah satunya untuk membukanya." },
     DONE,
   ],
   // Tampilan Timeline (board tim, board Desain, Semua tim; 14 Des 2026 sore). Dipakai saat Timeline sedang terbuka.
@@ -110,9 +108,9 @@ export const TOURS = {
   ],
   anggota: [
     { target: '[aria-label="Cari anggota"], [aria-label="Saring peran"], [aria-label="Saring divisi"], [aria-label="Saring status"]', title: "Cari dan saring", text: "Cari nama atau email, lalu saring per peran, divisi, atau status." },
-    { target: '[aria-label="Jumlah per peran"]', title: "Jumlah per peran", text: "Klik untuk menyaring. Belum masuk tim menandai Anggota yang belum punya tim." },
+    { target: '.member-counts', title: "Jumlah per peran", text: "Klik untuk menyaring. Belum masuk tim menandai Anggota yang belum punya tim." },
     { target: 'section[aria-label="Daftar anggota"]', title: "Daftar anggota", text: "Peran dan tim tiap akun. Ubah peran, ganti nama lewat ikon pensil, atau nonaktifkan akun dari sini." },
-    { target: 'form[aria-labelledby="tambah-anggota"]', title: "Tambah anggota", text: "Tambahkan Gmail, nama, dan peran. Hanya email di daftar ini yang bisa masuk." },
+    { target: '.pd-title-row .btn-primary', title: "Tambah anggota", text: "Tambahkan Gmail, nama, dan peran. Hanya email di daftar ini yang bisa masuk." },
     DONE,
   ],
   audit: [

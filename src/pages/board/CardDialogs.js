@@ -1,11 +1,11 @@
 // Dialog kartu board umum: kartu baru/ubah, pindah kolom (alasan untuk Tertahan), tutup kartu, minta bantuan tim lain.
 
 import React, { useState } from "react";
-import { X } from "lucide-react";
+import { ArrowRight, Lock, X } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Modal } from "../../components/ui";
+import { DialogHead, Modal } from "../../components/ui";
 import { canManageDivision } from "../../lib/roles";
-import { canCheckSubtask, categoryRequired, CLOSED, GROUPS, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
+import { canCheckSubtask, categoryRequired, CLOSED, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
 import { archiveCard, closeCard, createCard, deleteSubtask, ensurePrivateBoard, movePrivateCard, moveCard, peekBoards, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
@@ -106,9 +106,10 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
     if (f.category && !(nb?.templates || []).some((t) => t.name === f.category)) setF({ ...f, category: "" });
   };
   return (
-    <Modal labelledBy="cf-title" onClose={() => !confirmDelete && onClose()}>
-      <form className="stack-lg" onSubmit={submit}>
-        <h2 id="cf-title" className="h-section">{priv ? (editing ? "Ubah tugas pribadi" : "Tugas pribadi baru") : editing ? `Ubah ${board.cardLabel.toLowerCase()}` : board.firstLabel}</h2>
+    <Modal labelledBy="cf-title" onClose={() => !confirmDelete && onClose()} className="dlg">
+      <form className="dlg-form" onSubmit={submit}>
+        <DialogHead id="cf-title" title={priv ? (editing ? "Ubah tugas pribadi" : "Tugas pribadi baru") : editing ? `Ubah ${board.cardLabel.toLowerCase()}` : board.firstLabel} onClose={onClose} />
+        <div className="dlg-body">
         <div className="field">
           <label className="label" htmlFor="cf-name">{priv ? "Judul" : `Nama ${board.cardLabel.toLowerCase()}`}</label>
           <input id="cf-name" className="input" required value={f.title} onChange={set("title")} placeholder={namePlaceholder} />
@@ -135,7 +136,7 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
         <div className="pf-grid">
           {withCategory && (
             <div className="field">
-              <label className="label" htmlFor="cf-cat">{required ? "Kategori" : "Kategori (opsional)"}</label>
+              <label className="label" htmlFor="cf-cat">Kategori{!required && <span className="label-opt"> (opsional)</span>}</label>
               {newCat === null ? (
                 <Select id="cf-cat" className="select" value={f.category} onChange={pickCategory} required={required}>
                   <option value="">{required ? "Pilih kategori" : "Tanpa kategori"}</option>
@@ -153,31 +154,31 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
               )}
             </div>
           )}
-          {!priv && (
-            <div className="field">
-              <label className="label" htmlFor="cf-pic">PIC</label>
-              <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
-                <option value="">Belum ditentukan</option>
-                {people.map((p) => <option key={p.email} value={p.name}>{p.name}{p.name === me.name ? " (kamu)" : ""}</option>)}
-                {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
-              </Select>
-              {/* 16 Des 2026 (mockup kemudahan 4.1 A): PIC kartu baru terisi otomatis dengan pembuatnya bila pembuat anggota tim. */}
-              {!editing && f.pic && f.pic === me.name && <span className="small muted">Terisi otomatis dengan pembuat kartu. Bisa diganti.</span>}
-              {!people.length && <NoPeopleHint me={me} />}
-            </div>
-          )}
           <div className="field">
-            <label className="label" htmlFor="cf-target">{priv ? "Deadline" : "Target"}</label>
+            <label className="label" htmlFor="cf-target">{priv ? "Deadline" : <>Target <span className="label-opt">(opsional)</span></>}</label>
             <DateInput id="cf-target" className="input" value={f.targetDate} onChange={set("targetDate")} />
           </div>
         </div>
+        {!priv && (
+          <div className="field">
+            <label className="label" htmlFor="cf-pic">PIC</label>
+            <Select id="cf-pic" className="select" value={f.pic} onChange={set("pic")}>
+              <option value="">Belum ditentukan</option>
+              {people.map((p) => <option key={p.email} value={p.name}>{p.name}{p.name === me.name ? " (kamu)" : ""}</option>)}
+              {f.pic && !people.some((p) => p.name === f.pic) && <option value={f.pic}>{f.pic}</option>}
+            </Select>
+            {/* 16 Des 2026 (mockup kemudahan 4.1 A): PIC kartu baru terisi otomatis dengan pembuatnya bila pembuat anggota tim. */}
+            {!editing && f.pic && f.pic === me.name && <span className="small muted">Terisi otomatis dengan pembuat kartu. Bisa diganti.</span>}
+            {!people.length && <NoPeopleHint me={me} />}
+          </div>
+        )}
         {!editing && tpl?.items.length > 0 && (
           <div className="cf-tpl">
             <label className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "flex-start", cursor: "pointer" }}>
-              <input type="checkbox" checked={f.useTemplate} onChange={(e) => setF({ ...f, useTemplate: e.target.checked })} style={{ marginTop: 3 }} />
+              <input type="checkbox" className="checkbox" checked={f.useTemplate} onChange={(e) => setF({ ...f, useTemplate: e.target.checked })} style={{ marginTop: 1 }} />
               <span className="stack" style={{ gap: 2 }}>
-                <strong className="small">Pakai subtask bawaan {tpl.name} ({tpl.items.length} subtask)</strong>
-                <span className="small muted">{f.useTemplate ? (priv || f.pic ? `Subtask dibuat di tiap tahapnya${priv ? "" : ` dengan PIC ${f.pic}`}; deadline diisi nanti di detail.` : "Pilih PIC kartu dulu: subtask bawaan memakai PIC kartu.") : "Subtask bisa ditambahkan nanti di detail."}</span>
+                <strong className="small">Pakai {tpl.items.length} subtask bawaan {tpl.name}</strong>
+                <span className="small muted">{f.useTemplate ? (priv || f.pic ? `Dibuat di tiap tahapnya${priv ? "" : ` dengan PIC ${f.pic}`}. Bisa diubah setelah kartu dibuat.` : "Pilih PIC kartu dulu: subtask bawaan memakai PIC kartu.") : "Subtask bisa ditambahkan nanti di detail."}</span>
               </span>
             </label>
           </div>
@@ -192,11 +193,12 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
             PIC otomatis kamu. {["bod", "admin"].includes(me?.role) ? "Hanya kamu dan Admin yang bisa melihat tugas ini." : "Hanya kamu, SPV divisimu, Direksi, dan Admin yang bisa melihat tugas ini; mereka tidak bisa mengubahnya."}
           </p>
         )}
-        <div className="modal-actions" style={{ justifyContent: "space-between" }}>
+        </div>
+        <div className="modal-actions dlg-foot" style={{ justifyContent: editing ? "space-between" : "flex-end" }}>
           {editing ? <button type="button" className="btn btn-text" style={{ color: "var(--rose-700)" }} onClick={() => setConfirmDelete(true)}>Hapus kartu</button> : <span />}
           <span className="row" style={{ gap: 8 }}>
-            <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-            <button type="submit" className="btn btn-primary" disabled={busy || newCat !== null}>{editing ? "Simpan" : privMode ? "Tambah tugas pribadi" : `Tambah ke ${board.columns[0]?.name}`}</button>
+            <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
+            <button type="submit" className="btn btn-primary" disabled={busy || newCat !== null}>{editing ? "Simpan" : privMode ? "Tambah tugas pribadi" : "Buat kartu"}</button>
           </span>
         </div>
       </form>
@@ -260,35 +262,44 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
         : await run(() => moveCard(card, col, reason, result), `Dipindah ke ${col.name}.`);
     if (ok) onClose();
   };
-  const option = (value, label, dot, note, disabled = false) => (
-    <label key={value} className={`mv-opt ${pick === value ? "on" : ""} ${disabled ? "off" : ""}`}>
-      <input type="radio" name="mv-pick" value={value} checked={pick === value} disabled={disabled} onChange={() => setPick(value)} />
-      <span className="dot" style={{ background: dot }} aria-hidden="true" />
-      <strong>{label}</strong>
-      {note && <span className="small muted mv-note">{note}</span>}
-    </label>
-  );
+  // 21.10 (16 Des 2026): pilihan kolom sebagai radio besar berketerangan (mundur, berikutnya, alasan wajib); kolom sekarang tidak
+  // ditawarkan. Tutup kartu (jarang, keluar dari board) jadi tautan di bawah, bukan tombol sejajar.
+  const curIdx = board.columns.findIndex((c) => c.id === card.columnId);
+  const option = (c, i) => {
+    const note = c.id === nextId ? "berikutnya" : c.reasonRequired ? "alasan wajib" : c.group === "tertahan" ? "" : i < curIdx ? "mundur" : "lompat";
+    return (
+      <label key={c.id} className={`mv-opt ${pick === c.id ? "on" : ""}`}>
+        <input type="radio" name="mv-pick" value={c.id} checked={pick === c.id} onChange={() => setPick(c.id)} />
+        <span className="mv-radio" aria-hidden="true" />
+        <strong>{c.name}</strong>
+        {note && <span className="small muted mv-note">{note}</span>}
+      </label>
+    );
+  };
+  const cur = board.columns.find((c) => c.id === card.columnId);
+  const title = presetColumnId && col?.reasonRequired ? `Tandai ${col.name.toLowerCase()}: ${card.title}` : closing ? `Tutup ${card.title}` : `Pindah ${card.title}`;
   return (
-    <Modal labelledBy="mv-title" onClose={onClose}>
-      <form className="stack-lg" onSubmit={submit}>
-        <div>
-          <h2 id="mv-title" className="h-section">{presetColumnId && col?.reasonRequired ? `Tandai ${col.name.toLowerCase()}` : presetColumnId && askResult ? `Pindah ke ${col.name}` : "Pindah ke…"}</h2>
-          <p className="small muted" style={{ margin: "4px 0 0" }}>{card.title} · sekarang di {board.columns.find((c) => c.id === card.columnId)?.name}</p>
-        </div>
+    <Modal labelledBy="mv-title" onClose={onClose} className="dlg">
+      <form className="dlg-form" onSubmit={submit}>
+        <DialogHead id="mv-title" title={title} onClose={onClose} />
+        <div className="dlg-body">
+        <p className="small muted" style={{ margin: 0 }}>Sekarang di <strong style={{ color: "var(--zinc-900)" }}>{cur?.name}</strong></p>
         {!presetColumnId && (
-          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 6 }}>
-            <legend className="eyebrow" style={{ marginBottom: 6 }}>Kolom</legend>
-            {board.columns.map((c) => option(c.id, c.name, GROUPS[c.group]?.dot, c.id === card.columnId ? "sekarang" : c.id === nextId ? "berikutnya" : c.reasonRequired ? "alasan wajib" : "", c.id === card.columnId))}
-            <legend className="eyebrow" style={{ margin: "10px 0 6px" }}>Tutup kartu (keluar dari board, masuk Arsip)</legend>
-            <div className="mv-close">
-              {Object.entries(CLOSED).map(([k, v]) => option(`close:${k}`, v.label, k === "gagal" ? "#be123c" : "#334155", "alasan wajib"))}
-            </div>
+          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0, gap: 8 }}>
+            <legend className="sr-only">Pindah ke kolom</legend>
+            {board.columns.map((c, i) => (c.id === card.columnId ? null : option(c, i)))}
           </fieldset>
+        )}
+        {closing && (
+          <div className="mv-closing">
+            <span className="small"><strong>{CLOSED[kind].label}</strong> · {CLOSED[kind].note}</span>
+            <button type="button" className="link-btn small" onClick={() => setPick(nextId || board.columns.find((c) => c.id !== card.columnId)?.id)}>Batal menutup</button>
+          </div>
         )}
         {blockers.length > 0 && (
           <div className="mv-block" role="alert">
-            <strong className="small">Masih ada {blockers.length} subtask di tahap {blockStages.join(", ")}. Selesaikan atau hapus dulu supaya kartu bisa pindah ke {col?.name}.</strong>
-            {finishAll && <span className="small muted">Tekan Tandai selesai dan pindah bila semuanya memang sudah selesai.</span>}
+            <strong className="small mv-block-title"><Lock size={14} aria-hidden="true" /> {blockers.length} subtask di {blockStages.length === 1 && blockStages[0] === cur?.name ? "tahap ini" : `tahap ${blockStages.join(", ")}`} belum selesai</strong>
+            {finishAll && <span className="small muted">Selesaikan atau hapus dulu, atau tekan Tandai selesai dan pindah bila semuanya memang sudah selesai.</span>}
             <ul className="mv-block-list">
               {blockers.map((s) => {
                 const here = canCheckSubtask(board, card, s);
@@ -296,16 +307,21 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
                 return (
                   <li key={s.id}>
                     <span className="grow" style={{ minWidth: 0 }}>
-                      <span className="small" style={{ fontWeight: 600 }}>{s.title}</span>
-                      <span className="small muted"> · {stage}{s.pic ? ` · ${s.pic}` : ""}{here ? "" : " · tahap depan, bisa dicentang setelah kartu sampai di sini; hapus bila tidak dipakai"}</span>
+                      <span className="small">{s.title}</span>
+                      <span className="small muted"> {s.pic || ""}{stage !== cur?.name ? ` · ${stage}` : ""}{here ? "" : " · tahap depan, hapus bila tidak dipakai"}</span>
                     </span>
                     {here && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => updateSubtask(card, s, { done: true }), "Subtask selesai.")}>Selesai</button>}
-                    <button type="button" className="btn btn-text btn-sm" style={{ color: "var(--rose-700)" }} disabled={busy} onClick={() => setDelSub(s)}>Hapus</button>
+                    <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => setDelSub(s)}>Hapus</button>
                   </li>
                 );
               })}
             </ul>
           </div>
+        )}
+        {!presetColumnId && !closing && (
+          <p className="small muted" style={{ margin: 0 }}>
+            Atau tutup kartu: {Object.entries(CLOSED).map(([k, v], i) => <React.Fragment key={k}>{i > 0 && " · "}<button type="button" className="link-btn mv-close-link" onClick={() => setPick(`close:${k}`)}>{v.label}</button></React.Fragment>)} (alasan wajib)
+          </p>
         )}
         {needReason && (
           <div className="field">
@@ -333,10 +349,11 @@ export function MoveDialog({ board, card, presetColumnId, run, busy, onClose }) 
           </div>
         )}
         {error && <p role="alert" className="small" style={{ margin: 0, color: "var(--red-700, #be123c)" }}>{error}</p>}
-        <div className="modal-actions">
-          <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
+        </div>
+        <div className="modal-actions dlg-foot">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
           <button type="submit" className="btn btn-primary" style={closing ? { background: "#334155", borderColor: "#334155" } : undefined} disabled={busy || (!col && !closing) || (blockers.length > 0 && !finishAll)}>
-            {closing ? "Tutup kartu" : finishAll ? "Tandai selesai dan pindah" : col ? `Pindah ke ${col.name}` : "Simpan"}
+            {closing ? `Tutup kartu: ${CLOSED[kind].label}` : finishAll ? "Tandai selesai dan pindah" : col ? `Pindah ke ${col.name}` : "Simpan"}
           </button>
         </div>
       </form>
@@ -404,9 +421,11 @@ export function HelpDialog({ board, boards, card, run, busy, onClose, onDesign }
     if (await run(() => requestHelp(card, f), `Permintaan bantuan terkirim ke ${label}.`)) onClose();
   };
   return (
-    <Modal labelledBy="hp-title" onClose={onClose}>
-      <form className="stack-lg" onSubmit={submit}>
-        <h2 id="hp-title" className="h-section">Minta bantuan tim lain</h2>
+    <Modal labelledBy="hp-title" onClose={onClose} className="dlg">
+      <form className="dlg-form" onSubmit={submit}>
+        <DialogHead id="hp-title" title="Minta bantuan tim lain" onClose={onClose} />
+        <div className="dlg-body">
+        <p className="small muted" style={{ margin: 0 }}>Untuk kartu <strong style={{ color: "var(--zinc-900)" }}>{card.title}</strong></p>
         <div className="field">
           <label className="label" htmlFor="hp-target">Ke tim</label>
           <Select id="hp-target" className="select" value={f.target} onChange={set("target")}>
@@ -415,7 +434,7 @@ export function HelpDialog({ board, boards, card, run, busy, onClose, onDesign }
         </div>
         {design ? (
           <p className="small muted" style={{ margin: 0 }}>
-            Bantuan desain diisi lewat form request desain (kategori, deadline, brief, lampiran, link). Request masuk ke kolom Request board Tim Desain; status dan hasilnya tercatat di kartu ini.
+            Bantuan ke Tim Desain memakai formulir request desain; isian nama dan divisi terisi otomatis. Status dan hasilnya tercatat di kartu ini.
           </p>
         ) : (
           <>
@@ -434,9 +453,10 @@ export function HelpDialog({ board, boards, card, run, busy, onClose, onDesign }
             <p className="small muted" style={{ margin: 0 }}>Masuk ke kolom pertama board tim itu. Statusnya terlihat di kartu ini.</p>
           </>
         )}
-        <div className="modal-actions">
-          <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{design ? "Isi form request desain" : "Kirim permintaan"}</button>
+        </div>
+        <div className="modal-actions dlg-foot">
+          <button type="button" className="btn btn-secondary" onClick={onClose}>Batal</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{design && <ArrowRight size={16} aria-hidden="true" />}{design ? "Isi form request desain" : "Kirim permintaan"}</button>
         </div>
       </form>
     </Modal>

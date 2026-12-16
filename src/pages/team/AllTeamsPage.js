@@ -231,7 +231,7 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
   });
   const toolbar = (
     <>
-      <span className="subnav-label">Kelompokkan:</span>
+      <span className="subnav-label">Kelompokkan</span>
       <span className="segmented" role="group" aria-label="Kelompokkan">
         <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
         <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>

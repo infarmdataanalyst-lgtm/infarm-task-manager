@@ -4,9 +4,9 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeftRight, CalendarDays, Link as LinkIcon, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, X } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, CalendarDays, ChevronDown, Pause, Link as LinkIcon, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, X } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
-import { AttachmentStrip, Avatar, InactiveTag, Modal, Pager, useAction, useNow, LoadError, LoadingState } from "../../components/ui";
+import { AttachmentStrip, Avatar, DialogHead, InactiveTag, Modal, Pager, useAction, useNow, LoadError, LoadingState } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import {
@@ -197,78 +197,93 @@ function ColumnPager({ scrollEl, columns }) {
   );
 }
 
+// List (mockup 21.07, 16 Des 2026): satu kartu, kelompok per kolom yang bisa dilipat, kolom tabel sama lebar di semua
+// kelompok; Keadaan mengumpulkan tanda penting (subtask terlambat, lewat target, alasan tertahan); seluruh baris membuka kartu.
+function cardState(board, c) {
+  const col = board.columns.find((x) => x.id === c.columnId);
+  const late = c.subtasks.filter(isSubtaskLate).length;
+  if (col?.group === "tertahan") return { kind: "held", text: c.holdReason || "Tertahan" };
+  if (late) return { kind: "late", text: `${late} subtask terlambat` };
+  if (c.targetDate && col?.group !== "selesai" && c.targetDate < toYmd(new Date())) return { kind: "late", text: "Lewat target" };
+  return null;
+}
+
 function ListView({ board, cards, colorOf, onOpen }) {
-  const [open, setOpen] = useState({});
+  const [shut, setShut] = useState({});
+  const groups = board.columns.map((col) => ({ col, rows: cards.filter((c) => c.columnId === col.id) })).filter((g) => g.rows.length);
+  if (!groups.length) return null;
   return (
-    <div className="stack">
-      {board.columns.map((col) => {
-        const rows = cards.filter((c) => c.columnId === col.id);
-        if (!rows.length) return null;
+    <section className="card bd-list" aria-label="Daftar kartu">
+      {groups.map(({ col, rows }) => {
+        const open = !shut[col.id];
         return (
-          <section key={col.id} className="card bd-list" aria-label={col.name}>
-            <div className="bd-list-head"><span className="dot" style={{ background: GROUPS[col.group].dot }} /><strong>{col.name}</strong><span className="tag" style={{ background: "var(--zinc-100)" }}>{rows.length}</span></div>
-            <div className="table-scroll">
+          <div key={col.id} className="bd-list-group">
+            <button type="button" className="bd-list-head" aria-expanded={open} onClick={() => setShut({ ...shut, [col.id]: open })}>
+              {open ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+              <span className="sq" style={{ background: GROUPS[col.group].dot }} aria-hidden="true" />
+              <strong>{col.name}</strong><span className="muted">{rows.length}</span>
+            </button>
+            {open && (
               <table className="data-table bd-table">
-                <colgroup><col style={{ width: "40%" }} /><col style={{ width: "17%" }} /><col style={{ width: "14%" }} /><col style={{ width: "17%" }} /><col style={{ width: "12%" }} /></colgroup>
-                <thead><tr><th scope="col">Nama</th><th scope="col">PIC</th><th scope="col">Target / deadline</th><th scope="col">Progres subtask</th><th scope="col">Di kolom</th></tr></thead>
+                <colgroup><col style={{ width: "36%" }} /><col style={{ width: "18%" }} /><col style={{ width: "12%" }} /><col style={{ width: "9%" }} /><col style={{ width: "15%" }} /><col style={{ width: "10%" }} /></colgroup>
+                <thead><tr><th scope="col">Kartu</th><th scope="col">Keadaan</th><th scope="col">PIC</th><th scope="col">Target</th><th scope="col">Subtask</th><th scope="col" className="num">Di tahap ini</th></tr></thead>
                 <tbody>
                   {rows.map((c) => {
                     const done = c.subtasks.filter((s) => s.done).length;
-                    const isOpen = !!open[c.id];
+                    const st = cardState(board, c);
                     return (
-                      <React.Fragment key={c.id}>
-                        <tr>
-                          <td>
-                            <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                              <button type="button" className="icon-btn icon-btn-plain" style={{ width: 28, height: 28 }} aria-expanded={isOpen} aria-label={`${isOpen ? "Tutup" : "Buka"} subtask ${c.title}`} onClick={() => setOpen({ ...open, [c.id]: !isOpen })}>{isOpen ? "▾" : "▸"}</button>
-                              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
-                              {c.subtasks.some(isSubtaskLate) && <span className="badge badge-late">{c.subtasks.filter(isSubtaskLate).length} terlambat</span>}
-                            </span>
-                          </td>
-                          <td>{c.pic ? <span className="row" style={{ gap: 6 }}><Avatar name={c.pic} color={colorOf(c.pic)} size={20} />{c.pic}<InactiveTag name={c.pic} /></span> : "-"}</td>
-                          <td data-label="Target">{c.targetDate ? fmtDayShort(c.targetDate) : "-"}</td>
-                          <td data-label="Subtask">{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 90 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "-"}</td>
-                          <td className="small muted" data-label="Di kolom">{daysInColumn(c)} hari</td>
-                        </tr>
-                        {isOpen && c.subtasks.map((s) => (
-                          <tr key={s.id} className="bd-subrow">
-                            <td><span className="row" style={{ gap: 8, paddingLeft: 34, flexWrap: "nowrap" }}><input type="checkbox" className="checkbox" checked={s.done} readOnly tabIndex={-1} aria-label={s.done ? "Selesai" : "Belum"} /><span className={s.done ? "muted" : ""} style={s.done ? { textDecoration: "line-through" } : undefined}>{s.title}</span></span></td>
-                            <td>{s.pic ? <span className="row small" style={{ gap: 6 }}><Avatar name={s.pic} color={colorOf(s.pic)} size={18} />{s.pic}<InactiveTag name={s.pic} /></span> : "-"}</td>
-                            <td>{isSubtaskLate(s) ? <span className="badge badge-late">{fmtDayShort(s.dueDate)}</span> : <span className="small">{s.dueDate ? fmtDayShort(s.dueDate) : "-"}</span>}</td>
-                            <td className="small muted">{board.columns.find((x) => x.id === s.columnId)?.name || ""}</td>
-                            <td />
-                          </tr>
-                        ))}
-                      </React.Fragment>
+                      <tr key={c.id} className="bd-list-row" onClick={() => onOpen(c)}>
+                        <td>
+                          <button type="button" className="bd-list-title" onClick={(e) => { e.stopPropagation(); onOpen(c); }}>{c.title}</button>
+                          {c.category && <span className="bd-list-sub">{c.category}</span>}
+                        </td>
+                        <td data-label="">{st ? <span className={`bd-state ${st.kind}`}>{st.kind === "held" ? <Pause size={13} aria-hidden="true" /> : <AlertCircle size={13} aria-hidden="true" />}{st.text}</span> : <span className="muted" aria-label="tidak ada">—</span>}</td>
+                        <td>{c.pic ? <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}><Avatar name={c.pic} color={colorOf(c.pic)} size={22} /><strong className="small">{c.pic}</strong><InactiveTag name={c.pic} /></span> : <span className="muted">—</span>}</td>
+                        <td data-label="Target">{c.targetDate ? fmtDayShort(c.targetDate) : "—"}</td>
+                        <td data-label="Subtask">{c.subtasks.length ? <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className="progress" style={{ width: 96 }}><div style={{ width: `${(done / c.subtasks.length) * 100}%` }} /></span><span className="small muted">{done}/{c.subtasks.length}</span></span> : "—"}</td>
+                        <td className="num" data-label="Di tahap ini">{daysInColumn(c)} hari</td>
+                      </tr>
                     );
                   })}
                 </tbody>
               </table>
-            </div>
-          </section>
+            )}
+          </div>
         );
       })}
-      {!cards.length && <p className="empty-box">Tidak ada kartu yang cocok dengan saringan ini.</p>}
-    </div>
+    </section>
   );
 }
 
+// Arsip (mockup 21.10, 16 Des 2026): tabel kartu ditutup dengan jenis, tanggal, dan alasan; Buka lagi sebagai tautan per baris.
 function ArchiveDialog({ board, cards, canEdit, run, busy, onOpen, onClose }) {
   return (
-    <Modal labelledBy="ar-title" onClose={onClose}>
-      <div className="stack-lg">
-        <h2 id="ar-title" className="h-section">Arsip: kartu yang ditutup ({cards.length})</h2>
-        {cards.length === 0 && <p className="muted">Belum ada kartu yang ditutup.</p>}
-        {cards.map((c) => (
-          <div key={c.id} className="bd-archive-row">
-            <div className="grow stack" style={{ gap: 2 }}>
-              <button type="button" className="bd-link" onClick={() => onOpen(c)}>{c.title}</button>
-              <span className="small muted">{CLOSED[c.closed]?.label} {fmtDate(c.closedAt)} di {columnOf(board, c)?.name} · {c.closedReason}</span>
+    <Modal labelledBy="ar-title" onClose={onClose} className="dlg dlg-wide">
+      <div className="dlg-form">
+        <DialogHead id="ar-title" title={`Arsip ${board.name.replace(/^Tim /, "")}`} sub={`${cards.length} kartu ditutup`} onClose={onClose} />
+        <div className="dlg-body">
+          {cards.length === 0 ? <p className="muted" style={{ margin: 0 }}>Belum ada kartu yang ditutup. Kartu yang dihentikan atau gagal launching tersimpan di sini beserta alasannya.</p> : (
+            <div className="table-scroll">
+              <table className="data-table ar-table">
+                <thead><tr><th scope="col">Kartu</th><th scope="col">Ditutup</th><th scope="col">Alasan</th><th scope="col"><span className="sr-only">Aksi</span></th></tr></thead>
+                <tbody>
+                  {cards.map((c) => (
+                    <tr key={c.id}>
+                      <td><button type="button" className="bd-list-title" onClick={() => onOpen(c)}>{c.title}</button><span className="bd-list-sub">di {columnOf(board, c)?.name}</span></td>
+                      <td>
+                        <span className={`bd-state ${c.closed === "gagal" ? "late" : "held"}`}>{c.closed === "gagal" ? <AlertCircle size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}{CLOSED[c.closed]?.label}</span>
+                        <span className="bd-list-sub">{fmtDate(c.closedAt)}</span>
+                      </td>
+                      <td className="small">{c.closedReason}</td>
+                      <td>{canEdit && <button type="button" className="link-btn ar-reopen" disabled={busy} onClick={() => run(() => reopenCard(c), "Kartu dibuka lagi.")}>Buka lagi</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            {canEdit && <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => run(() => reopenCard(c), "Kartu dibuka lagi.")}>Buka lagi</button>}
-          </div>
-        ))}
-        <div className="modal-actions"><button type="button" className="btn btn-neutral" onClick={onClose}>Tutup</button></div>
+          )}
+        </div>
+        <div className="modal-actions dlg-foot"><button type="button" className="btn btn-secondary" onClick={onClose}>Tutup</button></div>
       </div>
     </Modal>
   );

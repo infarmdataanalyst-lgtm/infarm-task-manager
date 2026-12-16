@@ -2,10 +2,11 @@
 // Bagian disaring sesuai peran akun ("Untuk peranku"); "Semua peran" menampilkan semuanya. Bisa dicetak / disimpan PDF.
 // Teks panduan ditulis di sini supaya selalu ikut versi aplikasi. Bila alur berubah, perbarui bagian yang terkait.
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { Printer } from "lucide-react";
 import { homePath, inTeam, roleLabel } from "../../lib/roles";
+import { Select } from "../../components/Controls";
 
 // Peran: anggota, spv, bod, admin. "desain" = anggota Tim Desain (board lama). null = semua peran.
 const ALL = null;
@@ -81,7 +82,7 @@ const SECTIONS = [
             "Header hijau: logo, nama aplikasi dengan peran atau tim kamu (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
             "Menu utama ada di header hijau: Tugas saya · Dashboard · Board · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peranmu. Di board Desain, menu dan pilihan tim (Board: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Admin punya baris pilihan di bawah header. Tim terakhir yang kamu buka diingat.",
-            "Di HP, menu utama pindah ke bawah layar, dan menu akun dibuka lewat tombol Akun.",
+            "Di HP, menu utama pindah ke bawah layar (halaman aktif ditandai warna dan garis kecil di bawah labelnya), dan menu akun dibuka lewat tombol Akun.",
             "Avatar orang: foto akun Google setelah orang itu pernah masuk; sebelum itu inisial dua huruf (Prodev 1 = P1, Arum = AR) dengan warna yang dipilih otomatis. Di dalam satu tim warnanya selalu berbeda; antartim boleh sama karena nama dan tim selalu tertulis. Hanya alamat fotonya yang disimpan, gambarnya tetap di Google. Beri setiap akun nama yang berbeda: nama dipakai sebagai PIC, jadi akun bernama sama tidak bisa dibedakan (halaman Anggota memberi peringatan dan menolak nama yang sudah dipakai).",
             "Daftar pilihan (dropdown) yang berisi lebih dari 10 pilihan, misalnya daftar orang, punya kotak cari di atasnya: ketik sebagian nama untuk menyaring.",
             "Header sama di semua halaman: judul halaman di kiri (mis. Product Development › Prodev, Tugas saya, Admin › Divisi & tim), lalu menu, kotak cari, jam, lonceng notifikasi, dan akun di posisi yang tetap (di HP: ikon kaca pembesar; tulisan kecil Infarm Task Manager tidak ditampilkan supaya judul muat). Lihat bagian Mencari task dan kartu.",
@@ -138,7 +139,7 @@ const SECTIONS = [
             "Halaman yang bukan untuk peranmu menampilkan Halaman ini tidak tersedia untuk peranmu, beserta untuk siapa halaman itu dan tombol ke halaman yang boleh kamu buka.",
           ]}
         />
-        <p>Klik avatar di kanan atas untuk membuka menu akun: nama dan peran, Panduan penggunaan (halaman ini), dan Keluar. Di halaman Tim Desain, menu akun di HP juga berisi Salin link form request dan Export CSV.</p>
+        <p>Klik avatar di kanan atas untuk membuka menu akun: nama, email, dan peran, lalu Panduan penggunaan (halaman ini), Salin link form request (bagi yang bisa melihat board Desain), dan Keluar. Di HP, menu akun di halaman Tim Desain juga berisi Export CSV.</p>
         <Note>Akun yang dinonaktifkan langsung tidak bisa masuk lagi. Datanya tetap tersimpan.</Note>
       </>
     ),
@@ -185,14 +186,14 @@ const SECTIONS = [
         <p>Halaman Tugas saya mengumpulkan semua pekerjaan dengan PIC kamu dari semua tim: kartu, subtask, dan task desain.</p>
         <Points
           items={[
-            "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline. Tiap kelompok menampilkan 10 baris lalu Tampilkan N lainnya. Bila tugasmu lebih dari 30, kelompok selain Terlambat dan Hari ini dilipat; klik judul kelompok untuk membuka atau melipatnya (pilihanmu diingat).",
+            "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline. Tiap kelompok menampilkan 10 baris lalu Tampilkan N lainnya. Bila tugasmu lebih dari 30, kelompok Nanti dan Tanpa deadline dilipat; klik judul kelompok untuk membuka atau melipatnya (pilihanmu diingat).",
             "Kotak Cari di tugasku menyaring judul, tim, dan tahap.",
-            "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim. Daftar punya judul kolom Tugas, Tim, Tahap sekarang, dan Deadline. Klik tugas membuka pop-up di halaman ini; tautan \"Buka di board\" membawamu ke board timnya.",
+            "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua timku atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila kamu anggota beberapa tim, setiap baris punya label warna tim. Semua kelompok ada dalam satu kartu dengan judul kolom Tugas, Tim, Tahap sekarang, dan Deadline; kelompok yang kosong tetap tertulis (mis. Hari ini · tidak ada) supaya jelas memang kosong. Klik tugas membuka pop-up di halaman ini; tautan \"Buka di board\" membawamu ke board timnya.",
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai. Subtask di tahap yang belum dicapai kartunya diberi keterangan Bisa dicentang saat kartu di tahap X; subtask di tahap yang sudah dilewati tetap bisa dicentang.",
             "Kelompok Tanpa deadline menampilkan tombol Deadline di setiap subtask yang boleh kamu ubah, supaya tugas itu muncul di kalender.",
             "Bila belum ada tugas, halaman ini menampilkan tiga langkah awal dan tombol ke board timmu. SPV yang belum menjadi anggota tim mana pun melihat Semua tugasku, bukan Semua timku, beserta petunjuk menambahkan diri sebagai anggota di Divisi & tim.",
-            "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain. Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
+            "Bagian Bantuan yang kamu minta menampilkan status permintaan ke tim lain sebagai teks (oranye = belum selesai, hijau = selesai). Bagian Komentar baru di kartumu menampilkan komentar 7 hari terakhir.",
             "Tugas pribadi: tombol + Tugas pribadi mencatat tugasmu sendiri (judul, tempat, tahap awal, deadline, catatan, dan kategori bila mau). PIC otomatis kamu, dan kartunya diberi label Pribadi.",
             "Tempat tugas pribadi: pilih board tim tempat kamu menjadi anggota (tugas tampil sebagai kartu di board itu, memakai kolom dan kategorinya), atau Tanpa board (hanya tampil di daftar dan kalender Tugas saya, dengan tahap Belum mulai → Dikerjakan → Tertahan → Selesai). Bila kamu belum menjadi anggota tim mana pun, pilihannya hanya Tanpa board. Tempat bisa diganti kapan saja lewat Ubah › Tempat.",
             "Tugas tanpa board dibuka sebagai pop-up dari Tugas saya: di sana kamu bisa menambah subtask, memindahkan tahap, berkomentar, dan mengubahnya. Kategori tugas tanpa board milikmu sendiri; buat langsung dari dialog lewat pilihan + Kategori baru….",
@@ -213,7 +214,7 @@ const SECTIONS = [
           items={[
             "Isinya dari kartu yang kamu ikuti (kamu PIC kartu atau subtask, pembuat, tamu yang diundang, pernah berkomentar, atau meminta bantuan dari kartu itu): komentar baru, kartu dipindahkan atau ditutup, kamu dijadikan PIC kartu atau subtask, dan bantuan yang kamu minta sudah selesai (beserta jumlah link hasil). Beberapa komentar atau penugasan di kartu yang sama digabung menjadi satu baris (mis. \"menulis 5 komentar baru\").",
             "Request desain baru: anggota Tim Desain, SPV Marketing, dan Admin menerima notifikasi setiap request yang masuk dari form (tab Request desain). Klik untuk membuka task di board Desain; notifikasi itu terbaca setelah task dibuka. Direksi tidak menerimanya.",
-            "Pilih Belum dibaca, Semua, Request desain, Komentar, atau Bantuan. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca menghapus angka merah. Panel memuat 30 hari terakhir, 20 baris pertama lalu Muat lebih banyak.",
+            "Pilih Belum dibaca, Semua, Request desain, Komentar, atau Bantuan. Setiap baris diawali ikon jenisnya (komentar, pindah, bantuan, penugasan) dan, untuk komentar, kutipan isinya; yang belum dibaca bertitik hijau. Klik satu notifikasi untuk membuka kartunya; Tandai semua dibaca (kanan atas panel) menghapus angka merah. Panel memuat 30 hari terakhir, 20 baris pertama lalu Muat lebih banyak.",
             "Di board, kartu dengan komentar yang belum kamu baca diberi garis biru dan label N komentar baru. Di detail kartu, komentar itu disorot biru di bawah pemisah Belum dibaca.",
             "Bagian Komentar dan masukan di detail kartu menampilkan 3 komentar terbaru (ditambah semua yang belum kamu baca). Klik Tampilkan N komentar sebelumnya untuk melihat semuanya.",
             "Status dibaca dicatat per akun: kamu membuka kartu tidak menghilangkan tanda untuk orang lain. Kartu dianggap dibaca saat detailnya dibuka.",
@@ -266,7 +267,7 @@ const SECTIONS = [
     body: (
       <>
         <p>Semua tim selain Desain memakai board yang sama cara kerjanya. Kolom setiap board diatur SPV atau Admin, dan setiap kolom masuk salah satu kelompok status: Belum, Berjalan, Tertahan, atau Selesai. Warna titik di kartu angka dan kepala kolom menunjukkan kelompok itu, sama di semua board termasuk Desain: abu = belum dikerjakan, cokelat (soil) = berjalan, amber = tertahan atau Delay, hijau = selesai. Latar semua kolom sama.</p>
-        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, board tim menampilkan satu kolom selebar layar: pilih kolom lewat tombol nama kolom di atas board (seperti board Desain). Tampilan List di HP menampilkan tiap kartu dalam dua baris ringkas: judul, lalu PIC, target, subtask, dan lama di kolom.</p>
+        <p>Nama board ("Divisi › Tim") tampil di header hijau kiri atas; klik namanya untuk pindah ke board lain. Board menampilkan 4 kolom sekaligus. Bila kolomnya lebih dari 4, kolom berikutnya terlihat sebagian di tepi kanan: geser dengan tombol panah hijau di kanan (bertuliskan sisa kolomnya, mis. +3 kolom), dengan penanda "Kolom 1–4 dari 7" di bawah board (tombol ‹ › dan titik per kolom), atau dengan menggeser touchpad ke samping. Di HP, board tim menampilkan satu kolom selebar layar: pilih kolom lewat tombol nama kolom di atas board (seperti board Desain). Tampilan List menampilkan semua kartu dalam satu tabel per kolom board (kelompok bisa dilipat) dengan kolom Kartu, Keadaan, PIC, Target, Subtask, dan Di tahap ini. Keadaan mengumpulkan tanda penting: subtask terlambat atau lewat target (merah) dan alasan tertahan (oranye); tanda pendek berarti tidak ada masalah. Klik baris mana pun untuk membuka kartunya. Di HP, tiap kartu tampil dalam dua baris ringkas.</p>
         <p>Bagian atas board berisi kartu angka per kelompok status, Subtask terlambat, dan Selesai. Kartu angka tampak timbul seperti tombol: klik untuk menyaring (kartu tampak tertekan), klik lagi untuk melepas. Lalu satu baris berisi saringan (Semua/Tugas saya, PIC, kategori), pilihan tampilan Board · List · Timeline · Kalender, Export CSV, dan tombol tambah kartu di paling kanan. Saat ada saringan yang aktif, muncul baris Menampilkan X dari Y kartu dengan chip setiap saringan (klik X untuk melepasnya) dan Hapus semua saringan. Saringan PIC diurutkan dari yang memegang kartu aktif terbanyak. Bila kolom tidak muat di layar, tombol bulat hijau › di tepi kanan board (dengan jumlah kolom yang tersisa, mis. +4) menggeser ke kolom berikutnya, dan tombol putih ‹ di tepi kiri kembali. Tombol ini menempel di tepi board dan ikut turun saat halaman digulir.</p>
         <p>Setiap kolom menampilkan 10 kartu; kolom yang lebih banyak punya tombol ‹ › dan keterangan "1–10 dari 23" di bawah kartu ke-10 (angka di kepala kolom tetap total). Kolom selesai hanya memuat kartu yang selesai 30 hari terakhir; tautan di bawah kolom menampilkan yang lebih lama, dan pencarian selalu menemukannya.</p>
         <p>Membuat dan mengerjakan kartu:</p>
@@ -281,13 +282,14 @@ const SECTIONS = [
             "Wajah kartu: baris PIC kartu (bila PIC kartu kosong, PIC subtask yang sedang berjalan dengan tanda PIC subtask), lalu jumlah komentar dan sudah berapa hari kartu di tahap ini. Di desktop, tombol Pindah ada di kanan baris itu; di HP tetap berupa tombol di bawah kartu.",
             "PIC kartu: saat membuat kartu, PIC terisi otomatis dengan pembuatnya (kamu) bila kamu anggota tim, dan bisa diganti. Di detail kartu tanpa PIC, tombol Jadikan X PIC kartu memakai PIC subtask yang sedang berjalan. PIC yang sudah tidak di tim tetap tertulis dengan tanda bukan anggota tim dan tombol Ganti PIC. Bila tim belum punya anggota, pilihan PIC menampilkan petunjuk menambah anggota.",
             "Subtask baru di tahap yang punya rencana tahap: deadline terisi dari akhir rencana tahap itu dan bisa diubah.",
-            "Bila pekerjaan berhenti, buka Pindah ke…, pilih Dihentikan atau Gagal launching di bagian Tutup kartu, dan tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip). Kartu di arsip bisa dibuka lagi.",
+            "Dialog Pindah menampilkan kolom tujuan sebagai pilihan besar dengan keterangan (mundur, berikutnya, lompat, alasan wajib); kolom sekarang tidak ditawarkan. Bila pekerjaan berhenti, klik Dihentikan atau Gagal launching di baris Atau tutup kartu di bawahnya, lalu tulis alasannya. Kartu keluar dari board dan masuk arsip (Lihat arsip): tabel kartu, jenis penutupan, tanggal, dan alasan, dengan tautan Buka lagi per baris.",
           ]}
         />
         <p>Detail kartu tersusun seperti detail task Desain: bagian atas (kolom, status, target, judul, kategori · pembuat · tanggal dibuat, ikon Ubah, Hapus, Tutup) dan tombol di bawah (Pindah ke… dan tombol utama) tetap terlihat saat isinya digulir. Kotak hijau berisi PIC (bisa diganti langsung), PIC subtask lain, Target, dan Pada tahap ini (berapa hari kartu di tahap sekarang, plus rencananya). Bagian Waktu di tiap kolom menunjukkan berapa hari kartu berada di setiap kolom dan totalnya, dalam hari kalender: board sampai 4 kolom memakai kotak per kolom, board dengan lebih dari 4 kolom memakai langkah bernomor (hijau = sudah dilalui, lingkaran hijau = tahap sekarang, abu-abu = belum, dengan tanggal rencana bila ada). Hari di Tertahan ditandai oranye di tahap tempat kartu berhenti. Hapus menghilangkan kartu dari board; untuk pekerjaan yang tidak dilanjutkan lebih tepat memakai Tutup kartu.</p>
         <p>Fitur di detail kartu:</p>
         <Points
           items={[
+            "Subtask dikelompokkan per tahap (Usulan, Riset, …), masing-masing satu baris dengan tanggal rencananya dan jumlah selesai (mis. 0 dari 2). Tahap yang belum dicapai kartu diberi ikon gembok; aturannya ditulis sekali di bawah judul Subtask. Tahap sekarang yang belum punya subtask menampilkan tautan Tambah subtask.",
             "Rencana tahap (opsional): perkiraan mulai dan selesai per tahap. Rencana tidak mengikat; bila terlewati, kartu diberi tanda Lewat rencana, bukan Terlambat.",
             "Komentar untuk diskusi dan masukan, terlihat oleh anggota dan tamu kartu.",
             "Minta bantuan tim lain: untuk Tim Desain kamu diarahkan ke form request desain yang sama dengan form request biasa (judul, kategori, deadline, brief, lampiran foto/PDF, link). Nama, divisi, dan keterangan kartu sudah terisi, dan setelah dikirim kamu kembali ke kartu. Request itu masuk ke kolom Request board Desain. Bantuan ke tim lain diisi singkat di dialog dan masuk sebagai kartu di kolom pertama board tim itu. Kartu yang meminta bantuan diberi baris Bantuan beserta statusnya (Belum diambil, Dikerjakan, Selesai · N link hasil), jadi tidak perlu diingat-ingat. Di detail kartu, bagian Bantuan tim lain menampilkan PIC penolong, deadline, dan hasilnya: link (Drive, Canva, dan lain-lain) yang bisa dibuka beserta catatan penolong.",
@@ -307,10 +309,10 @@ const SECTIONS = [
         <p>Timeline dan Kalender membantu melihat apa yang harus dikerjakan dan kapan. Keduanya tersedia di board tim, board Desain, Tugas saya (Kalender), dan Board semua tim.</p>
         <Points
           items={[
-            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai garis merah dengan label Hari ini di baris tanggal. Batang oranye bergaris miring dengan kata Delay atau Tertahan di depan judul = pekerjaan yang sedang tertahan. Pekerjaan yang sudah selesai tampil hijau muda dengan centang; warna itu tidak dipakai untuk pekerjaan yang belum selesai. Batangnya berakhir di tanggal selesai, bukan di deadline: selesai lebih awal = batang lebih pendek, selesai terlambat = batang sampai tanggal selesai (deadline tetap tertulis di keterangan). Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
-            "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan ringkasan (mis. 3/7 subtask) dan rencana tahap. Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu. Per PIC, setiap orang menampilkan subtask yang dipegangnya, serta target dan rencana tahap kartu yang PIC-nya dia. Kalender board tim juga menampilkan rencana tahap sebagai bar abu bergaris kiri; subtask dan target tetap ditampilkan lebih dulu.",
+            "Timeline: batang dari tanggal mulai sampai deadline. Pilih Minggu (Senin–Minggu), Bulan (satu bulan penuh), atau Kuartal (tiga bulan), lalu geser periode dengan tombol ‹ ›. Hari ini ditandai tanggal merah tebal dan satu garis merah tipis; garis bantu putus-putus menandai awal tiap minggu. Batang oranye bergaris miring dengan kata Delay atau Tertahan di depan judul = pekerjaan yang sedang tertahan. Pekerjaan yang sudah selesai tampil hijau muda dengan centang; warna itu tidak dipakai untuk pekerjaan yang belum selesai. Batangnya berakhir di tanggal selesai, bukan di deadline: selesai lebih awal = batang lebih pendek, selesai terlambat = batang sampai tanggal selesai (deadline tetap tertulis di keterangan). Kontrol periode Timeline dan Kalender selalu di kanan dengan urutan yang sama (skala, Hari ini, ‹ periode ›), jadi tidak berpindah saat berganti tampilan.",
+            "Di board tim, Timeline bisa dikelompokkan per kartu atau per PIC. Per kartu, setiap baris menampilkan satu batang ringkasan (mis. 3/7 subtask) yang warnanya mengikuti keadaan kartu: cokelat muda = berjalan, oranye muda = tertahan, merah muda = ada subtask terlambat, hijau muda = selesai. Rencana tahap tampil saat baris dibuka (atau bila kartu belum punya jadwal subtask). Klik nama kartu di kiri untuk menampilkan subtasknya; klik lagi untuk menutup. Ikon di samping nama membuka detail kartu. Per PIC, setiap orang menampilkan subtask yang dipegangnya, serta target dan rencana tahap kartu yang PIC-nya dia. Kalender board tim juga menampilkan rencana tahap sebagai bar abu bergaris kiri; subtask dan target tetap ditampilkan lebih dulu.",
             "Arahkan kursor ke bar atau titik untuk melihat rinciannya: jadwal, lama, PIC, dan status (mis. 12 hari lagi atau lewat deadline). Klik untuk membuka detail.",
-            "Timeline menampilkan 10 baris per halaman (tombol ‹ › di bawah). Di bawah timeline ada dua centang: Sembunyikan yang sudah selesai (aktif bawaannya, dengan jumlahnya; pilihanmu diingat di perangkat ini) dan Sembunyikan baris tanpa jadwal di periode ini. Keterangan warna ada di bawahnya.",
+            "Baris alat Timeline ada di dalam kartunya: Kelompokkan dan centang Sembunyikan … tanpa jadwal di periode ini di kiri, periode di kanan. Timeline menampilkan 10 baris per halaman (tombol ‹ › di kanan bawah). Di kiri bawah ada centang Sembunyikan yang sudah selesai (aktif bawaannya, dengan jumlahnya; pilihanmu diingat di perangkat ini) dan keterangan warna.",
             "Subtask tanpa tanggal mulai tampil sebagai titik di deadline. Yang belum punya tanggal sama sekali ada di panel Belum dijadwalkan.",
             "Kalender: tampilan Bulan atau Minggu, dengan keterangan warna di atasnya (Dikerjakan, Delay atau Tertahan, Selesai, Lewat deadline). Klik tanggal untuk melihat daftar pekerjaan hari itu; setiap pekerjaan menyebut rentangnya atau tanggal deadline-nya.",
             "Di HP, Timeline dan Kalender langsung terbuka di skala Minggu supaya tujuh hari muat di layar. Kalender Minggu di HP tampil sebagai daftar per hari (pekerjaan berentang ditulis sekali, di hari pertamanya minggu itu). Bulan dan Kuartal tetap bisa dipilih.",
@@ -416,11 +418,12 @@ const SECTIONS = [
         <p>Menu Admin → Divisi &amp; tim (SPV: Admin divisi). SPV hanya melihat dan mengatur divisinya.</p>
         <Steps
           items={[
-            "Divisi baru dan SPV divisi: hanya Admin. Pilih SPV di baris divisi.",
-            "SPV melihat dan mengatur semua tim divisinya, tetapi tidak otomatis menjadi anggota tim. Supaya bisa dipilih jadi PIC, centang tim untuk SPV di daftar orang (atau Jadikan anggota di Atur board). Baris tim menulis jumlah anggota dan SPV-nya, mis. 2 anggota · SPV Fiqih, dengan tanda (bukan anggota) bila SPV belum dicentang di tim itu. Tim tanpa anggota menulis Belum ada anggota dengan tombol Tambah anggota.",
+            "Divisi baru dan SPV divisi: hanya Admin. Divisi yang dipilih di kiri ditandai garis hijau; nama divisi (Ganti nama) dan SPV divisi ada di kartu paling atas.",
+            "Tim di divisi tampil sebagai tabel: nama tim (klik untuk membuka board-nya), urutan kolom board, anggota, dan tautan Atur board.",
+            "SPV melihat dan mengatur semua tim divisinya, tetapi tidak otomatis menjadi anggota tim. Supaya bisa dipilih jadi PIC, centang tim untuk SPV di daftar orang (atau Jadikan anggota di Atur board). Tabel tim menulis bila SPV belum menjadi anggota tim itu. Tim tanpa anggota menulis Belum ada anggota dengan tombol Tambah.",
             "Tim baru: klik Tim baru di divisi, isi nama tim, sebutan kartu, dan nama tombol tambah. Pilih kolom bawaan (Antrean → Dikerjakan → Tertahan → Selesai) atau salin kolom dan kategori dari board lain.",
-            "Anggota baru: isi Gmail dan nama, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
-            "Atur tim seseorang dengan mencentang atau melepas tim di daftar orang. Daftar orang punya kotak cari dan dibagi 20 orang per halaman.",
+            "Anggota baru: tombol Anggota baru membuka dialog; isi Gmail dan nama, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
+            "Atur tim seseorang lewat tabel orang: satu kolom centang per tim. Daftar orang punya kotak cari dan dibagi 20 orang per halaman. Penjelasan peran ada di bagian Peran dan hak akses di panduan ini.",
             "Mengeluarkan orang dari tim tidak mengganti PIC kartu dan subtask yang sedang ia pegang. Pesan setelah dikeluarkan menyebut berapa kartu dan subtask yang masih memakai namanya; ganti PIC-nya di board. Di Dashboard › tim › Pekerjaan per orang, namanya ditandai \"bukan anggota tim\" sampai PIC-nya diganti.",
             "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
           ]}
@@ -432,7 +435,7 @@ const SECTIONS = [
     id: "atur-board", title: "Admin divisi: Atur board", roles: ["spv", "admin"],
     body: (
       <>
-        <p>Menu Admin → Atur board, lalu pilih board. Perubahan langsung berlaku untuk semua orang di board itu.</p>
+        <p>Menu Admin → Atur board, lalu pilih board. Pengaturan dibagi per tab: Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board; panel di kanan merangkum isi tab lain (klik untuk membukanya). Perubahan langsung berlaku untuk semua orang di board itu.</p>
         <Points
           items={[
             "Info board: nama, deskripsi, divisi, sebutan kartu (mis. Produk), dan nama tombol tambah (mis. Usulan produk).",
@@ -442,7 +445,7 @@ const SECTIONS = [
             "Kategori wajib diisi: bila dinyalakan, kartu baru harus berkategori (kecuali permintaan bantuan dari tim lain). Bawaannya mati; Prodev menyala.",
             "Fitur: subtask, tamu, dan minta bantuan bisa dinyalakan atau dimatikan per board.",
             "Anggota dan tamu: anggota mengerjakan board; tamu hanya melihat kartu terkait dan berkomentar. PIC hanya bisa dipilih dari anggota board. Tambah orang lewat daftar Pilih orang (ketik nama atau email untuk mencari); daftar anggota menampilkan 10 orang lalu Tampilkan N lainnya.",
-            "Hapus board: hanya board yang belum pernah berisi kartu.",
+            "Hapus board (tab sendiri): hanya board yang belum pernah berisi kartu, supaya riwayat pekerjaan tidak hilang.",
           ]}
         />
         <p><strong>Board Tim Desain</strong>: kolomnya tetap (Request → On Progress → Delay → Finish), jadi yang diatur di sini hanya anggota dan tamu. Fitur khusus Desain (form request publik, hanya PIC yang memulai, waktu kerja, lampiran ke Google Drive) berjalan otomatis.</p>
@@ -453,10 +456,10 @@ const SECTIONS = [
     id: "admin", title: "Admin: Anggota dan Audit", roles: ["spv", "admin", "bod"],
     body: (
       <>
-        <p><strong>Anggota</strong> (hanya Admin): tambah Gmail dengan nama dan peran; ubah peran; nonaktifkan; hapus hanya untuk akun nonaktif. Di bawah email setiap akun tertulis perannya dan tim tempat dia berada (mis. "Anggota tim Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama bisa diganti lewat ikon pensil di samping nama: PIC task, pengerja checklist, PIC kartu, dan PIC subtask yang memakai nama lama ikut diganti (riwayat dan komentar lama tetap). Setiap akun harus punya nama yang berbeda. Database selalu menyisakan minimal satu Admin aktif. Di atas daftar ada kotak cari, saringan peran, divisi, dan status, serta tombol jumlah per peran dan Belum masuk tim; daftar dibagi 20 orang per halaman.</p>
+        <p><strong>Anggota</strong> (hanya Admin): tabel Orang · Peran · Tim · Status. Tombol Tambah anggota di kanan atas membuka dialog (Gmail, nama, peran). Ubah peran dari pilihan di tiap baris; Nonaktifkan dan Aktifkan berupa tautan di ujung baris; hapus hanya untuk akun nonaktif. Kolom Tim menulis tim akun itu (mis. "Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama bisa diganti lewat ikon pensil di samping nama: PIC task, pengerja checklist, PIC kartu, dan PIC subtask yang memakai nama lama ikut diganti (riwayat dan komentar lama tetap). Setiap akun harus punya nama yang berbeda. Database selalu menyisakan minimal satu Admin aktif. Di atas daftar ada kotak cari, saringan peran, divisi, dan status; di kanannya jumlah per peran dan Belum masuk tim (klik untuk menyaring). Daftar dibagi 20 orang per halaman.</p>
         <p><strong>Audit</strong> (Admin dan Direksi untuk semua divisi, Direksi lihat saja; SPV untuk divisinya) punya tiga tab:</p>
         <ul>
-          <li><strong>Pekerjaan</strong>: semua perubahan task Desain dan kartu semua board (termasuk subtask dan tugas pribadi yang boleh kamu lihat). Saring dengan kotak cari (judul atau pelaku), divisi, tim, jenis aksi, dan periode (Minggu ini, Bulan ini, Pilih tanggal). Baris merah muda bertanda <strong>Perlu dicek</strong>: deadline/target dimundurkan setelah lewat, dihapus oleh orang yang bukan PIC, selesai lalu dibuka lagi 3 kali atau lebih dalam 30 hari, atau diubah di luar jam kerja. Ini penanda, bukan tuduhan. Klik judul untuk membuka task atau kartunya. Export CSV mengikuti saringan.</li>
+          <li><strong>Pekerjaan</strong>: semua perubahan task Desain dan kartu semua board (termasuk subtask dan tugas pribadi yang boleh kamu lihat). Saring dengan kotak cari (judul atau pelaku), divisi, tim, jenis aksi, dan periode (Minggu ini, Bulan ini, Pilih tanggal). Perubahan bertanda <strong>Perlu dicek</strong> (tulisan oranye tua dengan ikon): deadline/target dimundurkan setelah lewat, dihapus oleh orang yang bukan PIC, selesai lalu dibuka lagi 3 kali atau lebih dalam 30 hari, atau diubah di luar jam kerja. Ini penanda, bukan tuduhan. Klik baris untuk membuka task atau kartunya. Export CSV (kanan atas, di samping periode) mengikuti saringan.</li>
           <li><strong>Pengaturan</strong>: perubahan akun (tambah, hapus, peran, aktif/nonaktif, nama), divisi (tambah, nama, SPV), board (tim baru, info, fitur, hapus), kolom, anggota dan tamu board, serta kategori. <strong>Perubahan penting</strong> (peran naik ke Admin, SPV, atau Direksi; akun Admin dinonaktifkan atau dihapus; SPV divisi baru) diberi tanda dan juga dikirim ke lonceng semua Admin.</li>
           <li><strong>Task dan kartu terhapus</strong>: Pulihkan task Desain (SPV Marketing, Admin) atau kartu board (Admin, SPV divisinya).</li>
         </ul>
@@ -509,6 +512,19 @@ export default function GuidePage() {
   const [all, setAll] = useState(member.role === "admin");
   const shown = useMemo(() => SECTIONS.filter((s) => all || fits(s, member)), [all, member]);
 
+  // 21.22 (16 Des 2026): daftar isi menempel saat digulir dan menandai bagian yang sedang dibaca.
+  const [current, setCurrent] = useState(shown[0]?.id);
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return undefined;
+    const els = shown.map((x) => document.getElementById(x.id)).filter(Boolean);
+    const io = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((x, y) => x.boundingClientRect.top - y.boundingClientRect.top);
+      if (vis[0]) setCurrent(vis[0].target.id);
+    }, { rootMargin: "-10% 0px -70% 0px" });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [shown]);
+
   return (
     <div className="guide">
       {/* Panduan dicetak tegak (halaman lain, mis. laporan analitik, memakai A4 lanskap). Hanya berlaku selama halaman ini terbuka. */}
@@ -516,25 +532,26 @@ export default function GuidePage() {
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Panduan penggunaan</h1>
-          <p className="small muted" style={{ margin: 0 }}>Infarm Task Manager · {all ? "semua peran" : `untuk peran ${roleLabel(member.role)}`}</p>
+          <p className="small muted no-print" style={{ margin: 0 }}>Ditulis untuk semua peran. Pilih peranmu supaya hanya bagian yang kamu pakai yang tampil.</p>
+          <p className="small muted print-only" style={{ margin: 0 }}>Infarm Task Manager · {all ? "semua peran" : `untuk peran ${roleLabel(member.role)}`}</p>
         </div>
         <span className="row no-print" style={{ gap: 8 }}>
-          <span className="segmented" role="group" aria-label="Bagian yang ditampilkan">
-            <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>Untuk peranku</button>
-            <button type="button" aria-pressed={all} onClick={() => setAll(true)}>Semua peran</button>
-          </span>
+          {/* Satu dropdown menggantikan dua tombol sejajar (21.22). */}
+          <Select className="select guide-role" aria-label="Bagian yang ditampilkan" value={all ? "semua" : "peranku"} onChange={(e) => setAll(e.target.value === "semua")}>
+            <option value="peranku">Untuk peranku: {roleLabel(member.role)}</option>
+            <option value="semua">Semua peran</option>
+          </Select>
           <button type="button" className="btn btn-secondary" onClick={() => window.print()}><Printer size={15} aria-hidden="true" /> Cetak / simpan PDF</button>
         </span>
       </div>
 
       <div className="guide-layout">
-        <nav className="card guide-toc no-print" aria-label="Daftar isi">
-          <strong className="small">Daftar isi</strong>
-          <ol>{shown.map((s) => <li key={s.id}><a href={`#${s.id}`}>{s.title}</a></li>)}</ol>
+        <nav className="guide-toc no-print" aria-label="Daftar isi">
+          <ol>{shown.map((s, i) => <li key={s.id}><a href={`#${s.id}`} className={current === s.id ? "on" : ""} aria-current={current === s.id ? "location" : undefined}>{i + 1}. {s.title}</a></li>)}</ol>
         </nav>
-        <div className="stack-lg" style={{ minWidth: 0 }}>
+        <div className="guide-body">
           {shown.map((s, i) => (
-            <section key={s.id} id={s.id} className="card card-pad-lg guide-section" aria-labelledby={`${s.id}-h`}>
+            <section key={s.id} id={s.id} className="guide-section" aria-labelledby={`${s.id}-h`}>
               <h2 id={`${s.id}-h`} className="h-section">{i + 1}. {s.title}</h2>
               {s.body}
             </section>

@@ -37,9 +37,12 @@ function summaryItem(board, card, subs, target, color, suffix) {
   const done = card.subtasks.filter((s) => s.done).length;
   const a = dates[0];
   const b = dates[dates.length - 1];
+  // 21.08 (16 Des 2026): warna ringkasan = keadaan kartu, bukan warna PIC.
+  const group = groupOf(board, card);
+  const sumState = group === "selesai" ? "done" : group === "tertahan" ? "held" : (subs.some((it) => it.late) || target?.late) ? "late" : group === "belum" ? "wait" : "run";
   return {
     id: `sum-${card.id}`, title: card.subtasks.length ? `${done}/${card.subtasks.length} subtask` : card.title, sub: card.title,
-    start: a !== b ? a : null, end: b, color, summary: true, late: subs.some((it) => it.late), href: `/tim/board/${board.slug}/kartu/${card.id}${suffix}`,
+    start: a !== b ? a : null, end: b, color, summary: true, sumState, href: `/tim/board/${board.slug}/kartu/${card.id}${suffix}`,
   };
 }
 const firstDate = (items) => items.flatMap((it) => [it.start, it.end]).filter(Boolean).sort()[0] || "9999";
@@ -92,11 +95,12 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
           label: (
             <span className="tl-rowlabel">
               <strong>{c.title}</strong>
-              <span className="small muted">{columnOf(board, c)?.name}{c.pic ? ` · ${c.pic}` : ""}{c.subtasks.length ? ` · ${c.subtasks.length} subtask` : ""}</span>
+              <span className="small muted">{columnOf(board, c)?.name}{c.pic ? ` · ${c.pic}` : ""}</span>
             </span>
           ),
-          // Tertutup: rencana tahap + ringkasan + target. Terbuka: rencana + target, subtask di baris sendiri.
-          items: [...plans, ...(target ? [target] : []), ...(!isOpen && summary && summary.start ? [summary] : [])],
+          // 21.08: tertutup = satu batang ringkasan (warna keadaan); tanpa jadwal subtask = rencana tahap + target.
+          // Terbuka = rencana tahap + target, subtask di baris sendiri (rencana tidak lagi bertumpuk di baris tertutup).
+          items: isOpen || !(summary && summary.start) ? [...plans, ...(target ? [target] : [])] : [summary],
         };
         if (!isOpen) return [head];
         const subRows = subs.map((it) => ({
@@ -111,7 +115,7 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
 
   const toolbar = (
     <>
-      <span className="subnav-label">Kelompokkan:</span>
+      <span className="subnav-label">Kelompokkan</span>
       <span className="segmented" role="group" aria-label="Kelompokkan timeline">
         <button type="button" aria-pressed={groupBy === "kartu"} onClick={() => setGroupBy("kartu")}>{board.cardLabel}</button>
         <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>PIC</button>
