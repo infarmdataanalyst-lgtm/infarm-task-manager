@@ -1164,6 +1164,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .ad-div.on span { color: rgba(255, 255, 255, 0.85); }
 .ad-div:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
 .ad-team { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border: 1px solid var(--zinc-100); border-radius: 12px; padding: 12px; }
+.ad-team-empty { color: #c2410c; font-weight: 600; }
 .ad-table { table-layout: fixed; width: 100%; min-width: 620px; }
 .ad-table td { vertical-align: middle; }
 .ad-roles { display: grid; grid-template-columns: 220px minmax(0, 1fr); margin: 0; font-size: 13px; }
@@ -1777,7 +1778,10 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .dh-crumb a:hover { text-decoration: underline; }
 .dh-crumb .sep { color: var(--text-muted); font-size: 15px; }
 .dh-crumb strong { font-size: 21px; }
-.dh-kpis { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: 10px; }
+.dh-kpis { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr; gap: 10px; }
+.dh-kpi-chart { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dh-kpi-chart-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dc-legend-short { gap: 10px; }
 .dh-kpi { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dh-kpi .pg-val { font-size: 26px; }
 .dh-kpi-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
@@ -1797,7 +1801,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 .dh-sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .db-alert-bar { width: 120px; height: 8px; border-radius: 999px; background: #f4f4f5; overflow: hidden; flex: none; }
 .db-alert-bar > span { display: block; height: 100%; border-radius: 999px; }
-@media (max-width: 1100px) { .dh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dh-kpis { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1100px) { .dh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dh-kpis { grid-template-columns: 1fr 1fr; } .dh-kpi-main { grid-column: 1 / -1; } }
 @media (max-width: 720px) {
   .dh-grid, .dh-two, .dh-two.wide-left, .dh-kpis { grid-template-columns: minmax(0, 1fr); }
   .dc-row { grid-template-columns: 96px minmax(0, 1fr) 92px; }

@@ -73,20 +73,23 @@ export function FlowChart({ inn, out, labels, height = 86, axis = true }) {
     </div>
   );
 }
-export function FlowLegend() {
+export function FlowLegend({ short = false }) {
   return (
-    <span className="dc-legend small muted">
-      <span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke={SOIL} strokeWidth="2" strokeDasharray="4 3" /></svg> Masuk per minggu</span>
-      <span><svg width="22" height="10" aria-hidden="true"><rect width="22" height="10" fill={G} fillOpacity="0.14" /><line x1="0" x2="22" y1="2" y2="2" stroke={G} strokeWidth="2" /></svg> Selesai per minggu</span>
+    <span className={`dc-legend small muted ${short ? "dc-legend-short" : ""}`}>
+      <span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke={SOIL} strokeWidth="2" strokeDasharray="4 3" /></svg> {short ? "Masuk" : "Masuk per minggu"}</span>
+      <span><svg width="22" height="10" aria-hidden="true"><rect width="22" height="10" fill={G} fillOpacity="0.14" /><line x1="0" x2="22" y1="2" y2="2" stroke={G} strokeWidth="2" /></svg> {short ? "Selesai" : "Selesai per minggu"}</span>
     </span>
   );
 }
-// Kalimat kesimpulan aliran 4 minggu terakhir.
+// Kalimat kesimpulan aliran 4 minggu terakhir, dengan angka (5.3, 16 Des 2026): "stabil" hanya bila masuk = selesai.
 export function flowVerdict(inn, out) {
-  const gap = inn.slice(-4).reduce((a, b) => a + b, 0) - out.slice(-4).reduce((a, b) => a + b, 0);
-  if (gap > 2) return { tone: "bad", text: `Antrean bertambah ${gap} pekerjaan dalam 4 minggu terakhir` };
-  if (gap < -2) return { tone: "good", text: `Antrean berkurang ${-gap} pekerjaan dalam 4 minggu terakhir` };
-  return { tone: "muted", text: "Antrean stabil dalam 4 minggu terakhir" };
+  const a = inn.slice(-4).reduce((x, y) => x + y, 0);
+  const b = out.slice(-4).reduce((x, y) => x + y, 0);
+  const gap = a - b;
+  const head = `4 minggu terakhir: ${a} masuk, ${b} selesai.`;
+  if (gap > 0) return { tone: gap > 2 ? "bad" : "muted", text: `${head} Antrean bertambah ${gap}.` };
+  if (gap < 0) return { tone: gap < -2 ? "good" : "muted", text: `${head} Antrean berkurang ${-gap}.` };
+  return { tone: "muted", text: `${head} Antrean stabil.` };
 }
 
 // Meter persen (hijau ≥ 80%, oranye di bawahnya).

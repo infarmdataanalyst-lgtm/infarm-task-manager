@@ -134,8 +134,13 @@ function MembersSection({ board, cards = [], people, colorOf, nameOf, run, busy 
         <p className="small muted" style={{ margin: "4px 0 0" }}>Anggota mengerjakan kartu dan muncul sebagai pilihan PIC. Tamu hanya melihat dan berkomentar.</p>
       </div>
       <ul className="ab-members">
-        {board.spvEmail && (
-          <li><Avatar name={nameOf(board.spvEmail)} email={board.spvEmail} color={colorOf(nameOf(board.spvEmail))} size={24} /><strong>{nameOf(board.spvEmail)}</strong><span className="muted small grow">SPV divisi (otomatis)</span></li>
+        {/* 6.1 B (16 Des 2026): SPV mengatur board otomatis, tetapi baru jadi pilihan PIC setelah ditambahkan sebagai anggota. */}
+        {board.spvEmail && !board.members.some((m) => m.email === board.spvEmail) && (
+          <li>
+            <Avatar name={nameOf(board.spvEmail)} email={board.spvEmail} color={colorOf(nameOf(board.spvEmail))} size={24} /><strong>{nameOf(board.spvEmail)}</strong>
+            <span className="muted small grow">SPV divisi, bukan anggota. Belum bisa dipilih jadi PIC.</span>
+            <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => run(() => setBoardMember(board, board.spvEmail, "anggota"), `${nameOf(board.spvEmail)} ditambahkan sebagai anggota.`)}>Jadikan anggota</button>
+          </li>
         )}
         {auto.map((m) => (
           <li key={m.email}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={24} /><strong>{m.name}</strong><span className="muted small grow">anggota (peran {roleLabel(m.role)})</span></li>

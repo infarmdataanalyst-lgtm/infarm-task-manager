@@ -183,8 +183,8 @@ export function DashTop({ crumbs, sub, period, onExport, exportLabel = "Export C
   );
 }
 
-// Angka utama: Selesai (+ aliran 8 minggu), Tepat waktu (meter), Terlambat sekarang, Aktif / tertahan.
-export function DashKpis({ r, period, lateBy, activeBy }) {
+// Angka utama: Selesai (+ aliran 8 minggu), Tepat waktu (meter), Terlambat sekarang, Aktif, Tertahan.
+export function DashKpis({ r, period, lateBy, activeBy, heldBy }) {
   const diff = r.done - r.donePrev;
   return (
     <section className="dh-kpis" aria-label="Ringkasan">
@@ -194,7 +194,11 @@ export function DashKpis({ r, period, lateBy, activeBy }) {
           <strong className="pg-val" style={{ fontSize: 34 }}>{r.done}</strong>
           <span className={`small ${diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}`}>{diff === 0 ? `sama dengan ${period.cmp.prevLabel}` : `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${period.cmp.prevLabel}`}</span>
         </span>
-        <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} height={70} axis={false} />
+        <span className="dh-kpi-chart">
+          {/* Legenda di baris judul grafik (5.2, 16 Des 2026). */}
+          <span className="dh-kpi-chart-head"><span className="small muted">Masuk dan selesai, 8 minggu</span><FlowLegend short /></span>
+          <FlowChart inn={r.inWeekly} out={r.outWeekly} labels={period.weekLabels} height={70} axis={false} />
+        </span>
       </div>
       <div className="card dh-kpi">
         <span className="small muted">Tepat waktu {period.periodWord}</span>
@@ -207,10 +211,16 @@ export function DashKpis({ r, period, lateBy, activeBy }) {
         <strong className="pg-val" style={{ color: r.late ? "#b91c1c" : undefined }}>{r.late}</strong>
         <span className="small muted">{lateBy || "tidak ada"}</span>
       </div>
+      {/* Aktif dan Tertahan dipisah jadi dua kotak (5.1, 16 Des 2026). */}
       <div className="card dh-kpi">
-        <span className="small muted">Aktif dan tertahan</span>
-        <strong className="pg-val">{r.active} <span style={{ fontSize: 17, color: r.held ? "#c2410c" : "var(--text-muted)" }}>/ {r.held}</span></strong>
-        <span className="small muted">{activeBy}</span>
+        <span className="small muted">Aktif</span>
+        <strong className="pg-val">{r.active}</strong>
+        <span className="small muted">{activeBy || (r.active ? "sedang berjalan" : "tidak ada")}</span>
+      </div>
+      <div className="card dh-kpi">
+        <span className="small muted">Tertahan</span>
+        <strong className="pg-val" style={{ color: r.held ? "#c2410c" : undefined }}>{r.held}</strong>
+        <span className="small muted">{r.held ? (heldBy || "menunggu sesuatu sebelum lanjut") : "tidak ada"}</span>
       </div>
     </section>
   );
@@ -272,7 +282,7 @@ export default function DashboardPage() {
       <DashTop crumbs={[{ label: "Dashboard" }]} sub={`${member.role === "bod" ? "Direksi" : "Admin"} · ${divs.length} divisi, ${teams.length} tim · ${rangeLabel(period.cmp.current)}`}
         period={period} onExport={() => exportTeams(teams, { tasks, cards, showToast }, "semua-tim")} exportLabel="Export CSV semua tim" />
       <DashPart id="db-sum" first title="Ringkasan" desc={`Gabungan semua divisi, ${period.periodWord}.`}>
-        <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} />
+        <DashKpis r={all} period={period} lateBy={by(perDiv, (d) => d.r.late)} activeBy={`di ${divs.length} divisi, ${teams.length} tim`} heldBy={by(perDiv, (d) => d.r.held)} />
       </DashPart>
 
       <DashPart id="db-divs" title="Kinerja divisi" desc="Penyelesaian, antrean, dan ketepatan waktu tiap divisi. Klik kartu untuk membuka divisinya." right={<FlowLegend />}>

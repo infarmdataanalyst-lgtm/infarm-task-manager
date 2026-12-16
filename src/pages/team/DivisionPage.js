@@ -50,7 +50,7 @@ export default function DivisionPage() {
       <DashTop crumbs={crumbs} sub={`${teams.length} tim · ${period.periodWord}`} period={period}
         onExport={() => exportTeams(teams, { tasks, cards, showToast }, `divisi-${division.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`)} />
       <DashPart id="dv-sum" first title="Ringkasan" desc={`Gabungan semua tim di ${division.name}, ${period.periodWord}.`}>
-        <DashKpis r={r} period={period} lateBy={by((x) => x.late)} activeBy={by((x) => x.active) || "tidak ada"} />
+        <DashKpis r={r} period={period} lateBy={by((x) => x.late)} activeBy={by((x) => x.active) || "tidak ada"} heldBy={by((x) => x.held)} />
       </DashPart>
 
       <DashPart id="dv-teams" title="Kinerja tim" desc="Penyelesaian, antrean, dan ketepatan waktu tiap tim. Klik kartu untuk membuka ringkasan timnya." right={<FlowLegend />}>
