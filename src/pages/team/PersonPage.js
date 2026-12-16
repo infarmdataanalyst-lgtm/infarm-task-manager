@@ -101,8 +101,8 @@ export default function PersonPage() {
   const person = s?.person;
 
   const back = <Link to={`/tim/dashboard${window.location.search}`} className="back-link small"><ChevronLeft size={16} aria-hidden="true" /> Dashboard</Link>;
-  if (!canSeePeople(member)) return <>{back}<p className="empty-box">Halaman ini tidak tersedia untuk peranmu.</p></>;
-  if (!person || !s) return <>{back}<p className="empty-box">{loading ? "Memuat…" : "Orang ini tidak ditemukan atau tidak ada di tim yang bisa kamu lihat."}</p></>;
+  if (!canSeePeople(member)) return <>{back}<p className="empty-box">Halaman ini tidak tersedia untuk peran Anda.</p></>;
+  if (!person || !s) return <>{back}<p className="empty-box">{loading ? "Memuat…" : "Orang ini tidak ditemukan atau tidak ada di tim yang bisa dilihat akun ini."}</p></>;
 
   const role = members.find((m) => m.email === person.email)?.role;
   const maxWeek = Math.max(1, ...weeks.map((_, i) => s.per.reduce((n, x) => n + x.weekly[i], 0)));
@@ -127,7 +127,7 @@ export default function PersonPage() {
       <section className="pg-kpis" aria-label="Ringkasan orang">
         <div className="card pg-kpi"><span className="small muted">Selesai {periodWord}</span><strong className="pg-val">{s.doneTotal}</strong><span className="small muted">{doneText(s.done)}</span></div>
         <div className="card pg-kpi"><span className="small muted">Tepat waktu</span><strong className="pg-val">{s.onTimePct === null ? "–" : `${s.onTimePct}%`}</strong><span className="small muted">{s.withDeadline ? `${s.onTime} dari ${s.withDeadline} yang punya deadline` : "belum ada yang selesai dengan deadline"}</span></div>
-        <div className="card pg-kpi"><span className="small muted">Dikerjakan bersamaan</span><strong className="pg-val">{s.concurrentNow}</strong><span className="small muted">sekarang · rata-rata {fmtLoad(s.loadAvg)}, paling banyak {s.loadMax ?? "–"} di periode</span></div>
+        <div className="card pg-kpi"><span className="small muted">Dikerjakan bersamaan</span><strong className="pg-val">{s.concurrentNow}</strong><span className="small muted">sekarang · rata-rata {fmtLoad(s.loadAvg)}, paling banyak {s.loadMax ?? "–"} pada periode</span></div>
         <div className="card pg-kpi"><span className="small muted">Sedang dikerjakan</span><strong className="pg-val">{s.active}</strong><span className="small muted">{doneText(s.activeParts, "tidak ada")} belum selesai</span></div>
         <div className="card pg-kpi"><span className="small muted">Terlambat sekarang</span><strong className="pg-val" style={{ color: s.late ? "#b91c1c" : undefined }}>{s.late}</strong><span className="small muted">lewat deadline/target</span></div>
       </section>

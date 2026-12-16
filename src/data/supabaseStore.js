@@ -29,16 +29,16 @@ function friendlyError(error) {
   if (msg.includes("deadline_wajib")) return new Error("Isi deadline request.");
   if (msg.includes("judul_wajib")) return new Error("Isi judul request.");
   if (msg.includes("data_tidak_valid")) return new Error("Lampiran atau link tidak valid. Muat ulang halaman lalu coba lagi.");
-  if (msg.includes("tidak_boleh")) return new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (msg.includes("tidak_boleh")) return new Error("Akun ini tidak punya akses untuk tindakan ini.");
   if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya SPV Marketing atau Admin yang bisa memulihkannya.");
   // Kolom/tabel/fungsi belum ada = schema.sql versi terbaru belum dijalankan di Supabase.
   if (msg.includes("42703") || msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
     return dbOutdated(msg);
   }
-  if (msg.includes("PGRST116")) return new Error("Task tidak ditemukan atau kamu tidak punya akses.");
+  if (msg.includes("PGRST116")) return new Error("Task tidak ditemukan atau akun ini tidak punya akses.");
   if (msg.includes("JWT") || msg.includes("PGRST301")) return new Error("Sesi login berakhir. Muat ulang halaman lalu masuk lagi.");
   if (msg.includes("row-level security") || msg.includes("permission denied") || msg.includes("42501")) {
-    return new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    return new Error("Akun ini tidak punya akses untuk tindakan ini.");
   }
   if (msg.includes("Payload too large") || msg.includes("exceeded the maximum")) return new Error("File terlalu besar (maks 5 MB).");
   if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) return new Error("Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.");
@@ -143,7 +143,7 @@ export async function listTasks() {
   return loading;
 }
 
-// Analitik rentang pilihan: task yang masuk ATAU selesai di rentang itu (termasuk yang tidak dimuat board).
+// Analitik rentang pilihan: task yang masuk ATAU selesai pada rentang itu (termasuk yang tidak dimuat board).
 export async function listTasksBetween(fromIso, toIso) {
   const [byFinish, byCreate] = await Promise.all([
     db().from("tasks").select(SELECT_TASK).is("deleted_at", null).gte("finished_at", fromIso).lt("finished_at", toIso).limit(1000),

@@ -44,7 +44,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
-  // 30 hari terakhir (disaring di buildNotifications), 20 baris pertama lalu "Muat lebih banyak" (16.9).
+  // 30 hari terakhir (disaring di buildNotifications), 20 baris pertama lalu "Tampilkan lebih banyak" (16.9).
   const filtered = items.filter((n) => (tab === "unread" ? n.unread : tab === "all" ? true : n.kind === tab));
   const shown = filtered.slice(0, limit);
   const tabs = TABS.filter(([k]) => (k !== "request" && k !== "pengaturan") || items.some((n) => n.kind === k));
@@ -105,7 +105,7 @@ export default function NotificationBell({ items, onOpen, onMarkAll }) {
           </div>
           <div className="notif-foot small muted">
             <span>30 hari terakhir</span>
-            {filtered.length > shown.length && <button type="button" className="btn btn-text btn-sm" onClick={() => setLimit(limit + STEP)}>Muat lebih banyak ({filtered.length - shown.length})</button>}
+            {filtered.length > shown.length && <button type="button" className="btn btn-text btn-sm" onClick={() => setLimit(limit + STEP)}>Tampilkan lebih banyak ({filtered.length - shown.length})</button>}
           </div>
         </div>
       )}

@@ -45,7 +45,7 @@ function bucket(due) {
 const BUCKETS = [["telat", "Terlambat"], ["hari", "Hari ini"], ["minggu", "7 hari ke depan"], ["nanti", "Nanti"], ["tanpa", "Tanpa deadline"]];
 
 // Layar kosong dengan langkah (16 Des 2026, mockup kemudahan 2.2). SPV tidak otomatis anggota tim (keputusan 6.1 B),
-// jadi langkah keduanya menyebut menambahkan diri sebagai anggota supaya bisa jadi PIC.
+// jadi langkah keduanya menyebut menambahkan diri sebagai anggota supaya bisa menjadi PIC.
 function EmptyTasks({ member, boards }) {
   const own = myTeams(member).map((t) => boards.find((b) => b.id === t.boardId)).filter(Boolean);
   const spv = isSpv(member) && !own.length;
@@ -53,11 +53,11 @@ function EmptyTasks({ member, boards }) {
   const href = target ? (target.kind === "desain" ? "/tim" : `/tim/board/${target.slug}`) : null;
   return (
     <div className="mt-empty" role="status">
-      <h2 className="h-section">Belum ada tugas untukmu</h2>
-      <p className="small muted" style={{ margin: 0 }}>Tugas muncul di sini saat kamu menjadi PIC kartu atau subtask, atau saat kamu menambah tugas pribadi.</p>
+      <h2 className="h-section">Belum ada tugas</h2>
+      <p className="small muted" style={{ margin: 0 }}>Tugas muncul di sini setelah Anda menjadi PIC kartu atau subtask, atau setelah menambah tugas pribadi.</p>
       <ol className="small">
-        <li>{own.length ? "Buka board timmu dan lihat kartu yang berjalan." : spv ? "Buka board tim di divisimu." : "Minta SPV divisimu menambahkanmu ke tim."}</li>
-        <li>{spv ? <>Supaya bisa dipilih jadi PIC, tambahkan dirimu sebagai anggota tim di <Link to="/tim/divisi">Divisi &amp; tim</Link>.</> : "Tambah kartu baru, atau minta SPV menjadikanmu PIC."}</li>
+        <li>{own.length ? "Buka board tim dan lihat kartu yang berjalan." : spv ? "Buka board tim di divisi Anda." : "Minta SPV divisi menambahkan akun Anda ke tim."}</li>
+        <li>{spv ? <>Supaya bisa dipilih menjadi PIC, tambahkan akun Anda sebagai anggota tim di <Link to="/tim/divisi">Divisi &amp; tim</Link>.</> : "Tambah kartu baru, atau minta SPV menjadikan Anda PIC."}</li>
         <li>Isi deadline subtask supaya muncul di kalender.</li>
       </ol>
       <div className="row" style={{ gap: 8 }}>
@@ -118,7 +118,7 @@ export default function MyTasksPage() {
       // Semua kartu dibuka sebagai pop-up di Tugas saya (12 Des 2026, catatan uji F3); board-nya lewat "Buka di board".
       const href = `/tim/tugas/kartu/${c.id}`;
       if (c.pic === me && groupOf(b, c) !== "selesai") {
-        out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", line: priv ? ["Tugas pribadi", c.category].filter(Boolean).join(" · ") : "Kartu · kamu PIC", title: c.title, crumb: [noBoard ? "tanpa board" : b.name, priv ? c.category : null].filter(Boolean).join(" · "),
+        out.push({ key: `k-${c.id}`, kind: priv ? "Tugas pribadi" : "Kartu", line: priv ? ["Tugas pribadi", c.category].filter(Boolean).join(" · ") : "Kartu · Anda PIC", title: c.title, crumb: [noBoard ? "tanpa board" : b.name, priv ? c.category : null].filter(Boolean).join(" · "),
           column: col?.name, due: c.targetDate, href, board: label, slug, who: c.pic, priv });
       }
       c.subtasks.filter((s) => s.pic === me && !s.done).forEach((s) => out.push({
@@ -156,9 +156,9 @@ export default function MyTasksPage() {
     });
   }, [member, items, boards]);
   const multiTeam = teamList.length > 1;
-  // 16 Des 2026: akun tanpa tim (mis. SPV yang belum ditambahkan sebagai anggota, Direksi) tidak melihat "Semua timku (0)",
+  // 16 Des 2026: akun tanpa tim (mis. SPV yang belum ditambahkan sebagai anggota, Direksi) tidak melihat "Semua tim saya (0)",
   // yang terbaca seperti akunnya belum masuk tim. Angka dalam kurung = jumlah tugas.
-  const allLabel = myTeams(member).length ? "Semua timku" : "Semua tugasku";
+  const allLabel = myTeams(member).length ? "Semua tim saya" : "Semua tugas saya";
   const teamOf = (slug) => teamList.find((t) => t.slug === slug);
   const needle = search.trim().toLowerCase();
   const inTeamFilter = (it) => (team === "semua" || it.slug === team)
@@ -179,7 +179,7 @@ export default function MyTasksPage() {
         <option value="semua">{allLabel} ({items.length})</option>
         {teamList.map((t) => <option key={t.slug} value={t.slug}>{t.name} ({items.filter((it) => it.slug === t.slug).length})</option>)}
       </Select>
-      <input className="input mt-search" type="search" placeholder="Cari di tugasku" aria-label="Cari di tugasku" value={search} onChange={(e) => setSearch(e.target.value)} />
+      <input className="input mt-search" type="search" placeholder="Cari di tugas saya" aria-label="Cari di tugas saya" value={search} onChange={(e) => setSearch(e.target.value)} />
     </>
   );
 
@@ -190,7 +190,7 @@ export default function MyTasksPage() {
       <div className="pd-title-row mt-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
-          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, dan tugas pribadimu dari semua timmu, diurutkan dari deadline terdekat.</p>
+          <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, dan tugas pribadi dari semua tim Anda, diurutkan dari deadline terdekat.</p>
         </div>
         <span className="row mt-actions" style={{ gap: 8 }}>
           <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
@@ -291,7 +291,7 @@ export default function MyTasksPage() {
         <aside className="stack" style={{ minWidth: 0 }}>
           {/* 21.11: panel kanan tanpa kotak di dalam kotak; tiap bantuan/komentar dipisah garis tipis, status bantuan berupa teks. */}
           <section className="card card-pad-lg mt-side" aria-labelledby="mt-help">
-            <h2 id="mt-help" className="h-section">Bantuan yang kamu minta</h2>
+            <h2 id="mt-help" className="h-section">Bantuan yang diminta</h2>
             {!help.length && <p className="small muted" style={{ margin: 0 }}>Belum ada. Minta bantuan tim lain dari detail kartu.</p>}
             {help.map((h) => {
               const card = cards.find((c) => c.id === h.cardId);
@@ -307,7 +307,7 @@ export default function MyTasksPage() {
             })}
           </section>
           <section className="card card-pad-lg mt-side" aria-labelledby="mt-com">
-            <h2 id="mt-com" className="h-section">Komentar baru di kartumu</h2>
+            <h2 id="mt-com" className="h-section">Komentar baru di kartu yang Anda ikuti</h2>
             {!comments.length && <p className="small muted" style={{ margin: 0 }}>Tidak ada komentar baru 7 hari terakhir.</p>}
             {comments.map((m) => (
               <div key={m.id} className="mt-side-item row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
@@ -339,7 +339,7 @@ export default function MyTasksPage() {
           onClose={() => setEditCard(null)} onSaved={(id) => { setEditCard(null); if (!id) navigate("/tim/tugas"); }} />
       )}
       {cardId && !openCard && !loading && (
-        <Modal labelledBy="mt-nf" onClose={() => navigate("/tim/tugas")}><h2 id="mt-nf" className="h-section">Tugas tidak ditemukan</h2><p>Tugas mungkin sudah dihapus atau bukan milikmu. <Link to="/tim/tugas">Kembali ke Tugas saya</Link></p></Modal>
+        <Modal labelledBy="mt-nf" onClose={() => navigate("/tim/tugas")}><h2 id="mt-nf" className="h-section">Tugas tidak ditemukan</h2><p>Tugas mungkin sudah dihapus atau bukan milik akun ini. <Link to="/tim/tugas">Kembali ke Tugas saya</Link></p></Modal>
       )}
       {privForm && (
         <CardFormDialog board={privForm.card ? boards.find((b) => b.id === privForm.card.boardId) : myPrivate || places[0] || { kind: "pribadi", columns: [], templates: [] }}

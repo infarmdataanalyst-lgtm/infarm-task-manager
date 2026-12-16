@@ -1,7 +1,7 @@
 // Timeline dan Kalender (8 Des 2026) untuk semua tim. Item: { id, title, sub, start, end, color, late, done, plan, summary, href }.
 // start kosong = hanya deadline (titik). Acuan: mockup Page 2 nomor 15–20 dan 24–26.
 // Timeline (diubah 8 Des 2026 sore): periode kalender penuh (Minggu = Sen–Min, Bulan = satu bulan, Kuartal = tiga bulan), kontrol periode
-// di kanan sebaris dengan pilihan kelompok (prop toolbar), 10 baris per halaman, baris kosong di periode itu bisa disembunyikan,
+// di kanan sebaris dengan pilihan kelompok (prop toolbar), 10 baris per halaman, baris kosong pada periode itu bisa disembunyikan,
 // dan baris yang bisa dibuka (row.onToggle) diklik di mana saja pada labelnya untuk menampilkan subtask.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -227,7 +227,7 @@ function Bar({ p, top, tip }) {
 
 // rows: [{ key, label, items, head?, sub?, onToggle?, open?, href?, scan? }]
 // head = judul kelompok (tanpa item); sub = baris anak dari baris sebelumnya; onToggle = baris bisa dibuka (klik label);
-// href = link "buka" saat terbuka; scan = item untuk menilai "ada jadwal di periode ini" (default: items).
+// href = link "buka" saat terbuka; scan = item untuk menilai "ada jadwal pada periode ini" (default: items).
 // Bilah periode bersama Timeline dan Kalender (12 Des 2026, mockup Page 12 nomor 12.3): kiri = kontrol halaman (prop toolbar),
 // kanan selalu Skala → Hari ini → ‹ periode › dengan lebar label tetap, supaya tombol tidak bergeser saat berganti tampilan atau periode.
 export function PeriodBar({ toolbar = null, scales, scale, onScale, label, unit, onPrev, onNext, onToday, todayDisabled = false }) {
@@ -344,7 +344,7 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
                 {toolbar}
                 <label className="row small tl-hide" style={{ gap: 6, cursor: "pointer" }}>
                   <input type="checkbox" className="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} />
-                  Sembunyikan {unit} tanpa jadwal di periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
+                  Sembunyikan {unit} tanpa jadwal pada periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
                 </label>
               </>} />
             <div className="tl-scroll">

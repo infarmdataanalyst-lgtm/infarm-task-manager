@@ -72,7 +72,7 @@ export function teamPerf(team, ctx, { range, prev, weeks }) {
   };
 }
 
-// Aliran kerja bertumpuk: jumlah per kelompok status di akhir tiap minggu (selesai = selesai sejak awal 8 minggu).
+// Aliran kerja bertumpuk: jumlah per kelompok status pada akhir tiap minggu (selesai = selesai sejak awal 8 minggu).
 export function cumulativeFlow(teams, ctx, weeks) {
   const all = teams.flatMap((t) => teamItems(t, ctx));
   const start = weeks[0].from.getTime();

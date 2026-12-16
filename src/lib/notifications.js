@@ -37,7 +37,7 @@ export function buildNotifications({ cards, boards, me, readAt, help = [], reque
     if (card.deletedAt || !followsCard(card, me)) continue;
     for (const m of card.comments) {
       if (m.authorEmail === me.email || m.authorName === me.name) continue;
-      push(card, { id: `c-${m.id}`, kind: "komentar", actor: m.authorName, text: "berkomentar di kartu yang kamu ikuti", quote: m.body, createdAt: m.createdAt });
+      push(card, { id: `c-${m.id}`, kind: "komentar", actor: m.authorName, text: "berkomentar di kartu yang Anda ikuti", quote: m.body, createdAt: m.createdAt });
     }
     for (const h of card.history) {
       if (h.actorName === me.name) continue;
@@ -46,9 +46,9 @@ export function buildNotifications({ cards, boards, me, readAt, help = [], reque
       else if (h.action === "ditutup") push(card, { id: `h-${h.id}`, kind: "tutup", actor: h.actorName, text: `menutup kartu (${d.reason || d.kind})`, createdAt: h.createdAt });
       else if (h.action === "dibuka_lagi") push(card, { id: `h-${h.id}`, kind: "pindah", actor: h.actorName, text: "membuka lagi kartu", createdAt: h.createdAt });
       else if ((h.action === "subtask_ditambah" || h.action === "subtask_diubah") && d.pic === me.name && (!d.before || d.before.pic !== me.name))
-        push(card, { id: `h-${h.id}`, kind: "pic", actor: h.actorName, text: `menjadikanmu PIC subtask "${d.title}"${d.due ? ` · deadline ${new Date(`${d.due}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}` : ""}`, createdAt: h.createdAt });
+        push(card, { id: `h-${h.id}`, kind: "pic", actor: h.actorName, text: `menjadikan Anda PIC subtask "${d.title}"${d.due ? ` · deadline ${new Date(`${d.due}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}` : ""}`, createdAt: h.createdAt });
       else if (h.action === "diubah" && (d.changes || []).some((c) => c.field === "pic" && c.after === me.name))
-        push(card, { id: `h-${h.id}`, kind: "pic", actor: h.actorName, text: "menjadikanmu PIC kartu", createdAt: h.createdAt });
+        push(card, { id: `h-${h.id}`, kind: "pic", actor: h.actorName, text: "menjadikan Anda PIC kartu", createdAt: h.createdAt });
     }
   }
   for (const h of help) {
@@ -84,8 +84,8 @@ function groupByCard(list) {
     const actors = [...new Set(g.map((n) => n.actor || "Seseorang"))];
     const who = actors.length > 2 ? `${actors.slice(0, 2).join(", ")}, +${actors.length - 2}` : actors.join(" dan ");
     const text = g[0].kind === "komentar"
-      ? `menulis ${g.length} komentar ${g[0].unread ? "baru " : ""}di kartu yang kamu ikuti`
-      : `menjadikanmu PIC di ${g.length} tempat pada kartu ini`;
+      ? `menulis ${g.length} komentar ${g[0].unread ? "baru " : ""}di kartu yang Anda ikuti`
+      : `menjadikan Anda PIC di ${g.length} tempat pada kartu ini`;
     keep.push({ ...g[0], id: `${g[0].id}-g${g.length}`, actor: who, text, count: g.length });
   }
   return keep;

@@ -119,7 +119,7 @@ export function Bubble({ items, height = 320, xLabel = "Rata-rata waktu per peke
   for (let v = y0; v <= 100; v += 10) ticks.push(v);
   return (
     <div ref={ref} className="dc-wrap">
-      {!pts.length ? <p className="muted small" style={{ margin: 0 }}>Belum ada pekerjaan selesai ber-deadline di periode ini.</p> : (
+      {!pts.length ? <p className="muted small" style={{ margin: 0 }}>Belum ada pekerjaan selesai ber-deadline pada periode ini.</p> : (
         <svg width={w} height={height} role="img" aria-label={pts.map((d) => `${d.name}: tepat waktu ${d.pct}%, ${fmt1(d.avgDays)} hari, ${d.active} aktif`).join("; ")}>
           <rect x={X(0)} y={Y(100)} width={X(Math.min(2, x1)) - X(0)} height={Y(80) - Y(100)} fill={G} fillOpacity="0.06" />
           <text x={X(0) + 8} y={Y(80) - 8} fontSize="11" fill={G} fontWeight="600">Cepat dan tepat waktu</text>
@@ -358,7 +358,7 @@ export function Beeswarm({ points, median, height = 120, unit = "hari" }) {
   });
   return (
     <div ref={ref} className="dc-wrap">
-      {!pts.length ? <p className="muted small" style={{ margin: 0 }}>Belum ada pekerjaan selesai di periode ini.</p> : (
+      {!pts.length ? <p className="muted small" style={{ margin: 0 }}>Belum ada pekerjaan selesai pada periode ini.</p> : (
         <svg width={w} height={height} role="img" aria-label={pts.map((p) => `${p.name} ${fmt1(p.value)} ${unit}`).join(", ")}>
           <line x1="16" x2={w - 16} y1={base} y2={base} stroke="#e4e4e7" />
           {Array.from({ length: top + 1 }, (_, v) => <text key={v} x={X(v)} y={height - 8} fontSize="10" fill={MUTED} textAnchor="middle">{v} {unit}</text>)}

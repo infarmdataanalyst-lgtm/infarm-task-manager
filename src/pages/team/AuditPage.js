@@ -53,7 +53,7 @@ export default function AuditPage() {
   const period = useDashPeriod();
   const range = period.cmp.current;
   const exportRef = useRef(null);
-  const sub = member.role === "bod" ? "Direksi · semua divisi, lihat saja" : isAdmin(member) ? "Admin · semua divisi" : "SPV · divisimu";
+  const sub = member.role === "bod" ? "Direksi · semua divisi, lihat saja" : isAdmin(member) ? "Admin · semua divisi" : "SPV · divisi Anda";
 
   return (
     <>

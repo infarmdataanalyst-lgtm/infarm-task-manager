@@ -30,12 +30,12 @@ function friendly(error) {
   if (msg.includes("subtask_belum_selesai")) return new Error("Masih ada subtask di tahap ini yang belum selesai. Selesaikan atau hapus dulu sebelum pindah.");
   if (msg.includes("pic_wajib")) return new Error("Pilih PIC subtask.");
   if (msg.includes("tahap_belum")) return new Error("Subtask ini ada di tahap yang belum dicapai kartu. Pindahkan kartu ke tahap itu dulu, baru tandai selesai.");
-  if (msg.includes("pribadi_pemilik")) return new Error("Tugas pribadi hanya bisa dibuat untuk dirimu sendiri.");
+  if (msg.includes("pribadi_pemilik")) return new Error("Tugas pribadi hanya bisa dibuat untuk diri sendiri.");
   if (msg.includes("pribadi_tetap")) return new Error("Status pribadi kartu tidak bisa diubah.");
   if (msg.includes("pribadi_tamu")) return new Error("Tugas pribadi tidak bisa diberi tamu.");
   if (msg.includes("pribadi_pic")) return new Error("PIC subtask tugas pribadi hanya pemiliknya.");
   if (msg.includes("pribadi_bantuan")) return new Error("Tugas pribadi tidak bisa meminta bantuan tim lain.");
-  if (msg.includes("tempat_salah")) return new Error("Pilih board tim tempat kamu menjadi anggota.");
+  if (msg.includes("tempat_salah")) return new Error("Pilih board tim tempat Anda menjadi anggota.");
   if (msg.includes("sudah_anggota")) return new Error("Email ini sudah terdaftar dan sudah menjadi anggota tim yang dipilih.");
   if (msg.includes("judul_wajib")) return new Error("Isi butuh bantuan apa.");
   if (msg.includes("slug_dipakai") || (msg.includes("23505") && msg.includes("boards_slug"))) return new Error("Nama board itu sudah dipakai. Pakai nama lain.");
@@ -57,7 +57,7 @@ function friendly(error) {
     return dbOutdated(msg);
   }
   if (msg.includes("tidak_boleh") || msg.includes("PGRST116") || msg.includes("row-level security") || msg.includes("permission denied") || msg.includes("42501")) {
-    return new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    return new Error("Akun ini tidak punya akses untuk tindakan ini.");
   }
   if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) return new Error("Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.");
   return new Error(error?.message || "Terjadi kesalahan di server. Coba lagi.");
@@ -264,7 +264,7 @@ function localEdit(cardId, fn) {
   const raw = readLocalRaw();
   const card = raw.cards.find((c) => c.id === cardId);
   const board = raw.boards.find((b) => b.id === card?.board_id);
-  if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
   const log = (action, detail) => card.history.push({ id: newId(), action, actor_name: m.name, detail, created_at: new Date().toISOString() });
   const result = fn(card, board, log, m, raw);
   card.updated_at = new Date().toISOString();
@@ -354,7 +354,7 @@ export async function createCard(board, input, templateName) {
   const subs = (tpl?.items || []).map((it, i) => ({ column_id: board.columns.find((c) => c.name === it.column)?.id || null, title: it.title, pic: fields.pic || null, position: i + 1 }));
   if (!remote) {
     const m = localMember();
-    if (boardAccess(board, m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (boardAccess(board, m) !== "edit") throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     const raw = readLocalRaw();
     const now = new Date().toISOString();
     const id = newId();
@@ -380,7 +380,7 @@ export async function createCard(board, input, templateName) {
 export async function ensurePrivateBoard() {
   if (!remote) {
     const m = localMember();
-    if (!m) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (!m) throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     const raw = readLocalRaw();
     let b = raw.boards.find((x) => x.kind === "pribadi" && x.owner_email === m.email);
     if (!b) {
@@ -425,7 +425,7 @@ export async function updateCard(card, input) {
 // Padanan pindah_tempat_pribadi() di SQL: kolom tujuan = kolom pertama kelompok yang sama, subtask ke kolom bernama sama, kategori dikosongkan
 // bila tidak ada di board tujuan, rencana tahap dikosongkan.
 export async function movePrivateCard(card, target) {
-  if (!card.privateOwner) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (!card.privateOwner) throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
   if (target.id === card.boardId) return;
   if (!remote) {
     return localEdit(card.id, (c, b, log, m, raw) => {
@@ -611,7 +611,7 @@ export async function addComment(card, body) {
     const raw = readLocalRaw();
     const c = raw.cards.find((x) => x.id === card.id);
     const board = normLocalBoard(raw, raw.boards.find((b) => b.id === c.board_id));
-    if (!["edit", "comment"].includes(cardAccess(board, normalizeCard(c), m))) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (!["edit", "comment"].includes(cardAccess(board, normalizeCard(c), m))) throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     c.comments.push({ id: newId(), author_email: m.email, author_name: m.name, body: body.trim(), created_at: new Date().toISOString() });
     writeLocal(raw);
     return;
@@ -646,7 +646,7 @@ export async function requestDesignHelp(card, input) {
     const raw = readLocalRaw();
     const c = raw.cards.find((x) => x.id === card.id);
     const b = raw.boards.find((x) => x.id === c?.board_id);
-    if (!c || boardAccess(normLocalBoard(raw, b), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (!c || boardAccess(normLocalBoard(raw, b), m) !== "edit") throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     const task = await createLocalTask({ ...input, description: `[Bantuan untuk ${b.name} · ${c.title}] ${input.description || ""}`.trim() });
     localEdit(card.id, (cc, bb, log, mm, r) => {
       r.help.push({ id: newId(), card_id: cc.id, target: "desain", target_task: task.id, title: task.title, due_date: task.dueDate || null, created_by_name: mm.name, created_at: new Date().toISOString(), status: "request", status_group: "belum", pic: null });
@@ -685,7 +685,7 @@ function localAdmin(fn, divisions = null) {
   const m = localMember();
   const raw = readLocalRaw();
   const spvOk = divisions && divisions.length && divisions.every((d) => spvOfRaw(raw, d) === m?.email);
-  if (m?.role !== "admin" && !spvOk) throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+  if (m?.role !== "admin" && !spvOk) throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
   const result = fn(raw);
   writeLocal(raw);
   return result;
@@ -816,7 +816,7 @@ export async function saveColumns(board, cols) {
 function localCategories(board, fn) {
   if (board.kind === "pribadi") {
     const m = localMember();
-    if (boardAccess(board, m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (boardAccess(board, m) !== "edit") throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     const raw = readLocalRaw();
     const result = fn(raw);
     writeLocal(raw);
@@ -1064,7 +1064,7 @@ export async function restoreCard(cardId) {
     const card = raw.cards.find((c) => c.id === cardId);
     const board = raw.boards.find((b) => b.id === card?.board_id);
     const m = localMember();
-    if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    if (!card || cardAccess(normLocalBoard(raw, board), normalizeCard(card), m) !== "edit") throw new Error("Akun ini tidak punya akses untuk tindakan ini.");
     card.deleted_at = null;
     card.history.push({ id: newId(), action: "dipulihkan", actor_name: m.name, detail: {}, created_at: new Date().toISOString() });
     writeLocal(raw);

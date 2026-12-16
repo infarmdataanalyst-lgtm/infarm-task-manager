@@ -132,7 +132,7 @@ function MembersSection({ board, cards = [], people, colorOf, nameOf, run, busy 
         {board.spvEmail && !board.members.some((m) => m.email === board.spvEmail) && (
           <li>
             <Avatar name={nameOf(board.spvEmail)} email={board.spvEmail} color={colorOf(nameOf(board.spvEmail))} size={24} /><strong>{nameOf(board.spvEmail)}</strong>
-            <span className="muted small grow">SPV divisi, bukan anggota. Belum bisa dipilih jadi PIC.</span>
+            <span className="muted small grow">SPV divisi, bukan anggota. Belum bisa dipilih menjadi PIC.</span>
             <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => run(() => setBoardMember(board, board.spvEmail, "anggota"), `${nameOf(board.spvEmail)} ditambahkan sebagai anggota.`)}>Jadikan anggota</button>
           </li>
         )}
@@ -219,7 +219,7 @@ export default function BoardSettingsPage() {
   if (loading) return <LoadingState title="Memuat board…" columns={3} />;
   if (!slug && boards[0]) return <Navigate to={`/tim/atur-board/${boards[0].slug}`} replace />;
   const board = boards.find((b) => b.slug === slug);
-  if (!board) return <p className="empty-box">Board tidak ditemukan{admin ? "" : " di divisimu"}. <Link to="/tim/divisi">Kembali ke Divisi &amp; tim</Link> {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
+  if (!board) return <p className="empty-box">Board tidak ditemukan{admin ? "" : " di divisi Anda"}. <Link to="/tim/divisi">Kembali ke Divisi &amp; tim</Link> {error && <button type="button" className="btn btn-text" onClick={retry}>Coba lagi</button>}</p>;
   const division = divisions.find((d) => d.id === board.divisionId);
   const cardCount = cards.filter((c) => c.boardId === board.id).length;
   const legacy = board.kind === "desain";

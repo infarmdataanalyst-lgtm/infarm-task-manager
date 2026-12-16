@@ -128,7 +128,7 @@ function StagePlanDialog({ board, card, run, busy, onClose }) {
           ))}
         </div>
         <p className="small" style={{ margin: 0, background: "var(--amber-50)", color: "var(--amber-800)", padding: "8px 10px", borderRadius: 8 }}>
-          Rencana tidak mengikat: kartu tetap bisa dipindah kapan saja. Bila lewat rencana, kartu diberi tanda "lewat rencana", bukan terlambat.
+          Rencana tidak mengikat: kartu tetap bisa dipindahkan kapan saja. Bila lewat rencana, kartu diberi tanda "lewat rencana", bukan terlambat.
         </p>
         <div className="modal-actions">
           <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
@@ -586,9 +586,9 @@ export default function CardDetail({ source = null, board, boards, card, access,
       </div>
 
       {access === "view" ? (
-        <div className="detail-foot"><p className="small muted" style={{ margin: 0 }}>Kamu melihat kartu ini sebagai Direksi (lihat saja).</p></div>
+        <div className="detail-foot"><p className="small muted" style={{ margin: 0 }}>Direksi hanya dapat melihat kartu ini.</p></div>
       ) : access === "comment" ? (
-        <div className="detail-foot"><p className="small muted" style={{ margin: 0 }}>Kamu tamu di board ini: bisa melihat kartu ini dan berkomentar.</p></div>
+        <div className="detail-foot"><p className="small muted" style={{ margin: 0 }}>Sebagai tamu di board ini, Anda bisa melihat kartu ini dan berkomentar.</p></div>
       ) : card.closed ? (
         <div className="detail-foot">
           <button type="button" className="btn btn-primary btn-cta primary" disabled={busy} onClick={() => run(() => reopenCard(card), "Kartu dibuka lagi.")}>
@@ -606,7 +606,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
             </button>
           ) : next ? (
             <button type="button" className="btn btn-primary btn-cta primary" disabled={busy}
-              onClick={() => ((next.group === "selesai" && origin) || moveBlockers(board, card, next.id).length ? (setMovePreset(next.id), setDialog("move")) : run(() => moveCard(card, next), `Dipindah ke ${next.name}.`))}>
+              onClick={() => ((next.group === "selesai" && origin) || moveBlockers(board, card, next.id).length ? (setMovePreset(next.id), setDialog("move")) : run(() => moveCard(card, next), `Dipindahkan ke ${next.name}.`))}>
               Pindah ke {next.name} <ArrowRight size={18} aria-hidden="true" />
             </button>
           ) : null}

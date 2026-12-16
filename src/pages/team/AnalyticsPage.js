@@ -29,7 +29,7 @@ const MAX_TITLES = 5;
 const DASHES = ["", "6 4", "2 3", "10 3 2 3"]; // garis desainer ke-2, ke-3, … tetap terbedakan tanpa warna
 
 // Ukuran satu periode untuk sekumpulan task (seluruh tim, atau task yang melibatkan satu orang).
-// Semua rata-rata waktu dihitung dari task yang SAMA (selesai di periode ini), jadi bisa dijumlah.
+// Semua rata-rata waktu dihitung dari task yang SAMA (selesai pada periode ini), jadi bisa dijumlah.
 function measure(tasks, range) {
   const finished = tasks.filter((t) => t.status === "finish" && within(t.finishedAt, range));
   const stages = finished.map((t) => stageMinutes(t));
@@ -305,7 +305,7 @@ function OnTimeBars({ people }) {
                       )}
                     </>
                   ) : (
-                    <span>Belum ada task selesai di periode ini.</span>
+                    <span>Belum ada task selesai pada periode ini.</span>
                   )}
                 </span>
               )}
@@ -412,7 +412,7 @@ function BreakdownBars({ list }) {
   ));
 }
 
-// Tabel "Daftar task selesai" di rentang terpilih: hanya muncul di hasil cetak / PDF (paling bawah).
+// Tabel "Daftar task selesai" pada rentang terpilih: hanya muncul di hasil cetak / PDF (paling bawah).
 function FinishedTable({ tasks, range }) {
   const list = tasks.filter((t) => t.status === "finish" && within(t.finishedAt, range)).sort((a, b) => new Date(a.finishedAt) - new Date(b.finishedAt));
   const onTime = list.filter(finishedOnTime).length;
@@ -430,7 +430,7 @@ function FinishedTable({ tasks, range }) {
         </span>
       </div>
       {list.length === 0 ? (
-        <p className="muted">Tidak ada task yang selesai di rentang ini.</p>
+        <p className="muted">Tidak ada task yang selesai pada rentang ini.</p>
       ) : (
         <table className="report-table">
           <thead>
@@ -493,7 +493,7 @@ export default function AnalyticsPage() {
     setPanelOpen(false);
   };
 
-  // Rentang lama: board hanya memuat task aktif + 500 Finish terbaru, jadi ambil task di rentang itu langsung dari database.
+  // Rentang lama: board hanya memuat task aktif + 500 Finish terbaru, jadi ambil task pada rentang itu langsung dari database.
   const [extra, setExtra] = useState([]);
   useEffect(() => {
     if (!isCustom || STORAGE_MODE !== "supabase") return setExtra([]);
@@ -511,7 +511,7 @@ export default function AnalyticsPage() {
     return [...loadedTasks, ...extra.filter((t) => !ids.has(t.id) && !t.deletedAt)];
   }, [loadedTasks, extra]);
 
-  // Export CSV: task yang masuk atau selesai di periode terpilih (17 kolom seperti production). Tombolnya di baris periode
+  // Export CSV: task yang masuk atau selesai pada periode terpilih (17 kolom seperti production). Tombolnya di baris periode
   // (10 Des 2026: tab Kinerja tidak punya tombol di header); exportRef tetap diisi untuk header/menu akun bila ada.
   const exportScope = useMemo(() => ({
     label: `analitik ${rangeLabel(cmp.current)}`,
@@ -520,7 +520,7 @@ export default function AnalyticsPage() {
   }), [tasks, cmp]);
   const exportPeriod = () => {
     const list = exportScope.tasks();
-    if (!list.length) return showToast?.("Tidak ada task yang masuk atau selesai di periode ini.", "error");
+    if (!list.length) return showToast?.("Tidak ada task yang masuk atau selesai pada periode ini.", "error");
     downloadCsv(list, exportScope.filename);
     showToast?.(`${list.length} task diekspor (${exportScope.label}).`);
   };
@@ -581,11 +581,11 @@ export default function AnalyticsPage() {
   const prevTitles = labels.map((_, i) => `${cmp.prevLabel[0].toUpperCase() + cmp.prevLabel.slice(1)} (${bucketShort(cmp.previous, cmp.unit, i)})`);
   const received = tasks.filter((t) => within(t.createdAt, cmp.current));
   const INFO = {
-    done: "Task yang masuk Finish di periode ini. Task bersama dihitung untuk PIC dan setiap pengerja checklist.",
-    onTime: "Persen task selesai di periode ini yang selesai sebelum atau pada hari deadline.",
-    work: "Rata-rata waktu di kolom On Progress (sejak Mulai kerjakan sampai Finish, tanpa waktu Delay), dari task yang selesai di periode ini. Hanya jam kerja Sen–Jum 08.00–17.00.",
-    wait: "Rata-rata waktu di kolom Request (sejak request masuk sampai Mulai kerjakan), dari task yang selesai di periode ini. Hanya jam kerja.",
-    delays: "Berapa kali task dipindahkan ke Delay di periode ini.",
+    done: "Task yang masuk Finish pada periode ini. Task bersama dihitung untuk PIC dan setiap pengerja checklist.",
+    onTime: "Persentase task yang selesai paling lambat pada hari deadline, dari task yang selesai pada periode ini.",
+    work: "Rata-rata waktu di kolom On Progress (sejak Mulai kerjakan sampai Finish, tanpa waktu Delay), dari task yang selesai pada periode ini. Hanya jam kerja Sen–Jum 08.00–17.00.",
+    wait: "Rata-rata waktu di kolom Request (sejak request masuk sampai Mulai kerjakan), dari task yang selesai pada periode ini. Hanya jam kerja.",
+    delays: "Berapa kali task dipindahkan ke Delay pada periode ini.",
   };
 
   return (
@@ -620,7 +620,7 @@ export default function AnalyticsPage() {
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
           {cmp.progress.running && ` · periode masih berjalan, hari ke-${cmp.progress.day} dari ${cmp.progress.days}`}
         </span>
-        <button type="button" className="btn btn-outline" onClick={exportPeriod} title="Task yang masuk atau selesai di periode ini">
+        <button type="button" className="btn btn-outline" onClick={exportPeriod} title="Task yang masuk atau selesai pada periode ini">
           <Download size={16} aria-hidden="true" /> Export CSV
         </button>
         <button type="button" className="btn btn-outline" onClick={() => window.print()}>
@@ -635,7 +635,7 @@ export default function AnalyticsPage() {
         />
       )}
 
-      <PartHead id="an-part-team" title="Kinerja tim" desc={`Hasil Tim Desain di periode ini dibanding ${cmp.prevLabel}.`} className="first" />
+      <PartHead id="an-part-team" title="Kinerja tim" desc={`Hasil Tim Desain pada periode ini dibanding ${cmp.prevLabel}.`} className="first" />
       <section aria-label="Ringkasan tim" className="stats">
         {[
           ["Request masuk", team.cur.received, delta(team.cur.received, team.prev.received, { ...opts, better: "flat" })],
@@ -656,7 +656,7 @@ export default function AnalyticsPage() {
         {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
           <div key={title} className="card card-pad stack">
             <h3 className="dh-h2">{title}</h3>
-            {list.length === 0 && <p className="muted">Belum ada request di periode ini.</p>}
+            {list.length === 0 && <p className="muted">Belum ada request pada periode ini.</p>}
             <BreakdownBars list={list} />
           </div>
         ))}
@@ -726,7 +726,7 @@ export default function AnalyticsPage() {
             <div className="card card-pad stack compare-wide">
               <div className="row-between">
                 <h3 className="h-sub">Rata-rata waktu per task: menunggu, dikerjakan, ditunda</h3>
-                <span className="small muted">Jam kerja, dari task yang selesai di periode ini ({people.map((p) => `${p.name} ${p.cur.done} task`).join(", ")})</span>
+                <span className="small muted">Jam kerja, dari task yang selesai pada periode ini ({people.map((p) => `${p.name} ${p.cur.done} task`).join(", ")})</span>
               </div>
               <TimeStacks people={people} />
             </div>
@@ -740,7 +740,7 @@ export default function AnalyticsPage() {
         {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
           <div key={title} className="card card-pad stack">
             <h2 className="h-section">{title}</h2>
-            {list.length === 0 && <p className="muted">Belum ada request di periode ini.</p>}
+            {list.length === 0 && <p className="muted">Belum ada request pada periode ini.</p>}
             <BreakdownBars list={list} />
           </div>
         ))}
@@ -748,7 +748,7 @@ export default function AnalyticsPage() {
       <FinishedTable tasks={tasks} range={cmp.current} />
       <p className="hint">
         Task yang dikerjakan bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu hanya jam kerja Senin–Jumat 08.00–17.00 (1 hari = {WORKDAY_MINUTES / 60} jam kerja).
-        Semua rata-rata waktu dihitung dari task yang selesai di periode ini. Periode ini dibandingkan dengan periode penuh sebelumnya; selama periode ini belum selesai, angkanya masih bisa bertambah.
+        Semua rata-rata waktu dihitung dari task yang selesai pada periode ini. Periode ini dibandingkan dengan periode penuh sebelumnya; selama periode ini belum selesai, angkanya masih bisa bertambah.
       </p>
     </>
   );

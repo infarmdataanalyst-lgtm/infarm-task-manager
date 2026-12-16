@@ -211,7 +211,7 @@ export default function BoardPage({ variant = "classic" }) {
     if (leaving && t.pic && !canLeaveRequest(t, member)) return showToast(notPicMessage(t.pic), "error");
     const needsDialog = status === "finish" || status === "delay" || (leaving && !t.pic);
     if (needsDialog) setMoving({ task: t, target: status });
-    else run(() => actions.moveTask(t.id, status), `Dipindah ke ${STATUS[status].label}.`).then((ok) => ok && setFollow({ id: t.id, status }));
+    else run(() => actions.moveTask(t.id, status), `Dipindahkan ke ${STATUS[status].label}.`).then((ok) => ok && setFollow({ id: t.id, status }));
   };
 
   return (
@@ -319,7 +319,7 @@ export default function BoardPage({ variant = "classic" }) {
               <span className="count">{c.total}</span>
             </div>
             <div className="column-body" ref={(el) => (bodyRefs.current[c.status] = el)}>
-              {c.total === 0 && <p className="column-empty">{filtersActive ? "Tidak ada yang cocok dengan filter." : "Kosong"}</p>}
+              {c.total === 0 && <p className="column-empty">{filtersActive ? "Tidak ada yang cocok dengan saringan." : "Kosong"}</p>}
               {c.visible.map((t) => (
                 <TaskCard
                   key={t.id}

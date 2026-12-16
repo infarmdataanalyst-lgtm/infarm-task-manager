@@ -14,7 +14,7 @@ export const GROUPS = {
 };
 export const CLOSED = {
   dihentikan: { label: "Dihentikan", note: "Pengembangan tidak dilanjutkan" },
-  gagal: { label: "Gagal launching", note: "Sudah sampai akhir tapi tidak bisa dijual" },
+  gagal: { label: "Gagal launching", note: "Sudah sampai akhir tetapi tidak bisa dijual" },
 };
 // Warna latar kolom mengikuti urutan (soft, sesuai design system Infarm).
 // Latar kolom sama untuk semua kolom (15 Des 2026); warna tahap hanya di titik kecil. COLUMN_TINTS tidak dipakai lagi.

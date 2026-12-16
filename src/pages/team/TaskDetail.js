@@ -360,7 +360,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
         </div>
 
         {readOnly ? (
-          <div className="detail-foot"><p className="small muted">Kamu melihat task ini sebagai Direksi (lihat saja).</p></div>
+          <div className="detail-foot"><p className="small muted">Direksi hanya dapat melihat task ini.</p></div>
         ) : (
         <div className="detail-foot">
           {task.status === "request" && !task.pic ? (

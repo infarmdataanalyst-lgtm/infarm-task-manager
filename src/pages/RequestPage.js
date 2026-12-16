@@ -31,7 +31,7 @@ function SentPage({ sent, drafts, onAgain }) {
         <span className="success-icon"><Check size={24} strokeWidth={2.5} aria-hidden="true" /></span>
         <div>
           <h1 className="h-page">Request sudah masuk</h1>
-          <p style={{ color: "var(--zinc-700)" }}>Request langsung muncul di board Tim Desain. Simpan ringkasan ini kalau perlu.</p>
+          <p style={{ color: "var(--zinc-700)" }}>Request langsung muncul di board Tim Desain. Simpan ringkasan ini bila perlu.</p>
         </div>
       </div>
       {/* 15 Des 2026 (mockup Page 24 nomor 24.1): ringkasan berupa daftar label-nilai, lalu satu tombol. */}
@@ -117,7 +117,7 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
         {intro}
         <div className="grid-2">
           <div className="field">
-            <label className="label" htmlFor="f-name">Nama kamu</label>
+            <label className="label" htmlFor="f-name">Nama</label>
             <input id="f-name" className="input" required autoComplete="name" value={form.requesterName} onChange={set("requesterName")} />
           </div>
           <div className="field">
@@ -146,7 +146,7 @@ export function RequestForm({ initial, onSubmit, busy, showToast, intro = null, 
         <div className="field">
           <label className="label" htmlFor="f-brief">Brief</label>
           <textarea id="f-brief" className="textarea" rows={6} required value={form.description} onChange={set("description")} aria-describedby="f-brief-hint" />
-          <p id="f-brief-hint" className="hint">Tulis kebutuhan secara keseluruhan: ukuran, tone, teks yang wajib ada, dan tempat desain akan dipakai.</p>
+          <p id="f-brief-hint" className="hint">Tulis kebutuhan secara keseluruhan: ukuran, nuansa, teks yang wajib ada, dan tempat desain akan dipakai.</p>
         </div>
         <p className="form-note">Semua isian wajib, kecuali lampiran dan link.</p>
       </section>

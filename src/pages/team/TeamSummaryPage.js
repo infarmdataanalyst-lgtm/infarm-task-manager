@@ -43,7 +43,7 @@ export default function TeamSummaryPage({ tab = "sekarang" }) {
     return (
       <>
         <DashTop crumbs={[{ label: "Dashboard", to: "/tim/dashboard" }, { label: "Tim" }]} />
-        <p className="empty-box">{loading ? "Memuat…" : "Tim ini tidak ditemukan atau tidak tersedia untuk akunmu."}</p>
+        <p className="empty-box">{loading ? "Memuat…" : "Tim ini tidak ditemukan atau tidak tersedia untuk akun ini."}</p>
       </>
     );
   }
@@ -178,7 +178,7 @@ function PeopleCompare({ team, members, tasks, cards }) {
   const shown = showAll ? byDone : byDone.slice(0, 8);
   const label = (n) => <PersonLabel name={n} to={personPath(n, window.location.search)} />;
   const med = median(rows.map((x) => x.medianDays).filter((x) => x !== null));
-  const pw = custom ? "di periode ini" : period.periodWord;
+  const pw = custom ? "pada periode ini" : period.periodWord;
   return (
     <section className="stack" style={{ gap: 12 }} aria-labelledby="ts-people-cmp">
       <div className="dh-sec-head">

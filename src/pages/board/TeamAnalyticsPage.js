@@ -133,13 +133,13 @@ export default function TeamAnalyticsPage() {
     return { cur, prev, held: held.length, heldDays, stages, worst, months, pics, cats };
   }, [board, projects, cmp, now]);
 
-  // Export CSV (10 Des 2026, format gabungan semua tim): kartu yang dibuat, selesai, atau ditutup di periode terpilih.
+  // Export CSV (10 Des 2026, format gabungan semua tim): kartu yang dibuat, selesai, atau ditutup pada periode terpilih.
   const exportPeriod = () => {
     if (!board) return;
     const r = cmp.current;
     const list = projects.filter((c) => inR(c.createdAt, r) || (c.closed ? inR(c.closedAt, r) : groupOf(board, c) === "selesai" && inR(c.columnSince, r)))
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    if (!list.length) return showToast?.(`Tidak ada ${W.item} yang dibuat, selesai, atau ditutup di periode ini.`, "error");
+    if (!list.length) return showToast?.(`Tidak ada ${W.item} yang dibuat, selesai, atau ditutup pada periode ini.`, "error");
     const team = { name: teamName(board), divisionName: divisions.find((d) => d.id === board.divisionId)?.name || "" };
     downloadText(cardsToCsv(board, list, team), `infarm-kinerja-${board.slug}-${toYmd(r.from)}_${toYmd(new Date(r.to.getTime() - 1))}.csv`);
     showToast?.(`${list.length} ${W.item} diekspor (${rangeLabel(r)}).`);
@@ -167,7 +167,7 @@ export default function TeamAnalyticsPage() {
           return (
             <div className="row" style={{ gap: 8 }}>
               {periodCtl}
-              <button type="button" className="btn btn-outline" onClick={exportPeriod} disabled={!board} title={`${W.Item} yang dibuat, selesai, atau ditutup di periode ini`}>
+              <button type="button" className="btn btn-outline" onClick={exportPeriod} disabled={!board} title={`${W.Item} yang dibuat, selesai, atau ditutup pada periode ini`}>
                 <Download size={16} aria-hidden="true" /> Export CSV
               </button>
             </div>
@@ -182,9 +182,9 @@ export default function TeamAnalyticsPage() {
         />
       )}
       {loading && <p className="muted">Memuat…</p>}
-      {!loading && !board && <p className="empty-box">Tim ini tidak ditemukan atau tidak tersedia untuk akunmu.</p>}
+      {!loading && !board && <p className="empty-box">Tim ini tidak ditemukan atau tidak tersedia untuk akun ini.</p>}
 
-      <PartHead id="ap-part-team" title="Kinerja tim" desc={`Hasil ${board?.name || "tim ini"} di periode ini dibanding ${pl}.`} className="first" />
+      <PartHead id="ap-part-team" title="Kinerja tim" desc={`Hasil ${board?.name || "tim ini"} pada periode ini dibanding ${pl}.`} className="first" />
       <section className="ap-kpis" aria-label="Ringkasan">
         <div className="card ap-kpi">
           <span className="small">{W.Item} {W.done}</span><strong>{cur.launched}</strong>
@@ -204,15 +204,15 @@ export default function TeamAnalyticsPage() {
         <div className="card ap-kpi">
           <span className="small">{W.Item} baru masuk</span><strong>{cur.created}</strong>
           <Delta cur={cur.created} prev={prev.created} prevLabel={pl} />
-          <span className="small muted">dibuat di periode ini</span>
+          <span className="small muted">dibuat pada periode ini</span>
         </div>
       </section>
 
       <div className="db-grid">
         <section className="card card-pad-lg stack" aria-labelledby="ap-stage">
           <h3 id="ap-stage" className="dh-h2">Rata-rata hari di tiap kolom</h3>
-          <p className="small muted" style={{ margin: 0 }}>Dari kartu yang keluar dari kolom itu di periode ini. Oranye = paling lama (hambatan utama).</p>
-          {data.stages.length === 0 && <p className="muted">Belum ada kartu yang pindah kolom di periode ini.</p>}
+          <p className="small muted" style={{ margin: 0 }}>Dari kartu yang keluar dari kolom itu pada periode ini. Oranye = paling lama (hambatan utama).</p>
+          {data.stages.length === 0 && <p className="muted">Belum ada kartu yang pindah kolom pada periode ini.</p>}
           {data.stages.map((s) => (
             <div key={s.name} className="ap-bar">
               <span>{s.name}</span>
@@ -260,7 +260,7 @@ export default function TeamAnalyticsPage() {
       </section>}
 
       {/* Bagian pegawai (15 Des 2026): dipisah dari kinerja tim dengan judul bagian. */}
-      <PartHead id="ap-part-people" title="Kinerja pegawai" desc={`Hasil tiap PIC ${pl === "periode sebelumnya" ? "di periode ini" : "dibanding " + pl}. Klik nama untuk membuka profilnya.`} />
+      <PartHead id="ap-part-people" title="Kinerja pegawai" desc={`Hasil tiap PIC ${pl === "periode sebelumnya" ? "pada periode ini" : "dibanding " + pl}. Klik nama untuk membuka profilnya.`} />
       <section className="stack" aria-labelledby="ap-pic">
         <h3 id="ap-pic" className="dh-h2">Kinerja tiap PIC</h3>
         {data.pics.length === 0 && <p className="muted">Belum ada {W.item} dengan PIC.</p>}
