@@ -13,7 +13,7 @@ const KIND = {
   request: { icon: Inbox, bg: "#00843b" },
   pengaturan: { icon: ShieldAlert, bg: "#b45309" },
 };
-const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["request", "Request desain"], ["komentar", "Komentar"], ["bantuan", "Bantuan"], ["pengaturan", "Pengaturan"]];
+const TABS = [["unread", "Belum dibaca"], ["all", "Semua"], ["request", "Request"], ["komentar", "Komentar"], ["bantuan", "Bantuan"], ["pengaturan", "Pengaturan"]];
 const STEP = 20;
 
 const dayLabel = (iso) => {

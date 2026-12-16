@@ -229,7 +229,7 @@ export default function MyTasksPage() {
             <div key={g.key} className="bd-mt-group" role="group" aria-label={g.label}>
               <button type="button" className="bd-mt-head bd-mt-fold" aria-expanded={!folded} disabled={empty} onClick={() => toggleFold(g.key, folded)}>
                 <ChevronRight size={16} className={folded ? "" : "open"} aria-hidden="true" />
-                <strong style={{ color: g.key === "telat" ? "var(--rose-700)" : undefined }}>{g.label}</strong>
+                <strong style={{ color: g.key === "telat" && !empty ? "var(--rose-700)" : undefined }}>{g.label}</strong>
                 <span className="muted">{empty ? "tidak ada" : g.items.length}</span>
                 {/* 16 Des 2026 (2.1): ajakan mengisi deadline. */}
                 {g.key === "tanpa" && <span className="small muted mt-group-hint">Isi deadline supaya muncul di kalender.</span>}

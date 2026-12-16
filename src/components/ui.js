@@ -13,6 +13,9 @@ import { identityOf, initialsOf } from "../lib/identity";
 // heading (opsional): judul halaman board { division, team, switcher } menggantikan subjudul; "Infarm Task Manager" mengecil di atasnya.
 // 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) deskripsi board dihapus; klik judul = ganti tim (switcher = [{ label, items: [{ to, label, active }] }]).
 // nav (opsional): menu utama di header hijau (desktop; HP memakai menu bawah).
+// Judul "Divisi › Tim" yang panjang diperkecil supaya muat di slot judul header yang lebarnya tetap (16 Des 2026).
+const headingSize = (h) => { const n = (h.division || "").length + (h.team || "").length; return n > 30 ? " xlong" : n > 24 ? " long" : ""; };
+
 function HeadingSwitcher({ title, heading }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -28,7 +31,7 @@ function HeadingSwitcher({ title, heading }) {
   const text = (
     <span className="brand-text">
       <span className="brand-sub brand-app">{title}</span>
-      <span className="brand-title brand-heading">
+      <span className={`brand-title brand-heading${headingSize(heading)}`} title={heading.division ? `${heading.division} › ${heading.team}` : undefined}>
         <span className="brand-heading-text">{heading.division && <span className="brand-div">{heading.division} <span className="brand-sep" aria-hidden="true">›</span> </span>}{heading.team}</span>
         {canSwitch && <span className="brand-switch" aria-hidden="true"><ChevronDown size={15} /></span>}
       </span>
@@ -164,7 +167,7 @@ export function useAction(showToast) {
 
 // Waktu sekarang yang diperbarui berkala (untuk angka waktu kerja yang berjalan).
 // Judul tab browser per halaman (16 Des 2026, mockup kemudahan 1.3): "Tugas saya · Infarm Task Manager".
-// suffix = nama aplikasi; formulir publik memakai "infarm.id".
+// suffix = nama aplikasi (semua halaman, termasuk formulir publik).
 export function useDocumentTitle(title, suffix = "Infarm Task Manager") {
   useEffect(() => {
     if (!title) return;

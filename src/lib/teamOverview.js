@@ -90,17 +90,23 @@ export function teamAttention(team, { tasks, cards, now = new Date() }) {
   return items.sort((a, b) => a.rank - b.rank || b.days - a.days);
 }
 
+// Nama PIC urut abjad; pekerjaan tanpa PIC jadi satu baris "Belum ada PIC" di akhir (16 Des 2026: dulu tidak terhitung di mana pun).
+const withNoPic = (pics) => {
+  const names = [...new Set(pics.filter(Boolean))].sort();
+  return pics.some((p) => !p) ? [...names, ""] : names;
+};
+
 // Isi tab "Sekarang": jumlah per kolom, selesai terbaru, dan pekerjaan per orang saat ini.
 export function teamNow(team, { tasks, cards, now = new Date() }) {
   if (team.kind === "desain") {
     const cols = ["request", "on_progress", "delay"].map((s) => ({ name: STATUS_LABEL[s], n: tasks.filter((t) => t.status === s).length }));
     const recent = tasks.filter((t) => t.status === "finish" && t.finishedAt).sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt)).slice(0, 6)
       .map((t) => ({ key: t.id, title: t.title, at: t.finishedAt, who: t.pic, to: `/tim/task/${t.id}` }));
-    const names = [...new Set(tasks.filter((t) => t.status !== "finish").map((t) => t.pic).filter(Boolean))].sort();
+    const names = withNoPic(tasks.filter((t) => t.status !== "finish").map((t) => t.pic));
     const people = names.map((name) => {
-      const own = tasks.filter((t) => t.pic === name && t.status !== "finish");
+      const own = tasks.filter((t) => (t.pic || "") === name && t.status !== "finish");
       return { name, request: own.filter((t) => t.status === "request").length, active: own.filter((t) => t.status === "on_progress").length,
-        held: own.filter((t) => t.status === "delay").length, late: own.filter(isOverdue).length };
+        held: own.filter((t) => t.status === "delay").length, late: own.filter(isOverdue).length, noPic: !name };
     });
     return { cols, recent, recentTitle: "Selesai terbaru", people, heldLabel: "Delay", activeLabel: "On Progress", waitLabel: "Request" };
   }
@@ -110,11 +116,11 @@ export function teamNow(team, { tasks, cards, now = new Date() }) {
   const cols = b.columns.filter((col) => col.group !== "selesai").map((col) => ({ name: col.name, n: mine.filter((c) => c.columnId === col.id).length, held: col.group === "tertahan" }));
   const recent = mine.filter((c) => grp(c) === "selesai" && c.columnSince).sort((a, b2) => new Date(b2.columnSince) - new Date(a.columnSince)).slice(0, 6)
     .map((c) => ({ key: c.id, title: c.title, at: c.columnSince, who: c.pic, to: `/tim/board/${b.slug}/kartu/${c.id}` }));
-  const names = [...new Set(mine.filter((c) => grp(c) !== "selesai").map((c) => c.pic).filter(Boolean))].sort();
+  const names = withNoPic(mine.filter((c) => grp(c) !== "selesai").map((c) => c.pic));
   const people = names.map((name) => {
-    const own = mine.filter((c) => c.pic === name && grp(c) !== "selesai");
+    const own = mine.filter((c) => (c.pic || "") === name && grp(c) !== "selesai");
     return { name, request: own.filter((c) => grp(c) === "belum").length, active: own.filter((c) => grp(c) === "berjalan").length,
-      held: own.filter((c) => grp(c) === "tertahan").length, late: own.filter((c) => c.subtasks.some(isSubtaskLate) || isCardLate(b, c)).length };
+      held: own.filter((c) => grp(c) === "tertahan").length, late: own.filter((c) => c.subtasks.some(isSubtaskLate) || isCardLate(b, c)).length, noPic: !name };
   });
   return { cols, recent, recentTitle: b.slug === "prodev" ? "Launching terbaru" : "Selesai terbaru", people, heldLabel: "Tertahan", activeLabel: "Berjalan", waitLabel: "Belum mulai" };
 }

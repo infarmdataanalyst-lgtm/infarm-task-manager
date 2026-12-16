@@ -187,9 +187,12 @@ export const recentlyDone = (board, card, days = 30) => groupOf(board, card) ===
 export const isCardLate = (board, card) => !card.closed && groupOf(board, card) !== "selesai" && !!card.targetDate && parseDay(card.targetDate) < today();
 
 // Subtask yang sedang dikerjakan: subtask belum selesai paling awal di kolom kartu (atau mana pun).
-export function currentSubtask(card) {
-  const open = card.subtasks.filter((s) => !s.done);
-  return open.find((s) => s.columnId === card.columnId) || open.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"))[0] || null;
+// Subtask yang sedang dikerjakan untuk wajah kartu ("Sekarang: …"). Dengan board, subtask di tahap yang belum dicapai kartu
+// tidak dipilih (16 Des 2026: dulu kartu di Vendor & sampling bisa menampilkan subtask tahap Uji & izin).
+export function currentSubtask(card, board = null) {
+  const open = card.subtasks.filter((s) => !s.done && (!board || subtaskStage(board, card, s) !== "nanti"));
+  const here = board ? activeStageId(board, card) : card.columnId;
+  return open.find((s) => s.columnId === here) || open.sort((a, b) => (a.dueDate || "9999").localeCompare(b.dueDate || "9999"))[0] || null;
 }
 
 // Tanggal masuk Selesai / ditutup dari riwayat.
@@ -297,6 +300,7 @@ export function columnTimes(board, card, now = new Date()) {
     total += d;
     const r = range[seg.columnId] || (range[seg.columnId] = { start: seg.start, end: seg.end });
     r.end = seg.end;
+    r.last = seg.start; // masuk terakhir kali (kartu bisa kembali ke kolom yang sama)
     if (groupOfCol(seg.columnId) === "tertahan") {
       if (prevCol) holdMs[prevCol] = (holdMs[prevCol] || 0) + d;
     } else {

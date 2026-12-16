@@ -12,7 +12,13 @@ export const WORK_ACTIONS = [
   ["dihapus", "Dihapus"], ["dipulihkan", "Dipulihkan"], ["checklist", "Checklist"], ["subtask_diubah", "Subtask diubah"],
   ["subtask_selesai", "Subtask selesai"], ["pic_ditentukan", "PIC ditentukan"], ["lampiran_dihapus", "Lampiran"],
 ];
-const ACTION_SHORT = Object.fromEntries(WORK_ACTIONS);
+// Aksi yang tidak ada di pilihan saringan tetap diberi label baku (dulu jatuh ke "subtask ditambah").
+const ACTION_SHORT = {
+  ...Object.fromEntries(WORK_ACTIONS),
+  subtask_ditambah: "Subtask ditambahkan", subtask_dibuka: "Subtask dibuka lagi", subtask_dihapus: "Subtask dihapus",
+  pindah_tempat: "Tempat dipindahkan", bantuan_diminta: "Bantuan diminta", dilanjutkan: "Dilanjutkan", dilepas: "Dikembalikan ke Request",
+  pic_dilepas: "PIC dilepas",
+};
 const TONE = { dihapus: "r", selesai: "g", subtask_selesai: "g", dipindah: "a", ditunda: "a", dibuka_lagi: "a", revisi: "a", ditutup: "a", dipulihkan: "b" };
 
 // { label, tone, text } untuk satu baris tab Pekerjaan.

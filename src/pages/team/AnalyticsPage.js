@@ -393,8 +393,11 @@ function TimeStacks({ people }) {
   );
 }
 
+// Nilai di luar daftar form (mis. divisi "Product Development" dari request bantuan board tim, atau kategori lama) tetap dihitung
+// (16 Des 2026: dulu dibuang sehingga "Request per divisi" kosong padahal ada request). Daftar form sendiri tidak diubah.
 const rows = (tasks, key, values) => {
-  const counts = values.map((v) => [v, tasks.filter((t) => t[key] === v).length]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const extra = [...new Set(tasks.map((t) => t[key]).filter((v) => v && !values.includes(v)))];
+  const counts = [...values, ...extra].map((v) => [v, tasks.filter((t) => t[key] === v).length]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...counts.map((c) => c[1]));
   const total = counts.reduce((s, c) => s + c[1], 0);
   return counts.map(([label, value]) => ({ label, value, pct: `${Math.round((value / max) * 100)}%`, share: Math.round((value / total) * 100) }));
@@ -687,7 +690,7 @@ export default function AnalyticsPage() {
               <Metric label="Masuk Delay" value={p.cur.delays} d={delta(p.cur.delays, p.prev.delays, { ...opts, better: "down" })} info={INFO.delays} />
             </dl>
             <div className="stack">
-              <p className="eyebrow">Task selesai per {unitWord}</p>
+              <p className="dh-h3" style={{ margin: 0 }}>Task selesai per {unitWord}</p>
               <DayBars cur={p.curSeries} prev={p.prevSeries} labels={labels} titles={titles} prevTitles={prevTitles} tasksByBucket={p.curGroups} color={p.color} cmp={cmp} />
               <p className="legend small muted">
                 <span><i style={{ background: p.color }} /> Periode ini</span>

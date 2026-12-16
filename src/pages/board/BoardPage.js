@@ -40,7 +40,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
   const done = card.subtasks.filter((s) => s.done).length;
   const total = card.subtasks.length;
   const lateSubs = card.subtasks.filter(isSubtaskLate).length;
-  const cur = currentSubtask(card);
+  const cur = currentSubtask(card, board);
   const days = daysInColumn(card, now);
   const isNew = col?.group === "belum" && card.createdAt && daysBetween(card.createdAt, now) < NEW_DAYS;
   const lateCard = isCardLate(board, card);
@@ -88,7 +88,7 @@ function BoardCard({ board, card, colorOf, canEdit, now, onOpen, onMove, draggin
       <div className="task-meta bd-card-foot">
         <span className="muted">
           {card.comments.length > 0 && <>{card.comments.length} komentar · </>}
-          {days < 1 ? "Baru hari ini di tahap ini" : `${days} hari di tahap ini`}
+          {days < 1 ? "Masuk tahap ini hari ini" : `${days} hari di tahap ini`}
         </span>
         {canEdit && (
           <button type="button" className="bd-move-btn hide-mobile" aria-label={`Pindah ${card.title} ke…`} onClick={(e) => { e.stopPropagation(); onMove(); }}>
