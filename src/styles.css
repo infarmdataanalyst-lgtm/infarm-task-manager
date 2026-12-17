@@ -2395,3 +2395,9 @@ body:has(.trial-panel) { padding-bottom: 260px; }
   body:has(.modal-wrap) .trial-foot .btn { min-height: 36px; }
   body:has(.modal-wrap .modal:not(.detail)) .trial-panel, body:has(.modal-wrap .modal:not(.detail)) .trial-panel.top { top: 8px; bottom: auto; }
 }
+/* Tombol lewati di bawah petunjuk (17 Des 2026): petunjuk kini bisa diklik. */
+.trial-tip { pointer-events: auto; }
+.trial-tip-skip { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgb(255 255 255 / 0.15); }
+.trial-tip-skip button { border: 1px solid rgb(255 255 255 / 0.35); background: transparent; color: #fff; border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.trial-tip-skip button:hover { background: rgb(255 255 255 / 0.12); }
+.trial-tip-skip button:last-child { border-color: #fcd34d; color: #fcd34d; }
