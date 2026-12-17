@@ -459,7 +459,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
 
         <section className="stack" aria-labelledby="cd-subs">
           <div className="row-between">
-            <h3 id="cd-subs" className="cd-h3">Subtask <span className="cd-h3-meta">{doneN} dari {card.subtasks.length} selesai</span></h3>
+            <h3 id="cd-subs" className="cd-h3">Subtask <span className="cd-h3-meta">{card.subtasks.length ? `${doneN} dari ${card.subtasks.length} selesai` : "belum ada"}</span></h3>
             {canEdit && (
               <span className="row" style={{ gap: 6 }}>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPlanOpen(true)}><CalendarDays size={14} aria-hidden="true" /> Rencana tahap</button>
