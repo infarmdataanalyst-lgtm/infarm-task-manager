@@ -180,7 +180,11 @@ export default function TrialPanel({ email }) {
         <span className="trial-who">Dilakukan: {TRIAL_WHO[part.who]}</span>
         <h2 className="trial-title">{part.title}{inPart.length > 1 && <span className="trial-sub"> · langkah {nthInPart} dari {inPart.length}</span>}</h2>
         <p className="trial-text">{step.text}</p>
-        {step.about && target && <p className="trial-about"><strong>{step.about[0]}:</strong> {step.about[1]}</p>}
+        {/* HP (atau bila bagian yang disorot tidak ada): keterangan fitur dan tombol Lewati bagian ada di sini, karena petunjuk mengambang tidak tampil. */}
+        <div className={`trial-about ${target ? "" : "always"}`}>
+          {step.about && target && <p><strong>{step.about[0]}:</strong> {step.about[1]}</p>}
+          <button type="button" className="link-btn" onClick={tipSkipPart.onClick}>{tipSkipPart.label}</button>
+        </div>
         {!target && !step.optional && (
           <p className="trial-hint">{step.card && !ctx.cardId
             ? "Bagian Buat kartu dilewati, jadi belum ada kartu uji. Buka kartu mana pun di board Prodev, atau lewati bagian ini."
@@ -193,9 +197,6 @@ export default function TrialPanel({ email }) {
             <Undo2 size={14} aria-hidden="true" /> Kembali ke halaman langkah ini
           </button>
         )}
-        <button type="button" className="link-btn trial-skip-part" onClick={() => go(nextPartStep(t.step))}>
-          {lastPart ? "Lewati bagian ini dan selesai" : `Lewati bagian ini, ke bagian ${step.part + 2}: ${TRIAL_PARTS[step.part + 1].title}`}
-        </button>
         <div className="trial-foot">
           <button type="button" className="btn btn-secondary btn-sm" disabled={t.step === 0} onClick={() => go(t.step - 1)}>
             <ArrowLeft size={14} aria-hidden="true" /> Kembali

@@ -2385,8 +2385,10 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 @media print { .trial-tip { display: none !important; } }
 @media (max-width: 720px) { .trial-skip-part { min-height: 36px; } }
 /* Di HP keterangan fitur pindah ke dalam panel (keterangan mengambang akan tertutup/menutupi panel). */
-.trial-about { display: none; margin: 0; font-size: 12px; line-height: 1.45; color: #78350f; background: #fef3c7; border-radius: 8px; padding: 6px 8px; }
-@media (max-width: 720px) { .trial-tip { display: none !important; } .trial-about { display: block; } }
+.trial-about { display: none; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; font-size: 12px; line-height: 1.45; color: #78350f; background: #fef3c7; border-radius: 8px; padding: 6px 8px; }
+@media (max-width: 720px) { .trial-tip { display: none !important; } .trial-about { display: flex; } }
+.trial-about p { margin: 0; }
+.trial-about .link-btn { font-size: 12px; font-weight: 600; color: #92400e; text-decoration: underline; min-height: 32px; }
 /* HP: saat dialog (lembar dari bawah) terbuka, panel uji coba diringkas dan pindah ke atas, di area latar redup, supaya isian dialog tidak tertutup. */
 @media (max-width: 720px) {
   body:has(.modal-wrap) .trial-about, body:has(.modal-wrap) .trial-skip-part, body:has(.modal-wrap) .trial-hint, body:has(.modal-wrap) .trial-open { display: none; }
@@ -2401,3 +2403,4 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 .trial-tip-skip button { border: 1px solid rgb(255 255 255 / 0.35); background: transparent; color: #fff; border-radius: 6px; padding: 3px 10px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .trial-tip-skip button:hover { background: rgb(255 255 255 / 0.12); }
 .trial-tip-skip button:last-child { border-color: #fcd34d; color: #fcd34d; }
+.trial-about.always { display: flex; }
