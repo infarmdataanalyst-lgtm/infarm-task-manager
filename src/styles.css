@@ -2363,3 +2363,17 @@ body:has(.modal-wrap) .trial-panel { right: 12px; width: clamp(260px, calc((100v
   body:has(.modal-wrap) .trial-text { max-height: 4.7em; }
 }
 @media print { .trial-panel, .trial-pill { display: none !important; } }
+/* Uji coba lintas halaman (17 Des 2026): bingkai oranye di sekitar bagian yang harus diklik; tidak menahan klik. */
+.trial-spot { position: fixed; z-index: 66; pointer-events: none; border: 3px solid #f59e0b; border-radius: 10px; box-shadow: 0 0 0 4px rgb(245 158 11 / 0.25); animation: trial-pulse 1.4s ease-in-out infinite; transition: top .15s, left .15s, width .15s, height .15s; }
+@keyframes trial-pulse { 50% { box-shadow: 0 0 0 9px rgb(245 158 11 / 0.08); } }
+@media (prefers-reduced-motion: reduce) { .trial-spot { animation: none; transition: none; } }
+.trial-sub { font-family: Geist, sans-serif; font-size: 12px; font-weight: 500; color: var(--zinc-500, #71717a); }
+.trial-hint { margin: 0; font-size: 12px; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 6px 8px; }
+@media print { .trial-spot { display: none !important; } }
+/* Panel pindah ke atas bila menutupi bagian yang harus diklik; ruang di bawah halaman supaya isi paling bawah bisa digulir ke atas panel. */
+.trial-panel.top { top: 84px; bottom: auto; }
+body:has(.trial-panel) { padding-bottom: 260px; }
+@media (max-width: 720px) {
+  .trial-panel.top, body:has(.modal-wrap) .trial-panel.top { top: 8px; bottom: auto; }
+  body:has(.trial-panel) { padding-bottom: 320px; }
+}

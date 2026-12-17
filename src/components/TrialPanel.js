@@ -1,64 +1,180 @@
-// Panel uji coba (17 Des 2026): menemani langkah "Uji coba dari awal sampai akhir" dari halaman ke halaman,
-// supaya tidak perlu bolak-balik membuka Panduan. Mengambang di pojok kanan bawah (HP: di atas menu bawah),
-// bisa diperkecil menjadi tombol "Uji coba 3/13" atau ditutup. Langkah terakhir diingat per akun (lib/trial.js).
-// Tidak menahan klik apa pun di halaman; pengguna tetap bebas mengklik.
+// Panel uji coba (17 Des 2026): tur lintas halaman dari menambah orang ke tim sampai data uji dibersihkan.
+// - Saat langkah dimulai, halamannya dibuka sendiri (tanpa klik Buka halaman).
+// - Tombol atau bagian yang harus diklik diberi bingkai oranye (seperti tur halaman), tetapi halaman tetap bisa diklik.
+// - Mengklik bagian yang disorot, atau menyelesaikan isian (mis. dialog ditutup), otomatis melanjutkan ke langkah berikutnya.
+// Panel mengambang kanan bawah (HP: di atas menu bawah), bisa diperkecil menjadi tombol "Uji coba 4/13" atau ditutup.
+// Langkahnya di lib/trial.js; posisi terakhir diingat per akun.
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ExternalLink, FlaskConical, X } from "lucide-react";
-import { TRIAL_STEPS, TRIAL_WHO, useTrial, writeTrial } from "../lib/trial";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, FlaskConical, Undo2, X } from "lucide-react";
+import { TRIAL_PARTS, TRIAL_STEPS, TRIAL_WHO, stepPath, useTrial, writeTrial } from "../lib/trial";
+
+const samePage = (here, path) => !!path && (here === path || (path !== "/tim" && here.startsWith(`${path}/`)));
+
+// Bingkai oranye di sekitar elemen yang harus diklik (tidak menahan klik).
+function Spot({ el }) {
+  const [box, setBox] = useState(null);
+  useEffect(() => {
+    if (!el) { setBox(null); return undefined; }
+    let raf = 0;
+    const tick = () => {
+      if (!el.isConnected) { setBox(null); return; }
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b
+        : { top: r.top, left: r.left, width: r.width, height: r.height }));
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [el]);
+  if (!box || !box.width) return null;
+  // Dibatasi ke layar supaya bagian yang sangat tinggi (mis. daftar Audit) tetap terlihat bingkainya.
+  const pad = 6;
+  const top = Math.max(box.top - pad, 4);
+  const bottom = Math.min(box.top + box.height + pad, window.innerHeight - 4);
+  if (bottom - top < 8) return null;
+  return <div className="trial-spot" aria-hidden="true" style={{ top, left: box.left - pad, width: box.width + pad * 2, height: bottom - top }} />;
+}
 
 export default function TrialPanel({ email }) {
   const t = useTrial(email);
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  if (!t.open) return null;
+  const [target, setTarget] = useState(null);
+  const [atTop, setAtTop] = useState(false);
+  const panelRef = useRef(null);
+  const tRef = useRef(t);
+  tRef.current = t;
   const total = TRIAL_STEPS.length;
-  const s = TRIAL_STEPS[t.step];
-  const set = (patch) => writeTrial(email, { ...t, ...patch });
+  const step = TRIAL_STEPS[t.step];
+  const ctx = t.ctx || {};
+
+  const go = (i, extraCtx) => {
+    const cur = tRef.current;
+    if (i >= total) { writeTrial(email, { open: false, min: false, step: 0, ctx: {} }); return; }
+    writeTrial(email, { ...cur, step: Math.max(0, i), ctx: { ...(cur.ctx || {}), ...(extraCtx || {}) } });
+  };
+
+  // 1. Langkah baru dengan halamannya sendiri: buka halaman itu langsung.
+  const opened = useRef(null);
+  useEffect(() => {
+    if (!t.open) { opened.current = null; return; }
+    const keyNow = `${t.step}`;
+    if (opened.current === keyNow) return;
+    opened.current = keyNow;
+    const own = TRIAL_STEPS[t.step].path?.(t.ctx || {});
+    if (own && !samePage(window.location.pathname, own)) navigate(own);
+  }, [t.open, t.step, t.ctx, navigate]);
+
+  // Apakah bagian langkah ini pernah muncul (bertahan saat halaman berganti, mis. setelah form terkirim).
+  const seenRef = useRef({ step: -1, seen: false, base: null });
+
+  // 2. Cari elemen sorotan, lanjut sendiri bila kondisi langkah terpenuhi, lewati langkah opsional yang tidak muncul.
+  useEffect(() => {
+    if (!t.open) { setTarget(null); return undefined; }
+    const s = TRIAL_STEPS[t.step];
+    let scrolled = false;
+    let missing = 0;
+    let done = false;
+    if (seenRef.current.step !== t.step) seenRef.current = { step: t.step, seen: false, base: s.start ? s.start() : null };
+    const mem = seenRef.current;
+    const poll = () => {
+      if (done) return;
+      const c = tRef.current.ctx || {};
+      const el = s.target ? s.target(c) : null;
+      if (el) mem.seen = true;
+      // Kondisi selesai baru diperiksa setelah bagiannya pernah muncul (mis. dialog sudah terbuka lalu ditutup).
+      if (s.until && (mem.seen || !s.target) && s.until(c, mem.base)) { done = true; go(t.step + 1, s.save ? s.save(c) : null); return; }
+      setTarget((prev) => (prev === el ? prev : el || null));
+      if (el && !scrolled) {
+        scrolled = true;
+        const r = el.getBoundingClientRect();
+        if (r.top < 70 || r.bottom > window.innerHeight - 40) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+      // Bagian yang harus diklik tertutup panel: panel pindah ke atas (kembali ke bawah bila tidak lagi tertutup).
+      const pr = panelRef.current?.getBoundingClientRect();
+      if (el && pr) {
+        const r = el.getBoundingClientRect();
+        const small = r.height < window.innerHeight * 0.45;
+        const hit = r.right > pr.left && r.left < pr.right && r.bottom > pr.top && r.top < pr.bottom;
+        setAtTop((v) => (small && hit ? r.top > window.innerHeight / 2 : v));
+      }
+      if (!el && s.optional) { missing += 1; if (missing >= 4) { done = true; go(t.step + 1); } } else missing = 0;
+    };
+    poll();
+    const id = setInterval(poll, 350);
+    return () => { done = true; clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.open, t.step, pathname]);
+
+  // 3. Mengklik bagian yang disorot melanjutkan ke langkah berikutnya.
+  useEffect(() => {
+    if (!t.open || !step.click || !target) return undefined;
+    const onClick = (e) => { if (target.contains(e.target)) setTimeout(() => go(tRef.current.step + 1), 60); };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t.open, t.step, target]);
+
+  if (!t.open) return null;
+  const part = TRIAL_PARTS[step.part];
+  const inPart = TRIAL_STEPS.filter((s) => s.part === step.part);
+  const nthInPart = TRIAL_STEPS.slice(0, t.step + 1).filter((s) => s.part === step.part).length;
   const last = t.step === total - 1;
 
   if (t.min) {
     return (
-      <button type="button" className="trial-pill" onClick={() => set({ min: false })} aria-label={`Buka panel uji coba, langkah ${t.step + 1} dari ${total}`}>
-        <FlaskConical size={16} aria-hidden="true" /> Uji coba {t.step + 1}/{total}
-      </button>
+      <>
+        <Spot el={target} />
+        <button type="button" className="trial-pill" onClick={() => writeTrial(email, { ...t, min: false })} aria-label={`Buka panel uji coba, bagian ${step.part + 1} dari ${TRIAL_PARTS.length}`}>
+          <FlaskConical size={16} aria-hidden="true" /> Uji coba {step.part + 1}/{TRIAL_PARTS.length}
+        </button>
+      </>
     );
   }
 
-  const here = s.path && (pathname === s.path || (s.path !== "/tim" && pathname.startsWith(`${s.path}/`)));
+  const where = stepPath(t.step, ctx);
   return (
-    <section className="trial-panel" aria-label="Panel uji coba" aria-live="polite">
-      <div className="trial-head">
-        <span className="trial-count"><FlaskConical size={15} aria-hidden="true" /> Uji coba · Langkah {t.step + 1} dari {total}</span>
-        <span className="row" style={{ gap: 2 }}>
-          <button type="button" className="icon-btn icon-btn-plain" onClick={() => set({ min: true })} aria-label="Perkecil panel uji coba" title="Perkecil"><ChevronDown size={18} /></button>
-          <button type="button" className="icon-btn icon-btn-plain" onClick={() => set({ open: false })} aria-label="Tutup panel uji coba" title="Tutup (langkah terakhir diingat)"><X size={18} /></button>
-        </span>
-      </div>
-      <span className="trial-progress" aria-hidden="true"><i style={{ width: `${((t.step + 1) / total) * 100}%` }} /></span>
-      <span className="trial-who">Dilakukan: {TRIAL_WHO[s.who]}</span>
-      <h2 className="trial-title">{s.title}</h2>
-      <p className="trial-text">{s.text}</p>
-      {s.path && !here && (
-        <button type="button" className="btn btn-secondary btn-sm trial-open" onClick={() => navigate(s.path)}>
-          <ExternalLink size={14} aria-hidden="true" /> Buka halaman
-        </button>
-      )}
-      <div className="trial-foot">
-        <button type="button" className="btn btn-secondary btn-sm" disabled={t.step === 0} onClick={() => set({ step: t.step - 1 })}>
-          <ArrowLeft size={14} aria-hidden="true" /> Kembali
-        </button>
-        {last ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => writeTrial(email, { open: false, min: false, step: 0 })}>
-            <Check size={14} aria-hidden="true" /> Selesai
-          </button>
-        ) : (
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => set({ step: t.step + 1 })}>
-            Sudah, lanjut <ArrowRight size={14} aria-hidden="true" />
+    <>
+      <Spot el={target} />
+      <section ref={panelRef} className={`trial-panel ${atTop ? "top" : ""}`} aria-label="Panel uji coba" aria-live="polite">
+        <div className="trial-head">
+          <span className="trial-count"><FlaskConical size={15} aria-hidden="true" /> Uji coba · Bagian {step.part + 1} dari {TRIAL_PARTS.length}</span>
+          <span className="row" style={{ gap: 2 }}>
+            <button type="button" className="icon-btn icon-btn-plain" onClick={() => writeTrial(email, { ...t, min: true })} aria-label="Perkecil panel uji coba" title="Perkecil"><ChevronDown size={18} /></button>
+            <button type="button" className="icon-btn icon-btn-plain" onClick={() => writeTrial(email, { ...t, open: false })} aria-label="Tutup panel uji coba" title="Tutup (posisi terakhir diingat)"><X size={18} /></button>
+          </span>
+        </div>
+        <span className="trial-progress" aria-hidden="true"><i style={{ width: `${((t.step + 1) / total) * 100}%` }} /></span>
+        <span className="trial-who">Dilakukan: {TRIAL_WHO[part.who]}</span>
+        <h2 className="trial-title">{part.title}{inPart.length > 1 && <span className="trial-sub"> · langkah {nthInPart} dari {inPart.length}</span>}</h2>
+        <p className="trial-text">{step.text}</p>
+        {!target && !step.optional && (
+          <p className="trial-hint">{where && !samePage(pathname, where)
+            ? "Halaman ini bukan halaman langkah ini."
+            : "Bagian yang dimaksud belum terlihat. Ikuti langkah sebelumnya, atau klik Lanjut bila sudah dikerjakan."}</p>
+        )}
+        {where && !samePage(pathname, where) && (
+          <button type="button" className="btn btn-secondary btn-sm trial-open" onClick={() => navigate(where)}>
+            <Undo2 size={14} aria-hidden="true" /> Kembali ke halaman langkah ini
           </button>
         )}
-      </div>
-    </section>
+        <div className="trial-foot">
+          <button type="button" className="btn btn-secondary btn-sm" disabled={t.step === 0} onClick={() => go(t.step - 1)}>
+            <ArrowLeft size={14} aria-hidden="true" /> Kembali
+          </button>
+          {last ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => go(total)}>
+              <Check size={14} aria-hidden="true" /> Selesai
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => go(t.step + 1)}>
+              Lanjut <ArrowRight size={14} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </section>
+    </>
   );
 }

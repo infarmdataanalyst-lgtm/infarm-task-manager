@@ -3,11 +3,11 @@
 // Teks panduan ditulis di sini supaya selalu ikut versi aplikasi. Bila alur berubah, perbarui bagian yang terkait.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { FlaskConical, Printer } from "lucide-react";
 import { homePath, inTeam, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
-import { TRIAL_STEPS, TRIAL_WHO, startTrial, useTrial } from "../../lib/trial";
+import { TRIAL_PARTS, TRIAL_STEPS, TRIAL_WHO, startTrial, useTrial } from "../../lib/trial";
 
 // Peran: anggota, spv, bod, admin. "desain" = anggota Tim Desain (board lama). null = semua peran.
 const ALL = null;
@@ -37,30 +37,26 @@ function Table({ head, rows }) {
 // Bagian Uji coba: tombol Mulai/Lanjutkan membuka panel uji coba yang tetap terbuka sambil berpindah halaman.
 function TrialSection() {
   const { member } = useOutletContext();
-  const navigate = useNavigate();
   const t = useTrial(member.email);
   const resume = t.step > 0;
-  const begin = (fromStart) => {
-    startTrial(member.email, fromStart);
-    const s = TRIAL_STEPS[fromStart ? 0 : t.step];
-    const path = s.path || [...TRIAL_STEPS.slice(0, fromStart ? 1 : t.step + 1)].reverse().find((x) => x.path)?.path;
-    if (path) navigate(path);
-  };
+  const part = TRIAL_STEPS[t.step].part;
+  // Panel uji coba membuka halaman langkahnya sendiri.
+  const begin = (opts) => startTrial(member.email, opts);
   return (
     <>
-      <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang ke tim, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit (sekitar 20 menit). Setiap langkah diberi label siapa yang melakukannya, jadi skenario ini bisa dipakai bersama oleh semua peran.</p>
+      <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang ke tim, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit (sekitar 20 menit). Setiap bagian diberi label siapa yang melakukannya, jadi skenario ini bisa dipakai bersama oleh semua peran.</p>
       <div className="row no-print" style={{ gap: 8, flexWrap: "wrap", margin: "4px 0 12px" }}>
-        <button type="button" className="btn btn-primary" onClick={() => begin(!resume)}>
-          <FlaskConical size={15} aria-hidden="true" /> {resume ? `Lanjutkan uji coba (langkah ${t.step + 1})` : "Mulai uji coba"}
+        <button type="button" className="btn btn-primary" onClick={() => begin({ fromStart: !resume })}>
+          <FlaskConical size={15} aria-hidden="true" /> {resume ? `Lanjutkan uji coba (bagian ${part + 1})` : "Mulai uji coba"}
         </button>
-        {resume && <button type="button" className="btn btn-secondary" onClick={() => begin(true)}>Mulai dari awal</button>}
+        {resume && <button type="button" className="btn btn-secondary" onClick={() => begin({ fromStart: true })}>Mulai dari awal</button>}
       </div>
-      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah). Panel itu tetap terbuka saat berpindah halaman, berisi langkah yang sedang dikerjakan, tombol Buka halaman, dan Sudah, lanjut. Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
+      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah) dan langsung membuka halaman langkah pertama. Bagian yang harus diklik diberi bingkai oranye; setelah diklik atau diisi, panel lanjut sendiri ke langkah berikutnya dan membuka halamannya bila perlu. Tombol Lanjut tersedia untuk langkah yang hanya dilihat. Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
       <ol className="guide-steps trial-list">
-        {TRIAL_STEPS.map((s, i) => (
+        {TRIAL_PARTS.map((s, i) => (
           <li key={s.title}>
             <strong>{s.title}.</strong> <span className="trial-who-tag">{TRIAL_WHO[s.who]}</span> {s.text}
-            {s.path && <> <Link to={s.path} className="no-print">Buka halaman</Link></>}
+            {" "}<button type="button" className="link-btn no-print" onClick={() => begin({ part: i })}>Mulai dari bagian ini</button>
           </li>
         ))}
       </ol>
