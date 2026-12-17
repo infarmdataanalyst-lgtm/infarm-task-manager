@@ -432,6 +432,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > subtask bertambah, form bantuan terkirim); langkah lihat saja memakai tombol Lanjut. Kartu yang dibuat di uji coba diingat (`ctx.cardId`, `ctx.cardTitle`) untuk langkah berikutnya (pop-up kartu, task bantuan di board Desain).
 > Panel pindah ke atas (`.trial-panel.top`) bila menutupi bagian yang harus diklik; selama panel terbuka halaman diberi ruang bawah supaya tombol paling bawah bisa digulir ke atas panel. Bila pengguna
 > pindah halaman sendiri: "Kembali ke halaman langkah ini". Panduan: daftar bagian + "Mulai dari bagian ini". Bila tata letak atau label berubah, perbarui pencari elemen di `trial.js`.
+> **17 Des 2026 sore, uji coba bisa dilewati + keterangan fitur (masukan pemilik proyek):** (1) Urutan tab Admin: **Anggota · Divisi & tim · Atur board · Audit** (`GROUPS` di `TeamLayout.js`;
+> klik menu Admin membuka Anggota). (2) Setiap langkah uji coba punya `about: [nama fitur, penjelasan singkat]` yang tampil sebagai keterangan gelap di samping bingkai oranye (`.trial-tip`; HP: kotak kuning di dalam panel,
+> `.trial-about`). (3) **Lewati langkah** (langkah klik/isi; langkah lihat saja tetap Lanjut) dan **Lewati bagian ini, ke bagian N: …** (`nextPartStep()`); bila Buat kartu dilewati, langkah yang memakai kartu uji (`card: true`)
+> memberi petunjuk membuka kartu lain atau melewati bagian. (4) HP: saat dialog lembar terbuka, panel diringkas dan pindah ke atas (area latar redup); bingkai (z-index 64) di bawah panel (65).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

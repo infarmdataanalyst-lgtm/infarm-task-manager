@@ -51,7 +51,7 @@ function TrialSection() {
         </button>
         {resume && <button type="button" className="btn btn-secondary" onClick={() => begin({ fromStart: true })}>Mulai dari awal</button>}
       </div>
-      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah) dan langsung membuka halaman langkah pertama. Bagian yang harus diklik diberi bingkai oranye; setelah diklik atau diisi, panel lanjut sendiri ke langkah berikutnya dan membuka halamannya bila perlu. Tombol Lanjut tersedia untuk langkah yang hanya dilihat. Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
+      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah) dan langsung membuka halaman langkah pertama. Bagian yang harus diklik diberi bingkai oranye; setelah diklik atau diisi, panel lanjut sendiri ke langkah berikutnya dan membuka halamannya bila perlu. Di samping bingkai tertulis nama fitur itu dan gunanya. Tombol Lanjut tersedia untuk langkah yang hanya dilihat. Langkah yang tidak perlu dicoba bisa dilewati satu per satu (Lewati langkah), atau satu bagian sekaligus (Lewati bagian ini). Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
       <ol className="guide-steps trial-list">
         {TRIAL_PARTS.map((s, i) => (
           <li key={s.title}>
