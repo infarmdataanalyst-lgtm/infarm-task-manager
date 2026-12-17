@@ -58,6 +58,33 @@ const SECTIONS = [
     ),
   },
   {
+    // 17 Des 2026: skenario uji coba menyeluruh (permintaan Direksi), dari menambah akun sampai data uji dibersihkan.
+    id: "uji-coba", title: "Uji coba dari awal sampai akhir", roles: SEE_ALL,
+    body: (
+      <>
+        <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit. Waktu yang dibutuhkan sekitar 20 menit. Setiap langkah punya tautan ke halamannya.</p>
+        <Note>Langkah 1 dan 13 bisa dilakukan Admin, atau SPV untuk divisinya. Akun Direksi yang hanya melihat tidak bisa menjalankan skenario ini; selama uji coba akun Direksi diberi akses Admin.</Note>
+        <Steps
+          items={[
+            <><strong>Tambah orang ke tim.</strong> Buka <Link to="/tim/divisi">Admin › Divisi &amp; tim</Link>, pilih divisi Product Development, lalu klik Anggota baru. Isi Gmail dan Nama (mis. &quot;Uji coba&quot;), centang tim Prodev, lalu Tambah anggota. Akun ini tidak harus dipakai masuk; cukup untuk dijadikan PIC.</>,
+            <><strong>Cek akunnya.</strong> Di <Link to="/tim/anggota">Admin › Anggota</Link>, akun baru tampil dengan peran Anggota dan timnya. Akun SPV, Direksi, dan Admin dibuat di halaman ini.</>,
+            <><strong>Buat kartu.</strong> Buka <Link to="/tim/board/prodev">board Prodev</Link>, klik tombol tambah kartu (Usulan produk). Isi Nama produk, Kategori, dan PIC = akun uji, lalu Buat kartu. Pop-up kartu langsung terbuka; bila kategorinya punya subtask bawaan, subtask itu sudah terisi di tiap tahap.</>,
+            <><strong>Tambah subtask.</strong> Di bagian Subtask, klik tombol Subtask. Isi nama, tahap, PIC, dan deadline, lalu simpan.</>,
+            <><strong>Pindah tahap.</strong> Klik Pindah ke &lt;tahap berikutnya&gt; di bawah pop-up. Bila subtask di tahap itu belum selesai, dialog Pindah menampilkannya: klik Selesai satu per satu, atau Tandai selesai dan pindah.</>,
+            <><strong>Minta bantuan Tim Desain.</strong> Di pop-up kartu, klik Minta bantuan Tim Desain (bila ada beberapa tim tujuan: Minta bantuan tim lain › Tim Desain › Isi form request desain). Isi judul, kategori, deadline, dan brief, lalu kirim. Kartu kini mencatat permintaan itu dan statusnya.</>,
+            <><strong>Kerjakan di board Desain.</strong> Buka <Link to="/tim">board Desain</Link>. Request tadi ada di kolom Request (juga di lonceng › Request) dengan label Bantuan untuk Tim Prodev › &lt;nama kartu&gt;. Klik nama desainer untuk menentukan PIC, lalu Mulai kerjakan.</>,
+            <><strong>Selesaikan task desain.</strong> Klik ikon Pindah ke… pada kartu task, pilih Finish, isi Link hasil desain dan Catatan untuk peminta (keduanya opsional), lalu simpan.</>,
+            <><strong>Lihat hasilnya di kartu Prodev.</strong> Kembali ke board Prodev: kartu menampilkan Bantuan Tim Desain · Selesai, dan pop-up kartunya memuat catatan dari desainer.</>,
+            <><strong>Selesaikan kartu.</strong> Pindahkan kartu tahap demi tahap sampai kolom terakhir (Launching). Coba juga pindah ke Tertahan: alasan wajib diisi.</>,
+            <><strong>Cek Dashboard dan Tugas saya.</strong> Buka <Link to="/tim/dashboard">Dashboard</Link> › Product Development › tim Prodev: kartu tadi terhitung di angka selesai, dan task bantuan terhitung di Dashboard › Desain › Kinerja. Di <Link to="/tim/tugas">Tugas saya</Link> akun PIC, kartu dan subtasknya tampil sesuai deadline.</>,
+            <><strong>Cek Audit.</strong> Buka <Link to="/tim/audit">Audit</Link>: tab Pekerjaan mencatat setiap langkah di atas beserta pelaku dan waktunya; tab Pengaturan mencatat akun dan keanggotaan tim yang baru.</>,
+            <><strong>Bersihkan data uji.</strong> Hapus kartu dan task bantuan lewat ikon Hapus di pop-up (masuk arsip, bisa dipulihkan dari Audit › Task dan kartu terhapus). Lalu di Admin › Anggota, nonaktifkan akun uji, kemudian hapus.</>,
+          ]}
+        />
+      </>
+    ),
+  },
+  {
     id: "mengenal", title: "Mengenal aplikasi", roles: ALL,
     body: (
       <>
@@ -476,6 +503,7 @@ const SECTIONS = [
       <Points
         items={[
           "Mulai dari Dashboard untuk gambaran semua divisi, lalu Board → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
+          "Untuk mencoba seluruh alur sendiri, ikuti bagian Uji coba dari awal sampai akhir (butuh akses Admin selama uji coba).",
           "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
           "Laporan Desain bisa dicetak dari Dashboard → Desain → Kinerja → Cetak / simpan PDF.",
         ]}
@@ -513,6 +541,14 @@ export default function GuidePage() {
   const { member } = useOutletContext();
   const [all, setAll] = useState(member.role === "admin");
   const shown = useMemo(() => SECTIONS.filter((s) => all || fits(s, member)), [all, member]);
+
+  // Tautan langsung ke satu bagian (mis. /tim/panduan#uji-coba): gulir ke bagian itu setelah tampil.
+  useEffect(() => {
+    const id = decodeURIComponent((window.location.hash || "").slice(1));
+    if (!id) return;
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 150);
+    return () => clearTimeout(t);
+  }, []);
 
   // 21.22 (16 Des 2026): daftar isi menempel saat digulir dan menandai bagian yang sedang dibaca.
   const [current, setCurrent] = useState(shown[0]?.id);
