@@ -2333,3 +2333,33 @@ body.tour-on { padding-bottom: 60vh; }
 
 /* 17 Des 2026: tab lonceng muat satu baris walau keenam tab tampil (Pengaturan dulu terpotong 15px). */
 .notif-tabs { gap: 10px; }
+
+/* Panel uji coba (17 Des 2026, components/TrialPanel.js): tetap terbuka sambil berpindah halaman.
+   z-index 65: di atas pop-up (modal 60) supaya tetap terbaca saat mengerjakan langkah di pop-up, di bawah tur (70) dan toast (80). */
+.trial-panel { position: fixed; right: 20px; bottom: 20px; z-index: 65; width: 360px; max-width: calc(100vw - 32px); background: #fff; border: 1px solid #cfe5cf; border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.trial-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trial-count { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--brand-primary); }
+.trial-progress { display: block; height: 4px; border-radius: 99px; background: #e4f1e4; overflow: hidden; }
+.trial-progress i { display: block; height: 100%; background: var(--brand-primary); border-radius: 99px; }
+.trial-who { align-self: flex-start; font-size: 12px; font-weight: 600; color: #6b4e3d; background: #f3ece1; border-radius: 99px; padding: 2px 10px; }
+.trial-title { font-family: Montserrat, sans-serif; font-size: 15px; font-weight: 700; margin: 0; }
+.trial-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--zinc-700); max-height: 34vh; overflow: auto; }
+.trial-open { align-self: flex-start; }
+.trial-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.trial-pill { position: fixed; right: 20px; bottom: 20px; z-index: 65; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 99px; padding: 10px 16px; background: var(--brand-primary); color: #fff; font-weight: 600; font-size: 13px; box-shadow: 0 8px 20px rgb(0 0 0 / 0.2); cursor: pointer; }
+.trial-pill:hover { filter: brightness(1.08); }
+.trial-who-tag { display: inline-block; font-size: 12px; font-weight: 600; color: #6b4e3d; background: #f3ece1; border-radius: 99px; padding: 0 8px; margin-right: 2px; }
+/* Saat pop-up terbuka: panel menyempit ke ruang di samping pop-up (lebar pop-up 760px) supaya tombol pop-up tidak tertutup. */
+body:has(.modal-wrap) .trial-panel { right: 12px; width: clamp(260px, calc((100vw - 760px) / 2 - 24px), 360px); }
+@media (max-width: 720px) {
+  .trial-panel { left: 8px; right: 8px; width: auto; max-width: none; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .trial-pill { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .trial-text { max-height: 26vh; }
+  .trial-foot .btn, .trial-open { min-height: 44px; }
+  /* Pop-up di HP selebar layar dengan tombol di kaki: panel naik ke atas kaki pop-up. */
+  body:has(.modal-wrap) .trial-panel { width: auto; left: 8px; right: 8px; bottom: calc(132px + env(safe-area-inset-bottom)); }
+  body:has(.modal-wrap) .trial-pill { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  body:has(.modal-wrap) .trial-who, body:has(.modal-wrap) .trial-progress { display: none; }
+  body:has(.modal-wrap) .trial-text { max-height: 4.7em; }
+}
+@media print { .trial-panel, .trial-pill { display: none !important; } }

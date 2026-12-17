@@ -18,6 +18,8 @@ import { listImportantSettings } from "../../data/auditStore";
 import { describeSetting } from "../../lib/audit";
 import NotificationBell from "../../components/NotificationBell";
 import { HelpMenu, PageTour, TourWelcome, resolveSteps } from "../../components/Tour";
+import TrialPanel from "../../components/TrialPanel";
+import { startTrial } from "../../lib/trial";
 import { TOURS, pickTour, tourKeyFor } from "../../lib/tours";
 import { hasSeenTour, markTourSeen } from "../../data/tourSeen";
 import HeaderSearch from "../../components/HeaderSearch";
@@ -484,7 +486,7 @@ function TeamApp({ auth }) {
         )}
         {/* Board Desain (14 Des 2026): Salin link form dan Export CSV ada di baris saringan halaman, bukan di header. */}
         <HeaderClock />
-        <HelpMenu getSteps={getTour} ctx={tourCtx} onStart={startTour} />
+        <HelpMenu getSteps={getTour} ctx={tourCtx} onStart={startTour} onTrial={() => startTrial(member.email)} />
         <NotificationBell items={notifications}
           onOpen={(n) => (n.kind === "pengaturan" ? (markSettingsSeen(), navigate("/tim/audit?tab=pengaturan&penting=1"))
             : n.kind === "request"
@@ -562,6 +564,7 @@ function TeamApp({ auth }) {
           onStart={() => { setWelcome(false); markTourSeen(auth.member); setTimeout(startTour, 200); }} />
       )}
       {tour && <PageTour key={`${pathname}-${tour.length}-${tour[0]?.title}`} steps={tour} onClose={() => setTour(null)} />}
+      <TrialPanel email={member.email} />
       {toast}
     </>
   );

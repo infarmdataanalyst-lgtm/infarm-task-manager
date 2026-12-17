@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { BookOpen, CircleHelp, Play } from "lucide-react";
+import { BookOpen, CircleHelp, Play, FlaskConical } from "lucide-react";
 import { Modal } from "./ui";
 
 const PHONE = "(max-width: 720px)";
@@ -206,7 +206,7 @@ export function PageTour({ steps, onClose }) {
 }
 
 // Tombol tanda tanya di header (1A) dengan menu kecil (3B). getSteps() = langkah tur layar ini (null = belum ada tur).
-export function HelpMenu({ getSteps, ctx, onStart }) {
+export function HelpMenu({ getSteps, ctx, onStart, onTrial }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const ref = useRef(null);
@@ -233,6 +233,13 @@ export function HelpMenu({ getSteps, ctx, onStart }) {
             <span><span className="help-item-title">Tur halaman ini</span>
               <span className="small muted">{count ? `${count} langkah` : "Belum ada tur untuk halaman ini"}</span></span>
           </button>
+          {onTrial && (
+            <button type="button" role="menuitem" className="menu-item help-item" onClick={() => { setOpen(false); onTrial(); }}>
+              <FlaskConical size={16} aria-hidden="true" />
+              <span><span className="help-item-title">Uji coba menyeluruh</span>
+                <span className="small muted">Panel langkah demi langkah, dari menambah anggota sampai selesai</span></span>
+            </button>
+          )}
           <Link to="/tim/panduan" role="menuitem" className="menu-item help-item" onClick={() => setOpen(false)}>
             <BookOpen size={16} aria-hidden="true" />
             <span><span className="help-item-title">Panduan penggunaan</span>

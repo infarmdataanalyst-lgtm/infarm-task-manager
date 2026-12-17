@@ -3,10 +3,11 @@
 // Teks panduan ditulis di sini supaya selalu ikut versi aplikasi. Bila alur berubah, perbarui bagian yang terkait.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import { Printer } from "lucide-react";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { FlaskConical, Printer } from "lucide-react";
 import { homePath, inTeam, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
+import { TRIAL_STEPS, TRIAL_WHO, startTrial, useTrial } from "../../lib/trial";
 
 // Peran: anggota, spv, bod, admin. "desain" = anggota Tim Desain (board lama). null = semua peran.
 const ALL = null;
@@ -33,6 +34,41 @@ function Table({ head, rows }) {
   );
 }
 
+// Bagian Uji coba: tombol Mulai/Lanjutkan membuka panel uji coba yang tetap terbuka sambil berpindah halaman.
+function TrialSection() {
+  const { member } = useOutletContext();
+  const navigate = useNavigate();
+  const t = useTrial(member.email);
+  const resume = t.step > 0;
+  const begin = (fromStart) => {
+    startTrial(member.email, fromStart);
+    const s = TRIAL_STEPS[fromStart ? 0 : t.step];
+    const path = s.path || [...TRIAL_STEPS.slice(0, fromStart ? 1 : t.step + 1)].reverse().find((x) => x.path)?.path;
+    if (path) navigate(path);
+  };
+  return (
+    <>
+      <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang ke tim, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit (sekitar 20 menit). Setiap langkah diberi label siapa yang melakukannya, jadi skenario ini bisa dipakai bersama oleh semua peran.</p>
+      <div className="row no-print" style={{ gap: 8, flexWrap: "wrap", margin: "4px 0 12px" }}>
+        <button type="button" className="btn btn-primary" onClick={() => begin(!resume)}>
+          <FlaskConical size={15} aria-hidden="true" /> {resume ? `Lanjutkan uji coba (langkah ${t.step + 1})` : "Mulai uji coba"}
+        </button>
+        {resume && <button type="button" className="btn btn-secondary" onClick={() => begin(true)}>Mulai dari awal</button>}
+      </div>
+      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah). Panel itu tetap terbuka saat berpindah halaman, berisi langkah yang sedang dikerjakan, tombol Buka halaman, dan Sudah, lanjut. Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
+      <ol className="guide-steps trial-list">
+        {TRIAL_STEPS.map((s, i) => (
+          <li key={s.title}>
+            <strong>{s.title}.</strong> <span className="trial-who-tag">{TRIAL_WHO[s.who]}</span> {s.text}
+            {s.path && <> <Link to={s.path} className="no-print">Buka halaman</Link></>}
+          </li>
+        ))}
+      </ol>
+      <p className="small muted">Langkah berlabel Admin atau SPV hanya bisa dilakukan Admin, atau SPV untuk divisinya. Akun Direksi yang hanya melihat bisa mengikuti langkahnya tanpa mengubah data. Bila peran seseorang berubah, isi &quot;Untuk peran saya&quot; di Panduan ikut berubah, dan riwayat perubahan peran (sebelum › sesudah, pelaku, waktu) tercatat di Audit › Pengaturan.</p>
+    </>
+  );
+}
+
 // 8.1 (16 Des 2026): lima langkah pertama untuk Anggota, paling atas di Panduan.
 const START_STEPS = [
   ["Masuk dengan akun Gmail", "Gunakan Gmail yang didaftarkan SPV divisi. Belum bisa masuk? Hubungi SPV."],
@@ -56,6 +92,11 @@ const SECTIONS = [
         </ol>
       </>
     ),
+  },
+  {
+    // 17 Des 2026: skenario uji coba menyeluruh (permintaan Direksi). Langkahnya dari lib/trial.js, dipakai juga panel uji coba.
+    id: "uji-coba", title: "Uji coba dari awal sampai akhir", roles: ALL,
+    body: <TrialSection />,
   },
   {
     id: "mengenal", title: "Mengenal aplikasi", roles: ALL,
@@ -159,7 +200,7 @@ const SECTIONS = [
         />
         <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), profil orang, Divisi &amp; tim, Atur board, Anggota, Audit, dan form bantuan ke Tim Desain. Saat tampilan List, Timeline, atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu. Di Atur board dan Audit, tur membahas tab yang sedang terbuka. Tur Tugas saya, board, dan Dashboard juga mengenalkan header: menu utama, kotak cari, lonceng, dan menu akun.</p>
         <p>Pop-up detail kartu dan pop-up task Desain punya tur sendiri: klik ikon tanda tanya di kepala pop-up, di samping ikon Ubah. Tur itu membahas PIC, waktu di tiap kolom, subtask per tahap atau checklist, lampiran, bantuan, komentar, riwayat, dan tombol pindah.</p>
-        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini.</p>
+        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini, dan <strong>Uji coba menyeluruh</strong>: panel langkah demi langkah yang tetap terbuka saat berpindah halaman (lihat bagian Uji coba dari awal sampai akhir).</p>
       </>
     ),
   },
@@ -476,6 +517,7 @@ const SECTIONS = [
       <Points
         items={[
           "Mulai dari Dashboard untuk gambaran semua divisi, lalu Board → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
+          "Untuk mencoba seluruh alur sendiri, buka bagian Uji coba dari awal sampai akhir, lalu Mulai uji coba (butuh akses Admin selama uji coba).",
           "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
           "Laporan Desain bisa dicetak dari Dashboard → Desain → Kinerja → Cetak / simpan PDF.",
         ]}
@@ -513,6 +555,14 @@ export default function GuidePage() {
   const { member } = useOutletContext();
   const [all, setAll] = useState(member.role === "admin");
   const shown = useMemo(() => SECTIONS.filter((s) => all || fits(s, member)), [all, member]);
+
+  // Tautan langsung ke satu bagian (mis. /tim/panduan#uji-coba): gulir ke bagian itu setelah tampil.
+  useEffect(() => {
+    const id = decodeURIComponent((window.location.hash || "").slice(1));
+    if (!id) return;
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 150);
+    return () => clearTimeout(t);
+  }, []);
 
   // 21.22 (16 Des 2026): daftar isi menempel saat digulir dan menandai bagian yang sedang dibaca.
   const [current, setCurrent] = useState(shown[0]?.id);
