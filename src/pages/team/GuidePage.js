@@ -3,10 +3,11 @@
 // Teks panduan ditulis di sini supaya selalu ikut versi aplikasi. Bila alur berubah, perbarui bagian yang terkait.
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
-import { Printer } from "lucide-react";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
+import { FlaskConical, Printer } from "lucide-react";
 import { homePath, inTeam, roleLabel } from "../../lib/roles";
 import { Select } from "../../components/Controls";
+import { TRIAL_STEPS, TRIAL_WHO, startTrial, useTrial } from "../../lib/trial";
 
 // Peran: anggota, spv, bod, admin. "desain" = anggota Tim Desain (board lama). null = semua peran.
 const ALL = null;
@@ -30,6 +31,41 @@ function Table({ head, rows }) {
         <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-label={head[j]}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
+  );
+}
+
+// Bagian Uji coba: tombol Mulai/Lanjutkan membuka panel uji coba yang tetap terbuka sambil berpindah halaman.
+function TrialSection() {
+  const { member } = useOutletContext();
+  const navigate = useNavigate();
+  const t = useTrial(member.email);
+  const resume = t.step > 0;
+  const begin = (fromStart) => {
+    startTrial(member.email, fromStart);
+    const s = TRIAL_STEPS[fromStart ? 0 : t.step];
+    const path = s.path || [...TRIAL_STEPS.slice(0, fromStart ? 1 : t.step + 1)].reverse().find((x) => x.path)?.path;
+    if (path) navigate(path);
+  };
+  return (
+    <>
+      <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang ke tim, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit (sekitar 20 menit). Setiap langkah diberi label siapa yang melakukannya, jadi skenario ini bisa dipakai bersama oleh semua peran.</p>
+      <div className="row no-print" style={{ gap: 8, flexWrap: "wrap", margin: "4px 0 12px" }}>
+        <button type="button" className="btn btn-primary" onClick={() => begin(!resume)}>
+          <FlaskConical size={15} aria-hidden="true" /> {resume ? `Lanjutkan uji coba (langkah ${t.step + 1})` : "Mulai uji coba"}
+        </button>
+        {resume && <button type="button" className="btn btn-secondary" onClick={() => begin(true)}>Mulai dari awal</button>}
+      </div>
+      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah). Panel itu tetap terbuka saat berpindah halaman, berisi langkah yang sedang dikerjakan, tombol Buka halaman, dan Sudah, lanjut. Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
+      <ol className="guide-steps trial-list">
+        {TRIAL_STEPS.map((s, i) => (
+          <li key={s.title}>
+            <strong>{s.title}.</strong> <span className="trial-who-tag">{TRIAL_WHO[s.who]}</span> {s.text}
+            {s.path && <> <Link to={s.path} className="no-print">Buka halaman</Link></>}
+          </li>
+        ))}
+      </ol>
+      <p className="small muted">Langkah berlabel Admin atau SPV hanya bisa dilakukan Admin, atau SPV untuk divisinya. Akun Direksi yang hanya melihat bisa mengikuti langkahnya tanpa mengubah data. Bila peran seseorang berubah, isi &quot;Untuk peran saya&quot; di Panduan ikut berubah, dan riwayat perubahan peran (sebelum › sesudah, pelaku, waktu) tercatat di Audit › Pengaturan.</p>
+    </>
   );
 }
 
@@ -58,31 +94,9 @@ const SECTIONS = [
     ),
   },
   {
-    // 17 Des 2026: skenario uji coba menyeluruh (permintaan Direksi), dari menambah akun sampai data uji dibersihkan.
-    id: "uji-coba", title: "Uji coba dari awal sampai akhir", roles: SEE_ALL,
-    body: (
-      <>
-        <p>Urutan ini mencoba seluruh alur dalam satu kali jalan: menambah orang, mengerjakan kartu di board tim, meminta bantuan Tim Desain, sampai hasilnya terlihat di Dashboard dan Audit. Waktu yang dibutuhkan sekitar 20 menit. Setiap langkah punya tautan ke halamannya.</p>
-        <Note>Langkah 1 dan 13 bisa dilakukan Admin, atau SPV untuk divisinya. Akun Direksi yang hanya melihat tidak bisa menjalankan skenario ini; selama uji coba akun Direksi diberi akses Admin.</Note>
-        <Steps
-          items={[
-            <><strong>Tambah orang ke tim.</strong> Buka <Link to="/tim/divisi">Admin › Divisi &amp; tim</Link>, pilih divisi Product Development, lalu klik Anggota baru. Isi Gmail dan Nama (mis. &quot;Uji coba&quot;), centang tim Prodev, lalu Tambah anggota. Akun ini tidak harus dipakai masuk; cukup untuk dijadikan PIC.</>,
-            <><strong>Cek akunnya.</strong> Di <Link to="/tim/anggota">Admin › Anggota</Link>, akun baru tampil dengan peran Anggota dan timnya. Akun SPV, Direksi, dan Admin dibuat di halaman ini.</>,
-            <><strong>Buat kartu.</strong> Buka <Link to="/tim/board/prodev">board Prodev</Link>, klik tombol tambah kartu (Usulan produk). Isi Nama produk, Kategori, dan PIC = akun uji, lalu Buat kartu. Pop-up kartu langsung terbuka; bila kategorinya punya subtask bawaan, subtask itu sudah terisi di tiap tahap.</>,
-            <><strong>Tambah subtask.</strong> Di bagian Subtask, klik tombol Subtask. Isi nama, tahap, PIC, dan deadline, lalu simpan.</>,
-            <><strong>Pindah tahap.</strong> Klik Pindah ke &lt;tahap berikutnya&gt; di bawah pop-up. Bila subtask di tahap itu belum selesai, dialog Pindah menampilkannya: klik Selesai satu per satu, atau Tandai selesai dan pindah.</>,
-            <><strong>Minta bantuan Tim Desain.</strong> Di pop-up kartu, klik Minta bantuan Tim Desain (bila ada beberapa tim tujuan: Minta bantuan tim lain › Tim Desain › Isi form request desain). Isi judul, kategori, deadline, dan brief, lalu kirim. Kartu kini mencatat permintaan itu dan statusnya.</>,
-            <><strong>Kerjakan di board Desain.</strong> Buka <Link to="/tim">board Desain</Link>. Request tadi ada di kolom Request (juga di lonceng › Request) dengan label Bantuan untuk Tim Prodev › &lt;nama kartu&gt;. Klik nama desainer untuk menentukan PIC, lalu Mulai kerjakan.</>,
-            <><strong>Selesaikan task desain.</strong> Klik ikon Pindah ke… pada kartu task, pilih Finish, isi Link hasil desain dan Catatan untuk peminta (keduanya opsional), lalu simpan.</>,
-            <><strong>Lihat hasilnya di kartu Prodev.</strong> Kembali ke board Prodev: kartu menampilkan Bantuan Tim Desain · Selesai, dan pop-up kartunya memuat catatan dari desainer.</>,
-            <><strong>Selesaikan kartu.</strong> Pindahkan kartu tahap demi tahap sampai kolom terakhir (Launching). Coba juga pindah ke Tertahan: alasan wajib diisi.</>,
-            <><strong>Cek Dashboard dan Tugas saya.</strong> Buka <Link to="/tim/dashboard">Dashboard</Link> › Product Development › tim Prodev: kartu tadi terhitung di angka selesai, dan task bantuan terhitung di Dashboard › Desain › Kinerja. Di <Link to="/tim/tugas">Tugas saya</Link> akun PIC, kartu dan subtasknya tampil sesuai deadline.</>,
-            <><strong>Cek Audit.</strong> Buka <Link to="/tim/audit">Audit</Link>: tab Pekerjaan mencatat setiap langkah di atas beserta pelaku dan waktunya; tab Pengaturan mencatat akun dan keanggotaan tim yang baru.</>,
-            <><strong>Bersihkan data uji.</strong> Hapus kartu dan task bantuan lewat ikon Hapus di pop-up (masuk arsip, bisa dipulihkan dari Audit › Task dan kartu terhapus). Lalu di Admin › Anggota, nonaktifkan akun uji, kemudian hapus.</>,
-          ]}
-        />
-      </>
-    ),
+    // 17 Des 2026: skenario uji coba menyeluruh (permintaan Direksi). Langkahnya dari lib/trial.js, dipakai juga panel uji coba.
+    id: "uji-coba", title: "Uji coba dari awal sampai akhir", roles: ALL,
+    body: <TrialSection />,
   },
   {
     id: "mengenal", title: "Mengenal aplikasi", roles: ALL,
@@ -186,7 +200,7 @@ const SECTIONS = [
         />
         <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), profil orang, Divisi &amp; tim, Atur board, Anggota, Audit, dan form bantuan ke Tim Desain. Saat tampilan List, Timeline, atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu. Di Atur board dan Audit, tur membahas tab yang sedang terbuka. Tur Tugas saya, board, dan Dashboard juga mengenalkan header: menu utama, kotak cari, lonceng, dan menu akun.</p>
         <p>Pop-up detail kartu dan pop-up task Desain punya tur sendiri: klik ikon tanda tanya di kepala pop-up, di samping ikon Ubah. Tur itu membahas PIC, waktu di tiap kolom, subtask per tahap atau checklist, lampiran, bantuan, komentar, riwayat, dan tombol pindah.</p>
-        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini.</p>
+        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini, dan <strong>Uji coba menyeluruh</strong>: panel langkah demi langkah yang tetap terbuka saat berpindah halaman (lihat bagian Uji coba dari awal sampai akhir).</p>
       </>
     ),
   },
@@ -503,7 +517,7 @@ const SECTIONS = [
       <Points
         items={[
           "Mulai dari Dashboard untuk gambaran semua divisi, lalu Board → Semua tim untuk melihat pekerjaan yang perlu perhatian.",
-          "Untuk mencoba seluruh alur sendiri, ikuti bagian Uji coba dari awal sampai akhir (butuh akses Admin selama uji coba).",
+          "Untuk mencoba seluruh alur sendiri, buka bagian Uji coba dari awal sampai akhir, lalu Mulai uji coba (butuh akses Admin selama uji coba).",
           "Semua board, detail kartu, riwayat, dan analitik bisa dibuka. Tombol ubah tidak tampil dan database menolak perubahan dari akun Direksi.",
           "Laporan Desain bisa dicetak dari Dashboard → Desain → Kinerja → Cetak / simpan PDF.",
         ]}
