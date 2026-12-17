@@ -237,7 +237,7 @@ export function HelpMenu({ getSteps, ctx, onStart, onTrial }) {
             <button type="button" role="menuitem" className="menu-item help-item" onClick={() => { setOpen(false); onTrial(); }}>
               <FlaskConical size={16} aria-hidden="true" />
               <span><span className="help-item-title">Uji coba menyeluruh</span>
-                <span className="small muted">Panel langkah demi langkah, dari menambah anggota sampai selesai</span></span>
+                <span className="small muted">Tur lintas halaman, dari menambah anggota sampai selesai</span></span>
             </button>
           )}
           <Link to="/tim/panduan" role="menuitem" className="menu-item help-item" onClick={() => setOpen(false)}>
