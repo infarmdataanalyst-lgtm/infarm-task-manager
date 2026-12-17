@@ -189,7 +189,7 @@ const GROUPS = [
   { key: "tugas", label: "Tugas saya", icon: ListChecks, pages: ["tugas"] },
   { key: "dashboard", label: "Dashboard", icon: PieChart, pages: ["dashboard"] },
   { key: "kanban", label: "Board", icon: LayoutDashboard, pages: ["semua", "kanban", "boards"] },
-  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["divisi", "aturBoard", "anggota", "audit"] },
+  { key: "admin", label: "Admin", icon: ShieldCheck, pages: ["anggota", "divisi", "aturBoard", "audit"] },
 ];
 const groupLabel = (g, pages) => (g.key === "admin" && g.pages.length === 1 ? pages[g.pages[0]].label : g.label);
 // SPV: menu Admin = "Admin divisi" (hanya divisinya).

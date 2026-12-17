@@ -7,13 +7,13 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, FlaskConical, Undo2, X } from "lucide-react";
-import { TRIAL_PARTS, TRIAL_STEPS, TRIAL_WHO, stepPath, useTrial, writeTrial } from "../lib/trial";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, FlaskConical, SkipForward, Undo2, X } from "lucide-react";
+import { TRIAL_PARTS, TRIAL_STEPS, TRIAL_WHO, nextPartStep, stepPath, useTrial, writeTrial } from "../lib/trial";
 
 const samePage = (here, path) => !!path && (here === path || (path !== "/tim" && here.startsWith(`${path}/`)));
 
 // Bingkai oranye di sekitar elemen yang harus diklik (tidak menahan klik).
-function Spot({ el }) {
+function Spot({ el, about }) {
   const [box, setBox] = useState(null);
   useEffect(() => {
     if (!el) { setBox(null); return undefined; }
@@ -34,7 +34,24 @@ function Spot({ el }) {
   const top = Math.max(box.top - pad, 4);
   const bottom = Math.min(box.top + box.height + pad, window.innerHeight - 4);
   if (bottom - top < 8) return null;
-  return <div className="trial-spot" aria-hidden="true" style={{ top, left: box.left - pad, width: box.width + pad * 2, height: bottom - top }} />;
+  const left = box.left - pad;
+  const width = box.width + pad * 2;
+  // Keterangan fitur: di bawah bingkai, di atasnya bila tidak muat, atau di dalam pojok atas bila bagian itu hampir setinggi layar.
+  const vh = window.innerHeight;
+  const tipW = Math.min(300, window.innerWidth - 16);
+  const tipLeft = Math.min(Math.max(left, 8), window.innerWidth - tipW - 8);
+  const tipStyle = bottom + 96 < vh ? { top: bottom + 8 } : top - 96 > 0 ? { bottom: vh - top + 8 } : { top: top + 10 };
+  return (
+    <>
+      <div className="trial-spot" aria-hidden="true" style={{ top, left, width, height: bottom - top }} />
+      {about && (
+        <div className="trial-tip" aria-hidden="true" style={{ ...tipStyle, left: tipLeft, maxWidth: tipW }}>
+          <strong>{about[0]}</strong>
+          <span>{about[1]}</span>
+        </div>
+      )}
+    </>
+  );
 }
 
 export default function TrialPanel({ email }) {
@@ -122,11 +139,14 @@ export default function TrialPanel({ email }) {
   const inPart = TRIAL_STEPS.filter((s) => s.part === step.part);
   const nthInPart = TRIAL_STEPS.slice(0, t.step + 1).filter((s) => s.part === step.part).length;
   const last = t.step === total - 1;
+  const lastPart = step.part === TRIAL_PARTS.length - 1;
+  // Langkah yang selesai dengan mengklik/mengisi bagian yang disorot: tombolnya "Lewati langkah"; langkah lihat saja: "Lanjut".
+  const acts = !!(step.click || step.until);
 
   if (t.min) {
     return (
       <>
-        <Spot el={target} />
+        <Spot el={target} about={step.about} />
         <button type="button" className="trial-pill" onClick={() => writeTrial(email, { ...t, min: false })} aria-label={`Buka panel uji coba, bagian ${step.part + 1} dari ${TRIAL_PARTS.length}`}>
           <FlaskConical size={16} aria-hidden="true" /> Uji coba {step.part + 1}/{TRIAL_PARTS.length}
         </button>
@@ -137,7 +157,7 @@ export default function TrialPanel({ email }) {
   const where = stepPath(t.step, ctx);
   return (
     <>
-      <Spot el={target} />
+      <Spot el={target} about={step.about} />
       <section ref={panelRef} className={`trial-panel ${atTop ? "top" : ""}`} aria-label="Panel uji coba" aria-live="polite">
         <div className="trial-head">
           <span className="trial-count"><FlaskConical size={15} aria-hidden="true" /> Uji coba · Bagian {step.part + 1} dari {TRIAL_PARTS.length}</span>
@@ -150,21 +170,31 @@ export default function TrialPanel({ email }) {
         <span className="trial-who">Dilakukan: {TRIAL_WHO[part.who]}</span>
         <h2 className="trial-title">{part.title}{inPart.length > 1 && <span className="trial-sub"> · langkah {nthInPart} dari {inPart.length}</span>}</h2>
         <p className="trial-text">{step.text}</p>
+        {step.about && target && <p className="trial-about"><strong>{step.about[0]}:</strong> {step.about[1]}</p>}
         {!target && !step.optional && (
-          <p className="trial-hint">{where && !samePage(pathname, where)
-            ? "Halaman ini bukan halaman langkah ini."
-            : "Bagian yang dimaksud belum terlihat. Ikuti langkah sebelumnya, atau klik Lanjut bila sudah dikerjakan."}</p>
+          <p className="trial-hint">{step.card && !ctx.cardId
+            ? "Bagian Buat kartu dilewati, jadi belum ada kartu uji. Buka kartu mana pun di board Prodev, atau lewati bagian ini."
+            : where && !samePage(pathname, where)
+              ? "Halaman ini bukan halaman langkah ini."
+              : "Bagian yang dimaksud belum terlihat. Ikuti langkah sebelumnya, atau lewati langkah ini."}</p>
         )}
         {where && !samePage(pathname, where) && (
           <button type="button" className="btn btn-secondary btn-sm trial-open" onClick={() => navigate(where)}>
             <Undo2 size={14} aria-hidden="true" /> Kembali ke halaman langkah ini
           </button>
         )}
+        <button type="button" className="link-btn trial-skip-part" onClick={() => go(nextPartStep(t.step))}>
+          {lastPart ? "Lewati bagian ini dan selesai" : `Lewati bagian ini, ke bagian ${step.part + 2}: ${TRIAL_PARTS[step.part + 1].title}`}
+        </button>
         <div className="trial-foot">
           <button type="button" className="btn btn-secondary btn-sm" disabled={t.step === 0} onClick={() => go(t.step - 1)}>
             <ArrowLeft size={14} aria-hidden="true" /> Kembali
           </button>
-          {last ? (
+          {acts && !last ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => go(t.step + 1)}>
+              Lewati langkah <SkipForward size={14} aria-hidden="true" />
+            </button>
+          ) : last ? (
             <button type="button" className="btn btn-primary btn-sm" onClick={() => go(total)}>
               <Check size={14} aria-hidden="true" /> Selesai
             </button>
