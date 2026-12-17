@@ -2330,3 +2330,6 @@ body.tour-on { padding-bottom: 60vh; }
 .notif-tabs button { flex: none; white-space: nowrap; }
 @media (max-width: 720px) { .notif-panel { width: auto; } }
 @media (min-width: 721px) { .app-header:not(.classic) .brand-heading.long { font-size: 14.5px; } .app-header:not(.classic) .brand-heading.xlong { font-size: 13px; } }
+
+/* 17 Des 2026: tab lonceng muat satu baris walau keenam tab tampil (Pengaturan dulu terpotong 15px). */
+.notif-tabs { gap: 10px; }

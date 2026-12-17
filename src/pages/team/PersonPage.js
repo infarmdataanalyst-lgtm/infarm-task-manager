@@ -136,7 +136,7 @@ export default function PersonPage() {
         <div style={{ padding: "14px 16px 6px" }}><h2 id="pp-team" className="dh-h2">Kinerja per tim</h2></div>
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th scope="col">Tim</th><th scope="col">Sedang dikerjakan</th><th scope="col">Selesai {periodWord}</th><th scope="col">Tepat waktu</th><th scope="col">Median pengerjaan</th></tr></thead>
+            <thead><tr><th scope="col">Tim</th><th scope="col">Sedang dikerjakan</th><th scope="col">Selesai {periodWord}</th><th scope="col">Tepat waktu</th><th scope="col">Nilai tengah pengerjaan</th></tr></thead>
             <tbody>
               {s.per.map((x, i) => (
                 <tr key={x.team.key}>

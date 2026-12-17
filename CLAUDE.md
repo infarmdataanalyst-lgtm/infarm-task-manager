@@ -417,6 +417,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > + tooltip nama lengkap; placeholder cari board tim dipersingkat; tab lonceng satu baris (panel 460px, tab "Request desain" → "Request", sisa digeser); label Terlambat di Tugas saya tidak merah bila kosong.
 > (6) Teks: aksi Audit di luar pilihan saringan diberi label baku ("Subtask ditambahkan", dll.), "Masuk tahap ini hari ini", "sedang dikerjakan", judul "Task selesai per hari" dan "Hasil" tidak lagi
 > huruf besar semua, judul tab form publik "· Infarm Task Manager", notifikasi pengaturan tanpa email.
+> **17 Des 2026, pemeriksaan sebelum diserahkan ke Direksi:** Panduan tanpa catatan perubahan bertanggal dan tanpa kalimat yang sudah tidak berlaku (menu Analitik, "baris bawah header seperti
+> sebelumnya" di board Desain); judul bagian pop-up task Desain huruf biasa (`.cd-h3`, sama dengan pop-up kartu); tab lonceng `gap` 10px (enam tab muat); profil orang "Nilai tengah pengerjaan"; Kinerja tim
+> board "Rata-rata hari di tiap kolom" menulis "kurang dari 1 hari" (dulu "0 hari" dengan batang terisi).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

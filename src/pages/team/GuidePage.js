@@ -80,7 +80,7 @@ const SECTIONS = [
         <Points
           items={[
             "Header hijau: logo, nama aplikasi dengan peran atau tim Anda (di halaman board: nama board), menu utama, tanggal dan jam berjalan (layar lebar), lonceng notifikasi, dan avatar akun di kanan.",
-            "Menu utama ada di header hijau: Tugas saya · Dashboard · Board · Admin (Analitik sekarang ada di Dashboard, tab Kinerja). Menu yang tampil mengikuti peran akun. Di board Desain, menu dan pilihan tim (Board: Semua tim · Desain · …) ada di baris bawah header, seperti sebelumnya.",
+            "Menu utama ada di header hijau: Tugas saya · Dashboard · Board · Admin. Kinerja tiap tim ada di Dashboard, tab Kinerja. Menu yang tampil mengikuti peran akun. Untuk berpindah tim di halaman board, klik judul board di header.",
             "Di halaman board, klik nama board (tanda panah di sampingnya) untuk pindah ke board tim lain atau Semua tim; daftarnya dikelompokkan per divisi. Menu Admin punya baris pilihan di bawah header. Tim terakhir yang dibuka diingat.",
             "Di HP, menu utama pindah ke bawah layar (halaman aktif ditandai warna dan garis kecil di bawah labelnya), dan menu akun dibuka lewat tombol Akun.",
             "Avatar orang: foto akun Google setelah orang itu pernah masuk; sebelum itu inisial dua huruf (Prodev 1 = P1, Arum = AR) dengan warna yang dipilih otomatis. Di dalam satu tim warnanya selalu berbeda; antartim boleh sama karena nama dan tim selalu tertulis. Hanya alamat fotonya yang disimpan, gambarnya tetap di Google. Beri setiap akun nama yang berbeda: nama dipakai sebagai PIC, jadi akun bernama sama tidak bisa dibedakan (halaman Anggota memberi peringatan dan menolak nama yang sudah dipakai).",
@@ -345,7 +345,7 @@ const SECTIONS = [
     id: "dashboard", title: "Dashboard", roles: null,
     body: (
       <>
-        <p>Dashboard bertingkat (14 Des 2026): <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan periode ikut terbawa. Periode: <strong>Minggu ini</strong>, <strong>Bulan ini</strong>, atau <strong>Pilih tanggal</strong> untuk melihat tanggal-tanggal sebelumnya (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri); dibandingkan dengan rentang sama panjang tepat sebelumnya. Grafik aliran 8 minggu berakhir pada akhir rentang itu. Angka &quot;Terlambat sekarang&quot;, &quot;Aktif&quot;, &quot;Tertahan&quot;, dan Perlu perhatian selalu keadaan hari ini. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
+        <p>Dashboard bertingkat: <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan periode ikut terbawa. Periode: <strong>Minggu ini</strong>, <strong>Bulan ini</strong>, atau <strong>Pilih tanggal</strong> untuk melihat tanggal-tanggal sebelumnya (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri); dibandingkan dengan rentang sama panjang tepat sebelumnya. Grafik aliran 8 minggu berakhir pada akhir rentang itu. Angka &quot;Terlambat sekarang&quot;, &quot;Aktif&quot;, &quot;Tertahan&quot;, dan Perlu perhatian selalu keadaan hari ini. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
         <Points
           items={[
             "Ringkasan di setiap tingkat: Selesai pada periode (naik atau turun dibanding periode sebelumnya, dengan grafik masuk dan selesai 8 minggu), Tepat waktu (meter; hijau 80% ke atas), Terlambat sekarang, Aktif, dan Tertahan (dua kotak terpisah).",
@@ -361,7 +361,7 @@ const SECTIONS = [
             "Perlu perhatian: kartu atau task yang tertahan/delay, terlambat, atau (board tim) lebih dari 21 hari di satu kolom; 5 teratas, lalu Tampilkan semua (15 per halaman). Klik untuk membukanya.",
             "Klik kartu tim untuk membuka ringkasan tim dengan dua tab: Sekarang dan Kinerja.",
             "Sekarang: kondisi saat ini, yaitu angka utama, Perlu perhatian di tim itu, jumlah belum selesai per kolom, selesai (Prodev: launching) terbaru, dan pekerjaan per orang.",
-            "Kinerja: isi menu Analitik sebelumnya, dengan pilihan periode (lihat bagian Kinerja tim). Di tim selain Desain, SPV, Direksi, dan Admin juga melihat Perbandingan antarorang di bawahnya (lihat bagian Kinerja tim).",
+            "Kinerja: angka kinerja tim dengan pilihan periode (lihat bagian Kinerja tim). Di tim selain Desain, SPV, Direksi, dan Admin juga melihat Perbandingan antarorang di bawahnya (lihat bagian Kinerja tim).",
             "Export CSV di kanan atas mengunduh semua task dan kartu dari tingkat yang sedang dibuka (semua divisi, satu divisi) dalam satu file.",
           ]}
         />
@@ -372,7 +372,7 @@ const SECTIONS = [
     id: "analitik", title: "Kinerja tim", roles: ["anggota", "spv", "bod", "admin"],
     body: (
       <>
-        <p>Kinerja tim ada di Dashboard → klik nama tim → tab Kinerja (10 Des 2026: menu Analitik dilebur ke Dashboard; link analitik lama otomatis dialihkan ke sini).</p>
+        <p>Kinerja tim ada di Dashboard → klik nama tim → tab Kinerja.</p>
         <p><strong>Kinerja Tim Desain</strong></p>
         <Points
           items={[
@@ -381,7 +381,7 @@ const SECTIONS = [
             "Kinerja tiap desainer: task selesai, persen tepat waktu, rata-rata waktu pengerjaan, rata-rata menunggu dikerjakan, dan jumlah masuk Delay.",
             "Perbandingan antardesainer, per kategori, dan per divisi. Arahkan kursor (atau ketuk di HP) ke grafik dan ikon (i) untuk penjelasan.",
             "Cetak / simpan PDF menghasilkan laporan A4 lanskap lengkap dengan daftar task selesai. Link dengan rentang tanggal bisa dibagikan.",
-            "Export CSV (di samping Cetak / simpan PDF) mengunduh task yang masuk atau selesai pada periode terpilih, dengan 17 kolom yang sama seperti sebelumnya (lihat bagian Export CSV).",
+            "Export CSV (di samping Cetak / simpan PDF) mengunduh task yang masuk atau selesai pada periode terpilih, dengan 17 kolom (lihat bagian Export CSV).",
           ]}
         />
         <p><strong>Kinerja tim lain (mis. Prodev)</strong></p>

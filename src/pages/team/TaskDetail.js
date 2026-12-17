@@ -116,7 +116,7 @@ function Attachments({ task, run, busy, readOnly }) {
   return (
     <>
       <div className="row-between">
-        <h3 className="eyebrow">Lampiran ({task.attachments.length} dari {MAX_ATTACHMENTS})</h3>
+        <h3 className="cd-h3">Lampiran ({task.attachments.length} dari {MAX_ATTACHMENTS})</h3>
         {room > 0 && !readOnly && (
           <button type="button" className="btn btn-text btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>
             <Paperclip size={14} aria-hidden="true" /> Tambah lampiran
@@ -165,7 +165,7 @@ function Checklist({ task, designers, colorOf, run, readOnly }) {
   return (
     <section className="stack" data-tour="td-checklist">
       <div className="row" style={{ gap: 12 }}>
-        <h3 className="eyebrow">Checklist{task.checklist.length ? ` (${done} dari ${task.checklist.length})` : ""}</h3>
+        <h3 className="cd-h3">Checklist{task.checklist.length ? ` (${done} dari ${task.checklist.length})` : ""}</h3>
         {people.map((p) => (
           <span key={p.email} className="row small" style={{ gap: 4 }}><Avatar name={p.name} email={p.email} color={p.color} size={18} />{p.name} {p.done}/{p.total}</span>
         ))}
@@ -211,7 +211,7 @@ function History({ task }) {
   }, [task.id, task.updatedAt, task.checklist]);
   return (
     <section className="stack" data-tour="td-riwayat">
-      <h3 className="eyebrow">Riwayat</h3>
+      <h3 className="cd-h3">Riwayat</h3>
       {entries === null && <p className="muted">Memuat…</p>}
       {entries?.length === 0 && <p className="muted">Belum ada riwayat.</p>}
       <ul className="history" style={{ margin: 0, padding: 0, listStyle: "none" }}>
@@ -309,7 +309,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
                 </div>
               </dl>
               <section className="stack" aria-label="Waktu per kolom">
-                <h3 className="eyebrow">Waktu {running ? "· berjalan" : ""}</h3>
+                <h3 className="cd-h3">Waktu {running ? "· berjalan" : ""}</h3>
                 <dl className="time-grid">
                   {[["request", "Di Request"], ["on_progress", "Di On Progress"], ["delay", "Di Delay"]].map(([k, label]) => (
                     <div key={k} className={running && task.status === k ? "running" : ""}>
@@ -326,7 +326,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
               </section>
               {task.status === "delay" && task.delayReason && <p className="delay-note">Ditunda: {task.delayReason}</p>}
               <section className="stack">
-                <h3 className="eyebrow">Brief</h3>
+                <h3 className="cd-h3">Brief</h3>
                 <p style={{ color: "var(--zinc-700)", whiteSpace: "pre-line" }}>{task.description || "Tidak ada brief."}</p>
               </section>
             </>
@@ -341,7 +341,7 @@ export default function TaskDetail({ task, now, member, designers, colorOf, run,
 
           <section className="stack" data-tour="td-hasil">
             <div className="row-between">
-              <h3 className="eyebrow">Link hasil desain</h3>
+              <h3 className="cd-h3">Link hasil desain</h3>
               {task.status === "finish" && !editingResults && !readOnly && <button type="button" className="btn btn-text btn-sm" onClick={() => setEditingResults(true)}>Ubah</button>}
             </div>
             {editingResults ? (
