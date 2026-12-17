@@ -217,7 +217,7 @@ export default function TeamAnalyticsPage() {
             <div key={s.name} className="ap-bar">
               <span>{s.name}</span>
               <span className="track"><span className={`fill ${s.name === data.worst ? "worst" : ""}`} style={{ width: `${(s.days / maxStage) * 100}%` }} /></span>
-              <span className="val"><strong>{Math.round(s.days)} hari</strong>{" "}
+              <span className="val"><strong>{s.days > 0 && s.days < 0.5 ? "kurang dari 1 hari" : `${Math.round(s.days)} hari`}</strong>{" "}
                 {s.prev !== null && Math.round(s.days) !== Math.round(s.prev) && (
                   <span className={`ap-delta ${s.days < s.prev ? "good" : "bad"}`}>{s.days < s.prev ? "lebih cepat" : "lebih lama"} {Math.abs(Math.round(s.days) - Math.round(s.prev))} hari</span>
                 )}
