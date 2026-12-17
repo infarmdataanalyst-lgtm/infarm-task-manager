@@ -420,6 +420,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **17 Des 2026, pemeriksaan sebelum diserahkan ke Direksi:** Panduan tanpa catatan perubahan bertanggal dan tanpa kalimat yang sudah tidak berlaku (menu Analitik, "baris bawah header seperti
 > sebelumnya" di board Desain); judul bagian pop-up task Desain huruf biasa (`.cd-h3`, sama dengan pop-up kartu); tab lonceng `gap` 10px (enam tab muat); profil orang "Nilai tengah pengerjaan"; Kinerja tim
 > board "Rata-rata hari di tiap kolom" menulis "kurang dari 1 hari" (dulu "0 hari" dengan batang terisi).
+> **17 Des 2026, pembanding periode berjalan (keputusan pemilik proyek, pilihan A):** selama Minggu ini/Bulan ini (dan rentang Pilih tanggal yang mencakup hari ini) masih berjalan, pembandingnya periode
+> sebelumnya **sampai hari yang sama** (`comparePeriods`/`customPeriods` di `lib/periods.js`: `previous.to` dipotong, `previous.partial`; label "bulan lalu s.d. tgl 17", "minggu lalu s.d. Kamis",
+> "N hari pertama periode sebelumnya"). Dulu dibanding periode penuh sehingga awal bulan selalu tampak "turun" merah. Berlaku untuk Dashboard (semua tingkat), Kinerja Desain dan tim, perbandingan antarorang.
+> `rangeLabel` menulis satu tanggal bila rentangnya satu hari ("7 Des 2026").
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
