@@ -133,7 +133,7 @@ export const TOURS = {
     DONE,
   ],
   dashboard: [
-    { target: '[aria-label="Periode"]', first: true, title: "Periode", text: "Pilih Minggu ini, Bulan ini, atau rentang tanggal sendiri. Angka dibandingkan dengan periode sebelumnya." },
+    { target: '[aria-label="Periode"]', first: true, title: "Periode", text: "Pilih Minggu ini, Bulan ini, atau rentang tanggal sendiri. Angka dibandingkan dengan periode sebelumnya; selama periode masih berjalan, pembandingnya periode sebelumnya sampai hari yang sama." },
     { target: "section.dh-kpis", title: "Ringkasan", text: "Selesai, tepat waktu, terlambat, dan pekerjaan aktif di tim yang bisa dilihat akun ini." },
     { target: '[data-tour="kartu-divisi"] > *', title: "Kinerja divisi", text: "Satu kartu per divisi: selesai, terlambat, aktif, tertahan, masuk dan selesai per minggu, serta tepat waktu. Klik kartu untuk melihat tim-timnya." },
     { target: '[data-tour="kartu-tim"] > *', title: "Kinerja tim", text: "Satu kartu per tim dengan angka yang sama. Klik kartu untuk melihat ringkasan dan kinerja tim itu." },
