@@ -436,6 +436,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > klik menu Admin membuka Anggota). (2) Setiap langkah uji coba punya `about: [nama fitur, penjelasan singkat]` yang tampil sebagai keterangan gelap di samping bingkai oranye (`.trial-tip`; HP: kotak kuning di dalam panel,
 > `.trial-about`). (3) **Lewati langkah** (langkah klik/isi; langkah lihat saja tetap Lanjut) dan **Lewati bagian ini, ke bagian N: …** (`nextPartStep()`); bila Buat kartu dilewati, langkah yang memakai kartu uji (`card: true`)
 > memberi petunjuk membuka kartu lain atau melewati bagian. (4) HP: saat dialog lembar terbuka, panel diringkas dan pindah ke atas (area latar redup); bingkai (z-index 64) di bawah panel (65).
+> **17 Des 2026 sore, tombol lewati di bawah petunjuk (masukan pemilik proyek):** keterangan gelap di samping bingkai (`.trial-tip`) kini bisa diklik dan berisi tombol **Lewati langkah** (langkah klik/isi)
+> dan **Lewati bagian N** (kuning), supaya pengguna langsung melihat cara melewati tanpa mencari di panel. Tautan lewati bagian di panel dihapus (masukan pemilik proyek); tombol Lewati bagian di panel hanya muncul di kotak kuning `.trial-about` di HP, atau bila bagian yang disorot tidak ada (petunjuk mengambang tidak tampil).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

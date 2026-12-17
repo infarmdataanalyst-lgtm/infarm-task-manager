@@ -13,7 +13,7 @@ import { TRIAL_PARTS, TRIAL_STEPS, TRIAL_WHO, nextPartStep, stepPath, useTrial, 
 const samePage = (here, path) => !!path && (here === path || (path !== "/tim" && here.startsWith(`${path}/`)));
 
 // Bingkai oranye di sekitar elemen yang harus diklik (tidak menahan klik).
-function Spot({ el, about }) {
+function Spot({ el, about, skipStep, skipPart }) {
   const [box, setBox] = useState(null);
   useEffect(() => {
     if (!el) { setBox(null); return undefined; }
@@ -40,14 +40,22 @@ function Spot({ el, about }) {
   const vh = window.innerHeight;
   const tipW = Math.min(300, window.innerWidth - 16);
   const tipLeft = Math.min(Math.max(left, 8), window.innerWidth - tipW - 8);
-  const tipStyle = bottom + 96 < vh ? { top: bottom + 8 } : top - 96 > 0 ? { bottom: vh - top + 8 } : { top: top + 10 };
+  const room = 140;
+  const tipStyle = bottom + room < vh ? { top: bottom + 8 } : top - room > 0 ? { bottom: vh - top + 8 } : { top: top + 10 };
   return (
     <>
       <div className="trial-spot" aria-hidden="true" style={{ top, left, width, height: bottom - top }} />
       {about && (
-        <div className="trial-tip" aria-hidden="true" style={{ ...tipStyle, left: tipLeft, maxWidth: tipW }}>
+        <div className="trial-tip" role="note" style={{ ...tipStyle, left: tipLeft, maxWidth: tipW }}>
           <strong>{about[0]}</strong>
           <span>{about[1]}</span>
+          {/* Tombol lewati langsung di bawah petunjuk, supaya terlihat tanpa mencari di panel. */}
+          {(skipStep || skipPart) && (
+            <span className="trial-tip-skip">
+              {skipStep && <button type="button" onClick={skipStep.onClick}>{skipStep.label}</button>}
+              {skipPart && <button type="button" onClick={skipPart.onClick}>{skipPart.label}</button>}
+            </span>
+          )}
         </div>
       )}
     </>
@@ -142,11 +150,13 @@ export default function TrialPanel({ email }) {
   const lastPart = step.part === TRIAL_PARTS.length - 1;
   // Langkah yang selesai dengan mengklik/mengisi bagian yang disorot: tombolnya "Lewati langkah"; langkah lihat saja: "Lanjut".
   const acts = !!(step.click || step.until);
+  const tipSkipStep = acts && !last ? { label: "Lewati langkah", onClick: () => go(t.step + 1) } : null;
+  const tipSkipPart = { label: lastPart ? "Lewati bagian ini dan selesai" : `Lewati bagian ${step.part + 1}`, onClick: () => go(nextPartStep(t.step)) };
 
   if (t.min) {
     return (
       <>
-        <Spot el={target} about={step.about} />
+        <Spot el={target} about={step.about} skipStep={tipSkipStep} skipPart={tipSkipPart} />
         <button type="button" className="trial-pill" onClick={() => writeTrial(email, { ...t, min: false })} aria-label={`Buka panel uji coba, bagian ${step.part + 1} dari ${TRIAL_PARTS.length}`}>
           <FlaskConical size={16} aria-hidden="true" /> Uji coba {step.part + 1}/{TRIAL_PARTS.length}
         </button>
@@ -157,7 +167,7 @@ export default function TrialPanel({ email }) {
   const where = stepPath(t.step, ctx);
   return (
     <>
-      <Spot el={target} about={step.about} />
+      <Spot el={target} about={step.about} skipStep={tipSkipStep} skipPart={tipSkipPart} />
       <section ref={panelRef} className={`trial-panel ${atTop ? "top" : ""}`} aria-label="Panel uji coba" aria-live="polite">
         <div className="trial-head">
           <span className="trial-count"><FlaskConical size={15} aria-hidden="true" /> Uji coba · Bagian {step.part + 1} dari {TRIAL_PARTS.length}</span>
@@ -170,7 +180,11 @@ export default function TrialPanel({ email }) {
         <span className="trial-who">Dilakukan: {TRIAL_WHO[part.who]}</span>
         <h2 className="trial-title">{part.title}{inPart.length > 1 && <span className="trial-sub"> · langkah {nthInPart} dari {inPart.length}</span>}</h2>
         <p className="trial-text">{step.text}</p>
-        {step.about && target && <p className="trial-about"><strong>{step.about[0]}:</strong> {step.about[1]}</p>}
+        {/* HP (atau bila bagian yang disorot tidak ada): keterangan fitur dan tombol Lewati bagian ada di sini, karena petunjuk mengambang tidak tampil. */}
+        <div className={`trial-about ${target ? "" : "always"}`}>
+          {step.about && target && <p><strong>{step.about[0]}:</strong> {step.about[1]}</p>}
+          <button type="button" className="link-btn" onClick={tipSkipPart.onClick}>{tipSkipPart.label}</button>
+        </div>
         {!target && !step.optional && (
           <p className="trial-hint">{step.card && !ctx.cardId
             ? "Bagian Buat kartu dilewati, jadi belum ada kartu uji. Buka kartu mana pun di board Prodev, atau lewati bagian ini."
@@ -183,9 +197,6 @@ export default function TrialPanel({ email }) {
             <Undo2 size={14} aria-hidden="true" /> Kembali ke halaman langkah ini
           </button>
         )}
-        <button type="button" className="link-btn trial-skip-part" onClick={() => go(nextPartStep(t.step))}>
-          {lastPart ? "Lewati bagian ini dan selesai" : `Lewati bagian ini, ke bagian ${step.part + 2}: ${TRIAL_PARTS[step.part + 1].title}`}
-        </button>
         <div className="trial-foot">
           <button type="button" className="btn btn-secondary btn-sm" disabled={t.step === 0} onClick={() => go(t.step - 1)}>
             <ArrowLeft size={14} aria-hidden="true" /> Kembali
