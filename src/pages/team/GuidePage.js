@@ -345,7 +345,7 @@ const SECTIONS = [
     id: "dashboard", title: "Dashboard", roles: null,
     body: (
       <>
-        <p>Dashboard bertingkat: <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan periode ikut terbawa. Periode: <strong>Minggu ini</strong>, <strong>Bulan ini</strong>, atau <strong>Pilih tanggal</strong> untuk melihat tanggal-tanggal sebelumnya (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri); dibandingkan dengan rentang sama panjang tepat sebelumnya. Grafik aliran 8 minggu berakhir pada akhir rentang itu. Angka &quot;Terlambat sekarang&quot;, &quot;Aktif&quot;, &quot;Tertahan&quot;, dan Perlu perhatian selalu keadaan hari ini. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
+        <p>Dashboard bertingkat: <strong>semua divisi › divisi › tim › orang</strong>. Jejak di atas halaman (mis. Dashboard › Marketing › Desain) bisa diklik untuk naik satu tingkat, dan pilihan periode ikut terbawa. Periode: <strong>Minggu ini</strong>, <strong>Bulan ini</strong>, atau <strong>Pilih tanggal</strong> untuk melihat tanggal-tanggal sebelumnya (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri); dibandingkan dengan rentang sama panjang tepat sebelumnya (selama periode masih berjalan: sampai hari yang sama, mis. 1–17 Des dibanding 1–17 Nov). Grafik aliran 8 minggu berakhir pada akhir rentang itu. Angka &quot;Terlambat sekarang&quot;, &quot;Aktif&quot;, &quot;Tertahan&quot;, dan Perlu perhatian selalu keadaan hari ini. Direksi dan Admin mulai dari semua divisi; SPV (atau siapa pun yang hanya melihat satu divisi) langsung membuka dashboard divisinya; Anggota dengan satu tim langsung membuka ringkasan timnya.</p>
         <Points
           items={[
             "Ringkasan di setiap tingkat: Selesai pada periode (naik atau turun dibanding periode sebelumnya, dengan grafik masuk dan selesai 8 minggu), Tepat waktu (meter; hijau 80% ke atas), Terlambat sekarang, Aktif, dan Tertahan (dua kotak terpisah).",
@@ -377,7 +377,7 @@ const SECTIONS = [
         <Points
           items={[
             "Periode: Minggu ini, Bulan ini, atau Pilih tanggal (pilihan cepat Minggu lalu, 7 hari terakhir, 2 minggu terakhir, Bulan lalu, 30 hari terakhir, atau rentang sendiri).",
-            "Angka selalu dibandingkan dengan periode sama panjang tepat sebelumnya. Hijau berarti membaik, merah memburuk.",
+            "Angka dibandingkan dengan periode tepat sebelumnya. Selama periode masih berjalan, pembandingnya dipotong sampai hari yang sama (mis. Bulan ini pada tanggal 17 dibanding tanggal 1–17 bulan lalu), supaya awal bulan tidak tampak turun. Hijau berarti membaik, merah memburuk.",
             "Kinerja tiap desainer: task selesai, persen tepat waktu, rata-rata waktu pengerjaan, rata-rata menunggu dikerjakan, dan jumlah masuk Delay.",
             "Perbandingan antardesainer, per kategori, dan per divisi. Arahkan kursor (atau ketuk di HP) ke grafik dan ikon (i) untuk penjelasan.",
             "Cetak / simpan PDF menghasilkan laporan A4 lanskap lengkap dengan daftar task selesai. Link dengan rentang tanggal bisa dibagikan.",

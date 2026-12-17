@@ -41,7 +41,7 @@ export function RangePanel({ initial, onApply, onClose }) {
       ) : (
         <p className="range-summary">
           <strong>{preview.progress.days} hari</strong> ({rangeLabel(preview.current)}), grafik {preview.unit === "days" ? "per hari" : "per minggu"}.
-          <br />Dibandingkan dengan {preview.progress.days} hari sebelumnya: {rangeLabel(preview.previous)}.
+          <br />Dibandingkan dengan {preview.previous.partial ? `${preview.progress.day} hari pertama periode sebelumnya (rentang ini masih berjalan)` : `${preview.progress.days} hari sebelumnya`}: {rangeLabel(preview.previous)}.
         </p>
       )}
       <div className="modal-actions">
