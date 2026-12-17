@@ -424,7 +424,7 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > sebelumnya **sampai hari yang sama** (`comparePeriods`/`customPeriods` di `lib/periods.js`: `previous.to` dipotong, `previous.partial`; label "bulan lalu s.d. tgl 17", "minggu lalu s.d. Kamis",
 > "N hari pertama periode sebelumnya"). Dulu dibanding periode penuh sehingga awal bulan selalu tampak "turun" merah. Berlaku untuk Dashboard (semua tingkat), Kinerja Desain dan tim, perbandingan antarorang.
 > `rangeLabel` menulis satu tanggal bila rentangnya satu hari ("7 Des 2026").
-> **17 Des 2026, pemeriksaan setelah merge #97/#98:** pop-up kartu tanpa subtask menulis "Subtask belum ada" (dulu "0 dari 0 selesai").
+> **17 Des 2026, pemeriksaan setelah merge #97/#98:** pop-up kartu tanpa subtask menulis "Subtask belum ada" (dulu "0 dari 0 selesai"). Pemeriksaan menyeluruh: mode uji coba 7 peran × 28 halaman × 1440/390px (392 halaman) + pop-up kartu/task, dialog Pindah/kartu baru/tugas pribadi, lonceng, menu akun; develop (data asli, Admin) 33 halaman di desktop dan HP 390px: tanpa NaN/undefined, kata ganti, isi meluap, halaman gagal, atau error konsol.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
