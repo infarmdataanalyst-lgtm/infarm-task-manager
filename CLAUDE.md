@@ -452,6 +452,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Nama tombol tambah kartu di board = **Sebutan kartu** (`normalizeBoard`: `firstLabel` = `cardLabel`), judul dialog kartu baru = "<sebutan> baru" (`newCardTitle()` di `boardModel.js`; tanpa tambahan "baru" bila sebutannya sudah memuatnya,
 > mis. "Produk Baru"). `createBoard`/`updateBoard` menyamakan `boards.first_label` dengan `card_label` supaya Audit tetap rapi; kolom database tidak diubah, schema.sql tidak perlu dijalankan. Board lama yang labelnya berbeda ikut menyesuaikan
 > (mis. Prodev uji coba: tombol "Produk", dulu "Usulan produk"). Panduan, tur Atur board, dan langkah uji coba diperbarui.
+> **18 Des 2026, keterangan di bawah Sebutan kartu dihapus (keputusan pemilik proyek):** isian Sebutan kartu (Atur board › Info dan dialog Tim baru) tidak lagi diberi keterangan di bawahnya
+> supaya tidak membingungkan. Hubungan sebutan kartu dengan nama tombol tambah kartu tetap dijelaskan di Panduan dan tur Atur board.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
