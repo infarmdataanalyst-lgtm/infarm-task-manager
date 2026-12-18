@@ -39,8 +39,7 @@ function InfoSection({ board, divisions, run, busy }) {
           </div>
           <div className="field">
             <label className="label" htmlFor="ab-card">Sebutan kartu</label>
-            <input id="ab-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Produk" aria-describedby="ab-card-hint" />
-            <span id="ab-card-hint" className="small muted">Juga dipakai sebagai nama tombol tambah kartu di board.</span>
+            <input id="ab-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Produk" />
           </div>
         </div>
         <div className="field">

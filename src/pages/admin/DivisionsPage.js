@@ -37,7 +37,6 @@ function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
           <div className="field">
             <label className="label" htmlFor="nt-card">Sebutan kartu</label>
             <input id="nt-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Konten, Produk, Deal" />
-            <span className="small muted">Juga dipakai sebagai nama tombol tambah kartu di board.</span>
           </div>
         </div>
         <div className="field">
