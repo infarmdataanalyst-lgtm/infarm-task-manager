@@ -6,7 +6,7 @@ import { Link, useOutletContext } from "react-router-dom";
 import { Check, Pencil, Plus, Trash2, UserPlus } from "lucide-react";
 import { refreshAuth } from "../../data/auth";
 import { addMember, removeMember, renameMember, updateMember } from "../../data/members";
-import { Avatar, Modal, Pager, useAction } from "../../components/ui";
+import { Avatar, Modal, Pager, useAction, useConfirm } from "../../components/ui";
 import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
 import { Select } from "../../components/Controls";
@@ -88,6 +88,24 @@ export default function MembersPage() {
     }
   };
 
+  // 1A (audit Direksi): ganti peran dan nonaktifkan selalu dikonfirmasi dulu, dengan akibatnya.
+  const [confirmEl, confirm] = useConfirm();
+  const ROLE_EFFECT = {
+    anggota: "hanya melihat dan mengerjakan tim tempat dia menjadi anggota.",
+    spv: "bisa mengatur board, tim, dan Anggota di divisinya (pilih divisinya di Divisi & tim).",
+    bod: "bisa melihat semua divisi tanpa bisa mengubah apa pun.",
+    admin: "bisa mengatur semua divisi, tim, dan akun.",
+  };
+  const askRole = (m, role) => confirm({
+    title: `Ubah peran ${m.name}?`,
+    ok: "Ubah peran",
+    body: <><p style={{ margin: 0 }}>Dari <b>{roleLabel(m.role)}</b> menjadi <b>{roleLabel(role)}</b>.</p><p style={{ margin: 0 }}>{m.name} {ROLE_EFFECT[role] || ""}</p></>,
+  });
+  const askActive = (m) => confirm({
+    title: `${m.active ? "Nonaktifkan" : "Aktifkan"} ${m.name}?`,
+    ok: m.active ? "Nonaktifkan" : "Aktifkan",
+    body: <p style={{ margin: 0 }}>{m.active ? `${m.name} langsung tidak bisa masuk. Task dan kartunya tetap ada.` : `${m.name} bisa masuk lagi dengan perannya sekarang (${roleLabel(m.role)}).`}</p>,
+  });
   const change = (m, fields, message) => run(async () => {
     await updateMember(m.email, fields);
     refreshAuth();
@@ -109,6 +127,7 @@ export default function MembersPage() {
   const [adding, setAdding] = useState(false);
   return (
     <>
+      {confirmEl}
       {/* 21.18 (16 Des 2026): judul + Tambah anggota di kanan atas (dialog); saringan sebaris dengan ringkasan jumlah per peran;
           tabel berkolom tetap Orang · Peran · Tim · Status; aktif/nonaktif lewat tautan, bukan centang yang mudah tersentuh. */}
       <div className="pd-title-row">
@@ -167,7 +186,7 @@ export default function MembersPage() {
               <span>
                 <Select className="select member-role" aria-label={`Peran ${m.name}`} value={m.role} disabled={busy || self}
                   title={self ? "Peran akun sendiri tidak bisa diubah dari sini" : undefined}
-                  onChange={(e) => change(m, { role: e.target.value }, `${m.name} sekarang ${roleLabel(e.target.value)}.`)}>
+                  onChange={async (e) => { const role = e.target.value; if (role !== m.role && await askRole(m, role)) change(m, { role }, `${m.name} sekarang ${roleLabel(role)}.`); }}>
                   {roleOptions()}
                 </Select>
               </span>
@@ -176,7 +195,7 @@ export default function MembersPage() {
               <span className="mbr-act">
                 {self ? <span className="small muted">akun Anda</span> : (
                   <>
-                    <button type="button" className="link-btn" disabled={busy} onClick={() => change(m, { active: !m.active }, `${m.name} ${m.active ? "dinonaktifkan" : "diaktifkan"}.`)}>{m.active ? "Nonaktifkan" : "Aktifkan"}</button>
+                    <button type="button" className="link-btn" disabled={busy} onClick={async () => (await askActive(m)) && change(m, { active: !m.active }, `${m.name} ${m.active ? "dinonaktifkan" : "diaktifkan"}.`)}>{m.active ? "Nonaktifkan" : "Aktifkan"}</button>
                     {!m.active && <button type="button" className="icon-btn icon-btn-plain" style={{ color: "var(--rose-600)" }} aria-label={`Hapus ${m.name}`} title="Hapus dari daftar" onClick={() => setConfirmRemove(m)}><Trash2 size={15} /></button>}
                   </>
                 )}

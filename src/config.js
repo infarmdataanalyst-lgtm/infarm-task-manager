@@ -25,7 +25,7 @@ export const STATUS = {
   request: { label: "Request", note: "tentukan PIC di sini" },
   on_progress: { label: "On Progress", note: "waktu berjalan" },
   delay: { label: "Delay", note: "waktu berhenti" },
-  finish: { label: "Finish", note: "30 hari terakhir" },
+  finish: { label: "Finish", note: "bulan ini" },
 };
 
 // Lampiran request.

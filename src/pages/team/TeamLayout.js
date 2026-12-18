@@ -468,7 +468,8 @@ function TeamApp({ auth }) {
   // 14 Des 2026: board Desain memakai tampilan uji coba (header sama dengan halaman lain); header classic tidak dipakai lagi.
   const classic = false;
   // Pilihan tim di bawah header: Analitik dan Admin; Kanban hanya di board Desain (di board tim memakai judul header).
-  const showSubnav = group && group.pages.length > 1 && (group.key !== "kanban" || classic);
+  // 18 Des 2026 (5B, audit Direksi): pilihan tim board kembali sebagai tab di bawah header untuk akun yang melihat > 1 board.
+  const showSubnav = group && group.pages.length > 1;
 
   const search = (
     <HeaderSearch query={query} setQuery={setQuery} placeholder={searchHint(section)} open={searchOpen}

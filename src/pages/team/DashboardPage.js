@@ -20,7 +20,7 @@ import { cardRow, downloadText, taskRow, unifiedCsv } from "../../lib/csv";
 import { comparePeriods, customPeriods, rangeError, rangeLabel, rangePresets, toYmd } from "../../lib/periods";
 import { lastWeeks } from "../../lib/people";
 import { teamPerf } from "../../lib/dashData";
-import { Bubble, FlowChart, FlowLegend, flowVerdict, Meter } from "./DashCharts";
+import { FlowChart, FlowLegend, flowVerdict, Meter } from "./DashCharts";
 import { DashPart } from "./DashPart";
 export { DashPart, PartHead } from "./DashPart";
 
@@ -192,7 +192,8 @@ export function DashKpis({ r, period, lateBy, activeBy, heldBy }) {
         <span className="stack" style={{ gap: 2 }}>
           <span className="small muted">Selesai {period.periodWord}</span>
           <strong className="pg-val" style={{ fontSize: 34 }}>{r.done}</strong>
-          <span className={`small ${diff > 0 ? "good" : diff < 0 ? "bad" : "muted"}`}>{diff === 0 ? `sama dengan ${period.cmp.prevLabel}` : `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${period.cmp.prevLabel}`}</span>
+          {/* 4 (audit Direksi): naik/turun jumlah selesai bergantung pada request yang masuk, jadi abu netral; merah/hijau hanya untuk Terlambat dan Tepat waktu. */}
+          <span className="small muted">{diff === 0 ? `sama dengan ${period.cmp.prevLabel}` : `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${period.cmp.prevLabel}`}</span>
         </span>
         <span className="dh-kpi-chart">
           {/* Legenda di baris judul grafik (5.2, 16 Des 2026). */}
@@ -292,8 +293,24 @@ export default function DashboardPage() {
         {!teams.length && <p className="empty-box">Belum ada tim yang bisa dilihat akun ini.</p>}
         <section className="card card-pad-lg stack" aria-labelledby="db-pos">
           <div className="dh-sec-head"><h3 id="db-pos" className="dh-h2">Kondisi divisi</h3><span className="small muted">{period.periodWord}</span></div>
-          <Bubble items={perDiv.map((d) => ({ key: d.id, name: d.name, pct: d.r.pct, avgDays: d.r.avgDays, active: d.r.active, late: d.r.late, done: d.r.done, onTime: d.r.onTime, withDeadline: d.r.withDeadline }))} />
-          <p className="small muted" style={{ margin: 0 }}>Kiri atas = cepat dan tepat waktu. Besar lingkaran = pekerjaan aktif; merah = ada yang terlambat. Arahkan kursor ke lingkaran untuk angkanya.</p>
+          {/* 13A (audit Direksi, 18 Des 2026): tabel ringkas menggantikan grafik gelembung; angkanya sama, dibaca tanpa penjelasan. */}
+          <div className="table-wrap">
+            <table className="dh-cond-table">
+              <thead><tr><th>Divisi</th><th>Tepat waktu</th><th>Rata-rata per pekerjaan</th><th>Aktif</th><th>Terlambat</th></tr></thead>
+              <tbody>
+                {perDiv.map((d) => (
+                  <tr key={d.id}>
+                    <td><Link to={`/tim/dashboard/divisi/${d.id}${search}`}><strong>{d.name}</strong></Link></td>
+                    <td>{d.r.pct === null ? "–" : `${d.r.pct}%`}{d.r.withDeadline ? <span className="small muted"> ({d.r.onTime} dari {d.r.withDeadline})</span> : null}</td>
+                    <td>{d.r.avgDays === null ? "–" : `${String(Math.round(d.r.avgDays * 10) / 10).replace(".", ",")} hari kerja`}</td>
+                    <td>{d.r.active}</td>
+                    <td className={d.r.late ? "late" : ""}>{d.r.late}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="small muted" style={{ margin: 0 }}>Tepat waktu dihitung dari pekerjaan yang selesai {period.periodWord} dan punya deadline/target. Rata-rata per pekerjaan = hari kerja dari masuk sampai selesai.</p>
         </section>
       </DashPart>
 

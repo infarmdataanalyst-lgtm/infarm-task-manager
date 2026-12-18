@@ -110,7 +110,11 @@ export default function TrialPanel({ email }) {
       const el = s.target ? s.target(c) : null;
       if (el) mem.seen = true;
       // Kondisi selesai baru diperiksa setelah bagiannya pernah muncul (mis. dialog sudah terbuka lalu ditutup).
-      if (s.until && (mem.seen || !s.target) && s.until(c, mem.base)) { done = true; go(t.step + 1, s.save ? s.save(c) : null); return; }
+      // Kondisi harus terpenuhi dua kali berturut-turut (±0,7 detik), supaya jeda singkat antar-dialog (mis. konfirmasi lalu dialog Pindah)
+      // tidak dianggap selesai.
+      const met = s.until && (mem.seen || !s.target) && s.until(c, mem.base);
+      mem.hits = met ? (mem.hits || 0) + 1 : 0;
+      if (mem.hits >= 2) { done = true; go(t.step + 1, s.save ? s.save(c) : null); return; }
       setTarget((prev) => (prev === el ? prev : el || null));
       if (el && !scrolled) {
         scrolled = true;
