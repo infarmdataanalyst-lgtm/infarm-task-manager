@@ -266,6 +266,25 @@ export function DialogHead({ id, title, sub, onClose }) {
   );
 }
 
+// Konfirmasi sebelum bertindak atas pekerjaan orang lain atau mengubah akses (18 Des 2026, audit Direksi nomor 1A).
+// const [confirmEl, confirm] = useConfirm(); … if (!(await confirm({ title, body, ok }))) return; … render {confirmEl}.
+export function useConfirm() {
+  const [req, setReq] = useState(null);
+  const ask = useCallback((opts) => new Promise((resolve) => setReq({ ...opts, resolve })), []);
+  const done = (v) => { req?.resolve(v); setReq(null); };
+  const el = req ? (
+    <Modal labelledBy="cfm-title" onClose={() => done(false)} className="dlg dlg-confirm">
+      <DialogHead id="cfm-title" title={req.title} onClose={() => done(false)} />
+      <div className="dlg-body stack" style={{ gap: 8 }}>{req.body}</div>
+      <div className="modal-actions dlg-foot">
+        <button type="button" className="btn btn-secondary" onClick={() => done(false)}>Batal</button>
+        <button type="button" className="btn btn-primary" autoFocus onClick={() => done(true)}>{req.ok || "Lanjutkan"}</button>
+      </div>
+    </Modal>
+  ) : null;
+  return [el, ask];
+}
+
 // Pratinjau foto layar penuh. images: [{ name, url }]; bisa digeser dengan tombol, panah keyboard, atau geser jari.
 export function Lightbox({ images, index: startIndex = 0, onClose }) {
   const [index, setIndex] = useState(startIndex);

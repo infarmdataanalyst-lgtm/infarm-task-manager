@@ -438,6 +438,16 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > memberi petunjuk membuka kartu lain atau melewati bagian. (4) HP: saat dialog lembar terbuka, panel diringkas dan pindah ke atas (area latar redup); bingkai (z-index 64) di bawah panel (65).
 > **17 Des 2026 sore, tombol lewati di bawah petunjuk (masukan pemilik proyek):** keterangan gelap di samping bingkai (`.trial-tip`) kini bisa diklik dan berisi tombol **Lewati langkah** (langkah klik/isi)
 > dan **Lewati bagian N** (kuning), supaya pengguna langsung melihat cara melewati tanpa mencari di panel. Tautan lewati bagian di panel dihapus (masukan pemilik proyek); tombol Lewati bagian di panel hanya muncul di kotak kuning `.trial-about` di HP, atau bila bagian yang disorot tidak ada (petunjuk mengambang tidak tampil).
+> **18 Des 2026, perbaikan hasil audit Direksi (mockup Page 26, keputusan pemilik proyek: semua usulan, board memakai 5B, 8A dibatalkan):**
+> (1A) `useConfirm()` di `ui.js`: Admin/SPV yang memulai/memindahkan/menggeser task Desain atau kartu board tim milik PIC lain diminta konfirmasi ("Mulai task milik Arum?"); ganti peran dan
+> Nonaktifkan/Aktifkan di Anggota juga dikonfirmasi dengan akibatnya (`ROLE_EFFECT`). (2A) "Selesai" board = **bulan ini** seperti Dashboard: kartu angka "Selesai bulan ini", kolom Finish/kolom selesai
+> hanya yang selesai bulan ini (`inThisMonth`, `recentlyDone` di `boardModel.js`; tautan "yang selesai sebelum bulan ini"; dulu 30 hari / board tim tahun ini). (3) Waktu di kartu Desain berlabel
+> "Menunggu dimulai · …" (Request), "Sejak masuk · …", "Total · …" (Finish) + tooltip jam kerja. (4) Naik/turun "Selesai" di Ringkasan Dashboard abu netral. (5B) Pilihan board kembali sebagai
+> tab di bawah header (`.subnav`, `showSubnav` untuk kelompok Board) untuk akun yang melihat > 1 board; judul header tetap bisa diklik. (7A) Kartu angka Desain menulis kelompok status di bawah namanya
+> (`.chip-sub`); Panduan berisi tabel padanan istilah. (9) "Tugas saya" nonaktif + tooltip bila akun bukan anggota/pemegang task di board itu. (10) "Lampiran akan dipindahkan ke Google Drive pada …".
+> (11) `pastPlanBadge()`: "Lewat rencana tahap <kolom>" abu + tooltip rencana vs target. (12) `helpStatusText()`: "Menunggu dimulai Denny", "Belum ada PIC", "Dikerjakan Denny". (13A) Kondisi divisi di
+> Dashboard = tabel (`.dh-cond-table`), grafik gelembung tidak dipakai. Tanpa kode: (6) nama board Prodev di Atur board, (14) akun uji diberi nama orang, (16) SPV Marketing. Uji coba: kondisi `until`
+> harus terpenuhi dua kali berturut-turut (konfirmasi lalu dialog Pindah tidak dianggap selesai).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

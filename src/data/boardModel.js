@@ -181,8 +181,10 @@ export const isSubtaskToday = (s) => !s.done && !!s.dueDate && parseDay(s.dueDat
 // tim Desain (Request/On Progress/Delay/Finish, tombol PIC, Mulai kerjakan), di atas mesin board umum.
 export const isDesainLook = (board) => board?.slug === "desain-uji" || board?.features?.tampilan === "desain";
 export const DESAIN_DOT = { belum: "#71717a", berjalan: "#6b4e3d", tertahan: "#d97706", selesai: "#00843b" };
-export const DESAIN_NOTE = { belum: "tentukan PIC di sini", berjalan: "waktu berjalan", tertahan: "waktu berhenti", selesai: "30 hari terakhir" };
-export const recentlyDone = (board, card, days = 30) => groupOf(board, card) === "selesai" && !!card.columnSince && (Date.now() - new Date(card.columnSince)) / 86400000 <= days;
+export const DESAIN_NOTE = { belum: "tentukan PIC di sini", berjalan: "waktu berjalan", tertahan: "waktu berhenti", selesai: "bulan ini" };
+// Kolom/kartu angka "selesai" = bulan ini (18 Des 2026, audit Direksi 2A: sama dengan Dashboard; dulu 30 hari terakhir).
+export const inThisMonth = (iso) => { if (!iso) return false; const d = new Date(iso); const n = new Date(); return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth(); };
+export const recentlyDone = (board, card) => groupOf(board, card) === "selesai" && inThisMonth(card.columnSince);
 
 export const isCardLate = (board, card) => !card.closed && groupOf(board, card) !== "selesai" && !!card.targetDate && parseDay(card.targetDate) < today();
 
@@ -276,7 +278,7 @@ export function helpSummary(list) {
   const first = list[0];
   const label = list.length === 1 ? `Bantuan ${first.targetName || "tim lain"}` : `${list.length} bantuan`;
   const status = list.length === 1
-    ? (first.group === "selesai" ? `Selesai${links ? ` · ${links} link hasil` : ""}` : HELP_STATUS[first.status] || first.status || "Belum diambil")
+    ? (first.group === "selesai" ? `Selesai${links ? ` · ${links} link hasil` : ""}` : helpStatusText(first))
     : `${done.length} selesai${links ? ` · ${links} link hasil` : ""}`;
   return { label, status, done: done.length === list.length };
 }
@@ -350,6 +352,18 @@ export function isPastPlan(card, todayYmd = new Date().toISOString().slice(0, 10
   return !!(p?.end && !card.closed && p.end < todayYmd);
 }
 
+// Tanda "Lewat rencana tahap <kolom>" (11, audit Direksi 18 Des 2026): abu (tidak mengikat), dengan tooltip yang membedakan rencana tahap dan target.
+export function pastPlanBadge(board, card) {
+  if (!isPastPlan(card)) return null;
+  const col = board?.columns?.find((c) => c.id === card.columnId);
+  const end = planOf(card, card.columnId)?.end;
+  const fmt = (d) => new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+  return {
+    label: `Lewat rencana tahap${col ? ` ${col.name}` : ""}`,
+    title: `Rencana tahap${col ? ` ${col.name}` : ""} berakhir ${fmt(end)}${card.targetDate ? `; target kartu ${fmt(card.targetDate)}` : ""}. Rencana tahap tidak mengikat, jadi bukan terlambat.`,
+  };
+}
+
 // Teks satu baris riwayat kartu.
 export function describeHistory(h) {
   const d = h.detail || {};
@@ -375,6 +389,14 @@ export function describeHistory(h) {
 // Label status bantuan (dari status_bantuan()).
 // Status bantuan ke Tim Desain dalam bahasa peminta (9 Des 2026). Bantuan ke board tim memakai nama kolomnya.
 export const HELP_STATUS = { request: "Belum diambil", on_progress: "Dikerjakan", delay: "Ditunda", finish: "Selesai" };
+// Status bantuan dengan PIC penolong (12, audit Direksi 18 Des 2026): "Menunggu dimulai Denny" (dulu "Belum diambil · PIC Denny"),
+// "Belum ada PIC", "Dikerjakan Denny", "Ditunda". Kartu bantuan di board tim: kelompok status kolomnya.
+export function helpStatusText(h) {
+  const st = h.group === "belum" ? "request" : h.group === "berjalan" ? "on_progress" : h.group === "tertahan" ? "delay" : h.status;
+  if (st === "request" || !st) return h.pic ? `Menunggu dimulai ${h.pic}` : "Belum ada PIC";
+  if (st === "on_progress") return h.pic ? `Dikerjakan ${h.pic}` : "Dikerjakan";
+  return HELP_STATUS[st] || st;
+}
 
 // Pekerjaan yang belum selesai milik satu nama di satu board (15 Des 2026): dipakai saat orang dikeluarkan dari tim,
 // karena kartu dan subtask yang PIC-nya dia tidak ikut berpindah (PIC menyimpan nama). Kartu ditutup dan kolom selesai tidak dihitung.

@@ -7,8 +7,10 @@ import { STATUS, STATUSES } from "../../config";
 import * as actions from "../../data/taskActions";
 import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
-import { Avatar, Pager, useAction, useNow } from "../../components/ui";
+import { Avatar, Pager, useAction, useConfirm, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
+import { inThisMonth } from "../../data/boardModel";
+import { inTeam } from "../../lib/roles";
 import { CalendarDays, Columns3, Link as LinkIcon, Download, GanttChart } from "lucide-react";
 import { CalendarView, Timeline } from "../../components/Schedule";
 import { taskItem } from "../../lib/schedule";
@@ -16,7 +18,6 @@ import TaskDetail from "./TaskDetail";
 import MoveDialog from "./MoveDialog";
 import { Select } from "../../components/Controls";
 
-const FINISH_WINDOW_DAYS = 30;
 // Setiap kolom menampilkan maksimal PAGE_SIZE kartu; sisanya lewat tombol ‹ › di bawah kolom.
 const PAGE_SIZE = 10;
 const FIRST_PAGES = { request: 0, on_progress: 0, delay: 0, finish: 0 };
@@ -53,6 +54,14 @@ export default function BoardPage({ variant = "classic" }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [run, busy] = useAction(showToast);
+  // 1A (audit Direksi): Admin/SPV yang bertindak atas task milik PIC lain diminta konfirmasi dulu.
+  const [confirmEl, confirm] = useConfirm();
+  const othersTask = (t) => !!t.pic && t.pic !== member?.name;
+  const confirmOthers = (t, verb) => !othersTask(t) ? Promise.resolve(true) : confirm({
+    title: `${verb} task milik ${t.pic}?`,
+    ok: `Ya, ${verb.toLowerCase()}`,
+    body: <p style={{ margin: 0 }}>Task <b>{t.title}</b> dipegang {t.pic}. Perubahan ini tercatat atas nama Anda di riwayat task dan Audit.</p>,
+  });
   const now = useNow();
   // "Tugas saya | Semua" untuk anggota Tim Desain (seperti production; dikembalikan 10 Des 2026).
   const [mine, setMine] = useState(false);
@@ -124,15 +133,17 @@ export default function BoardPage({ variant = "classic" }) {
   const closeDetail = useCallback(() => navigate(base), [navigate, base]);
 
   // Angka ringkas selalu dari SEMUA task (tidak terpengaruh filter).
-  const recentFinished = (t) => t.finishedAt && daysBetween(t.finishedAt, new Date()) < FINISH_WINDOW_DAYS;
+  // Kolom Finish dan kartu angka Selesai = bulan ini, sama dengan Dashboard (18 Des 2026, audit Direksi 2A; dulu 30 hari).
+  const recentFinished = (t) => inThisMonth(t.finishedAt);
   const chips = [
-    { key: "request", label: "Request", value: tasks.filter((t) => t.status === "request").length },
-    { key: "on_progress", label: "On Progress", value: tasks.filter((t) => t.status === "on_progress").length },
-    { key: "delay", label: "Delay", value: tasks.filter((t) => t.status === "delay").length },
+    { key: "request", label: "Request", sub: "belum mulai", value: tasks.filter((t) => t.status === "request").length },
+    { key: "on_progress", label: "On Progress", sub: "berjalan", value: tasks.filter((t) => t.status === "on_progress").length },
+    { key: "delay", label: "Delay", sub: "tertahan", value: tasks.filter((t) => t.status === "delay").length },
     { key: "late", label: "Terlambat", value: tasks.filter(isOverdue).length },
-    { key: "finish", label: `Selesai ${FINISH_WINDOW_DAYS} hari`, value: tasks.filter((t) => t.status === "finish" && recentFinished(t)).length },
+    { key: "finish", label: "Selesai bulan ini", value: tasks.filter((t) => t.status === "finish" && recentFinished(t)).length },
   ];
 
+  const hasMine = inTeam(member, "desain") || tasks.some((t) => involves(t, member.name));
   const filtered = useMemo(() => {
     return [...tasks, ...archiveHits].filter(
       (t) =>
@@ -149,7 +160,7 @@ export default function BoardPage({ variant = "classic" }) {
     let hidden = 0;
     if (s === "finish") {
       items.sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt));
-      // Saat mencari, semua hasil Finish ditampilkan (tidak dibatasi 30 hari).
+      // Saat mencari, semua hasil Finish ditampilkan (tidak dibatasi bulan ini).
       if (!showAllFinished && !q) {
         const recent = items.filter(recentFinished);
         hidden = items.length - recent.length;
@@ -198,11 +209,12 @@ export default function BoardPage({ variant = "classic" }) {
 
   const assign = (t, name) => run(() => actions.assignPic(t.id, name), `PIC "${t.title}": ${name}. Task tetap di Request sampai ${name} memulainya.`);
   const start = async (t) => {
+    if (!(await confirmOthers(t, "Mulai"))) return;
     if (await run(() => actions.startTask(t.id), `"${t.title}" mulai dikerjakan. Waktu On Progress berjalan.`)) setFollow({ id: t.id, status: "on_progress" });
   };
 
   // Geser kartu: pindah langsung bila tidak perlu isian; selain itu buka dialog dengan tujuan terpilih.
-  const drop = (status) => {
+  const drop = async (status) => {
     const t = tasks.find((x) => x.id === dragId);
     setDragId(null);
     setDropCol(null);
@@ -210,24 +222,26 @@ export default function BoardPage({ variant = "classic" }) {
     const leaving = t.status === "request" && status !== "request";
     if (leaving && t.pic && !canLeaveRequest(t, member)) return showToast(notPicMessage(t.pic), "error");
     const needsDialog = status === "finish" || status === "delay" || (leaving && !t.pic);
+    if (!(await confirmOthers(t, "Pindahkan"))) return;
     if (needsDialog) setMoving({ task: t, target: status });
     else run(() => actions.moveTask(t.id, status), `Dipindahkan ke ${STATUS[status].label}.`).then((ok) => ok && setFollow({ id: t.id, status }));
   };
 
   return (
     <>
+      {confirmEl}
       <section aria-label={uji ? "Ringkasan, klik untuk menyaring" : "Ringkasan"} className="chips">
         {chips.map((c) => uji ? (
           // Uji coba: kartu angka menyaring task; semua kolom tetap tampil (task tetap di kolomnya, kolom lain kosong).
           <button key={c.key} type="button" className={`chip chip-btn ${c.key === "late" ? "late" : ""}`} aria-pressed={stat === c.key} onClick={() => setStat(stat === c.key ? "" : c.key)}>
             <span className={`dot dot-${c.key}`} />
-            <span className="label">{c.label}</span>
+            <span className="label">{c.label}{c.sub && <span className="chip-sub">{c.sub}</span>}</span>
             <strong>{c.value}</strong>
           </button>
         ) : (
           <div key={c.key} className={`chip ${c.key === "late" ? "late" : ""}`}>
             <span className={`dot dot-${c.key}`} />
-            <span className="label">{c.label}</span>
+            <span className="label">{c.label}{c.sub && <span className="chip-sub">{c.sub}</span>}</span>
             <strong>{c.value}</strong>
           </div>
         ))}
@@ -237,7 +251,8 @@ export default function BoardPage({ variant = "classic" }) {
         {/* Sama untuk semua peran (10 Des 2026): yang dibedakan hanya data yang terlihat, bukan tampilan. */}
         <div className="segmented" role="group" aria-label="Tampilkan">
           <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
-          <button type="button" aria-pressed={mine} onClick={() => setMine(true)}>Tugas saya</button>
+          {/* 9 (audit Direksi): bukan anggota Tim Desain dan tidak memegang task = pilihan ini nonaktif dengan keterangan. */}
+          <button type="button" aria-pressed={mine} disabled={!hasMine} title={hasMine ? undefined : "Anda bukan anggota Tim Desain dan tidak memegang task di sini, jadi tidak punya tugas di board ini."} onClick={() => setMine(true)}>Tugas saya</button>
         </div>
         {uji || designers.length > 6 ? (
           // Desain (uji coba): filter PIC berupa dropdown seperti board tim lain (10 Des 2026).
@@ -338,7 +353,7 @@ export default function BoardPage({ variant = "classic" }) {
                   onDragEnd={() => { setDragId(null); setDropCol(null); }}
                   onAssign={assign}
                   onStart={start}
-                  onMove={(task) => setMoving({ task })}
+                  onMove={async (task) => (await confirmOthers(task, "Pindahkan")) && setMoving({ task })}
                   compact={uji}
                   base={base}
                 />
@@ -346,7 +361,7 @@ export default function BoardPage({ variant = "classic" }) {
               {c.pageCount > 1 && <Pager label={`kolom ${STATUS[c.status].label}`} unit="task" pageSize={PAGE_SIZE} page={c.page} pages={c.pageCount} total={c.total} onPage={(n) => goPage(c.status, n)} />}
               {c.status === "finish" && (c.hidden > 0 || showAllFinished) && (
                 <button type="button" className="btn btn-text" onClick={() => setShowAllFinished(!showAllFinished)}>
-                  {showAllFinished ? `Tampilkan ${FINISH_WINDOW_DAYS} hari terakhir saja` : `Lihat ${c.hidden} task selesai lainnya`}
+                  {showAllFinished ? "Tampilkan bulan ini saja" : `Lihat ${c.hidden} task yang selesai sebelum bulan ini`}
                 </button>
               )}
             </div>
@@ -378,7 +393,7 @@ export default function BoardPage({ variant = "classic" }) {
           onClose={closeDetail}
           onAssign={assign}
           onStart={start}
-          onMove={(task, target) => setMoving({ task, target })}
+          onMove={async (task, target) => (await confirmOthers(task, "Pindahkan")) && setMoving({ task, target })}
         />
       )}
       {moving && !readOnly && (

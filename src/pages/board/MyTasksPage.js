@@ -11,7 +11,7 @@ import { isSpv, myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
 import { CalendarView } from "../../components/Schedule";
 import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
-import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, privatePlaces, subtaskStage } from "../../data/boardModel";
+import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, helpStatusText, privatePlaces, subtaskStage } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
 import { CardFormDialog } from "./CardDialogs";
 import CardDetail from "./CardDetail";
@@ -301,7 +301,7 @@ export default function MyTasksPage() {
                 <div key={h.id} className="mt-side-item">
                   <strong className="small">{h.title}</strong>
                   <span className="small muted">ke {h.targetName || (h.target === "desain" ? "Tim Desain" : h.target)}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}{card ? <> · untuk <Link to={`/tim/board/${b?.slug}/kartu/${card.id}`}>{card.title}</Link></> : ""}</span>
-                  <span className={`small mt-help-st ${done ? "done" : ""}`}>{HELP_STATUS[h.status] || h.status}{h.pic ? ` · PIC ${h.pic}` : ""}{h.resultLinks?.length ? ` · ${h.resultLinks.length} link hasil` : ""}</span>
+                  <span className={`small mt-help-st ${done ? "done" : ""}`}>{done ? HELP_STATUS.finish : helpStatusText(h)}{h.resultLinks?.length ? ` · ${h.resultLinks.length} link hasil` : ""}</span>
                 </div>
               );
             })}

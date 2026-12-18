@@ -45,10 +45,11 @@ export const TOURS = {
     DONE,
   ],
   desain: [
-    { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom, yang terlambat, dan yang selesai 30 hari terakhir. Kartu bisa ditekan untuk menyaring; klik lagi untuk melepas." },
+    { target: 'nav.subnav[aria-label="Pilih board"]', title: "Pindah board", text: "Tab Semua tim dan setiap board yang bisa dibuka akun ini. Klik tab untuk pindah board; nama board di header juga bisa diklik." },
+    { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom (dengan kelompok statusnya: belum mulai, berjalan, tertahan), yang terlambat, dan yang selesai bulan ini. Kartu bisa ditekan untuk menyaring; klik lagi untuk melepas." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring deadline"]', title: "Saringan", text: "Tampilkan tugas saya saja atau semua, lalu saring per PIC dan deadline." },
     { target: '[data-tour="tentukan-pic"]', first: true, when: (c) => !c.readOnly, title: "Tentukan PIC", text: "Request baru belum punya PIC. Klik nama desainer; kartu tetap di Request sampai mulai dikerjakan." },
-    { target: '[data-tour="mulai"]', first: true, when: (c) => !c.readOnly, title: "Mulai kerjakan", text: "Hanya PIC, SPV, atau Admin yang bisa memulai. Task lalu pindah ke On Progress." },
+    { target: '[data-tour="mulai"]', first: true, when: (c) => !c.readOnly, title: "Mulai kerjakan", text: "Hanya PIC, SPV, atau Admin yang bisa memulai; SPV dan Admin yang bukan PIC diminta konfirmasi dulu. Task lalu pindah ke On Progress." },
     { target: '[data-tour="pindah"], .bd-move-icon', first: true, when: (c) => !c.readOnly, title: "Pindah kolom", text: "Geser kartu ke kolom lain, atau pakai tombol Pindah ke… di kartu. Selama di Delay, waktu kerja berhenti." },
     { target: '[data-tour="form-csv"]', title: "Form dan CSV", text: "Salin link form request untuk divisi lain, atau unduh daftar task sebagai CSV." },
     { target: ".task-card", first: true, title: "Detail task", text: "Klik kartu untuk melihat brief, lampiran, checklist, waktu kerja, dan riwayat. Di pop-up itu ada tur sendiri lewat tombol tanda tanya." },
@@ -57,6 +58,8 @@ export const TOURS = {
   ],
   board: [
     { target: ".brand-slot:has(.brand-switch)", title: "Ganti tim", text: "Klik nama tim untuk pindah ke board tim lain." },
+    { target: 'nav.subnav[aria-label="Pilih board"]', title: "Pindah board", text: "Tab Semua tim dan setiap board yang bisa dibuka akun ini. Klik tab untuk pindah board; nama board di header juga bisa diklik." },
+
     { target: "section.chips", title: "Kartu angka", text: "Kartu yang timbul bisa ditekan: klik untuk menampilkan kartu di tahap itu saja (kartu tampak tertekan), klik lagi untuk melepas." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartu saya saja, atau saring per PIC dan kategori." },
     { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
@@ -137,7 +140,7 @@ export const TOURS = {
     { target: "section.dh-kpis", title: "Ringkasan", text: "Selesai, tepat waktu, terlambat, dan pekerjaan aktif di tim yang bisa dilihat akun ini." },
     { target: '[data-tour="kartu-divisi"] > *', title: "Kinerja divisi", text: "Satu kartu per divisi: selesai, terlambat, aktif, tertahan, masuk dan selesai per minggu, serta tepat waktu. Klik kartu untuk melihat tim-timnya." },
     { target: '[data-tour="kartu-tim"] > *', title: "Kinerja tim", text: "Satu kartu per tim dengan angka yang sama. Klik kartu untuk melihat ringkasan dan kinerja tim itu." },
-    { target: 'section[aria-labelledby="db-pos"]', title: "Kondisi divisi", text: "Tiap lingkaran satu divisi: makin tinggi makin tepat waktu, makin ke kiri makin cepat. Merah berarti ada yang terlambat." },
+    { target: 'section[aria-labelledby="db-pos"]', title: "Kondisi divisi", text: "Tabel ringkas per divisi: persentase tepat waktu, rata-rata hari kerja per pekerjaan, pekerjaan aktif, dan yang terlambat (merah). Klik nama divisi untuk membukanya." },
     { target: 'section[aria-labelledby="dv-flow"]', title: "Jumlah pekerjaan per status", text: "Jumlah pekerjaan per status pada akhir tiap minggu, 8 minggu terakhir. Lapisan hijau yang makin tebal berarti makin banyak yang selesai." },
     { target: 'section[aria-labelledby="dv-cmp"]', title: "Perbandingan tim", text: "Selesai dan tepat waktu tiap tim pada periode ini dibanding periode sebelumnya." },
     { target: 'section[aria-labelledby="dv-rhythm"]', title: "Pekerjaan selesai per hari", text: "Satu baris per tim, satu kotak per hari selama 4 minggu terakhir. Makin gelap, makin banyak yang selesai hari itu." },

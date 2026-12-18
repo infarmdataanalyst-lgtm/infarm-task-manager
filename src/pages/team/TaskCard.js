@@ -61,12 +61,13 @@ export default function TaskCard({ task: t, isNew, fromArchive, now, member, des
       <AttachmentStrip attachments={t.attachments} />
       {drive && <span className="drive-chip"><FolderOpen size={13} aria-hidden="true" />Lampiran ada di Google Drive{drive.files ? ` (${drive.files} file)` : ""}</span>}
       {t.attachmentsDeletedAt && !t.attachments.length && !drive && <span className="small muted">Lampiran dihapus otomatis</span>}
-      {deleteOn && <span className="attach-expiry">Lampiran dipindahkan ke Google Drive {fmtLongDate(deleteOn)}</span>}
+      {deleteOn && <span className="attach-expiry">Lampiran akan dipindahkan ke Google Drive pada {fmtLongDate(deleteOn)}</span>}
       <div className="task-meta">
         {t.pic && <span className="pic"><Avatar name={t.pic} color={colorOf(t.pic)} size={20} />{t.pic}<InactiveTag name={t.pic} /></span>}
         {others.length > 0 && <span>· bersama {others.join(", ")}</span>}
-        <span className={`time ${running ? "running" : ""}`} title={`Total waktu sejak request masuk (jam kerja)${running ? ", masih berjalan" : ""}`}>
-          <Timer size={13} aria-hidden="true" />{fmtDuration(minutes)}
+        {/* 3 (audit Direksi): kata di depan angka supaya tidak terbaca sebagai keterlambatan. */}
+        <span className={`time ${running ? "running" : ""}`} title={`Waktu kerja (Senin–Jumat 08.00–17.00) sejak request masuk; 1 hari = 9 jam kerja${running ? ". Masih berjalan." : "."}`}>
+          <Timer size={13} aria-hidden="true" />{t.status === "request" ? "Menunggu dimulai" : t.status === "finish" ? "Total" : "Sejak masuk"} · {fmtDuration(minutes)}
         </span>
         {compact && !readOnly && t.status !== "request" && (
           <button type="button" className="bd-move-icon hide-mobile" title="Pindah ke…" aria-label={`Pindah ${t.title} ke…`} onClick={stop(() => onMove(t))}>

@@ -127,7 +127,7 @@ function Attachments({ task, run, busy, readOnly }) {
         onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
       {(() => {
         const on = attachmentsDeleteDate(task, ATTACHMENT_RETENTION_DAYS);
-        return on && <p className="attach-expiry">Lampiran akan dipindahkan ke Google Drive {fmtLongDate(on)} ({ATTACHMENT_RETENTION_DAYS} hari setelah {task.deletedAt ? "dihapus" : "selesai"}). Setelah itu buka lewat link "Lampiran (Google Drive)" di bawah.</p>;
+        return on && <p className="attach-expiry">Lampiran akan dipindahkan ke Google Drive pada {fmtLongDate(on)} ({ATTACHMENT_RETENTION_DAYS} hari setelah {task.deletedAt ? "dihapus" : "selesai"}). Setelah itu buka lewat link "Lampiran (Google Drive)" di bawah.</p>;
       })()}
       <AttachmentList task={task} onRemove={readOnly ? undefined : setConfirm} />
       {confirm && (

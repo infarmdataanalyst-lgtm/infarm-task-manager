@@ -2404,3 +2404,14 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 .trial-tip-skip button:hover { background: rgb(255 255 255 / 0.12); }
 .trial-tip-skip button:last-child { border-color: #fcd34d; color: #fcd34d; }
 .trial-about.always { display: flex; }
+/* 7A (audit Direksi, 18 Des 2026): kelompok status di bawah nama kolom Desain, supaya bisa dicocokkan dengan board lain dan Dashboard. */
+.chip-sub { display: block; font-size: 11.5px; font-weight: 500; color: var(--zinc-500, #71717a); line-height: 1.2; }
+.segmented button:disabled { color: #a1a1aa; cursor: not-allowed; }
+.badge-plan { background: #f4f4f5; color: #52525b; }
+/* 13A: tabel Kondisi divisi */
+.dh-cond-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.dh-cond-table th, .dh-cond-table td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line, #e7eae3); }
+.dh-cond-table th { font-weight: 600; color: var(--zinc-600, #52525b); background: #f7f8f5; }
+.dh-cond-table td.late { color: var(--rose-700, #be123c); font-weight: 700; }
+.dh-cond-table a { color: inherit; }
+.table-wrap { overflow-x: auto; }

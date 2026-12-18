@@ -9,7 +9,7 @@ import { AttachmentList, Avatar, InactiveTag, isInactiveName, LinkList, Modal, n
 import { TourButton } from "../../components/Tour";
 import { daysBetween, fmtDateTime, fmtDay, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { toYmd } from "../../lib/periods";
-import { canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, HELP_STATUS, helpOrigin, isHelpCard, isPastPlan, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
+import { canCheckSubtask, CLOSED, currentSubtask, moveBlockers, columnOf, columnTimes, describeHistory, fmtSpan, GROUPS, helpStatusText, helpOrigin, isHelpCard, pastPlanBadge, isSubtaskLate, isSubtaskToday, planOf, subtaskStage, usesCategory } from "../../data/boardModel";
 import { addComment, addSubtask, archiveCard, deleteSubtask, helpStatus, moveCard, reopenCard, setCardGuests, updateCard, updateStagePlan, updateSubtask } from "../../data/boardStore";
 import { HelpDialog, MoveDialog, NoPeopleHint } from "./CardDialogs";
 import { DateInput, Select } from "../../components/Controls";
@@ -370,7 +370,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
             : GROUPS[col?.group]?.label !== col?.name && <span className="cond-badge" style={{ background: "#fff", border: `1px solid ${GROUPS[col?.group]?.dot}`, color: GROUPS[col?.group]?.dot }}>{GROUPS[col?.group]?.label}</span>}
           {card.targetDate && <span className={`tag ${targetLate ? "tag-due late" : "tag-due"}`} style={{ marginLeft: 0 }}>Target {fmtDay(card.targetDate)}</span>}
           {lateN > 0 && <span className="badge badge-late">{lateN} subtask terlambat</span>}
-          {isPastPlan(card) && <span className="badge" style={{ background: "var(--amber-50)", color: "var(--amber-800)" }}>Lewat rencana</span>}
+          {pastPlanBadge(board, card) && <span className="badge badge-plan" title={pastPlanBadge(board, card).title}>{pastPlanBadge(board, card).label}</span>}
           <div className="detail-icons">
             <TourButton tourKey="kartu" />
             {canEdit && <button type="button" className="icon-btn icon-btn-edit" aria-label="Ubah kartu" title="Ubah" onClick={onEdit}><Pencil size={17} /></button>}
@@ -513,7 +513,7 @@ export default function CardDetail({ source = null, board, boards, card, access,
                 <span className="row-between" style={{ gap: 8 }}>
                   <strong>{h.title}</strong>
                   <span className="cond-badge" style={{ background: h.group === "selesai" ? "var(--brand-primary)" : "var(--brand-surface)", color: h.group === "selesai" ? "#fff" : "var(--brand-primary)" }}>
-                    {h.group === "selesai" ? `Selesai${h.finishedAt ? ` ${fmtDayShort(toYmd(new Date(h.finishedAt)))}` : ""}` : HELP_STATUS[h.status] || h.status}
+                    {h.group === "selesai" ? `Selesai${h.finishedAt ? ` ${fmtDayShort(toYmd(new Date(h.finishedAt)))}` : ""}` : helpStatusText(h)}
                   </span>
                 </span>
                 <span className="small muted">ke <strong>{h.targetName}</strong> · diminta {h.createdByName}{h.createdAt ? `, ${fmtDayShort(toYmd(new Date(h.createdAt)))}` : ""} · {h.pic ? `PIC ${h.pic}` : "belum diambil"}{h.dueDate ? ` · deadline ${fmtDayShort(h.dueDate)}` : ""}</span>
