@@ -5,7 +5,7 @@ import { ArrowRight, Lock, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DialogHead, Modal } from "../../components/ui";
 import { canManageDivision } from "../../lib/roles";
-import { canCheckSubtask, categoryRequired, CLOSED, helpOrigin, isHelpCard, moveBlockers, usesCategory } from "../../data/boardModel";
+import { canCheckSubtask, categoryRequired, CLOSED, helpOrigin, isHelpCard, moveBlockers, newCardTitle, usesCategory } from "../../data/boardModel";
 import { normalizeUrl } from "../../lib/links";
 import { newId } from "../../lib/images";
 import { archiveCard, closeCard, createCard, deleteSubtask, ensurePrivateBoard, movePrivateCard, moveCard, peekBoards, requestHelp, saveCategory, updateCard, updateSubtask } from "../../data/boardStore";
@@ -108,7 +108,7 @@ export function CardFormDialog({ board: boardProp, card, people, me, run, busy, 
   return (
     <Modal labelledBy="cf-title" onClose={() => !confirmDelete && onClose()} className="dlg">
       <form className="dlg-form" onSubmit={submit}>
-        <DialogHead id="cf-title" title={priv ? (editing ? "Ubah tugas pribadi" : "Tugas pribadi baru") : editing ? `Ubah ${board.cardLabel.toLowerCase()}` : board.firstLabel} onClose={onClose} />
+        <DialogHead id="cf-title" title={priv ? (editing ? "Ubah tugas pribadi" : "Tugas pribadi baru") : editing ? `Ubah ${board.cardLabel.toLowerCase()}` : newCardTitle(board)} onClose={onClose} />
         <div className="dlg-body">
         <div className="field">
           <label className="label" htmlFor="cf-name">{priv ? "Judul" : `Nama ${board.cardLabel.toLowerCase()}`}</label>

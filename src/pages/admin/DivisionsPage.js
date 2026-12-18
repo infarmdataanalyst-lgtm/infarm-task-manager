@@ -18,11 +18,11 @@ const MEM_PAGE = 20;
 
 
 function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
-  const [f, setF] = useState({ name: "", cardLabel: "Kartu", firstLabel: "", copyFrom: "" });
+  const [f, setF] = useState({ name: "", cardLabel: "Kartu", copyFrom: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    const slug = await run(() => createBoard({ divisionId: division.id, ...f, firstLabel: f.firstLabel || `${f.cardLabel || "Kartu"} baru` }), `Tim ${f.name.trim()} dibuat.`);
+    const slug = await run(() => createBoard({ divisionId: division.id, ...f }), `Tim ${f.name.trim()} dibuat.`);
     if (typeof slug === "string") onCreated(slug);
   };
   return (
@@ -37,10 +37,7 @@ function NewTeamDialog({ division, boards, run, busy, onClose, onCreated }) {
           <div className="field">
             <label className="label" htmlFor="nt-card">Sebutan kartu</label>
             <input id="nt-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Konten, Produk, Deal" />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="nt-first">Tombol tambah kartu</label>
-            <input id="nt-first" className="input" value={f.firstLabel} onChange={set("firstLabel")} placeholder={`${f.cardLabel || "Kartu"} baru`} />
+            <span className="small muted">Juga dipakai sebagai nama tombol tambah kartu di board.</span>
           </div>
         </div>
         <div className="field">

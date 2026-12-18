@@ -17,7 +17,7 @@ const GROUP_KEYS = ["belum", "berjalan", "tertahan", "selesai"];
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function InfoSection({ board, divisions, run, busy }) {
-  const initial = useMemo(() => ({ name: board.name, description: board.description, divisionId: board.divisionId, cardLabel: board.cardLabel, firstLabel: board.firstLabel }), [board]);
+  const initial = useMemo(() => ({ name: board.name, description: board.description, divisionId: board.divisionId, cardLabel: board.cardLabel }), [board]);
   const [f, setF] = useState(initial);
   useEffect(() => setF(initial), [initial]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -39,11 +39,8 @@ function InfoSection({ board, divisions, run, busy }) {
           </div>
           <div className="field">
             <label className="label" htmlFor="ab-card">Sebutan kartu</label>
-            <input id="ab-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Produk" />
-          </div>
-          <div className="field">
-            <label className="label" htmlFor="ab-first">Tombol tambah kartu</label>
-            <input id="ab-first" className="input" value={f.firstLabel} onChange={set("firstLabel")} placeholder="Contoh: Usulan produk" />
+            <input id="ab-card" className="input" value={f.cardLabel} onChange={set("cardLabel")} placeholder="Contoh: Produk" aria-describedby="ab-card-hint" />
+            <span id="ab-card-hint" className="small muted">Juga dipakai sebagai nama tombol tambah kartu di board.</span>
           </div>
         </div>
         <div className="field">
@@ -229,7 +226,7 @@ export default function BoardSettingsPage() {
   const mem = board.members.filter((m) => m.access === "anggota").map((m) => nameOf(m.email));
   const guests = board.members.filter((m) => m.access === "tamu").length;
   const summary = [
-    ["info", "Info", `${board.name.replace(/^Tim /, "")} · ${division?.name || ""} · sebutan ${board.cardLabel.toLowerCase()} · tombol ${board.firstLabel}`],
+    ["info", "Info", `${board.name.replace(/^Tim /, "")} · ${division?.name || ""} · sebutan ${board.cardLabel.toLowerCase()}`],
     ["kolom", "Kolom", board.columns.map((c) => c.name).join(" → ")],
     ["kategori", "Kategori kartu", board.templates.length ? `${board.templates.length} kategori${board.features?.kategori_wajib ? " · wajib diisi" : ""}` : "belum ada kategori"],
     ["anggota", "Anggota", `${mem.length ? mem.join(", ") : "belum ada anggota"} · ${guests} tamu`],
