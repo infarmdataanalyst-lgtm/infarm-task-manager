@@ -733,7 +733,7 @@ export async function updateDivision(division, { name, spvEmail }) {
 }
 
 // Board baru (tim baru) di satu divisi: kolom bawaan atau salinan kolom + template board lain. Mengembalikan slug.
-export async function createBoard({ divisionId, name, cardLabel, firstLabel, copyFrom }) {
+export async function createBoard({ divisionId, name, cardLabel, copyFrom }) {
   if (!name?.trim()) throw new Error("Isi nama tim.");
   if (!remote) {
     return localAdmin((raw) => {
@@ -748,14 +748,14 @@ export async function createBoard({ divisionId, name, cardLabel, firstLabel, cop
             .map(([n, g, r], i) => ({ id: newId(), board_id: id, name: n, position: i + 1, status_group: g, reason_required: r }));
       raw.boards.push({
         id, slug, kind: "umum", division_id: divisionId, name: name.trim(), description: "", role_default: null,
-        card_label: cardLabel?.trim() || "Kartu", first_label: firstLabel?.trim() || "Kartu baru",
+        card_label: cardLabel?.trim() || "Kartu", first_label: cardLabel?.trim() || "Kartu",
         features: { subtask: true, tamu: true, bantuan: true }, position: Math.max(0, ...raw.boards.map((b) => b.position || 0)) + 1,
         columns: cols, templates: src ? src.templates.map((t) => ({ ...t, id: newId() })) : [], members: [],
       });
       return slug;
     }, [divisionId]);
   }
-  const slug = must(await db().rpc("buat_board", { p_division: divisionId, p_name: name, p_slug: "", p_card_label: cardLabel || "", p_first_label: firstLabel || "", p_copy_from: copyFrom || null }));
+  const slug = must(await db().rpc("buat_board", { p_division: divisionId, p_name: name, p_slug: "", p_card_label: cardLabel || "", p_first_label: cardLabel || "", p_copy_from: copyFrom || null }));
   await reload();
   return slug;
 }
@@ -769,8 +769,8 @@ export async function updateBoard(board, fields) {
   }
   if (fields.description !== undefined) row.description = fields.description.trim();
   if (fields.divisionId !== undefined) row.division_id = fields.divisionId;
-  if (fields.cardLabel !== undefined) row.card_label = fields.cardLabel.trim() || "Kartu";
-  if (fields.firstLabel !== undefined) row.first_label = fields.firstLabel.trim() || "Kartu baru";
+  // Tombol tambah kartu selalu sama dengan sebutan kartu (18 Des 2026).
+  if (fields.cardLabel !== undefined) row.card_label = row.first_label = fields.cardLabel.trim() || "Kartu";
   if (fields.features !== undefined) row.features = fields.features;
   if (!remote) return localAdmin((raw) => { Object.assign(localBoard(raw, board), row); }, [board.divisionId, row.division_id || board.divisionId]);
   must(await db().from("boards").update(row).eq("id", board.id).select("id").single());

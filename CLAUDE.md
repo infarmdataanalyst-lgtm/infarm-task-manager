@@ -448,6 +448,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (11) `pastPlanBadge()`: "Lewat rencana tahap <kolom>" abu + tooltip rencana vs target. (12) `helpStatusText()`: "Menunggu dimulai Denny", "Belum ada PIC", "Dikerjakan Denny". (13A) Kondisi divisi di
 > Dashboard = tabel (`.dh-cond-table`), grafik gelembung tidak dipakai. Tanpa kode: (6) nama board Prodev di Atur board, (14) akun uji diberi nama orang, (16) SPV Marketing. Uji coba: kondisi `until`
 > harus terpenuhi dua kali berturut-turut (konfirmasi lalu dialog Pindah tidak dianggap selesai).
+> **18 Des 2026, isian "Tombol tambah kartu" dihapus (keputusan pemilik proyek, pilihan b):** Admin › Divisi & tim › Tim baru dan Atur board › Info tidak lagi punya isian itu (semua peran).
+> Nama tombol tambah kartu di board = **Sebutan kartu** (`normalizeBoard`: `firstLabel` = `cardLabel`), judul dialog kartu baru = "<sebutan> baru" (`newCardTitle()` di `boardModel.js`; tanpa tambahan "baru" bila sebutannya sudah memuatnya,
+> mis. "Produk Baru"). `createBoard`/`updateBoard` menyamakan `boards.first_label` dengan `card_label` supaya Audit tetap rapi; kolom database tidak diubah, schema.sql tidak perlu dijalankan. Board lama yang labelnya berbeda ikut menyesuaikan
+> (mis. Prodev uji coba: tombol "Produk", dulu "Usulan produk"). Panduan, tur Atur board, dan langkah uji coba diperbarui.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

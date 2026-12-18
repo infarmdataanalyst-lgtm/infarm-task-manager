@@ -33,7 +33,8 @@ export function normalizeBoard(b) {
     kind: b.kind || "umum", // "desain" = Tim Desain (board lama, task di tabel tasks); hanya untuk divisi dan keanggotaan; "pribadi" = tugas pribadi satu akun
     ownerEmail: b.ownerEmail ?? b.owner_email ?? null,
     cardLabel: b.cardLabel ?? b.card_label ?? "Kartu",
-    firstLabel: b.firstLabel ?? b.first_label ?? "Kartu baru",
+    // 18 Des 2026: tombol tambah kartu = sebutan kartu (isian "Tombol tambah kartu" dihapus); first_label di database dibiarkan.
+    firstLabel: b.cardLabel ?? b.card_label ?? "Kartu",
     features: b.features || {},
     position: b.position ?? 0,
     spvEmail: b.spvEmail ?? null, // SPV divisi board ini (diisi boardStore dari tabel divisions)
@@ -415,3 +416,9 @@ export function removedMessage(name, boardName, work) {
     ? `${name} dikeluarkan dari ${boardName}. Ia masih PIC ${parts.join(" dan ")} yang belum selesai di board itu; ganti PIC-nya di board.`
     : `${name} dikeluarkan dari ${boardName}.`;
 }
+
+// Judul dialog kartu baru: "<sebutan> baru", kecuali sebutannya sudah memuat kata "baru" (mis. "Produk Baru").
+export const newCardTitle = (board) => {
+  const label = (board?.cardLabel || "Kartu").trim();
+  return /\bbaru\b/i.test(label) ? label : `${label} baru`;
+};

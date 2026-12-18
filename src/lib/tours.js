@@ -176,7 +176,7 @@ export const TOURS = {
     { target: '[aria-label="Bagian pengaturan board"]', title: "Bagian pengaturan", text: "Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board masing-masing punya tab sendiri." },
     { target: "#ab-pick", title: "Pilih board", text: "Pindah ke pengaturan board lain tanpa kembali ke Divisi & tim." },
     // Isi tab: hanya tab yang sedang terbuka yang dibahas (langkah tab lain dilewati otomatis).
-    { target: 'section[aria-labelledby="ab-info"]', title: "Info", text: "Nama tim, divisi, sebutan kartu, dan nama tombol tambah kartu." },
+    { target: 'section[aria-labelledby="ab-info"]', title: "Info", text: "Nama tim, divisi, dan sebutan kartu. Sebutan kartu sekaligus menjadi nama tombol tambah kartu di board." },
     { target: 'section[aria-labelledby="ab-cols"]', title: "Kolom", text: "Urutan kolom, kelompok status, dan alasan wajib. Kolom yang masih berisi kartu tidak bisa dihapus." },
     { target: 'section[aria-labelledby^="cat-h-"]', first: true, title: "Kategori kartu", text: "Daftar kategori board ini dan subtask bawaan di tiap tahap. Nyalakan Kategori wajib diisi bila setiap kartu harus punya kategori." },
     { target: 'section[aria-labelledby="ab-mem"]', title: "Anggota dan tamu", text: "Anggota mengerjakan kartu dan bisa menjadi PIC. Tamu hanya melihat kartu terkait dan berkomentar." },
