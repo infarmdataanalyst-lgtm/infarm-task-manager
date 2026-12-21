@@ -1,12 +1,12 @@
 // Tur halaman (14 Des 2026, mockup Page 22: 1A ikon tanda tanya, 2A kotak putih, 3B menu kecil).
-// - HelpMenu: tombol tanda tanya di header → menu "Tur halaman ini" + "Panduan penggunaan".
+// - HelpMenu: tombol tanda tanya di header → menu "Tur halaman ini" + "Video panduan" (peran akun) + "Panduan penggunaan".
 // - PageTour: bagian yang dibahas disorot (sisanya diredupkan), kotak langkah di dekatnya; HP (≤ 720px) = lembar di bawah layar.
 // - TourWelcome: sambutan sekali per akun saat pertama masuk (status disimpan lewat data/tourSeen.js).
 // Langkah ditulis di src/lib/tours.js. Langkah yang bagiannya tidak ada/tersembunyi atau tidak berlaku (when) dilewati.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { BookOpen, CircleHelp, Play, FlaskConical } from "lucide-react";
+import { BookOpen, CircleHelp, Play, Video } from "lucide-react";
 import { Modal } from "./ui";
 
 const PHONE = "(max-width: 720px)";
@@ -206,7 +206,7 @@ export function PageTour({ steps, onClose }) {
 }
 
 // Tombol tanda tanya di header (1A) dengan menu kecil (3B). getSteps() = langkah tur layar ini (null = belum ada tur).
-export function HelpMenu({ getSteps, ctx, onStart, onTrial }) {
+export function HelpMenu({ getSteps, ctx, onStart, video, onVideo }) {
   const [open, setOpen] = useState(false);
   const [count, setCount] = useState(0);
   const ref = useRef(null);
@@ -233,11 +233,11 @@ export function HelpMenu({ getSteps, ctx, onStart, onTrial }) {
             <span><span className="help-item-title">Tur halaman ini</span>
               <span className="small muted">{count ? `${count} langkah` : "Belum ada tur untuk halaman ini"}</span></span>
           </button>
-          {onTrial && (
-            <button type="button" role="menuitem" className="menu-item help-item" onClick={() => { setOpen(false); onTrial(); }}>
-              <FlaskConical size={16} aria-hidden="true" />
-              <span><span className="help-item-title">Uji coba menyeluruh</span>
-                <span className="small muted">Tur lintas halaman, dari menambah anggota sampai selesai</span></span>
+          {video && (
+            <button type="button" role="menuitem" className="menu-item help-item" onClick={() => { setOpen(false); onVideo(); }}>
+              <Video size={16} aria-hidden="true" />
+              <span><span className="help-item-title">Video panduan</span>
+                <span className="small muted">Untuk peran {video.title} · {video.length}</span></span>
             </button>
           )}
           <Link to="/tim/panduan" role="menuitem" className="menu-item help-item" onClick={() => setOpen(false)}>

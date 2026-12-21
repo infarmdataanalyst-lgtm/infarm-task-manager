@@ -7,7 +7,7 @@
 const DONE = {
   target: '[data-tour="bantuan"]',
   title: "Tur selesai",
-  text: "Tur bisa diulang lewat tombol ini. Penjelasan lengkap ada di",
+  text: "Tur bisa diulang lewat tombol ini. Di sini juga ada video panduan untuk peran Anda. Penjelasan lengkap ada di",
   guide: true,
 };
 
