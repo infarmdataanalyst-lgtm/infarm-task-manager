@@ -463,6 +463,8 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Halaman **`/oauth/izin`** (`src/pages/OAuthConsentPage.js`, data `src/data/oauth.js`): masuk Gmail (kembali ke halaman itu, `signInWithGoogle(redirectTo)`), akun + peran, apa yang bisa dilakukan, Izinkan/Tolak; akun belum terdaftar bisa membatalkan;
 > tanpa `authorization_id` = **Aplikasi terhubung** (`listGrants`, Cabut akses `revokeGrant`). Mode uji coba menampilkan contoh. `GoogleIcon` pindah ke `ui.js`. Panduan: bagian "Bertanya lewat Claude (uji coba)".
 > Langkah pasang + skenario uji: `docs/PANDUAN-MCP.md`. Bila aturan terlambat/tahap/akses di aplikasi berubah, sesuaikan juga `logika.ts`/`alat.ts`. Tahap 2 (tools mengubah data) belum.
+> **21 Des 2026, mode uji coba: bantuan ke tim lain membuat kartu di board tujuan:** di Supabase `minta_bantuan()` sudah membuat kartu di kolom pertama board tujuan (`help_for_card`),
+> tetapi mode uji coba hanya mencatat permintaannya sehingga board tujuan tetap kosong. `requestHelp()` lokal kini membuat kartu itu, dan `helpStatus()` lokal membaca status, PIC, hasil, dan catatan dari kartu tujuan (padanan `status_bantuan()`).
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
