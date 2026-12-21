@@ -454,6 +454,15 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > (mis. Prodev uji coba: tombol "Produk", dulu "Usulan produk"). Panduan, tur Atur board, dan langkah uji coba diperbarui.
 > **18 Des 2026, keterangan di bawah Sebutan kartu dihapus (keputusan pemilik proyek):** isian Sebutan kartu (Atur board › Info dan dialog Tim baru) tidak lagi diberi keterangan di bawahnya
 > supaya tidak membingungkan. Hubungan sebutan kartu dengan nama tombol tambah kartu tetap dijelaskan di Panduan dan tur Atur board.
+> **21 Des 2026, konektor Claude (server MCP) tahap 1, hanya membaca (permintaan pemilik proyek):** Edge Function **`supabase/functions/mcp`** (`index.ts` → `server.ts`, tools di `alat.ts`,
+> data di `data.ts`, aturan murni di `logika.ts` = padanan `boardModel.js`/`dates.js`, uji `logika_test.ts`, `deno.json` supaya Deno tidak memakai `package.json` akar). Login OAuth 2.1 oleh **Supabase Auth › OAuth Server**
+> (authorization path **`/oauth/izin`**, dynamic client registration aktif); function membalas 401 + `WWW-Authenticate` ke metadata RFC 9728 (`…/mcp/.well-known/oauth-protected-resource`), memeriksa token lewat
+> `auth.getUser`, lalu `my_membership` (bukan anggota aktif = ditolak), dan membaca data dengan **token pegawai + kunci publik** (RLS berlaku, tanpa service role). Deploy dengan **Verify JWT dimatikan**; secret `MCP_APP_URL` = alamat aplikasi untuk tautan "buka".
+> 10 tools baca: `profil_saya`, `tugas_saya`, `jadwal`, `perlu_perhatian`, `daftar_board`, `ringkasan_board`, `cari_kartu`, `detail_kartu`, `request_desain_baru`, `ringkasan_tim`. **Bertanya balik**: instruksi server + deskripsi tool +
+> jawaban `{ perlu_klarifikasi, pertanyaan, pilihan }` bila board tidak disebut padahal akun punya > 1 board (`tentukanBoard`, kecuali `tugas_saya` yang memang lintas tim), judul cocok dengan beberapa kartu/task, nama board/orang/divisi ambigu.
+> Halaman **`/oauth/izin`** (`src/pages/OAuthConsentPage.js`, data `src/data/oauth.js`): masuk Gmail (kembali ke halaman itu, `signInWithGoogle(redirectTo)`), akun + peran, apa yang bisa dilakukan, Izinkan/Tolak; akun belum terdaftar bisa membatalkan;
+> tanpa `authorization_id` = **Aplikasi terhubung** (`listGrants`, Cabut akses `revokeGrant`). Mode uji coba menampilkan contoh. `GoogleIcon` pindah ke `ui.js`. Panduan: bagian "Bertanya lewat Claude (uji coba)".
+> Langkah pasang + skenario uji: `docs/PANDUAN-MCP.md`. Bila aturan terlambat/tahap/akses di aplikasi berubah, sesuaikan juga `logika.ts`/`alat.ts`. Tahap 2 (tools mengubah data) belum.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -572,6 +581,7 @@ Tim Desain = board slug `desain` (`boards.kind = 'desain'`, tanpa kolom/kartu; t
 | `/tim/board/:slug/kartu/:id/minta-desain` | edit di board itu (fitur bantuan aktif) | Form request desain untuk bantuan dari kartu; kembali ke kartu setelah kirim |
 | `/tim/divisi` | admin, SPV (divisinya) | Divisi, SPV divisi (admin), tim per divisi, tim baru, anggota + centang tim, Anggota baru, aktif/nonaktif |
 | `/tim/atur-board(/:slug)` | admin, SPV (divisinya) | Pengaturan board: info, kolom, kategori kartu (+ subtask per tahap, wajib/tidak), fitur, anggota/tamu, hapus board kosong |
+| `/oauth/izin` | pegawai (login Gmail) | Persetujuan akses Claude (konektor MCP, `?authorization_id=`); tanpa parameter = Aplikasi terhubung (cabut akses) |
 | `/tim/katalog(/*)` | - | Dihapus 8 Des 2026, dialihkan ke `/tim/board/prodev` |
 
 Pakai React Router (path asli) + rewrite di `vercel.json`.
@@ -717,6 +727,7 @@ src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
+supabase/functions/mcp/    Edge Function server MCP (konektor Claude, tahap 1 baca): index.ts, server.ts, alat.ts, data.ts, logika.ts (docs/PANDUAN-MCP.md)
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
 supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql
