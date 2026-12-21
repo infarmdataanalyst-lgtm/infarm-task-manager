@@ -625,8 +625,26 @@ export async function requestHelp(card, { target, title, detail, dueDate }) {
   if (!title?.trim()) throw new Error("Isi butuh bantuan apa.");
   if (card.privateOwner) throw friendly({ message: "pribadi_bantuan" });
   if (!remote) {
+    // Padanan minta_bantuan() di SQL (21 Des 2026): bantuan ke tim lain = kartu baru di kolom pertama board tujuan,
+    // ditandai help_for_card; statusnya dibaca dari kartu itu di helpStatus().
     localEdit(card.id, (c, b, log, m, raw) => {
-      raw.help.push({ id: newId(), card_id: c.id, target, title: title.trim(), due_date: dueDate || null, created_by_name: m.name, created_at: new Date().toISOString(), status: "request", status_group: "belum", pic: null });
+      const now = new Date().toISOString();
+      let targetCard = null;
+      if (target !== "desain") {
+        const tb = raw.boards.find((x) => x.slug === target);
+        const first = tb && [...(tb.columns || [])].sort((x, y) => x.position - y.position)[0];
+        if (!tb || !first) throw new Error("Tim tujuan tidak ditemukan.");
+        targetCard = newId();
+        raw.cards.push({
+          id: targetCard, board_id: tb.id, column_id: first.id, title: title.trim(),
+          description: `[Bantuan untuk ${b.name} · ${c.title}] ${(detail || "").trim()}`.trim(), category: "", pic: null,
+          requested_by: b.name, target_date: dueDate || null, help_for_card: c.id,
+          position: Date.now(), column_since: now, created_at: now, updated_at: now, created_by: m.email,
+          subtasks: [], comments: [],
+          history: [{ id: newId(), action: "dibuat", actor_name: m.name, detail: { column: first.name }, created_at: now }],
+        });
+      }
+      raw.help.push({ id: newId(), card_id: c.id, target, target_card: targetCard, title: title.trim(), due_date: dueDate || null, created_by_name: m.name, created_at: now, status: "request", status_group: "belum", pic: null });
       log("bantuan_diminta", { target, title: title.trim() });
     });
     return;
@@ -666,12 +684,19 @@ export async function helpStatus(cardIds) {
     targetName: h.target_name || (h.target === "desain" ? "Tim Desain" : h.target), targetTask: h.target_task || null, targetCard: h.target_card || null,
     resultLinks: Array.isArray(h.result_links) ? h.result_links : [], resultNote: h.result_note || null, finishedAt: h.finished_at || null });
   if (!remote) {
-    // Mode uji coba: status bantuan desain diambil dari task lokalnya (padanan status_bantuan() di SQL).
+    // Mode uji coba: status bantuan diambil dari task desain atau kartu tujuannya (padanan status_bantuan() di SQL).
     const tasks = await listLocalTasks();
+    const raw = readLocalRaw();
     const GROUP = { request: "belum", on_progress: "berjalan", delay: "tertahan", finish: "selesai" };
-    return readLocalRaw().help.filter((h) => cardIds.includes(h.card_id)).map((h) => {
+    return raw.help.filter((h) => cardIds.includes(h.card_id)).map((h) => {
       const t = h.target_task && tasks.find((x) => x.id === h.target_task);
-      return map(t ? { ...h, status: t.status, status_group: GROUP[t.status], pic: t.pic, result_links: t.resultLinks, result_note: t.resultNote, finished_at: t.finishedAt } : h);
+      if (t) return map({ ...h, status: t.status, status_group: GROUP[t.status], pic: t.pic, result_links: t.resultLinks, result_note: t.resultNote, finished_at: t.finishedAt });
+      const k = h.target_card && raw.cards.find((x) => x.id === h.target_card);
+      const tb = k && raw.boards.find((x) => x.id === k.board_id);
+      const col = tb && (tb.columns || []).find((x) => x.id === k.column_id);
+      if (!k || !col) return map(h);
+      return map({ ...h, status: col.name, status_group: k.closed ? "ditutup" : col.status_group, pic: k.pic, target_name: tb.name,
+        result_links: k.result_links, result_note: k.result_note, finished_at: col.status_group === "selesai" ? k.column_since : null });
     });
   }
   return must(await db().rpc("status_bantuan", { p_cards: cardIds })).map(map);
