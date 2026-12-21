@@ -52,10 +52,11 @@ async function resolve() {
   return { status: "member", member: row, email };
 }
 
-export async function signInWithGoogle() {
+// redirectTo: halaman tujuan setelah login (bawaan /tim; halaman persetujuan /oauth/izin kembali ke dirinya sendiri).
+export async function signInWithGoogle(redirectTo = `${window.location.origin}/tim`) {
   const { error } = await db().auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${window.location.origin}/tim`, queryParams: { prompt: "select_account" } },
+    options: { redirectTo, queryParams: { prompt: "select_account" } },
   });
   if (error) throw new Error("Tidak bisa membuka login Google. Coba lagi.");
 }

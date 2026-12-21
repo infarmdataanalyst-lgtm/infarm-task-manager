@@ -529,6 +529,26 @@ const SECTIONS = [
     ),
   },
   {
+    // 21 Des 2026: konektor Claude (server MCP supabase/functions/mcp, tahap 1 hanya membaca). Masih diuji di develop.
+    id: "claude", title: "Bertanya lewat Claude (uji coba)", roles: ALL,
+    body: (
+      <>
+        <p>Infarm Task Manager bisa disambungkan ke Claude sebagai konektor. Setelah tersambung, pegawai cukup bertanya, misalnya &quot;tugas saya minggu ini apa saja?&quot;, dan Claude menjawab dari data aplikasi ini. Fitur ini masih diuji dan belum dibuka untuk semua pegawai.</p>
+        <Points
+          items={[
+            "Menyambungkan: di Claude buka Plugins (atau Settings › Connectors), tambahkan konektor kustom dengan alamat yang diberikan Admin, lalu klik Connect. Halaman Infarm Task Manager terbuka: masuk dengan Gmail yang terdaftar, periksa akunnya, lalu klik Izinkan.",
+            "Yang bisa ditanyakan: profil dan tim saya, Tugas saya (bisa per periode atau hanya yang terlambat), jadwal dan deadline suatu periode, yang perlu perhatian (terlambat, tertahan, lewat rencana tahap, terlalu lama di satu kolom), daftar board, ringkasan board, pencarian kartu dan task Desain, detail satu kartu atau task, request desain baru, dan ringkasan semua tim.",
+            "Contoh pertanyaan: \"Tugas saya yang terlambat apa saja?\", \"Deadline tim Prodev bulan ini?\", \"Kartu pupuk organik sudah sampai mana?\", \"Ada request desain baru hari ini?\", \"Bandingkan beban kerja semua tim bulan ini\".",
+            "Claude bertanya balik bila pertanyaannya kurang jelas: board tidak disebut padahal akun bisa melihat beberapa board, judul kartu cocok dengan beberapa kartu, atau nama orang cocok dengan beberapa akun. Jawab dengan memilih salah satu pilihannya.",
+            "Hak aksesnya sama dengan di aplikasi: Anggota hanya timnya, tamu hanya kartu yang terkait dengannya, SPV divisinya, Direksi dan Admin semua divisi.",
+            "Konektor ini hanya membaca. Memindahkan kartu, mencentang subtask, berkomentar, dan perubahan lain tetap dilakukan di aplikasi; Claude memberi tautan ke kartu atau task-nya.",
+            "Mencabut akses: buka /oauth/izin (Aplikasi terhubung) saat sudah masuk, lalu Cabut akses. Memutus konektor di Claude juga menghentikan pemakaiannya.",
+          ]}
+        />
+      </>
+    ),
+  },
+  {
     id: "masalah", title: "Pertanyaan umum dan masalah", roles: ALL,
     body: (
       <Table

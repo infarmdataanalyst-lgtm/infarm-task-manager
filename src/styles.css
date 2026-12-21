@@ -2001,6 +2001,21 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
 @keyframes ps-shine { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .page-state-skeleton span { animation: none; } }
 @media (max-width: 720px) { .page-state-skeleton { grid-template-columns: 1fr; } .page-state-skeleton span:nth-child(n+3) { display: none; } }
+/* Persetujuan akses Claude /oauth/izin (21 Des 2026) */
+.oauth-card { max-width: 440px; }
+.oauth-account { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid var(--zinc-200); border-radius: 12px; text-align: left; }
+.oauth-account .link-btn { margin-top: 4px; }
+.oauth-list { list-style: none; margin: 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.oauth-list li { display: flex; gap: 10px; align-items: flex-start; }
+.oauth-list li svg { flex: none; margin-top: 2px; color: var(--brand-primary); }
+.oauth-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.oauth-actions .btn { min-height: 42px; }
+.oauth-apps { list-style: none; margin: 0; padding: 0; width: 100%; text-align: left; }
+.oauth-apps li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--zinc-100); }
+@media (max-width: 720px) {
+  .oauth-actions { grid-template-columns: 1fr; }
+  .oauth-actions .btn { min-height: 48px; }
+}
 .login-icon { width: 48px; height: 48px; border-radius: 9999px; background: #fff7ed; color: #b45309; display: inline-flex; align-items: center; justify-content: center; }
 .login-sep { width: 100%; border-top: 1px solid var(--zinc-100); }
 

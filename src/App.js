@@ -19,6 +19,7 @@ import BoardPage2 from "./pages/board/BoardPage";
 import MyTasksPage from "./pages/board/MyTasksPage";
 import HelpRequestPage from "./pages/board/HelpRequestPage";
 import GuidePage from "./pages/team/GuidePage";
+import OAuthConsentPage from "./pages/OAuthConsentPage";
 
 // Link lama berbasis hash ("/#/request") sudah tersebar; alihkan ke path baru.
 function LegacyHashRedirect() {
@@ -52,6 +53,8 @@ export default function App() {
       <Routes>
         <Route path="/" element={<RequestPage />} />
         <Route path="/request" element={<Navigate to="/" replace />} />
+        {/* 21 Des 2026: persetujuan akses Claude (konektor MCP, supabase/functions/mcp) + daftar aplikasi terhubung. */}
+        <Route path="/oauth/izin" element={<OAuthConsentPage />} />
         <Route path="/tim" element={<TeamLayout />}>
           {/* 14 Des 2026: board Desain memakai tampilan Desain (uji coba) sebagai satu-satunya tampilan; link uji coba lama dialihkan. */}
           <Route index element={<BoardPage variant="uji" />} />
