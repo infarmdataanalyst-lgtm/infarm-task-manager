@@ -51,7 +51,7 @@ function TrialSection() {
         </button>
         {resume && <button type="button" className="btn btn-secondary" onClick={() => begin({ fromStart: true })}>Mulai dari awal</button>}
       </div>
-      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah) dan langsung membuka halaman langkah pertama. Bagian yang harus diklik diberi bingkai oranye; setelah diklik atau diisi, panel lanjut sendiri ke langkah berikutnya dan membuka halamannya bila perlu. Di samping bingkai tertulis nama fitur itu dan gunanya, beserta tombol untuk melewati langkah atau bagian itu. Tombol Lanjut tersedia untuk langkah yang hanya dilihat. Langkah yang tidak perlu dicoba bisa dilewati satu per satu (Lewati langkah), atau satu bagian sekaligus (Lewati bagian ini). Panel juga bisa dibuka dari tombol tanda tanya di header › Uji coba menyeluruh.</Note>
+      <Note>Mulai uji coba membuka panel kecil di pojok kanan bawah (di HP: di atas menu bawah) dan langsung membuka halaman langkah pertama. Bagian yang harus diklik diberi bingkai oranye; setelah diklik atau diisi, panel lanjut sendiri ke langkah berikutnya dan membuka halamannya bila perlu. Di samping bingkai tertulis nama fitur itu dan gunanya, beserta tombol untuk melewati langkah atau bagian itu. Tombol Lanjut tersedia untuk langkah yang hanya dilihat. Langkah yang tidak perlu dicoba bisa dilewati satu per satu (Lewati langkah), atau satu bagian sekaligus (Lewati bagian ini).</Note>
       <ol className="guide-steps trial-list">
         {TRIAL_PARTS.map((s, i) => (
           <li key={s.title}>
@@ -197,7 +197,7 @@ const SECTIONS = [
         />
         <p>Tur tersedia di Tugas saya, board Desain, board tim, Semua tim, Dashboard (semua divisi dan divisi), ringkasan tim (Sekarang dan Kinerja), profil orang, Divisi &amp; tim, Atur board, Anggota, Audit, dan form bantuan ke Tim Desain. Saat tampilan List, Timeline, atau Kalender sedang terbuka, tombol yang sama membuka tur khusus tampilan itu. Di Atur board dan Audit, tur membahas tab yang sedang terbuka. Tur Tugas saya, board, dan Dashboard juga mengenalkan header: menu utama, kotak cari, lonceng, dan menu akun.</p>
         <p>Pop-up detail kartu dan pop-up task Desain punya tur sendiri: klik ikon tanda tanya di kepala pop-up, di samping ikon Ubah. Tur itu membahas PIC, waktu di tiap kolom, subtask per tahap atau checklist, lampiran, bantuan, komentar, riwayat, dan tombol pindah.</p>
-        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga membuka Panduan penggunaan ini, dan <strong>Uji coba menyeluruh</strong>: panel langkah demi langkah yang tetap terbuka saat berpindah halaman (lihat bagian Uji coba dari awal sampai akhir).</p>
+        <p>Langkah yang tidak berlaku untuk peran Anda, atau bagian yang tidak tampil di layar (mis. belum ada kartu, atau tampilan HP), dilewati otomatis. Di HP, kotak langkah pindah ke atas layar bila bagian yang dibahas ada di bawah. Menu tanda tanya juga berisi <strong>Video panduan</strong> (video peran akun Anda: Admin, SPV divisi, Direksi, atau Anggota tim; tanpa suara, penjelasan berupa teks di layar) dan membuka Panduan penggunaan ini. Panel uji coba langkah demi langkah dibuka dari bagian Uji coba dari awal sampai akhir.</p>
       </>
     ),
   },

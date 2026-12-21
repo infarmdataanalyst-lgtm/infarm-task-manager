@@ -465,6 +465,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Langkah pasang + skenario uji: `docs/PANDUAN-MCP.md`. Bila aturan terlambat/tahap/akses di aplikasi berubah, sesuaikan juga `logika.ts`/`alat.ts`. Tahap 2 (tools mengubah data) belum.
 > **21 Des 2026, mode uji coba: bantuan ke tim lain membuat kartu di board tujuan:** di Supabase `minta_bantuan()` sudah membuat kartu di kolom pertama board tujuan (`help_for_card`),
 > tetapi mode uji coba hanya mencatat permintaannya sehingga board tujuan tetap kosong. `requestHelp()` lokal kini membuat kartu itu, dan `helpStatus()` lokal membaca status, PIC, hasil, dan catatan dari kartu tujuan (padanan `status_bantuan()`).
+> **21 Des 2026, Video panduan per peran (permintaan pemilik proyek):** menu tanda tanya di header › **Video panduan** (menggantikan "Uji coba menyeluruh" di menu itu; panel uji coba tetap dibuka dari Panduan › Uji coba dari awal sampai akhir)
+> membuka pop-up `VideoGuide` (`src/components/VideoGuide.js`) berisi video peran akun itu, diputar lewat pemutar Google Drive (`/file/d/<id>/preview`) + tautan "Buka di Google Drive". Daftar video per peran (Admin, SPV, Direksi, Anggota) + id file Drive di `src/lib/videos.js`
+> (`VIDEO_GUIDES`, `videoFor`); file harus dibagikan "Siapa saja yang memiliki link: Pelihat". Ganti `id` di sana bila video diunggah ulang.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
