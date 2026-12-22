@@ -133,7 +133,7 @@ export function BoardTimeline({ board, cards, people, colorOf, suffix }) {
 export function BoardCalendar({ board, cards, colorOf, suffix }) {
   const items = useMemo(() => {
     const plans = cards.filter((c) => !c.closed).flatMap((c) =>
-      withView(planItems(board, c), suffix).map((it) => ({ ...it, title: `Rencana ${it.title}: ${c.title}`, sub: `${c.title} · rencana tahap ${it.title} (tidak mengikat)` })));
+      withView(planItems(board, c), suffix).map((it) => ({ ...it, title: `Rencana ${it.title}: ${c.title}`, sub: `${c.title} · rencana tahap ${it.title} (tidak mengikat)`, shortSub: "Rencana tahap" })));
     return [...plans, ...scheduleItems(board, cards, colorOf, suffix)];
   }, [board, cards, colorOf, suffix]);
   return <CalendarView items={items} />;

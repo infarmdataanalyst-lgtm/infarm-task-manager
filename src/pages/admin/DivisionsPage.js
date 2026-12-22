@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { Check, Plus, Search, UserPlus } from "lucide-react";
+import { Check, MoreHorizontal, Pencil, Plus, Search, UserPlus } from "lucide-react";
 import { Avatar, DialogHead, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
 import { useNarrow } from "../../components/Schedule";
 import { useBoards } from "../../data/useBoards";
@@ -94,17 +94,17 @@ function NewMemberDialog({ division, teams, run, busy, preset, onClose }) {
     if (ok) onClose();
   };
   return (
-    <Modal labelledBy="ad-new" onClose={onClose} className="dlg">
+    <Modal labelledBy="dv-new" onClose={onClose} className="dlg">
       <form className="dlg-form" onSubmit={submit}>
-        <DialogHead id="ad-new" title={`Anggota baru di ${division.name}`} onClose={onClose} />
+        <DialogHead id="dv-new" title={`Anggota baru di ${division.name}`} onClose={onClose} />
         <div className="dlg-body">
           <div className="field">
-            <label className="label" htmlFor="ad-new-email">Gmail</label>
-            <input id="ad-new-email" className="input" type="email" required autoFocus value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@gmail.com" />
+            <label className="label" htmlFor="dv-new-email">Gmail</label>
+            <input id="dv-new-email" className="input" type="email" required autoFocus value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="nama@gmail.com" />
           </div>
           <div className="field">
-            <label className="label" htmlFor="ad-new-name">Nama</label>
-            <input id="ad-new-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nama panggilan (dipakai sebagai PIC)" />
+            <label className="label" htmlFor="dv-new-name">Nama</label>
+            <input id="dv-new-name" className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Nama panggilan (dipakai sebagai PIC)" />
           </div>
           <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="label">Tim</legend>
@@ -184,20 +184,12 @@ export default function DivisionsPage() {
         {admin && !narrow && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
       </div>
       {/* HP (22 Des 2026): divisi dipilih lewat dropdown (dulu deretan kotak yang harus digeser). */}
-      {narrow && (admin || divisions.length > 1) && (
-        <div className="bm-bar hp-pick">
-          <Select className="select" aria-label="Pilih divisi" value={div.id} onChange={(e) => setParams({ divisi: e.target.value })}>
-            {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-          </Select>
-          {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
-        </div>
-      )}
 
-      <div className={admin || divisions.length > 1 ? "ad-layout" : ""}>
+      <div className={admin || divisions.length > 1 ? "dv-layout" : ""}>
         {!narrow && (admin || divisions.length > 1) && (
-          <nav className="card ad-divs" aria-label="Divisi">
+          <nav className="card dv-divs" aria-label="Divisi">
             {divisions.map((d) => (
-              <button key={d.id} type="button" className={`ad-div ${d.id === div.id ? "on" : ""}`} aria-current={d.id === div.id ? "true" : undefined} onClick={() => setParams({ divisi: d.id })}>
+              <button key={d.id} type="button" className={`dv-div ${d.id === div.id ? "on" : ""}`} aria-current={d.id === div.id ? "true" : undefined} onClick={() => setParams({ divisi: d.id })}>
                 <strong>{d.name}</strong><span>{subtitle(d)}</span>
               </button>
             ))}
@@ -205,22 +197,31 @@ export default function DivisionsPage() {
         )}
 
         <div className="stack-lg" style={{ minWidth: 0 }}>
-          <section className="card ad-card ad-divhead" aria-labelledby="ad-div-title">
+          <section className="card dv-card dv-divhead" aria-labelledby="dv-div-title">
             {renaming !== null ? (
-              <form className="row" style={{ gap: 8 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => updateDivision(div, { name: renaming }), "Nama divisi diubah.")) setRenaming(null); }}>
-                <label className="sr-only" htmlFor="ad-rename">Nama divisi</label>
-                <input id="ad-rename" className="input" value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
+              <form className="row dv-renameform" style={{ gap: 8 }} onSubmit={async (e) => { e.preventDefault(); if (await run(() => updateDivision(div, { name: renaming }), "Nama divisi diubah.")) setRenaming(null); }}>
+                <label className="sr-only" htmlFor="dv-rename">Nama divisi</label>
+                <input id="dv-rename" className="input" value={renaming} onChange={(e) => setRenaming(e.target.value)} autoFocus />
                 <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>Simpan</button>
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRenaming(null)}>Batal</button>
               </form>
+            ) : narrow && (admin || divisions.length > 1) ? (
+              // HP (22 Des 2026): dropdown divisi sekaligus menjadi judul kartu ini, supaya nama divisi tidak ditulis dua kali.
+              <div className="bm-bar hp-pick">
+                <h2 id="dv-div-title" className="sr-only">{div.name}</h2>
+                <Select className="select" aria-label="Pilih divisi" value={div.id} onChange={(e) => setParams({ divisi: e.target.value })}>
+                  {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </Select>
+                {admin && <button type="button" className="btn btn-secondary bm-dots" aria-label="Lainnya" aria-haspopup="dialog" onClick={() => setDialog("menu")}><MoreHorizontal size={18} aria-hidden="true" /></button>}
+              </div>
             ) : (
               <span className="row" style={{ gap: 10, alignItems: "baseline" }}>
-                <h2 id="ad-div-title" className="ad-div-name">{div.name}</h2>
+                <h2 id="dv-div-title" className="dv-div-name">{div.name}</h2>
                 {admin && <button type="button" className="link-btn small" style={{ textDecoration: "underline" }} onClick={() => setRenaming(div.name)}>Ganti nama</button>}
               </span>
             )}
             {admin ? (
-              <label className="row small ad-spv" style={{ gap: 10 }}>
+              <label className="row small dv-spv" style={{ gap: 10 }}>
                 <span className="muted">SPV divisi</span>
                 <Select className="select" value={div.spvEmail || ""} disabled={busy}
                   onChange={(e) => run(() => updateDivision(div, { spvEmail: e.target.value }), e.target.value ? `${nameOf(e.target.value)} menjadi SPV ${div.name}.` : `SPV ${div.name} dikosongkan.`)}>
@@ -232,14 +233,14 @@ export default function DivisionsPage() {
             {admin && !people.some((m) => m.active && m.role === "spv") && <p className="small muted" style={{ margin: 0, flexBasis: "100%" }}>Belum ada akun berperan SPV. Ubah peran akunnya di Anggota dulu.</p>}
           </section>
 
-          <section className="card ad-card" aria-labelledby="ad-teams-title">
+          <section className="card dv-card" aria-labelledby="dv-teams-title">
             <div className="row-between" style={{ gap: 10 }}>
-              <h2 id="ad-teams-title" className="h-section" style={{ margin: 0 }}>Tim di {div.name}</h2>
+              <h2 id="dv-teams-title" className="h-section" style={{ margin: 0 }}>{narrow ? "Tim" : `Tim di ${div.name}`}</h2>
               <button type="button" className="btn btn-secondary" data-tour="tim-baru" onClick={() => setDialog("team")}><Plus size={16} aria-hidden="true" /> Tim baru</button>
             </div>
             {divBoards.length ? (
               <div className="table-scroll">
-                <table className="data-table ad-teams">
+                <table className="data-table dv-teams">
                   <colgroup><col style={{ width: "24%" }} /><col /><col style={{ width: "22%" }} /><col style={{ width: 120 }} /></colgroup>
                   <thead><tr><th scope="col">Tim</th><th scope="col">Kolom</th><th scope="col">Anggota</th><th scope="col"><span className="sr-only">Aksi</span></th></tr></thead>
                   <tbody>
@@ -251,17 +252,17 @@ export default function DivisionsPage() {
                       return (
                         <tr key={b.id}>
                           <td>
-                            <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="ad-team-name">{b.name.replace(/^Tim /, "")}</Link>
+                            <Link to={legacy ? "/tim" : `/tim/board/${b.slug}`} className="dv-team-name">{b.name.replace(/^Tim /, "")}</Link>
                             {legacy && <span className="bd-list-sub">form request publik</span>}
                           </td>
-                          <td className="ad-cols">{colsText(b).map((c, i) => <React.Fragment key={i}>{i > 0 && <span className="muted" aria-hidden="true"> → </span>}{c}</React.Fragment>)}</td>
-                          <td>
-                            {names.length ? names.join(", ") : <span className="ad-team-empty">Belum ada anggota</span>}
+                          <td className="dv-cols">{colsText(b).map((c, i) => <React.Fragment key={i}>{i > 0 && <span className="muted" aria-hidden="true"> → </span>}{c}</React.Fragment>)}</td>
+                          <td className="dv-team-mem">
+                            {names.length ? names.join(", ") : <span className="dv-team-empty">Belum ada anggota</span>}
                             {(tamu > 0 || spvOut) && <span className="bd-list-sub">{[tamu ? `${tamu} tamu` : "", spvOut ? `SPV (${nameOf(div.spvEmail)}) bukan anggota` : ""].filter(Boolean).join(" · ")}</span>}
                           </td>
-                          <td className="ad-team-act">
+                          <td className="dv-team-act">
                             {!names.length && <button type="button" className="btn btn-primary btn-sm" onClick={() => openAdd(b.id)}><UserPlus size={15} aria-hidden="true" /> Tambah</button>}
-                            <Link to={`/tim/atur-board/${b.slug}`} className="ad-link">{legacy ? "Atur anggota" : "Atur board"}</Link>
+                            <Link to={`/tim/atur-board/${b.slug}`} className="dv-link">{legacy ? "Atur anggota" : "Atur board"}</Link>
                           </td>
                         </tr>
                       );
@@ -272,10 +273,10 @@ export default function DivisionsPage() {
             ) : <p className="muted small" style={{ margin: 0 }}>Divisi ini belum punya tim. Buat tim pertama dengan tombol Tim baru.</p>}
           </section>
 
-          <section className="card ad-card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
+          <section className="card dv-card" aria-labelledby="dv-mem-title" style={{ overflow: "hidden" }}>
             <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
-              <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} <span className="muted" style={{ fontWeight: 500, fontSize: 14 }}>{divPeople.length}</span></h2>
-              <span className="row ad-mem-tools" style={{ gap: 8 }}>
+              <h2 id="dv-mem-title" className="h-section" style={{ margin: 0 }}>{narrow ? "Anggota" : `Anggota ${div.name}`} <span className="muted" style={{ fontWeight: 500, fontSize: 14 }}>{divPeople.length}</span></h2>
+              <span className="row dv-mem-tools" style={{ gap: 8 }}>
                 <label className="pd-search" style={{ width: 240 }}>
                   <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
                   <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => { setQ(e.target.value); setMemPage(0); }} />
@@ -284,11 +285,11 @@ export default function DivisionsPage() {
               </span>
             </div>
             <div className="table-scroll">
-              <table className="data-table ad-table ad-matrix">
+              <table className="data-table dv-table dv-matrix">
                 <thead>
                   <tr>
                     <th scope="col">Orang</th><th scope="col">Peran</th>
-                    {divBoards.map((b) => <th key={b.id} scope="col" className="ad-mcol">{b.name.replace(/^Tim /, "")}</th>)}
+                    {divBoards.map((b) => <th key={b.id} scope="col" className="dv-mcol">{b.name.replace(/^Tim /, "")}</th>)}
                     <th scope="col">Status</th>
                   </tr>
                 </thead>
@@ -299,24 +300,24 @@ export default function DivisionsPage() {
                     return (
                       <tr key={m.email} className={m.active ? "" : "inactive"}>
                         <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
-                        <td data-label="Peran">
+                        <td data-label="Peran" className={spvHere ? "dv-role-spv" : ""}>
                           {spvHere ? "SPV" : roleLabel(m.role)}
                           {/* 6.1 B (16 Des 2026): SPV melihat semua tim, tetapi baru bisa menjadi PIC setelah dicentang sebagai anggota tim. */}
                           {spvHere && <span className="bd-list-sub">melihat semua tim; centang supaya bisa menjadi PIC</span>}
                         </td>
                         {divBoards.map((b) => (
-                          <td key={b.id} className="ad-mcol" data-label={b.name.replace(/^Tim /, "")}>
-                            <label className={`ad-mchk ${isMemberOf(b, m.email) ? "on" : ""}`}>
+                          <td key={b.id} className="dv-mcol" data-label={b.name.replace(/^Tim /, "")}>
+                            <label className={`dv-mchk ${isMemberOf(b, m.email) ? "on" : ""}`}>
                               <input type="checkbox" className="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)}
                                 aria-label={`${m.name} anggota ${b.name}`} />
-                              <span className="ad-mchk-name" aria-hidden="true">{b.name.replace(/^Tim /, "")}</span>
+                              <span className="dv-mchk-name" aria-hidden="true">{b.name.replace(/^Tim /, "")}</span>
                             </label>
                           </td>
                         ))}
                         <td data-label="Status">
                           <span className={`mbr-status ${m.active ? "on" : ""}`}>{m.active ? <><Check size={14} aria-hidden="true" /> Aktif</> : <><span className="sq" aria-hidden="true" /> Nonaktif</>}</span>
                           {canToggleActive && (
-                            <button type="button" className="link-btn small ad-toggle" disabled={busy}
+                            <button type="button" className="link-btn small dv-toggle" disabled={busy}
                               onClick={() => run(async () => { await setMemberActive(m.email, !m.active); refreshAuth(); }, m.active ? `${m.name} dinonaktifkan.` : `${m.name} diaktifkan lagi.`)}>
                               {m.active ? "Nonaktifkan" : "Aktifkan"}
                             </button>
@@ -335,6 +336,15 @@ export default function DivisionsPage() {
       </div>
 
       {dialog === "member" && <NewMemberDialog division={div} preset={divBoards.some((b) => b.id === addTo) ? addTo : null} teams={divBoards} run={run} busy={busy} onClose={() => setDialog(null)} />}
+      {dialog === "menu" && (
+        <Modal labelledBy="dv-menu-title" className="dlg" onClose={() => setDialog(null)}>
+          <DialogHead id="dv-menu-title" title="Lainnya" onClose={() => setDialog(null)} />
+          <div className="dlg-body bm-list">
+            <button type="button" className="bm-item" onClick={() => { setDialog(null); setRenaming(div.name); }}><Pencil size={18} aria-hidden="true" /><span className="bm-item-name">Ganti nama divisi {div.name}</span></button>
+            <button type="button" className="bm-item" onClick={() => setDialog("division")}><Plus size={18} aria-hidden="true" /><span className="bm-item-name">Tambah divisi</span></button>
+          </div>
+        </Modal>
+      )}
       {dialog === "team" && <NewTeamDialog division={div} boards={boards.filter((b) => b.kind !== "desain")} run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(slug) => navigate(`/tim/atur-board/${slug}`)} />}
       {dialog === "division" && <NewDivisionDialog run={run} busy={busy} onClose={() => setDialog(null)} onCreated={(id) => { setDialog(null); setParams({ divisi: id }); }} />}
     </>

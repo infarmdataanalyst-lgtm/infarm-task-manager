@@ -479,6 +479,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > baris tugas = judul + deadline, tim · tahap sebaris. (3) **Anggota**: Saring (peran + jumlah, divisi, status, belum masuk tim) · Tambah anggota, lalu cari; baris orang dipadatkan. (4) **Divisi & tim**: divisi = dropdown "Pilih divisi" (bukan
 > deretan digeser), centang tim = tombol bernama (`.ad-mchk`). (5) **Atur board**: bagian = dropdown "Bagian: …", panel ringkasan tidak tampil, baris Kolom disusun ulang (panah tidak menimpa nama). (6) **Audit**: Saring · periode (`PeriodSelect` di
 > `DashboardPage.js`) · Export CSV, lalu cari; baris perubahan dipadatkan. `--zinc-400` kini didefinisikan (dulu tidak ada, sehingga kotak abu "Pribadi"/"Nonaktif" dan lingkaran pilihan tidak terlihat). Tur, `trial.js`, dan Panduan diperbarui. Tanpa perubahan database.
+> **22 Des 2026 siang, Timeline, Kalender, dan Divisi & tim di HP (masukan pemilik proyek: saringannya bertumpuk):** hanya ≤ 720px, desktop tidak berubah. (1) `PeriodBar` di HP = satu baris: ‹ periode › (label ringkas `shortPeriod()`,
+> "21 – 27 Des") · dropdown Skala · tombol **Atur tampilan**; "Kembali ke hari ini" hanya saat melihat periode lain (`away`). (2) Kelompokkan/`toolbar`, centang Sembunyikan (tanpa jadwal, sudah selesai), dan keterangan warna pindah ke lembar
+> `ScheduleSheet`; di bawah Timeline cukup "Disembunyikan: 2 … tanpa jadwal dan 1 pekerjaan selesai. Ubah". Saringan Semua tim (tim, cari orang) yang aktif tetap tampil (`activeFilters`). Kalender: legenda dan petunjuk lewat "Keterangan warna";
+> hari kosong dipadatkan; rencana tahap memakai `shortSub`. (3) Divisi & tim: dropdown divisi + titik tiga (Ganti nama, Tambah divisi) + SPV dalam satu kartu; Tambah/Atur board sebaris dengan nama tim.
+> (4) **Kelas CSS `ad-*` diganti `dv-*` (semua lebar):** pemblokir iklan (EasyList, bawaan Brave) menyembunyikan `.ad-link`, `.ad-card`, `.ad-table`, `#ad-new`, sehingga tautan Atur board hilang di Brave. **Jangan memakai awalan `ad-`/`ads-` untuk kelas atau id.** Tanpa perubahan database.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
