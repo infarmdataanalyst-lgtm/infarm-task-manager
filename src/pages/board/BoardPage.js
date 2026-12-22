@@ -4,7 +4,7 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { AlertCircle, ArrowLeftRight, CalendarDays, ChevronDown, Pause, Link as LinkIcon, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, X } from "lucide-react";
+import { AlertCircle, Archive, ArrowLeftRight, CalendarDays, ChevronDown, Pause, Link as LinkIcon, Download, Play, ChevronLeft, ChevronRight, Clock, Columns3, GanttChart, Hand, List, MessageSquare, Plus, X } from "lucide-react";
 import { BoardCalendar, BoardTimeline } from "./BoardSchedule";
 import { AttachmentStrip, Avatar, DialogHead, InactiveTag, Modal, Pager, useAction, useConfirm, useNow, LoadError, LoadingState } from "../../components/ui";
 import { daysBetween, fmtDate, fmtDayShort, today } from "../../lib/dates";
@@ -20,8 +20,11 @@ import { teamName } from "../../lib/teamOverview";
 import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
+import { useNarrow } from "../../components/Schedule";
+import BoardMobile, { FilterField } from "../../components/BoardMobile";
 
 const NEW_DAYS = 3;
+const VIEWS = [{ key: "board", label: "Board" }, { key: "list", label: "List" }, { key: "timeline", label: "Timeline" }, { key: "kalender", label: "Kalender" }];
 
 // Baris bantuan di kartu (9 Des 2026): peminta melihat status bantuan yang dimintanya; penolong melihat untuk siapa kartunya.
 function HelpRow({ help }) {
@@ -301,6 +304,7 @@ export default function BoardPage() {
   const [run, busy] = useAction(showToast);
   const [confirmEl, confirm] = useConfirm();
   const now = useNow(60000);
+  const narrow = useNarrow();
   const [mine, setMine] = useState(false);
   const [pic, setPic] = useState("");
   const [cat, setCat] = useState("");
@@ -393,6 +397,8 @@ export default function BoardPage() {
     cat && { key: "cat", label: `Kategori: ${cat}`, clear: () => setCat("") },
     due !== "all" && { key: "due", label: DUE_LABEL[due], clear: () => setDue("all") },
   ].filter(Boolean);
+  // Bagian atas board di HP (22 Des 2026, mockup Page 27): jumlah kartu = yang benar-benar tampil di kolom (selesai bulan ini).
+  const visibleOf = (list) => (view === "board" ? list.filter((c) => !hideOldDone(c)) : list).length;
   const clearFilters = () => { setStat(""); setMine(false); setPic(""); setCat(""); setDue("all"); };
   // 1A (audit Direksi): Admin/SPV yang memindahkan kartu milik PIC lain diminta konfirmasi dulu (anggota tim tidak).
   const confirmOthers = (c) => (!["admin", "spv"].includes(member.role) || !c.pic || c.pic === member.name) ? Promise.resolve(true) : confirm({
@@ -428,6 +434,41 @@ export default function BoardPage() {
     <>
       {confirmEl}
       {error && <LoadError title="Board gagal dimuat" message={error} onRetry={retry} />}
+      {narrow ? (
+        <BoardMobile unit="kartu" views={VIEWS} view={view} onView={(v) => setParams(v === "board" ? {} : { tampilan: v })}
+          primary={canEdit ? <button type="button" className="btn btn-add" onClick={() => setForm({ card: null })}><Plus size={16} aria-hidden="true" /> <span className="bm-ellipsis">{board.firstLabel}</span></button>
+            : <span className="tag bm-access">{access === "comment" ? "Tamu: kartu terkait" : "Lihat saja"}</span>}
+          more={[{ label: "Export CSV (sesuai saringan)", Icon: Download, onClick: exportCards }, { label: `Lihat arsip (${closed.length})`, Icon: Archive, onClick: () => setArchive(true) }]}
+          filters={activeFilters} onClear={clearFilters} shown={visibleOf(shown)} total={visibleOf(open)} filterKey={[slug, q, mine, pic, cat, due, stat].join("|")}
+          stages={view === "board" ? boardCols.map((col) => ({ id: col.id, name: col.name, count: shown.filter((c) => c.columnId === col.id && !hideOldDone(c)).length, dot: GROUPS[col.group].dot })) : null}
+          active={activeMCol} onPick={setMCol}>
+          <FilterField label="Tampilkan">
+            <div className="segmented" role="group" aria-label="Tampilkan">
+              <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+              <button type="button" aria-pressed={mine} disabled={!hasMine} onClick={() => setMine(true)}>Tugas saya</button>
+            </div>
+            {!hasMine && <span className="small muted">Tidak ada tugas milik akun ini di board ini.</span>}
+          </FilterField>
+          {pics.length > 0 && (
+            <FilterField label="PIC">
+              <Select className="select" aria-label="Saring PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+                <option value="">Semua PIC</option>
+                {pics.map((n) => <option key={n} value={n}>{`${n} (${picCount(n)})`}</option>)}
+              </Select>
+            </FilterField>
+          )}
+          {cats.length > 0 && (
+            <FilterField label="Kategori">
+              <Select className="select" aria-label="Saring kategori" value={cat} onChange={(e) => setCat(e.target.value)}>
+                <option value="">Semua kategori</option>
+                {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+              </Select>
+            </FilterField>
+          )}
+          <label className="bm-check"><input type="checkbox" checked={stat === "terlambat"} onChange={(e) => setStat(e.target.checked ? "terlambat" : "")} /> <span>Hanya yang punya subtask terlambat ({count((c) => c.subtasks.some(isSubtaskLate))})</span></label>
+        </BoardMobile>
+      ) : (
+      <>
       {/* Kartu angka (16 Des 2026, mockup Page 25 pilihan D; menggantikan tab saringan 3.1): kartu timbul seperti tombol,
           klik = saring tahap itu (tampak tertekan), klik lagi = lepas. */}
       <section aria-label="Ringkasan, klik kartu untuk menyaring" className="chips">
@@ -509,21 +550,11 @@ export default function BoardPage() {
           <button type="button" className="btn btn-text btn-sm bd-clear-all" onClick={clearFilters}>Hapus semua saringan</button>
         </div>
       )}
-
+      </>
+      )}
 
       {view === "board" ? (
         <>
-        {/* HP (14 Des 2026, mockup Page 23 nomor 4): tab nama kolom + satu kolom selebar layar, seperti board Desain. */}
-        <nav className="col-tabs bd-col-tabs" aria-label="Kolom">
-          {boardCols.map((col) => {
-            const n = shown.filter((c) => c.columnId === col.id && !hideOldDone(c)).length;
-            return (
-              <button key={col.id} type="button" className="pill" aria-pressed={activeMCol === col.id} onClick={() => setMCol(col.id)}>
-                {col.name} <span className="count">{n}</span>
-              </button>
-            );
-          })}
-        </nav>
         <div className="bd-board-wrap">
         {boardCols.length > MAX_FIT && <ColumnPager scrollEl={scrollEl} columns={boardCols} />}
         <div className="bd-board-scroll" ref={setScrollEl}>

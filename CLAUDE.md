@@ -468,6 +468,12 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **21 Des 2026, Video panduan per peran (permintaan pemilik proyek):** menu tanda tanya di header › **Video panduan** (menggantikan "Uji coba menyeluruh" di menu itu; panel uji coba tetap dibuka dari Panduan › Uji coba dari awal sampai akhir)
 > membuka pop-up `VideoGuide` (`src/components/VideoGuide.js`) berisi video peran akun itu, diputar lewat pemutar Google Drive (`/file/d/<id>/preview`) + tautan "Buka di Google Drive". Daftar video per peran (Admin, SPV, Direksi, Anggota) + id file Drive di `src/lib/videos.js`
 > (`VIDEO_GUIDES`, `videoFor`); file harus dibagikan "Siapa saja yang memiliki link: Pelihat". Ganti `id` di sana bila video diunggah ulang.
+> **22 Des 2026, bagian atas board di HP (laporan pemilik proyek: dua baris yang sama membingungkan; mockup Page 27 nomor 27.F + 27.D):** hanya ≤ 720px (`useNarrow()`), board Desain dan semua board tim; desktop tidak berubah.
+> Kartu angka (saringan kelompok status) + baris saringan + tab kolom diganti satu komponen **`src/components/BoardMobile.js`**: baris 1 = **Saring** (lembar berisi Tugas saya, PIC, deadline/kategori, "Hanya yang terlambat"; jumlah saringan
+> aktif di tombol) · dropdown tampilan · tombol utama (tambah kartu / Salin link form / label Lihat saja) · titik tiga (Export CSV, Salin link form atau Lihat arsip); baris 2 = "Menampilkan X dari Y" + chip + Hapus saringan, sama di Desain
+> dan board tim; baris 3 = **tahap dalam satu baris tanpa digeser** (`fitStages()`: sebanyak yang muat, tahap terpilih selalu ikut, sisanya di tombol "+N" yang membuka daftar Pilih tahap), lalu nama tahap + jumlahnya. Penyebab laporan
+> "On Progress ada 1 tetapi tidak muncul": kartu angka hanya menyaring, kolom yang dibuka tetap Request. Kini bila saringan/pencarian berubah dan kolom yang dibuka kosong, kolom pertama yang berisi hasil dibuka (`seek`). Tautan
+> "Reset filter" di board Desain (desktop) menjadi "Hapus saringan". `.col-tabs` dihapus. Tur (`data-tour` saring/tahap/lainnya) dan Panduan diperbarui. Tanpa perubahan database.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
