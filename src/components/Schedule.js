@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, ExternalLink, SlidersHorizontal } from "lucide-react";
 import { DialogHead, Modal, Pager } from "./ui";
 import { Select } from "./Controls";
-import { ActiveFilters, FilterCheck } from "./FilterSheet";
+import { FilterCheck } from "./FilterSheet";
 import { addDays, dayDiff, inRange, itemSpan, parseYmd, startOfWeek, todayYmd, ymd } from "../lib/schedule";
 
 // Tanda selesai (12 Des 2026, mockup Page 15 nomor 1): yang selesai = hijau muda + centang + teks hijau tua (.done di styles.css).
@@ -299,9 +299,8 @@ function ScheduleSheet({ title, onClose, legend, note, children }) {
 }
 
 // toolbar = kontrol di kiri baris atas (mis. Kelompokkan); kontrol periode selalu di kanan (PeriodBar).
-// HP: toolbar, kedua centang, dan keterangan warna ada di lembar "Atur tampilan"; activeFilters = saringan di dalam toolbar yang sedang
-// aktif ([{ key, label, clear }]) supaya tetap terlihat walau lembarnya tertutup.
-export function Timeline({ activeFilters = [], rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal.", toolbar = null, unit = "baris" }) {
+// HP: toolbar, kedua centang, dan keterangan warna ada di lembar "Atur tampilan".
+export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale = "bulan", emptyText = "Belum ada pekerjaan berjadwal.", toolbar = null, unit = "baris" }) {
   const narrow = useNarrow();
   const [scale, setScale] = useState(() => (narrow ? "minggu" : defaultScale));
   const labelW = narrow ? LABEL_W_NARROW : LABEL_W;
@@ -428,9 +427,6 @@ export function Timeline({ activeFilters = [], rows, labelTitle = "", unschedule
                   Sembunyikan {unit} tanpa jadwal pada periode ini{hideEmpty && hidden ? ` (${hidden})` : ""}
                 </label>
               </>} />
-            {narrow && activeFilters.length > 0 && (
-              <div className="tl-active"><ActiveFilters filters={activeFilters} onClear={() => activeFilters.forEach((f) => f.clear())} text="Saringan aktif" /></div>
-            )}
             <div className="tl-scroll" ref={scrollRef}>
               <div className="tl-grid" style={{ width: labelW + width, "--tl-label-w": `${labelW}px` }}>
                 <div className="tl-row tl-header">

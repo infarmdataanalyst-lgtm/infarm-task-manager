@@ -2568,7 +2568,6 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 @media (min-width: 721px) { .dv-mchk-name { display: none; } }
 
 /* Timeline, Kalender, dan Divisi & tim di HP (22 Des 2026): satu baris periode, sisanya di lembar "Atur tampilan". */
-.tl-active { padding: 8px 12px; border-bottom: 1px solid var(--zinc-100); }
 .tl-sheet .tl-legend-m > span { display: flex; align-items: baseline; }
 .tl-sheet .tl-legend-m i { flex: none; }
 .tl-sheet .tl-legend-m { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; font-size: 13px; color: var(--zinc-700); }
@@ -2614,3 +2613,26 @@ body:has(.trial-panel) { padding-bottom: 260px; }
   .dv-matrix.dv-table td.dv-role-spv { flex: 1 1 100%; max-width: 100%; }
   .toast { width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; }
 }
+
+/* Semua tim di HP (22 Des 2026): baris Saring + tampilan; nama tim, Buka board, dan jumlah per status dipadatkan. */
+.ks-badges { display: contents; }
+@media (max-width: 720px) {
+  .bm-bar { align-items: center; }
+  .bm-field .ks-search { width: 100%; }
+  .bm-bar .ks-view { flex: 1 1 0; min-width: 0; justify-content: space-between; }
+  .ks-count { flex: none; padding-left: 6px; }
+  .ks-section { padding: 14px; gap: 12px; }
+  .ks-head { align-items: flex-start; gap: 8px 10px; }
+  .ks-head > .row:first-child { flex: 1 1 0; min-width: 0; gap: 2px 10px !important; }
+  .ks-head .h-section { font-size: 15px; }
+  .ks-head-act { display: contents; }
+  .ks-head .btn { flex: none; min-height: 40px; }
+  .ks-badges { order: 3; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+  .ks-cols { gap: 8px; }
+  .ks-col { padding: 10px; }
+  .ks-col > .row-between { flex-wrap: nowrap; gap: 4px; }
+  /* Tab board di bawah header sudah dipakai untuk pindah, jadi panah di judul disembunyikan supaya nama tim tidak terpotong (judul tetap bisa diketuk). */
+  .brand-slot .brand-switch { display: none; }
+  .brand-slot .brand-heading-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.2; text-align: left; }
+}
+@media (max-width: 380px) { .app-header:not(.classic) .brand-slot .brand-title, .brand-slot .brand-heading-text { font-size: 13px; } }

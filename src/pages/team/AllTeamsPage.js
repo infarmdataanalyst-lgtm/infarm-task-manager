@@ -11,13 +11,15 @@ import { STATUS } from "../../config";
 import { daysBetween, daysLate, fmtDayShort, fmtShort, isOverdue } from "../../lib/dates";
 import { canSeeDesign, isSpv } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
-import { CalendarView, Timeline } from "../../components/Schedule";
+import { CalendarView, Timeline, useNarrow } from "../../components/Schedule";
+import { ActiveFilters, FilterButton, FilterCheck, FilterField } from "../../components/FilterSheet";
 import { taskItem } from "../../lib/schedule";
 import { scheduleItems } from "../board/BoardSchedule";
 import { boardAccess, columnTint, daysInColumn, GROUPS, groupOf, isSubtaskLate } from "../../data/boardModel";
 
 const STUCK_DAYS = 21;
 const FINISH_DAYS = 30;
+const MODES = [["ringkas", "Ringkas"], ["timeline", "Timeline"], ["kalender", "Kalender"]];
 const COLS = [
   { key: "request", bg: "#f8fafc" },
   { key: "on_progress", bg: "#faf6f1" },
@@ -43,6 +45,11 @@ export default function AllTeamsPage() {
   const attention = attentionPick ?? teamCount > 6;
   const [divFilter, setDivFilter] = useState("");
   const [teamQ, setTeamQ] = useState("");
+  // Saringan Timeline / Kalender; di HP diatur dari tombol Saring yang sama dengan Ringkas.
+  const [groupBy, setGroupBy] = useState("pic");
+  const [teamPick, setTeamPick] = useState("");
+  const [who, setWho] = useState("");
+  const narrow = useNarrow();
 
   const design = useMemo(() => COLS.map((c) => {
     let list = tasks.filter((t) => t.status === c.key);
@@ -73,8 +80,60 @@ export default function AllTeamsPage() {
   const hiddenCalm = matched.length - sections.length;
   const sectionDivs = [...new Set(allSections.map((x) => x.division))];
 
+  // HP (22 Des 2026): satu baris Saring + tampilan; isi lembar Saring mengikuti tampilan yang dibuka.
+  const byWho = mode === "timeline" && groupBy === "pic";
+  const filters = mode === "ringkas" ? [
+    ...(attention ? [{ key: "perhatian", label: "Perlu perhatian", clear: () => setAttention(false) }] : []),
+    ...(divFilter ? [{ key: "divisi", label: divName(divFilter), clear: () => setDivFilter("") }] : []),
+    ...(tq ? [{ key: "cari", label: `"${teamQ.trim()}"`, clear: () => setTeamQ("") }] : []),
+  ] : [
+    ...(teamPick ? [{ key: "tim", label: allSections.find((x) => x.key === teamPick)?.name || "", clear: () => setTeamPick("") }] : []),
+    ...(byWho && who.trim() ? [{ key: "orang", label: `"${who.trim()}"`, clear: () => setWho("") }] : []),
+  ];
+  const clearFilters = () => filters.forEach((f) => f.clear());
+  const divSelect = sectionDivs.length > 1 && (
+    <Select className="select" aria-label="Saring divisi" value={divFilter} onChange={(e) => setDivFilter(e.target.value)}>
+      <option value="">{`Semua divisi (${sectionDivs.length})`}</option>
+      {divisions.filter((d) => sectionDivs.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+    </Select>
+  );
+  const teamSearch = <input className="input ks-search" type="search" placeholder="Cari tim" aria-label="Cari tim" value={teamQ} onChange={(e) => setTeamQ(e.target.value)} />;
+  const teamSelect = allSections.length > 1 && (
+    <Select className="select" aria-label="Saring tim" value={teamPick} onChange={(e) => setTeamPick(e.target.value)}>
+      <option value="">{`Semua tim (${allSections.length})`}</option>
+      {allSections.map((x) => <option key={x.key} value={x.key}>{`${x.divName} › ${x.name}`}</option>)}
+    </Select>
+  );
+  const whoSearch = <input className="input ks-search" type="search" placeholder="Cari orang" aria-label="Cari orang" value={who} onChange={(e) => setWho(e.target.value)} />;
+
   return (
     <>
+      {narrow ? (
+        <div className="bm">
+          <h1 className="sr-only">{scope}: semua tim</h1>
+          <div className="bm-bar">
+            <FilterButton title="Saring tim" filters={filters} onClear={clearFilters} apply={mode === "ringkas" ? `Tampilkan ${sections.length} tim` : "Tampilkan hasil"}>
+              {mode === "ringkas" ? (
+                <>
+                  <FilterCheck checked={attention} onChange={setAttention}>Hanya yang perlu perhatian</FilterCheck>
+                  {divSelect && <FilterField label="Divisi">{divSelect}</FilterField>}
+                  {teamCount > 6 && <FilterField label="Nama tim">{teamSearch}</FilterField>}
+                </>
+              ) : (
+                <>
+                  {teamSelect && <FilterField label="Tim">{teamSelect}</FilterField>}
+                  {byWho && <FilterField label="Orang">{whoSearch}</FilterField>}
+                </>
+              )}
+            </FilterButton>
+            <Select className="select bm-view ks-view" aria-label="Tampilan" value={mode} onChange={(e) => setMode(e.target.value)}>
+              {MODES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+            <span className="small muted ks-count">{`${teamCount} tim`}</span>
+          </div>
+          <ActiveFilters filters={filters} onClear={clearFilters} text={mode === "ringkas" ? `Menampilkan ${sections.length} dari ${teamCount} tim` : "Saringan aktif"} />
+        </div>
+      ) : (
       <div className="pd-title-row">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page div-team" style={{ margin: 0 }}>{scope} <span className="sep" aria-hidden="true">|</span> Semua tim</h1>
@@ -82,34 +141,31 @@ export default function AllTeamsPage() {
         </div>
         <span className="row" style={{ gap: 8 }}>
           <span className="segmented" role="group" aria-label="Tampilan">
-            {[["ringkas", "Ringkas"], ["timeline", "Timeline"], ["kalender", "Kalender"]].map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
+            {MODES.map(([k, l]) => <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)}>{l}</button>)}
           </span>
         </span>
       </div>
+      )}
       {mode !== "ringkas" ? (
         <TeamsSchedule mode={mode} boards={boards.filter((b) => b.kind !== "desain" && boardAccess(b, member))} cards={cards} tasks={showDesign ? tasks : []}
-          designBoard={showDesign ? boards.find((b) => b.slug === "desain") : null} divisions={divisions} allMembers={allMembers} colorOf={colorOf} />
+          designBoard={showDesign ? boards.find((b) => b.slug === "desain") : null} divisions={divisions} allMembers={allMembers} colorOf={colorOf}
+          groupBy={groupBy} setGroupBy={setGroupBy} teamPick={narrow || mode === "timeline" ? teamPick : ""} who={byWho ? who : ""} tools={narrow ? null : <>{teamSelect}{byWho && whoSearch}</>} />
       ) : (
       <>
       {/* 12 Des 2026 (mockup Page 12): saringan khusus Ringkas di baris kedua kiri (setara Kelompokkan di Timeline), supaya baris judul tidak berubah. */}
-      <div className="tl-toolbar">
+      {!narrow && <div className="tl-toolbar">
         <div className="row tl-toolbar-left" style={{ gap: 8 }}>
           <button type="button" className={`btn ${attention ? "btn-secondary" : "btn-neutral"}`} data-tour="perhatian" aria-pressed={attention} onClick={() => setAttention(!attention)}
             style={attention ? { color: "#c2410c", borderColor: "#c2410c" } : undefined}>
             Hanya yang perlu perhatian
           </button>
-          {sectionDivs.length > 1 && (
-            <Select className="select" aria-label="Saring divisi" value={divFilter} onChange={(e) => setDivFilter(e.target.value)}>
-              <option value="">Semua divisi ({sectionDivs.length})</option>
-              {divisions.filter((d) => sectionDivs.includes(d.id)).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </Select>
-          )}
-          {teamCount > 6 && <input className="input ks-search" type="search" placeholder="Cari tim" aria-label="Cari tim" value={teamQ} onChange={(e) => setTeamQ(e.target.value)} />}
+          {divSelect}
+          {teamCount > 6 && teamSearch}
         </div>
         <div className="row tl-toolbar-right">
           <span className="small muted">{teamCount} tim</span>
         </div>
-      </div>
+      </div>}
 
       {sections.map((sec) => (
         <React.Fragment key={sec.key}>
@@ -133,7 +189,7 @@ export default function AllTeamsPage() {
             <h2 id="ks-desain" className="h-section div-team" style={{ margin: 0 }}>Marketing <span className="sep" aria-hidden="true">|</span> Desain</h2>
             <span className="small muted">{active} task aktif · {late} terlambat</span>
           </span>
-          <Link to="/tim" className="btn btn-secondary btn-sm">Buka board Desain</Link>
+          <Link to="/tim" className="btn btn-secondary btn-sm">Buka board{narrow ? "" : " Desain"}</Link>
         </div>
         <div className="ks-cols">
           {design.map((c) => (
@@ -162,6 +218,8 @@ export default function AllTeamsPage() {
   function boardSection(b) {
         const open = cards.filter((c) => c.boardId === b.id && !c.closed);
         const needs = needsOf(b);
+        // HP: saat hanya yang perlu perhatian, kolom tanpa hasil disembunyikan supaya kartunya langsung terlihat tanpa digeser.
+        const cols = narrow && attention ? b.columns.filter((col) => open.some((c) => c.columnId === col.id && needs(c))) : b.columns;
         const late = open.reduce((n, c) => n + c.subtasks.filter(isSubtaskLate).length, 0);
         return (
           <section key={b.id} className="card card-pad-lg ks-section" aria-labelledby={`ks-${b.slug}`}>
@@ -170,13 +228,15 @@ export default function AllTeamsPage() {
                 <h2 id={`ks-${b.slug}`} className="h-section div-team" style={{ margin: 0 }}>{divisions.find((d) => d.id === b.divisionId)?.name} <span className="sep" aria-hidden="true">|</span> {b.name.replace(/^Tim /, "")}</h2>
                 <span className="small muted">{b.columns.length} kolom · {open.length} kartu{late ? ` · ${late} subtask terlambat` : ""}</span>
               </span>
-              <span className="row" style={{ gap: 6 }}>
+              <span className="row ks-head-act" style={{ gap: 6 }}>
+                <span className="ks-badges">
                 {["belum", "berjalan", "tertahan"].map((g) => <span key={g} className="cond-badge" style={{ background: "#fff", border: `1px solid ${GROUPS[g].dot}`, color: GROUPS[g].dot }}>{GROUPS[g].label} {open.filter((c) => groupOf(b, c) === g).length}</span>)}
+                </span>
                 <Link to={`/tim/board/${b.slug}`} className="btn btn-secondary btn-sm">Buka board</Link>
               </span>
             </div>
-            <div className="ks-cols" style={{ gridTemplateColumns: `repeat(${b.columns.length}, minmax(130px, 1fr))`, overflowX: "auto" }}>
-              {b.columns.map((col, i) => {
+            <div className="ks-cols" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(130px, 1fr))`, overflowX: "auto" }}>
+              {cols.map((col, i) => {
                 const list = open.filter((c) => c.columnId === col.id && (!attention || needs(c))).sort((x, y) => daysInColumn(y, now) - daysInColumn(x, now));
                 return (
                   <div key={col.id} className="ks-col" style={{ background: columnTint(col, i) }}>
@@ -199,11 +259,8 @@ export default function AllTeamsPage() {
 
 // Timeline / Kalender semua tim yang boleh dilihat (SPV: divisinya; Direksi/Admin: semua). Mockup Page 2 nomor 24 dan 26.
 const TEAM_COLORS = ["#00843b", "#0e7490", "#b45309", "#7c3aed", "#be185d", "#4d7c0f"];
-function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, allMembers, colorOf }) {
-  const [groupBy, setGroupBy] = useState("pic");
-  // Banyak orang (16.7): saring tim + cari orang; Timeline sudah 10 baris per halaman.
-  const [teamPick, setTeamPick] = useState("");
-  const [who, setWho] = useState("");
+function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, allMembers, colorOf, groupBy, setGroupBy, teamPick, who, tools }) {
+  // Banyak orang (16.7): saring tim + cari orang (tools, dari halaman); Timeline sudah 10 baris per halaman.
   const allTeams = [
     ...(designBoard ? [{ key: "desain", name: "Desain", division: designBoard.divisionId, members: designBoard.members, items: tasks.filter((t) => t.dueDate && t.status !== "finish").map((t) => taskItem(t, colorOf(t.pic))) }] : []),
     ...boards.map((b) => ({ key: b.slug, name: b.name.replace(/^Tim /, ""), division: b.divisionId, members: b.members, items: scheduleItems(b, cards.filter((c) => c.boardId === b.id), colorOf).filter((it) => !it.done) })),
@@ -236,18 +293,8 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
         <button type="button" aria-pressed={groupBy === "pic"} onClick={() => setGroupBy("pic")}>Tim › PIC</button>
         <button type="button" aria-pressed={groupBy === "tim"} onClick={() => setGroupBy("tim")}>Tim</button>
       </span>
-      {allTeams.length > 1 && (
-        <Select className="select" aria-label="Saring tim" value={teamPick} onChange={(e) => setTeamPick(e.target.value)}>
-          <option value="">Semua tim ({allTeams.length})</option>
-          {allTeams.map((t) => <option key={t.key} value={t.key}>{divName(t.division)} › {t.name}</option>)}
-        </Select>
-      )}
-      {groupBy === "pic" && <input className="input ks-search" type="search" placeholder="Cari orang" aria-label="Cari orang" value={who} onChange={(e) => setWho(e.target.value)} />}
+      {tools}
     </>
   );
-  const activeFilters = [
-    ...(teamPick ? [{ key: "tim", label: allTeams.find((t) => t.key === teamPick)?.name || "", clear: () => setTeamPick("") }] : []),
-    ...(who.trim() ? [{ key: "orang", label: `"${who.trim()}"`, clear: () => setWho("") }] : []),
-  ];
-  return <Timeline rows={rows} toolbar={toolbar} activeFilters={activeFilters} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;
+  return <Timeline rows={rows} toolbar={toolbar} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;
 }
