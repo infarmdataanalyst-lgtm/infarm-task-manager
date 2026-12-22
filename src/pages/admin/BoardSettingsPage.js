@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Avatar, Modal, useAction, LoadError, LoadingState } from "../../components/ui";
+import { useNarrow } from "../../components/Schedule";
 import { useBoards } from "../../data/useBoards";
 import { GROUPS, openWorkOf, removedMessage } from "../../data/boardModel";
 import { deleteBoard, saveColumns, setBoardMember, updateBoard } from "../../data/boardStore";
@@ -198,6 +199,7 @@ function FeaturesSection({ board, run, busy }) {
 }
 
 export default function BoardSettingsPage() {
+  const narrow = useNarrow();
   const { slug } = useParams();
   const { member, allMembers, colorOf, showToast } = useOutletContext();
   const { divisions: allDivisions, boards: allBoards, cards, loading, error, retry } = useBoards();
@@ -236,12 +238,12 @@ export default function BoardSettingsPage() {
   return (
     <>
       {error && <LoadError title="Data gagal dimuat" message={error} onRetry={retry} />}
-      <div className="pd-title-row">
+      <div className="pd-title-row hp-title keep-sub">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Atur board</h1>
           <p className="small muted" style={{ margin: 0 }}>{division?.name} › {board.name.replace(/^Tim /, "")} · perubahan langsung berlaku untuk semua orang di board ini.</p>
         </div>
-        <span className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+        <span className="row ab-pick-row" style={{ gap: 8, flexWrap: "nowrap" }}>
           <label className="sr-only" htmlFor="ab-pick">Pilih board</label>
           <Select id="ab-pick" className="select" value={board.slug} onChange={(e) => navigate(`/tim/atur-board/${e.target.value}${params.get("bagian") ? `?bagian=${params.get("bagian")}` : ""}`)}>
             {divisions.map((d) => {
@@ -255,13 +257,20 @@ export default function BoardSettingsPage() {
 
       {/* 21.20 (16 Des 2026): satu bagian per tab (dulu semua bertumpuk di dua kolom dan meluap 22px di layar 1440px);
           panel kanan merangkum tab lain supaya pengaturan board tetap terlihat dalam satu layar. */}
+      {/* HP (22 Des 2026): bagian dipilih lewat dropdown supaya enam tab tidak perlu digeser; board Desain hanya punya satu bagian. */}
+      {narrow ? (tabs.length > 1 && (
+        <Select className="select hp-section" aria-label="Bagian pengaturan board" value={tab} onChange={(e) => setTab(e.target.value)}>
+          {tabs.map(([k, l]) => <option key={k} value={k}>{`Bagian: ${l}`}</option>)}
+        </Select>
+      )) : (
       <nav className="ul-tabs" role="tablist" aria-label="Bagian pengaturan board">
         {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{l}</button>)}
       </nav>
+      )}
       <div className="ab-layout">
         <div className="stack-lg" style={{ minWidth: 0 }} role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>
           {legacy && tab === "anggota" && (
-            <p className="small muted" style={{ margin: 0 }}>Kolom Desain tetap (Request → On Progress → Delay → Finish) dengan form request publik dan waktu kerja. Yang diatur di sini: anggota Tim Desain (pilihan PIC) dan tamu. <Link to="/tim">Buka board Desain</Link></p>
+            <p className="small muted" style={{ margin: 0 }}>Kolom Desain tetap (Request → On Progress → Delay → Finish) dengan form request publik dan waktu kerja. Yang diatur di sini: anggota Tim Desain (pilihan PIC) dan tamu.{!narrow && <> <Link to="/tim">Buka board Desain</Link></>}</p>
           )}
           {tab === "info" && <InfoSection board={board} divisions={divisions} run={run} busy={busy} />}
           {tab === "kolom" && <ColumnsSection board={board} cards={cards} run={run} busy={busy} />}
@@ -277,7 +286,7 @@ export default function BoardSettingsPage() {
             </section>
           )}
         </div>
-        {!legacy && (
+        {!legacy && !narrow && (
           <aside className="card card-pad-lg ab-summary" aria-labelledby="ab-sum">
             <h2 id="ab-sum" className="h-section" style={{ margin: 0 }}>Yang diatur di tab lain</h2>
             {summary.filter(([k]) => k !== tab).map(([k, l, v]) => (

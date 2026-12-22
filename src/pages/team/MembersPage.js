@@ -10,6 +10,8 @@ import { Avatar, Modal, Pager, useAction, useConfirm } from "../../components/ui
 import { ROLE_ORDER, roleLabel, withAccess } from "../../lib/roles";
 import { useBoards } from "../../data/useBoards";
 import { Select } from "../../components/Controls";
+import { useNarrow } from "../../components/Schedule";
+import { ActiveFilters, FilterButton, FilterCheck, FilterField } from "../../components/FilterSheet";
 
 // Dipanggil sebagai fungsi (bukan komponen <RoleOptions />): Select membaca <option> langsung dari children-nya.
 function roleOptions() {
@@ -125,19 +127,60 @@ export default function MembersPage() {
   const activeTasks = (name) => tasks.filter((t) => t.pic === name && t.status !== "finish").length;
 
   const [adding, setAdding] = useState(false);
+  // HP (22 Des 2026): baris Saring + Tambah anggota, lalu kotak cari; peran, divisi, dan status ada di lembar Saring.
+  const narrow = useNarrow();
+  const mobileFilters = [
+    filter.role && { key: "role", label: `Peran: ${roleLabel(filter.role)}`, clear: () => setF({ role: "" }) },
+    filter.div && { key: "div", label: `Divisi: ${divisions.find((d) => d.id === filter.div)?.name || ""}`, clear: () => setF({ div: "" }) },
+    filter.status && { key: "status", label: filter.status === "aktif" ? "Aktif" : "Nonaktif", clear: () => setF({ status: "" }) },
+    filter.unset && { key: "unset", label: "Belum masuk tim", clear: () => setF({ unset: false }) },
+  ].filter(Boolean);
+  const clearMobile = () => setF({ role: "", div: "", status: "", unset: false });
   return (
     <>
       {confirmEl}
       {/* 21.18 (16 Des 2026): judul + Tambah anggota di kanan atas (dialog); saringan sebaris dengan ringkasan jumlah per peran;
           tabel berkolom tetap Orang · Peran · Tim · Status; aktif/nonaktif lewat tautan, bukan centang yang mudah tersentuh. */}
-      <div className="pd-title-row">
+      <div className="pd-title-row hp-title">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Anggota</h1>
           <p className="small muted" style={{ margin: 0 }}>Hanya email di daftar ini yang bisa masuk. Peran menentukan akses; tim diatur di <Link to="/tim/divisi">Divisi &amp; tim</Link>.</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Tambah anggota</button>
+        {!narrow && <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Tambah anggota</button>}
       </div>
 
+      {narrow ? (
+        <div className="bm">
+          <div className="bm-bar">
+            <FilterButton title="Saring anggota" filters={mobileFilters} onClear={clearMobile} apply={`Tampilkan ${filtered.length} orang`}>
+              <FilterField label="Peran">
+                <Select className="select" aria-label="Saring peran" value={filter.role} onChange={(e) => setF({ role: e.target.value })}>
+                  <option value="">Semua peran</option>
+                  {ROLE_ORDER.map((r) => <option key={r} value={r}>{`${roleLabel(r)} (${allMembers.filter((m) => m.role === r).length})`}</option>)}
+                </Select>
+              </FilterField>
+              <FilterField label="Divisi">
+                <Select className="select" aria-label="Saring divisi" value={filter.div} onChange={(e) => setF({ div: e.target.value })}>
+                  <option value="">Semua divisi</option>
+                  {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                </Select>
+              </FilterField>
+              <FilterField label="Status">
+                <Select className="select" aria-label="Saring status" value={filter.status} onChange={(e) => setF({ status: e.target.value })}>
+                  <option value="">Semua status</option>
+                  <option value="aktif">Aktif</option>
+                  <option value="nonaktif">Nonaktif</option>
+                </Select>
+              </FilterField>
+              {(unsetCount > 0 || filter.unset) && <FilterCheck checked={filter.unset} onChange={(v) => setF({ unset: v })}>Hanya yang belum masuk tim ({unsetCount})</FilterCheck>}
+            </FilterButton>
+            <span className="bm-primary"><button type="button" className="btn btn-primary" data-tour="tambah-anggota" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> <span className="bm-ellipsis">Tambah anggota</span></button></span>
+          </div>
+          <input className="input" type="search" placeholder="Cari nama atau email" aria-label="Cari anggota" value={filter.q} onChange={(e) => setF({ q: e.target.value })} />
+          <ActiveFilters filters={mobileFilters} onClear={clearMobile} text={`Menampilkan ${filtered.length} dari ${allMembers.length} orang`} />
+          {unsetCount > 0 && !filter.unset && <button type="button" className="link-plain warn bm-hint" onClick={() => setF({ unset: true })}>{unsetCount} belum masuk tim</button>}
+        </div>
+      ) : (
       <div className="member-filter">
         <input className="input" type="search" placeholder="Cari nama atau email" aria-label="Cari anggota" value={filter.q} onChange={(e) => setF({ q: e.target.value })} />
         <Select className="select" aria-label="Saring peran" value={filter.role} onChange={(e) => setF({ role: e.target.value })}>
@@ -162,6 +205,7 @@ export default function MembersPage() {
           {unsetCount > 0 && <> · <button type="button" className={`link-plain warn ${filter.unset ? "on" : ""}`} aria-pressed={filter.unset} onClick={() => setF({ unset: !filter.unset })}>{unsetCount} belum masuk tim</button></>}
         </span>
       </div>
+      )}
 
       <section className="card member-table" aria-label="Daftar anggota">
         <div className="mbr-row mbr-head" aria-hidden="true"><span>Orang</span><span>Peran</span><span>Tim</span><span>Status</span><span /></div>

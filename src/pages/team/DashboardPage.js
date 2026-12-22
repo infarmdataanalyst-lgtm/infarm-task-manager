@@ -7,6 +7,7 @@
 // tombol Kartu | Peta diingat per akun, HP selalu Kartu; hanya SPV/Direksi/Admin), dan Perlu perhatian (5 teratas).
 // Klik tim = ringkasan tim (/tim/dashboard/:tim); klik orang = profil (/tim/dashboard/orang/:nama).
 
+import { Select } from "../../components/Controls";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useOutletContext, useSearchParams } from "react-router-dom";
 import { Pager, useNow } from "../../components/ui";
@@ -116,6 +117,29 @@ export function PeriodControl({ period }) {
           <CalendarDays size={15} aria-hidden="true" /> {period.custom ? rangeLabel(period.cmp.current) : "Pilih tanggal"}
         </button>
       </div>
+      {open && (
+        <RangePanel
+          initial={period.custom ? { from: period.dari, to: period.sampai } : rangePresets()[0]}
+          onApply={(from, to) => { period.setRange(from, to); setOpen(false); }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+// Periode sebagai dropdown untuk HP (22 Des 2026, dipakai Audit): Minggu ini, Bulan ini, atau pilih tanggal (panel yang sama).
+export function PeriodSelect({ period }) {
+  const [open, setOpen] = useState(false);
+  const pick = (v) => (v === "tanggal" ? setOpen(true) : v !== "rentang" && period.setPeriod(v));
+  return (
+    <>
+      <Select className="select bm-period" aria-label="Periode" value={period.custom ? "rentang" : period.periodKey} onChange={(e) => pick(e.target.value)}>
+        <option value="this_week">Minggu ini</option>
+        <option value="this_month">Bulan ini</option>
+        {period.custom && <option value="rentang">{rangeLabel(period.cmp.current).replace(` ${new Date().getFullYear()}`, "")}</option>}
+        <option value="tanggal">{period.custom ? "Ganti tanggal…" : "Pilih tanggal…"}</option>
+      </Select>
       {open && (
         <RangePanel
           initial={period.custom ? { from: period.dari, to: period.sampai } : rangePresets()[0]}

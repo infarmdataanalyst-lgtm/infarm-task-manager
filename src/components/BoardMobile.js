@@ -6,9 +6,10 @@
 // Desktop tidak memakai komponen ini.
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ListFilter, MoreHorizontal, X } from "lucide-react";
+import { Check, ChevronDown, MoreHorizontal } from "lucide-react";
 import { DialogHead, Modal } from "./ui";
 import { Select } from "./Controls";
+import { ActiveFilters, FilterButton } from "./FilterSheet";
 
 const GAP = 6;
 
@@ -88,12 +89,8 @@ function StageRow({ stages, active, onPick }) {
   );
 }
 
-// Satu isian saringan (judul + kontrol) di lembar Saring.
-export const FilterField = ({ label, children }) => <div className="bm-field"><span className="bm-field-label">{label}</span>{children}</div>;
-
 // stages: null bila tampilan bukan Board. filters: [{ key, label, clear }]. filterKey berubah = saringan/pencarian berubah.
 export default function BoardMobile({ views, view, onView, primary, more, filters, onClear, shown, total, unit, stages, active, onPick, filterKey, children }) {
-  const [sheet, setSheet] = useState(false);
   const [menu, setMenu] = useState(false);
 
   // Setelah saringan atau pencarian berubah: bila kolom yang dibuka kosong, buka kolom pertama yang berisi hasil
@@ -113,9 +110,7 @@ export default function BoardMobile({ views, view, onView, primary, more, filter
   return (
     <div className="bm">
       <div className="bm-bar">
-        <button type="button" className={`btn btn-secondary bm-filter ${filters.length ? "on" : ""}`} data-tour="saring" aria-haspopup="dialog" onClick={() => setSheet(true)}>
-          <ListFilter size={16} aria-hidden="true" /> Saring{filters.length > 0 && <span className="bm-badge" aria-label={`${filters.length} saringan aktif`}>{filters.length}</span>}
-        </button>
+        <FilterButton title={`Saring ${unit}`} filters={filters} onClear={onClear} apply={`Tampilkan ${shown} ${unit}`}>{children}</FilterButton>
         <Select className="select bm-view" aria-label="Tampilan" value={view} onChange={(e) => onView(e.target.value)}>
           {views.map((v) => <option key={v.key} value={v.key}>{v.label}</option>)}
         </Select>
@@ -123,30 +118,10 @@ export default function BoardMobile({ views, view, onView, primary, more, filter
         <button type="button" className="btn btn-secondary bm-dots" data-tour="lainnya" aria-label="Lainnya" aria-haspopup="dialog" onClick={() => setMenu(true)}><MoreHorizontal size={18} aria-hidden="true" /></button>
       </div>
 
-      {filters.length > 0 && (
-        <div className="bm-active" role="status">
-          <span className="muted">Menampilkan {shown} dari {total} {unit}</span>
-          <button type="button" className="btn btn-text bm-clear" onClick={onClear}>Hapus saringan</button>
-          <span className="bm-active-chips">
-            {filters.map((f) => (
-              <button key={f.key} type="button" className="tag bd-filter-chip" aria-label={`Lepas saringan ${f.label}`} onClick={f.clear}>{f.label} <X size={13} aria-hidden="true" /></button>
-            ))}
-          </span>
-        </div>
-      )}
+      <ActiveFilters filters={filters} onClear={onClear} text={`Menampilkan ${shown} dari ${total} ${unit}`} />
 
       {stages && <StageRow stages={stages.map((s) => ({ ...s, unit }))} active={active} onPick={pick} />}
 
-      {sheet && (
-        <Modal labelledBy="bm-filter-title" className="dlg" onClose={() => setSheet(false)}>
-          <DialogHead id="bm-filter-title" title={`Saring ${unit}`} onClose={() => setSheet(false)} />
-          <div className="dlg-body">{children}</div>
-          <div className="modal-actions dlg-foot bm-foot">
-            <button type="button" className="btn btn-secondary" disabled={!filters.length} onClick={onClear}>Hapus saringan</button>
-            <button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Tampilkan {shown} {unit}</button>
-          </div>
-        </Modal>
-      )}
       {menu && (
         <Modal labelledBy="bm-menu-title" className="dlg" onClose={() => setMenu(false)}>
           <DialogHead id="bm-menu-title" title="Lainnya" onClose={() => setMenu(false)} />

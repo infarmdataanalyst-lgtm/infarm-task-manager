@@ -228,6 +228,7 @@ const SECTIONS = [
           items={[
             "Pekerjaan dikelompokkan: Terlambat, Hari ini, 7 hari ke depan, Nanti, dan Tanpa deadline. Tiap kelompok menampilkan 10 baris lalu Tampilkan N lainnya. Bila tugas lebih dari 30, kelompok Nanti dan Tanpa deadline dilipat; klik judul kelompok untuk membuka atau melipatnya (pilihan ini diingat).",
             "Kotak Cari di tugas saya menyaring judul, tim, dan tahap.",
+            "Di HP, baris pertama berisi Saring (tim, cari, Kelompokkan), pilihan Daftar atau Kalender, dan Tugas pribadi. Baris kedua: Semua, Hari ini, Minggu ini, Terlambat.",
             "Baris alat selalu sama: di kiri Daftar | Kalender dan pilihan tim (Semua tim saya atau satu tim, termasuk Pribadi); di kanan kontrol tampilan itu. Di Daftar: saring Semua, Hari ini, Minggu ini, atau Terlambat, lalu Kelompokkan. Di Kalender: Minggu | Bulan, Hari ini, dan ‹ periode ›. Bila Anda anggota beberapa tim, setiap baris punya label warna tim. Semua kelompok ada dalam satu kartu dengan judul kolom Tugas, Tim, Tahap sekarang, dan Deadline; kelompok yang kosong tetap tertulis (mis. Hari ini · tidak ada) supaya jelas memang kosong. Klik tugas membuka pop-up di halaman ini; tautan \"Buka di board\" membuka board timnya.",
             "Pilih tampilan Daftar atau Kalender. Kalender memakai warna tim supaya pembagian tugas antartim mudah dibedakan.",
             "Centang subtask langsung dari daftar untuk menandainya selesai. Subtask di tahap yang belum dicapai kartunya diberi keterangan Bisa dicentang saat kartu di tahap X; subtask di tahap yang sudah dilewati tetap bisa dicentang.",
@@ -474,6 +475,7 @@ const SECTIONS = [
             "Anggota baru: tombol Anggota baru membuka dialog; isi Gmail dan nama, lalu centang tim. Akun baru otomatis berperan Anggota. SPV hanya bisa menambah Anggota.",
             "Atur tim seseorang lewat tabel orang: satu kolom centang per tim. Daftar orang punya kotak cari dan dibagi 20 orang per halaman. Penjelasan peran ada di bagian Peran dan hak akses di panduan ini.",
             "Mengeluarkan orang dari tim tidak mengganti PIC kartu dan subtask yang sedang ia pegang. Pesan setelah dikeluarkan menyebut berapa kartu dan subtask yang masih memakai namanya; ganti PIC-nya di board. Di Dashboard › tim › Pekerjaan per orang, namanya ditandai \"bukan anggota tim\" sampai PIC-nya diganti.",
+            "Di HP, divisi dipilih dari dropdown di atas, dan tim setiap orang tampil sebagai tombol centang bernama tim.",
             "Nonaktifkan akun yang tidak dipakai. Akun nonaktif tidak bisa masuk, tetapi pekerjaannya tetap ada. Aktifkan lagi kapan saja.",
           ]}
         />
@@ -484,7 +486,7 @@ const SECTIONS = [
     id: "atur-board", title: "Admin divisi: Atur board", roles: ["spv", "admin"],
     body: (
       <>
-        <p>Menu Admin → Atur board, lalu pilih board. Pengaturan dibagi per tab: Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board; panel di kanan merangkum isi tab lain (klik untuk membukanya). Perubahan langsung berlaku untuk semua orang di board itu.</p>
+        <p>Menu Admin → Atur board, lalu pilih board. Pengaturan dibagi per tab: Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board; panel di kanan merangkum isi tab lain (klik untuk membukanya). Di HP, bagian itu dipilih dari dropdown Bagian. Perubahan langsung berlaku untuk semua orang di board itu.</p>
         <Points
           items={[
             "Info board: nama, deskripsi, divisi, dan sebutan kartu (mis. Produk). Sebutan kartu sekaligus menjadi nama tombol tambah kartu di board, dan judul dialognya Produk baru.",
@@ -506,6 +508,7 @@ const SECTIONS = [
     body: (
       <>
         <p><strong>Anggota</strong> (hanya Admin): tabel Orang · Peran · Tim · Status. Tombol Tambah anggota di kanan atas membuka dialog (Gmail, nama, peran). Ubah peran dari pilihan di tiap baris; Nonaktifkan dan Aktifkan berupa tautan di ujung baris. Keduanya meminta konfirmasi yang menyebut akibatnya sebelum disimpan; hapus hanya untuk akun nonaktif. Kolom Tim menulis tim akun itu (mis. "Marketing › Desain" atau "SPV divisi Product Development"); tulisan oranye berarti akun itu belum masuk tim atau belum menjadi SPV divisi mana pun. Nama bisa diganti lewat ikon pensil di samping nama: PIC task, pengerja checklist, PIC kartu, dan PIC subtask yang memakai nama lama ikut diganti (riwayat dan komentar lama tetap). Setiap akun harus punya nama yang berbeda. Database selalu menyisakan minimal satu Admin aktif. Di atas daftar ada kotak cari, saringan peran, divisi, dan status; di kanannya jumlah per peran dan Belum masuk tim (klik untuk menyaring). Daftar dibagi 20 orang per halaman.</p>
+        <p>Di HP, saringan peran, divisi, dan status di Anggota serta divisi, tim, aksi, pelaku, dan penanda di Audit ada di satu tombol Saring. Angka di tombol adalah jumlah saringan yang aktif; Hapus saringan melepas semuanya. Periode Audit dipilih dari dropdown di sampingnya.</p>
         <p><strong>Audit</strong> (Admin dan Direksi untuk semua divisi, Direksi lihat saja; SPV untuk divisinya) punya tiga tab:</p>
         <ul>
           <li><strong>Pekerjaan</strong>: semua perubahan task Desain dan kartu semua board (termasuk subtask dan tugas pribadi yang boleh dilihat). Saring dengan kotak cari (judul atau pelaku), divisi, tim, jenis aksi, dan periode (Minggu ini, Bulan ini, Pilih tanggal). Perubahan bertanda <strong>Perlu dicek</strong> (tulisan oranye tua dengan ikon): deadline/target dimundurkan setelah lewat, dihapus oleh orang yang bukan PIC, selesai lalu dibuka lagi 3 kali atau lebih dalam 30 hari, atau diubah di luar jam kerja. Ini penanda, bukan tuduhan. Klik baris untuk membuka task atau kartunya. Export CSV (kanan atas, di samping periode) mengikuti saringan.</li>

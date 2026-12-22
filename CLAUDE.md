@@ -474,6 +474,11 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > dan board tim; baris 3 = **tahap dalam satu baris tanpa digeser** (`fitStages()`: sebanyak yang muat, tahap terpilih selalu ikut, sisanya di tombol "+N" yang membuka daftar Pilih tahap), lalu nama tahap + jumlahnya. Penyebab laporan
 > "On Progress ada 1 tetapi tidak muncul": kartu angka hanya menyaring, kolom yang dibuka tetap Request. Kini bila saringan/pencarian berubah dan kolom yang dibuka kosong, kolom pertama yang berisi hasil dibuka (`seek`). Tautan
 > "Reset filter" di board Desain (desktop) menjadi "Hapus saringan". `.col-tabs` dihapus. Tur (`data-tour` saring/tahap/lainnya) dan Panduan diperbarui. Tanpa perubahan database.
+> **22 Des 2026 siang, pola Saring di halaman lain (permintaan pemilik proyek):** hanya ≤ 720px (`useNarrow()`), desktop tidak berubah. Bagian bersama dipindah ke **`src/components/FilterSheet.js`** (`FilterButton`, `ActiveFilters`,
+> `FilterField`, `FilterCheck`; juga dipakai `BoardMobile`). (1) Judul halaman tidak diulang di bawah header (`.hp-title`). (2) **Tugas saya**: Saring (tim, cari, Kelompokkan) · Daftar/Kalender · Tugas pribadi, lalu waktu (`.bm-seg`) satu baris;
+> baris tugas = judul + deadline, tim · tahap sebaris. (3) **Anggota**: Saring (peran + jumlah, divisi, status, belum masuk tim) · Tambah anggota, lalu cari; baris orang dipadatkan. (4) **Divisi & tim**: divisi = dropdown "Pilih divisi" (bukan
+> deretan digeser), centang tim = tombol bernama (`.ad-mchk`). (5) **Atur board**: bagian = dropdown "Bagian: …", panel ringkasan tidak tampil, baris Kolom disusun ulang (panah tidak menimpa nama). (6) **Audit**: Saring · periode (`PeriodSelect` di
+> `DashboardPage.js`) · Export CSV, lalu cari; baris perubahan dipadatkan. `--zinc-400` kini didefinisikan (dulu tidak ada, sehingga kotak abu "Pribadi"/"Nonaktif" dan lingkaran pilihan tidak terlihat). Tur, `trial.js`, dan Panduan diperbarui. Tanpa perubahan database.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

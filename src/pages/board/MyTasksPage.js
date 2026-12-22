@@ -9,7 +9,8 @@ import { daysBetween, fmtDayShort, parseDay, today } from "../../lib/dates";
 import { useBoards } from "../../data/useBoards";
 import { isSpv, myTeams } from "../../lib/roles";
 import { ymd } from "../../lib/schedule";
-import { CalendarView } from "../../components/Schedule";
+import { CalendarView, useNarrow } from "../../components/Schedule";
+import { ActiveFilters, FilterButton, FilterField } from "../../components/FilterSheet";
 import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
 import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, helpStatusText, privatePlaces, subtaskStage } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
@@ -168,6 +169,42 @@ export default function MyTasksPage() {
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
     : [...new Set(shown.map((it) => it.board))].map((b) => ({ key: b, label: b, items: shown.filter((it) => it.board === b) }));
   const lateN = items.filter(inTeamFilter).filter((it) => bucket(it.due) === "telat").length;
+  // HP (22 Des 2026): satu baris Saring · tampilan · Tugas pribadi; tim, cari, dan Kelompokkan ada di lembar Saring.
+  const narrow = useNarrow();
+  const mobileFilters = [
+    team !== "semua" && { key: "team", label: `Tim: ${teamOf(team)?.name || team}`, clear: () => setTeam("semua") },
+    needle && { key: "q", label: `Cari: ${search.trim()}`, clear: () => setSearch("") },
+  ].filter(Boolean);
+  const clearMobile = () => { setTeam("semua"); setSearch(""); };
+  const mobileBar = narrow && (
+    <div className="bm">
+      <div className="bm-bar">
+        <FilterButton title="Saring tugas" filters={mobileFilters} onClear={clearMobile} apply={`Tampilkan ${mode === "kalender" ? items.filter(inTeamFilter).length : shown.length} tugas`}>
+          <FilterField label="Tim">
+            <Select className="select" aria-label="Saring tim" value={team} onChange={(e) => setTeam(e.target.value)}>
+              <option value="semua">{`${allLabel} (${items.length})`}</option>
+              {teamList.map((t) => <option key={t.slug} value={t.slug}>{`${t.name} (${items.filter((it) => it.slug === t.slug).length})`}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Cari"><input className="input" type="search" placeholder="Cari di tugas saya" aria-label="Cari di tugas saya" value={search} onChange={(e) => setSearch(e.target.value)} /></FilterField>
+          {mode === "daftar" && (
+            <FilterField label="Kelompokkan">
+              <Select className="select" aria-label="Kelompokkan" value={groupBy} onChange={(e) => setGroupBy(e.target.value)}><option value="deadline">Deadline</option><option value="board">Tim</option></Select>
+            </FilterField>
+          )}
+        </FilterButton>
+        <Select className="select bm-view" aria-label="Tampilan" value={mode} onChange={(e) => setMode(e.target.value)}><option value="daftar">Daftar</option><option value="kalender">Kalender</option></Select>
+        <span className="bm-primary mt-actions"><button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> <span className="bm-ellipsis">Tugas pribadi</span></button></span>
+      </div>
+      <ActiveFilters filters={mobileFilters} onClear={clearMobile} text={`Menampilkan ${items.filter(inTeamFilter).length} dari ${items.length} tugas`} />
+      {mode === "daftar" && (
+        <div className="segmented bm-seg" role="group" aria-label="Saring waktu">
+          {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}{k === "telat" && lateN > 0 && <span className="bm-n">{lateN}</span>}</button>)}
+        </div>
+      )}
+    </div>
+  );
+
   // Kiri baris alat: sama persis di Daftar dan Kalender (posisi tidak berubah saat berganti tampilan).
   const toolbarLeft = (
     <>
@@ -187,22 +224,26 @@ export default function MyTasksPage() {
     <>
       {/* Tata letak tetap (12 Des 2026, mockup Page 12 nomor 12.2): tombol aksi selalu dua di kanan atas; baris alat selalu ada dengan
           Daftar | Kalender + saringan tim di kiri, kontrol khusus tampilan di kanan. Tidak ada tombol yang muncul/hilang menggeser tombol lain. */}
-      <div className="pd-title-row mt-title-row">
+      <div className="pd-title-row mt-title-row hp-title">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>Tugas saya</h1>
           <p className="small muted" style={{ margin: 0 }}>Kartu, subtask, dan tugas pribadi dari semua tim Anda, diurutkan dari deadline terdekat.</p>
         </div>
-        <span className="row mt-actions" style={{ gap: 8 }}>
-          <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
-        </span>
+        {!narrow && (
+          <span className="row mt-actions" style={{ gap: 8 }}>
+            <button type="button" className="btn btn-add" disabled={busy} onClick={newPrivate}><Plus size={16} aria-hidden="true" /> Tugas pribadi</button>
+          </span>
+        )}
       </div>
+      {mobileBar}
       {mode === "kalender" ? (
-        <CalendarView toolbar={toolbarLeft} items={items.filter(inTeamFilter).map((it) => ({
+        <CalendarView toolbar={narrow ? null : toolbarLeft} items={items.filter(inTeamFilter).map((it) => ({
           id: it.key, title: it.title, sub: it.crumb, start: it.start || null, end: it.due || null,
           color: multiTeam ? teamOf(it.slug)?.color : colorOf(it.who), late: bucket(it.due) === "telat", href: it.href,
         })).filter((it) => it.start || it.end)} />
       ) : (
       <>
+      {!narrow && (
       <div className="tl-toolbar">
         <div className="row tl-toolbar-left" style={{ gap: 8 }}>{toolbarLeft}</div>
         <div className="row tl-toolbar-right" style={{ gap: 8 }}>
@@ -214,6 +255,7 @@ export default function MyTasksPage() {
           </label>
         </div>
       </div>
+      )}
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
           {loading && <p className="muted">Memuat…</p>}
@@ -241,7 +283,7 @@ export default function MyTasksPage() {
                 const b = bucket(it.due);
                 const t = teamOf(it.slug);
                 return (
-                  <div key={it.key} className="bd-mt-row">
+                  <div key={it.key} className={`bd-mt-row ${it.sub ? "" : "no-check"}`}>
                     {it.sub ? (
                       <input type="checkbox" className="checkbox" checked={false} disabled={!it.canEdit || !it.stageOk || busy}
                         aria-label={it.stageOk ? `Tandai selesai: ${it.title}` : `${it.title}: kartu belum di tahap ${it.stageName}`}
