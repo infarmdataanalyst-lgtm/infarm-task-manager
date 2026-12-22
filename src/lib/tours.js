@@ -175,11 +175,11 @@ export const TOURS = {
     DONE,
   ],
   divisi: [
-    { target: 'nav.ad-divs, [aria-label="Pilih divisi"]', title: "Divisi", text: "Pilih divisi yang ingin diatur." },
-    { target: 'section[aria-labelledby="ad-div-title"]', title: "Divisi", text: "Nama divisi dan SPV-nya." },
-    { target: 'section[aria-labelledby="ad-teams-title"]', title: "Tim di divisi ini", text: "Urutan kolom dan anggota tiap tim. Klik nama tim untuk membuka board-nya, atau Atur board untuk pengaturannya." },
+    { target: 'nav.dv-divs, [aria-label="Pilih divisi"]', title: "Divisi", text: "Pilih divisi yang ingin diatur." },
+    { target: 'section[aria-labelledby="dv-div-title"]', title: "Divisi", text: "Nama divisi dan SPV-nya. Di HP, ganti nama dan tambah divisi ada di tombol titik tiga." },
+    { target: 'section[aria-labelledby="dv-teams-title"]', title: "Tim di divisi ini", text: "Urutan kolom dan anggota tiap tim. Klik nama tim untuk membuka board-nya, atau Atur board untuk pengaturannya." },
     { target: '[data-tour="tim-baru"]', title: "Tim baru", text: "Buat board tim baru dengan kolom bawaan, atau salin dari board lain." },
-    { target: 'section[aria-labelledby="ad-mem-title"]', title: "Orang di divisi ini", text: "Satu kolom centang per tim; satu orang bisa masuk beberapa tim. Anggota baru menambahkan Gmail langsung ke tim, dan akun bisa dinonaktifkan dari sini." },
+    { target: 'section[aria-labelledby="dv-mem-title"]', title: "Orang di divisi ini", text: "Satu kolom centang per tim; satu orang bisa masuk beberapa tim. Anggota baru menambahkan Gmail langsung ke tim, dan akun bisa dinonaktifkan dari sini." },
     DONE,
   ],
   aturBoard: [
@@ -201,6 +201,8 @@ export const TOURS = {
     { target: '.tl-card [aria-label="Kelompokkan timeline"], .tl-card [aria-label="Kelompokkan"]', first: true, title: "Kelompokkan", text: "Susun baris per kartu untuk melihat tahapnya, atau per orang untuk melihat beban kerja masing-masing." },
     { target: ".tl-toolbar .tl-hide", first: true, title: "Baris tanpa jadwal", text: "Baris yang tidak punya jadwal pada periode ini disembunyikan. Hapus centang untuk menampilkan semuanya." },
     { target: ".tl-period", first: true, title: "Periode", text: "Pilih Minggu, Bulan, atau Kuartal, lalu geser dengan tombol panah. Hari ini kembali ke periode sekarang." },
+    // HP (22 Des 2026): kelompok, centang, dan keterangan warna ada di lembar Atur tampilan.
+    { target: '[data-tour="atur-jadwal"]', first: true, title: "Atur tampilan", text: "Susunan baris (per kartu atau per orang), pilihan menyembunyikan baris tanpa jadwal dan pekerjaan selesai, serta keterangan warna ada di tombol ini." },
     { target: ".tl-card", first: true, title: "Baris dan batang", text: "Tiap baris satu kartu atau orang. Hari ini ditandai tanggal merah dan garis merah tipis. Klik nama kartu untuk melihat subtask dan rencana tahapnya; klik batang untuk membuka pekerjaannya." },
     { target: ".tl-bar.summary", first: true, title: "Ringkasan kartu", text: "Satu batang per kartu, warnanya mengikuti keadaan: cokelat muda berjalan, oranye muda tertahan, merah muda ada yang terlambat, hijau muda selesai." },
     { target: ".tl-footer .tl-hide", first: true, title: "Yang sudah selesai", text: "Pekerjaan yang sudah selesai disembunyikan. Hapus centang untuk melihatnya; pilihan ini diingat di perangkat ini." },
@@ -215,6 +217,7 @@ export const TOURS = {
     { target: ".cal-card:not(.cal-agenda-list)", first: true, title: "Kalender", text: "Bar berarti pekerjaan dengan tanggal mulai, kotak kecil berarti hanya deadline, hijau dengan centang berarti sudah selesai. Klik angka tanggal untuk melihat daftarnya." },
     // HP, skala Minggu: kalender tampil sebagai daftar per hari (16 Des 2026).
     { target: ".cal-agenda-list", first: true, title: "Daftar per hari", text: "Pekerjaan minggu ini per hari. Pekerjaan yang berlangsung beberapa hari ditulis sekali di hari pertamanya. Ketuk pekerjaan untuk membukanya; pilih Bulan untuk kalender penuh." },
+    { target: '[data-tour="keterangan-warna"]', first: true, title: "Keterangan warna", text: "Arti warna dan bentuk di kalender." },
     { target: ".cal-layout > aside", first: true, title: "Pekerjaan di tanggal ini", text: "Daftar pekerjaan di tanggal yang dipilih. Klik untuk membukanya." },
     DONE,
   ],

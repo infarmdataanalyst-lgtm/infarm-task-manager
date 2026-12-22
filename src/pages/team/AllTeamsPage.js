@@ -245,5 +245,9 @@ function TeamsSchedule({ mode, boards, cards, tasks, designBoard, divisions, all
       {groupBy === "pic" && <input className="input ks-search" type="search" placeholder="Cari orang" aria-label="Cari orang" value={who} onChange={(e) => setWho(e.target.value)} />}
     </>
   );
-  return <Timeline rows={rows} toolbar={toolbar} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;
+  const activeFilters = [
+    ...(teamPick ? [{ key: "tim", label: allTeams.find((t) => t.key === teamPick)?.name || "", clear: () => setTeamPick("") }] : []),
+    ...(who.trim() ? [{ key: "orang", label: `"${who.trim()}"`, clear: () => setWho("") }] : []),
+  ];
+  return <Timeline rows={rows} toolbar={toolbar} activeFilters={activeFilters} unit={groupBy === "pic" ? "orang" : "tim"} labelTitle={groupBy === "pic" ? "Tim · PIC" : "Tim"} defaultScale="bulan" />;
 }

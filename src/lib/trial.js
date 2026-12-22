@@ -60,7 +60,7 @@ const helpTaskCard = (ctx) => all(".bd-card, .task-card").find((el) => /Bantuan 
 // until(ctx, awal) = langkah lanjut sendiri bila kondisi ini terpenuhi (mis. dialog sudah ditutup); awal = hasil start() saat langkah dimulai. optional = dilewati bila
 // elemennya tidak muncul. save(ctx) = data yang diingat untuk langkah berikutnya (kartu yang dibuat).
 export const TRIAL_STEPS = [
-  { about: ["Daftar divisi", "Pilih divisi untuk melihat tim, SPV, dan orang di dalamnya."], part: 0, path: () => "/tim/divisi", target: () => byText(".ad-div", /Product Development/) || all('[aria-label="Pilih divisi"]')[0], click: true,
+  { about: ["Daftar divisi", "Pilih divisi untuk melihat tim, SPV, dan orang di dalamnya."], part: 0, path: () => "/tim/divisi", target: () => byText(".dv-div", /Product Development/) || all('[aria-label="Pilih divisi"]')[0], click: true,
     text: "Klik divisi Product Development (di HP: pilih dari dropdown divisi)." },
   { about: ["Anggota baru", "Membuat akun sekaligus memasukkannya ke tim divisi ini."], part: 0, target: () => byText("button", /^Anggota baru$/), click: true,
     text: "Klik Anggota baru." },
