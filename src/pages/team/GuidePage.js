@@ -380,6 +380,7 @@ const SECTIONS = [
         <Points
           items={[
             "Ringkas: setiap tim dengan jumlah kartu per kolom dan kartu yang paling perlu dilihat.",
+            "Di HP, semua saringan halaman ini (perlu perhatian, divisi, tim, orang) ada di tombol Saring, dan tampilan dipilih lewat dropdown di sampingnya.",
             "Hanya yang perlu perhatian (baris kedua, tampilan Ringkas): menyembunyikan tim yang berjalan normal, menampilkan tim dan kartu yang terlambat dan tertahan. Bila tim lebih dari 6, pilihan ini aktif saat halaman dibuka; di bawahnya tertulis jumlah tim lain tanpa masalah dengan tombol Tampilkan semua tim.",
             "Saringan divisi dan kotak Cari tim (bila tim lebih dari 6) untuk mempersempit daftar.",
             "Timeline dan Kalender: semua pekerjaan lintas tim, dikelompokkan Tim › PIC atau Tim. Di Timeline ada saringan tim dan kotak Cari orang; baris dibagi 10 per halaman.",

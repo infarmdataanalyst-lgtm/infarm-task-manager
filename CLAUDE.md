@@ -484,6 +484,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > `ScheduleSheet`; di bawah Timeline cukup "Disembunyikan: 2 … tanpa jadwal dan 1 pekerjaan selesai. Ubah". Saringan Semua tim (tim, cari orang) yang aktif tetap tampil (`activeFilters`). Kalender: legenda dan petunjuk lewat "Keterangan warna";
 > hari kosong dipadatkan; rencana tahap memakai `shortSub`. (3) Divisi & tim: dropdown divisi + titik tiga (Ganti nama, Tambah divisi) + SPV dalam satu kartu; Tambah/Atur board sebaris dengan nama tim.
 > (4) **Kelas CSS `ad-*` diganti `dv-*` (semua lebar):** pemblokir iklan (EasyList, bawaan Brave) menyembunyikan `.ad-link`, `.ad-card`, `.ad-table`, `#ad-new`, sehingga tautan Atur board hilang di Brave. **Jangan memakai awalan `ad-`/`ads-` untuk kelas atau id.** Tanpa perubahan database.
+> **22 Des 2026 siang, Semua tim di HP (masukan pemilik proyek):** hanya ≤ 720px. Judul, keterangan, tiga tombol tampilan, "Hanya yang perlu perhatian", dan dropdown divisi menjadi satu baris: **Saring** · dropdown tampilan · "N tim" (`AllTeamsPage.js`).
+> Isi Saring mengikuti tampilan (Ringkas: perlu perhatian, divisi, nama tim; Timeline: tim, orang; Kalender: tim); saringan Timeline dipindah dari lembar Atur tampilan (prop `activeFilters` di `Timeline` dihapus, state di halaman). Buka board sebaris dengan nama tim.
+> Panah ganti tim di judul header disembunyikan di HP (tab board sudah ada di bawahnya) dan judul boleh dua baris supaya tidak terpotong. Saat perlu perhatian aktif, kolom tanpa hasil tidak tampil di HP. Desktop: tampilan tetap; saringan tim dari Timeline tidak lagi ikut diam-diam ke Kalender. Tanpa perubahan database.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

@@ -142,6 +142,7 @@ export const TOURS = {
     { target: '[aria-label="Tampilan"]', first: true, title: "Ringkas, Timeline, Kalender", text: "Lihat semua tim sekaligus secara ringkas, di Timeline, atau di Kalender." },
     { target: '[data-tour="perhatian"]', title: "Perlu perhatian", text: "Tampilkan hanya tim yang punya pekerjaan terlambat atau tertahan." },
     { target: '[aria-label="Saring divisi"], [aria-label="Cari tim"]', title: "Saring dan cari", text: "Saring per divisi, atau cari nama tim." },
+    { target: '.bm [data-tour="saring"]', first: true, title: "Saring", text: "Semua saringan ada di sini: hanya yang perlu perhatian, divisi, atau nama tim. Di Timeline dan Kalender isinya tim dan orang." },
     { target: ".ks-section", first: true, title: "Ringkasan tim", text: "Kolom dan kartu teratas satu tim. Klik Buka board untuk melihat board lengkapnya." },
     DONE,
   ],
