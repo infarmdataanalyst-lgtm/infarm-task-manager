@@ -7,6 +7,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { Check, Plus, Search, UserPlus } from "lucide-react";
 import { Avatar, DialogHead, Modal, Pager, useAction, LoadError, LoadingState } from "../../components/ui";
+import { useNarrow } from "../../components/Schedule";
 import { useBoards } from "../../data/useBoards";
 import { openWorkOf, removedMessage } from "../../data/boardModel";
 import { addDivision, addTeamMember, createBoard, setBoardMember, setMemberActive, updateDivision } from "../../data/boardStore";
@@ -127,6 +128,7 @@ function NewMemberDialog({ division, teams, run, busy, preset, onClose }) {
 }
 
 export default function DivisionsPage() {
+  const narrow = useNarrow();
   const { member, allMembers, colorOf, showToast } = useOutletContext();
   const { divisions: allDivisions, boards, cards, loading, error, retry } = useBoards();
   const [params, setParams] = useSearchParams();
@@ -174,16 +176,25 @@ export default function DivisionsPage() {
   return (
     <>
       {error && <LoadError title="Data gagal dimuat" message={error} onRetry={retry} />}
-      <div className="pd-title-row">
+      <div className="pd-title-row hp-title">
         <div className="stack" style={{ gap: 4 }}>
           <h1 className="h-page" style={{ margin: 0 }}>{admin ? "Divisi, tim, dan anggota" : `Divisi ${div.name}: tim dan anggota`}</h1>
           <p className="small muted" style={{ margin: 0 }}>Setiap tim punya satu board. Satu orang boleh menjadi anggota lebih dari satu tim.{admin ? "" : " Divisi lain tidak tampil."}</p>
         </div>
-        {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
+        {admin && !narrow && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
       </div>
+      {/* HP (22 Des 2026): divisi dipilih lewat dropdown (dulu deretan kotak yang harus digeser). */}
+      {narrow && (admin || divisions.length > 1) && (
+        <div className="bm-bar hp-pick">
+          <Select className="select" aria-label="Pilih divisi" value={div.id} onChange={(e) => setParams({ divisi: e.target.value })}>
+            {divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+          </Select>
+          {admin && <button type="button" className="btn btn-secondary" onClick={() => setDialog("division")}><Plus size={16} aria-hidden="true" /> Divisi</button>}
+        </div>
+      )}
 
       <div className={admin || divisions.length > 1 ? "ad-layout" : ""}>
-        {(admin || divisions.length > 1) && (
+        {!narrow && (admin || divisions.length > 1) && (
           <nav className="card ad-divs" aria-label="Divisi">
             {divisions.map((d) => (
               <button key={d.id} type="button" className={`ad-div ${d.id === div.id ? "on" : ""}`} aria-current={d.id === div.id ? "true" : undefined} onClick={() => setParams({ divisi: d.id })}>
@@ -264,7 +275,7 @@ export default function DivisionsPage() {
           <section className="card ad-card" aria-labelledby="ad-mem-title" style={{ overflow: "hidden" }}>
             <div className="row-between" style={{ flexWrap: "wrap", gap: 8 }}>
               <h2 id="ad-mem-title" className="h-section" style={{ margin: 0 }}>Anggota {div.name} <span className="muted" style={{ fontWeight: 500, fontSize: 14 }}>{divPeople.length}</span></h2>
-              <span className="row" style={{ gap: 8 }}>
+              <span className="row ad-mem-tools" style={{ gap: 8 }}>
                 <label className="pd-search" style={{ width: 240 }}>
                   <Search size={16} aria-hidden="true" /><span className="sr-only">Cari anggota</span>
                   <input type="search" placeholder="Cari nama atau email" value={q} onChange={(e) => { setQ(e.target.value); setMemPage(0); }} />
@@ -295,8 +306,11 @@ export default function DivisionsPage() {
                         </td>
                         {divBoards.map((b) => (
                           <td key={b.id} className="ad-mcol" data-label={b.name.replace(/^Tim /, "")}>
-                            <input type="checkbox" className="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)}
-                              aria-label={`${m.name} anggota ${b.name}`} />
+                            <label className={`ad-mchk ${isMemberOf(b, m.email) ? "on" : ""}`}>
+                              <input type="checkbox" className="checkbox" checked={isMemberOf(b, m.email)} disabled={busy} onChange={() => toggleTeam(b, m)}
+                                aria-label={`${m.name} anggota ${b.name}`} />
+                              <span className="ad-mchk-name" aria-hidden="true">{b.name.replace(/^Tim /, "")}</span>
+                            </label>
                           </td>
                         ))}
                         <td data-label="Status">

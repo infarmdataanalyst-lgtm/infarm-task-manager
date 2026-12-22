@@ -31,9 +31,11 @@ const DONE_POPUP = {
 
 export const TOURS = {
   tugas: [
-    { target: '.tl-toolbar [aria-label="Tampilan"]', title: "Daftar dan Kalender", text: "Lihat tugas sebagai daftar atau di kalender." },
+    // HP (22 Des 2026): tim, cari, dan Kelompokkan ada di lembar Saring.
+    { target: '.bm [data-tour="saring"]', title: "Saring", text: "Pilih tim, cari judul, atau ubah pengelompokan daftar. Angka di tombol adalah jumlah saringan yang aktif." },
+    { target: '.tl-toolbar [aria-label="Tampilan"], .bm [aria-label="Tampilan"]', title: "Daftar dan Kalender", text: "Lihat tugas sebagai daftar atau di kalender." },
     { target: '[aria-label="Saring tim"], [aria-label="Cari di tugas saya"]', title: "Pilih tim dan cari", text: "Tampilkan tugas dari semua tim atau satu tim saja, atau cari judulnya." },
-    { target: '.tl-toolbar [aria-label="Saring"]', title: "Saring waktu", text: "Tampilkan semua, yang terlambat, hari ini, atau minggu ini saja." },
+    { target: '.tl-toolbar [aria-label="Saring"], .bm-seg', title: "Saring waktu", text: "Tampilkan semua, yang terlambat, hari ini, atau minggu ini saja." },
     { target: ".tl-toolbar .pd-filter", first: true, title: "Kelompokkan", text: "Susun daftar menurut deadline, tim, atau jenis tugas." },
     { target: ".mt-list .bd-mt-group", first: true, title: "Daftar tugas", text: "Terlambat dan Hari ini selalu paling atas; kelompok yang kosong tertulis tidak ada. Centang untuk menandai subtask selesai; klik judul untuk membukanya." },
     { target: ".mt-stage-note", first: true, title: "Subtask yang terkunci", text: "Subtask di tahap yang belum dicapai kartunya baru bisa dicentang setelah kartu pindah ke tahap itu." },
@@ -173,7 +175,7 @@ export const TOURS = {
     DONE,
   ],
   divisi: [
-    { target: "nav.ad-divs", title: "Divisi", text: "Pilih divisi yang ingin diatur." },
+    { target: 'nav.ad-divs, [aria-label="Pilih divisi"]', title: "Divisi", text: "Pilih divisi yang ingin diatur." },
     { target: 'section[aria-labelledby="ad-div-title"]', title: "Divisi", text: "Nama divisi dan SPV-nya." },
     { target: 'section[aria-labelledby="ad-teams-title"]', title: "Tim di divisi ini", text: "Urutan kolom dan anggota tiap tim. Klik nama tim untuk membuka board-nya, atau Atur board untuk pengaturannya." },
     { target: '[data-tour="tim-baru"]', title: "Tim baru", text: "Buat board tim baru dengan kolom bawaan, atau salin dari board lain." },
@@ -181,7 +183,7 @@ export const TOURS = {
     DONE,
   ],
   aturBoard: [
-    { target: '[aria-label="Bagian pengaturan board"]', title: "Bagian pengaturan", text: "Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board masing-masing punya tab sendiri." },
+    { target: '[aria-label="Bagian pengaturan board"]', title: "Bagian pengaturan", text: "Info, Kolom, Kategori kartu, Anggota, Fitur, dan Hapus board masing-masing punya bagian sendiri." },
     { target: "#ab-pick", title: "Pilih board", text: "Pindah ke pengaturan board lain tanpa kembali ke Divisi & tim." },
     // Isi tab: hanya tab yang sedang terbuka yang dibahas (langkah tab lain dilewati otomatis).
     { target: 'section[aria-labelledby="ab-info"]', title: "Info", text: "Nama tim, divisi, dan sebutan kartu. Sebutan kartu sekaligus menjadi nama tombol tambah kartu di board." },
@@ -217,14 +219,16 @@ export const TOURS = {
     DONE,
   ],
   anggota: [
+    { target: '.bm [data-tour="saring"]', title: "Saring", text: "Saring per peran (dengan jumlah akunnya), divisi, status, atau yang belum masuk tim." },
     { target: '[aria-label="Cari anggota"], [aria-label="Saring peran"], [aria-label="Saring divisi"], [aria-label="Saring status"]', title: "Cari dan saring", text: "Cari nama atau email, lalu saring per peran, divisi, atau status." },
     { target: '.member-counts', title: "Jumlah per peran", text: "Klik untuk menyaring. Belum masuk tim menandai Anggota yang belum punya tim." },
     { target: 'section[aria-label="Daftar anggota"]', title: "Daftar anggota", text: "Peran dan tim tiap akun. Ubah peran, ganti nama lewat ikon pensil, atau nonaktifkan akun dari sini." },
-    { target: '.pd-title-row .btn-primary', title: "Tambah anggota", text: "Tambahkan Gmail, nama, dan peran. Hanya email di daftar ini yang bisa masuk." },
+    { target: '.pd-title-row .btn-primary, [data-tour="tambah-anggota"]', title: "Tambah anggota", text: "Tambahkan Gmail, nama, dan peran. Hanya email di daftar ini yang bisa masuk." },
     DONE,
   ],
   audit: [
     { target: '[aria-label="Bagian audit"]', title: "Bagian audit", text: "Perubahan pekerjaan, perubahan pengaturan, dan task atau kartu yang terhapus." },
+    { target: '.bm [data-tour="saring"]', title: "Saring", text: "Semua saringan ada di sini, termasuk yang perlu dicek atau perubahan penting. Angka di tombol adalah jumlah saringan yang aktif." },
     { target: '[aria-label="Periode"], [aria-label="Divisi"], [aria-label="Tim"], [aria-label="Jenis aksi"]', title: "Periode dan saringan", text: "Pilih periode, lalu saring per divisi, tim, atau jenis aksi." },
     { target: '.au-check-right', title: "Perlu dicek", text: "Tampilkan hanya perubahan yang patut diperiksa: deadline dimundurkan setelah lewat, dihapus oleh bukan PIC, dibuka lagi berkali-kali, atau di luar jam kerja." },
     { target: 'section[aria-label="Daftar perubahan pekerjaan"]', first: true, title: "Daftar perubahan", text: "Daftar perubahan beserta pelaku dan waktunya. Klik baris untuk membuka task atau kartunya. Tanda Perlu dicek adalah pengingat untuk diperiksa ulang." },

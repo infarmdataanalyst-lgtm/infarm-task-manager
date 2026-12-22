@@ -21,7 +21,8 @@ import CardDetail from "./CardDetail";
 import { CardFormDialog, MoveDialog } from "./CardDialogs";
 import { Select } from "../../components/Controls";
 import { useNarrow } from "../../components/Schedule";
-import BoardMobile, { FilterField } from "../../components/BoardMobile";
+import BoardMobile from "../../components/BoardMobile";
+import { FilterField } from "../../components/FilterSheet";
 
 const NEW_DAYS = 3;
 const VIEWS = [{ key: "board", label: "Board" }, { key: "list", label: "List" }, { key: "timeline", label: "Timeline" }, { key: "kalender", label: "Kalender" }];
