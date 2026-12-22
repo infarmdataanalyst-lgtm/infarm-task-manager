@@ -2610,3 +2610,7 @@ body:has(.trial-panel) { padding-bottom: 260px; }
   .dv-teams td.dv-cols { color: var(--text-muted); }
   .dv-teams td:first-child .bd-list-sub { display: inline; margin-left: 6px; }
 }
+@media (max-width: 720px) {
+  .dv-matrix.dv-table td.dv-role-spv { flex: 1 1 100%; max-width: 100%; }
+  .toast { width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; }
+}

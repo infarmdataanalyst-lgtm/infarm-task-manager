@@ -300,7 +300,7 @@ export default function DivisionsPage() {
                     return (
                       <tr key={m.email} className={m.active ? "" : "inactive"}>
                         <td><span className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Avatar name={m.name} email={m.email} color={colorOf(m.name)} size={26} /><span className="stack" style={{ gap: 0, minWidth: 0 }}><strong>{m.name}</strong><span className="small muted" style={{ overflowWrap: "anywhere" }}>{m.email}</span></span></span></td>
-                        <td data-label="Peran">
+                        <td data-label="Peran" className={spvHere ? "dv-role-spv" : ""}>
                           {spvHere ? "SPV" : roleLabel(m.role)}
                           {/* 6.1 B (16 Des 2026): SPV melihat semua tim, tetapi baru bisa menjadi PIC setelah dicentang sebagai anggota tim. */}
                           {spvHere && <span className="bd-list-sub">melihat semua tim; centang supaya bisa menjadi PIC</span>}
