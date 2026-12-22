@@ -16,7 +16,7 @@ import { addDays, dayDiff, inRange, itemSpan, parseYmd, startOfWeek, todayYmd, y
 // HP (≤ 720px, 14 Des 2026, mockup Page 23 nomor 2–3): Timeline dan Kalender bawaannya Minggu, kolom nama Timeline lebih sempit,
 // dan Kalender Minggu tampil sebagai daftar per hari. Mengikuti perubahan lebar layar.
 const NARROW_Q = "(max-width: 720px)";
-function useNarrow() {
+export function useNarrow() {
   const get = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(NARROW_Q).matches;
   const [narrow, setNarrow] = useState(get);
   useEffect(() => {

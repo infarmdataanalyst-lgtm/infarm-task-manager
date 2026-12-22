@@ -9,10 +9,11 @@ import { canLeaveRequest, involves, notPicMessage } from "../../data/taskModel";
 import { daysBetween, isOverdue, parseDay, today } from "../../lib/dates";
 import { Avatar, Pager, useAction, useConfirm, useNow } from "../../components/ui";
 import TaskCard from "./TaskCard";
-import { inThisMonth } from "../../data/boardModel";
+import { DESAIN_DOT, inThisMonth } from "../../data/boardModel";
 import { inTeam } from "../../lib/roles";
 import { CalendarDays, Columns3, Link as LinkIcon, Download, GanttChart } from "lucide-react";
-import { CalendarView, Timeline } from "../../components/Schedule";
+import { CalendarView, Timeline, useNarrow } from "../../components/Schedule";
+import BoardMobile, { FilterField } from "../../components/BoardMobile";
 import { taskItem } from "../../lib/schedule";
 import TaskDetail from "./TaskDetail";
 import MoveDialog from "./MoveDialog";
@@ -35,6 +36,10 @@ function matchesDue(task, due) {
   return due === "today" ? diff === 0 : diff >= 0 && diff <= 7;
 }
 
+const DUE_LABEL = { today: "Deadline hari ini", week: "7 hari ke depan", overdue: "Lewat deadline" };
+const VIEWS = [{ key: "board", label: "Board" }, { key: "timeline", label: "Timeline" }, { key: "kalender", label: "Kalender" }];
+const STAGE_DOT = { request: DESAIN_DOT.belum, on_progress: DESAIN_DOT.berjalan, delay: DESAIN_DOT.tertahan, finish: DESAIN_DOT.selesai };
+
 const canDrag = () => typeof window !== "undefined" && window.matchMedia("(min-width: 721px) and (pointer: fine)").matches;
 
 // variant "uji" (10 Des 2026, /tim/desain-uji): tampilan baru atas data dan aturan yang sama dengan board Desain (task, lampiran,
@@ -44,6 +49,7 @@ export default function BoardPage({ variant = "classic" }) {
   const { tasks, showToast, query, member, designers, colorOf, isNew, markRead, exportRef, readOnly, copyRequestLink, exportCsv } = useOutletContext();
   const uji = variant === "uji";
   const base = "/tim"; // 14 Des 2026: tampilan uji coba kini dipakai di /tim (satu-satunya board Desain)
+  const narrow = useNarrow();
   const [stat, setStat] = useState(""); // uji: kartu angka yang dipilih (request | on_progress | delay | late | finish)
   const location = useLocation();
   const kanbanRef = useRef(null);
@@ -192,6 +198,18 @@ export default function BoardPage({ variant = "classic" }) {
 
   const filtersActive = query || mine || pic !== "all" || due !== "all" || !!stat;
 
+  const resetFilters = () => { setMine(false); setPic("all"); setDue("all"); setStat(""); };
+  // Bagian atas board di HP (22 Des 2026, mockup Page 27): saringan aktif + jumlah task di board (Finish bulan ini saja, seperti kolomnya).
+  const statLabel = chips.find((c) => c.key === stat)?.label;
+  const activeFilters = [
+    stat && { key: "stat", label: stat === "late" ? "Terlambat" : `Tahap: ${statLabel}`, clear: () => setStat("") },
+    mine && { key: "mine", label: "Tugas saya", clear: () => setMine(false) },
+    pic !== "all" && { key: "pic", label: `PIC: ${pic}`, clear: () => setPic("all") },
+    due !== "all" && { key: "due", label: DUE_LABEL[due], clear: () => setDue("all") },
+  ].filter(Boolean);
+  const shownCount = columns.reduce((n, c) => n + c.total, 0);
+  const boardCount = Math.max(shownCount, tasks.filter((t) => t.status !== "finish" || showAllFinished || recentFinished(t)).length);
+
   // Export CSV di header: task yang tampil sesuai filter/pencarian (semua halaman kolom, Finish mengikuti 30 hari / "lihat lainnya").
   const exportList = columns.flatMap((c) => c.items);
   useEffect(() => {
@@ -230,6 +248,37 @@ export default function BoardPage({ variant = "classic" }) {
   return (
     <>
       {confirmEl}
+      {narrow ? (
+        <BoardMobile unit="task" views={VIEWS} view={view} onView={setView}
+          primary={<button type="button" className="btn btn-secondary" onClick={copyRequestLink}><LinkIcon size={15} aria-hidden="true" /> Salin link form</button>}
+          more={[{ label: "Export CSV (sesuai saringan)", Icon: Download, onClick: exportCsv }, { label: "Salin link form request", Icon: LinkIcon, onClick: copyRequestLink }]}
+          filters={activeFilters} onClear={resetFilters} shown={shownCount} total={boardCount} filterKey={[q, mine, pic, due, stat].join("|")}
+          stages={view === "board" ? columns.map((c) => ({ id: c.status, name: STATUS[c.status].label, count: c.total, dot: STAGE_DOT[c.status] })) : null} active={activeCol} onPick={setActiveCol}>
+          <FilterField label="Tampilkan">
+            <div className="segmented" role="group" aria-label="Tampilkan">
+              <button type="button" aria-pressed={!mine} onClick={() => setMine(false)}>Semua</button>
+              <button type="button" aria-pressed={mine} disabled={!hasMine} onClick={() => setMine(true)}>Tugas saya</button>
+            </div>
+            {!hasMine && <span className="small muted">Tidak ada tugas milik akun ini di board ini.</span>}
+          </FilterField>
+          <FilterField label="PIC">
+            <Select className="select" aria-label="Saring PIC" value={pic} onChange={(e) => setPic(e.target.value)}>
+              <option value="all">Semua PIC</option>
+              {designers.map((d) => <option key={d.email} value={d.name}>{`${d.name} (${tasks.filter((t) => t.status !== "finish" && involves(t, d.name)).length})`}</option>)}
+            </Select>
+          </FilterField>
+          <FilterField label="Deadline">
+            <Select className="select" aria-label="Saring deadline" value={due} onChange={(e) => setDue(e.target.value)}>
+              <option value="all">Semua deadline</option>
+              <option value="today">Deadline hari ini</option>
+              <option value="week">7 hari ke depan</option>
+              {due === "overdue" && <option value="overdue">Lewat deadline</option>}
+            </Select>
+          </FilterField>
+          <label className="bm-check"><input type="checkbox" checked={stat === "late"} onChange={(e) => setStat(e.target.checked ? "late" : "")} /> <span>Hanya yang terlambat ({tasks.filter(isOverdue).length})</span></label>
+        </BoardMobile>
+      ) : (
+      <>
       <section aria-label={uji ? "Ringkasan, klik untuk menyaring" : "Ringkasan"} className="chips">
         {chips.map((c) => uji ? (
           // Uji coba: kartu angka menyaring task; semua kolom tetap tampil (task tetap di kolomnya, kolom lain kosong).
@@ -282,8 +331,8 @@ export default function BoardPage({ variant = "classic" }) {
           <option value="overdue">Terlambat</option>
         </Select>
         {filtersActive && (
-          <button type="button" className="btn btn-text" onClick={() => { setMine(false); setPic("all"); setDue("all"); setStat(""); }}>
-            Reset filter
+          <button type="button" className="btn btn-text" onClick={resetFilters}>
+            Hapus saringan
           </button>
         )}
         <span className="segmented" role="group" aria-label="Tampilan" style={{ marginLeft: "auto" }}>
@@ -298,19 +347,13 @@ export default function BoardPage({ variant = "classic" }) {
           </>
         )}
       </div>
+      </>
+      )}
 
       {view !== "board" ? (
         <DesignSchedule view={view} tasks={filtered} designers={designers} colorOf={colorOf} base={base} />
       ) : (
       <>
-      <nav className="col-tabs" aria-label="Kolom">
-        {columns.map((c) => (
-          <button key={c.status} type="button" className="pill" aria-pressed={activeCol === c.status} onClick={() => setActiveCol(c.status)}>
-            {STATUS[c.status].label} <span className="count">{c.items.length}</span>
-          </button>
-        ))}
-      </nav>
-
       <section aria-label="Kanban" className={`kanban ${uji ? "kanban-uji" : ""}`} ref={kanbanRef}>
         {columns.map((c) => (
           <div

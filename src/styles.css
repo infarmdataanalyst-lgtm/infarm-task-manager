@@ -228,7 +228,6 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .filter-bar .select { width: auto; min-height: 32px; }
-.col-tabs { display: none; }
 .kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .column { border-radius: 16px; border: 1px solid var(--zinc-200); overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s; }
 /* Latar kolom sama di semua board (15 Des 2026, mockup Page 24 nomor 24.3); warna tahap hanya di titik. */
@@ -578,8 +577,6 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
   .filter-bar .select { flex: 1 1 100%; }
   .scroll-row { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; }
   .scroll-row > * { flex-shrink: 0; }
-  .col-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; }
-  .col-tabs .pill { flex-shrink: 0; min-height: 40px; border-radius: 10px; }
   .kanban { grid-template-columns: 1fr; }
   .kanban .column:not(.active) { display: none; }
   .kanban .column { background: transparent; border: 0; }
@@ -1451,7 +1448,7 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .brand-switcher { flex: 1 1 auto; }
 }
 /* Lebar kolom board tim: ≤4 kolom membagi rata; >4 kolom = 4 terlihat + kolom kelima mengintip 72px, sisanya digeser.
-   HP (14 Des 2026): tab nama kolom di atas, satu kolom selebar layar; penunjuk kolom tidak dipakai. */
+   HP: tahap dipilih di atas (BoardMobile), satu kolom selebar layar; penunjuk kolom tidak dipakai. */
 .bd-board.fit { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
 .bd-board.wide { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); width: calc((100% - 36px - 72px) / 4 * var(--n) + (var(--n) - 1) * 12px); }
 @media (max-width: 720px) {
@@ -1461,7 +1458,6 @@ button.cat-empty-chip:hover { border-color: var(--brand-primary); color: var(--b
   .bd-board .column-head { display: none; }
   .bd-board .column-body { padding: 0; }
   .bd-board-scroll { overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
-  .bd-col-tabs { margin-bottom: 10px; }
 }
 
 /* ── Kontrol buatan sendiri: Select + DateInput (9 Des 2026) ───────────── */
@@ -2436,3 +2432,50 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 .video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b0f0c; border-radius: 10px; overflow: hidden; }
 .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 @media (max-width: 720px) { .modal.video-guide { width: 100%; } }
+
+/* Bagian atas board di HP (22 Des 2026, mockup Page 27 nomor 27.F + 27.D; components/BoardMobile.js): Saring · tampilan · tombol utama ·
+   titik tiga, lalu tahap dalam satu baris tanpa digeser ("+N" = tahap yang tidak muat). */
+.bm { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.bm-bar { display: flex; gap: 6px; }
+.bm-bar .btn { min-height: 44px; padding: 0 10px; gap: 5px; white-space: nowrap; }
+.bm-filter.on { border-color: var(--brand-primary); background: #e8f6ec; color: #00632c; }
+.bm-badge { min-width: 20px; height: 20px; border-radius: 999px; background: var(--brand-primary); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+.bm-bar .bm-view { width: auto; flex: none; min-height: 44px; padding: 0 9px; font-weight: 600; }
+.bm-primary { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; }
+.bm-primary .btn { width: 100%; min-width: 0; padding: 0 5px; }
+.bm-ellipsis { overflow: hidden; text-overflow: ellipsis; }
+.bm-access { background: #f1f5f9; color: #334155; }
+.bm-bar .bm-dots { width: 44px; padding: 0; flex: none; }
+.bm-active { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.bm-clear { min-height: 36px; padding: 0; font-weight: 600; }
+.bm-active-chips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.bm-active .bd-filter-chip { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 999px; }
+.bm-stages { position: relative; display: flex; gap: 6px; }
+.bm-stage { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; max-width: 100%; min-height: 44px; padding: 0 8px; border: 1px solid var(--zinc-200); border-radius: 10px; background: #fff; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.bm-stage-name { overflow: hidden; text-overflow: ellipsis; }
+.bm-stage.zero { color: var(--zinc-600, #52525b); }
+.bm-stage[aria-pressed="true"] { background: var(--brand-primary); border-color: var(--brand-primary); color: #fff; }
+.bm-stage.bm-more { flex: 0 0 auto; }
+.bm-stage:focus-visible, .bm-item:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: 2px; }
+.bm-measure { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.bm-measure > span { display: inline-flex; width: max-content; }
+.bm-measure .bm-stage { flex: none; max-width: none; }
+.bm-current { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; }
+.bm-current .dot, .bm-item .dot { width: 10px; height: 10px; border-radius: 999px; flex: none; }
+.dlg-body.bm-list { gap: 0; padding-top: 4px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.bm-item { display: flex; align-items: center; gap: 12px; flex: none; min-height: 48px; padding: 0 2px; border: 0; border-bottom: 1px solid var(--zinc-100); background: none; font: inherit; font-size: 14.5px; color: var(--text); text-align: left; cursor: pointer; }
+.bm-item:last-child { border-bottom: 0; }
+.bm-item[aria-pressed="true"] { color: #00632c; font-weight: 700; }
+.bm-item-name { flex: 1; min-width: 0; }
+.bm-item-check { width: 16px; display: inline-flex; }
+.bm-field { display: flex; flex-direction: column; gap: 6px; }
+.bm-field-label { font-size: 13px; font-weight: 600; }
+.bm-field .segmented { display: flex; }
+.bm-field .segmented button { flex: 1; justify-content: center; }
+.bm-field .select { width: 100%; }
+.bm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.bm-check input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--brand-primary); }
+.modal-actions.bm-foot { flex-direction: row; flex-wrap: nowrap; }
+.modal-actions.bm-foot .btn { width: auto; flex: 1; padding: 0 8px; }
+.modal-actions.bm-foot .btn-primary { flex: 1.3; }
+@media (max-width: 380px) { .bm-primary .btn-secondary svg, .bm-filter.on > svg { display: none; } .bm-bar .btn { padding: 0 8px; } .bm-primary .btn { padding: 0 3px; font-size: 13px; } }

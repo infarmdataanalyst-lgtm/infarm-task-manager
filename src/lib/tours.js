@@ -47,6 +47,10 @@ export const TOURS = {
   desain: [
     { target: 'nav.subnav[aria-label="Pilih board"]', title: "Pindah board", text: "Tab Semua tim dan setiap board yang bisa dibuka akun ini. Klik tab untuk pindah board; nama board di header juga bisa diklik." },
     { target: "section.chips", title: "Kartu angka", text: "Jumlah task di tiap kolom (dengan kelompok statusnya: belum mulai, berjalan, tertahan), yang terlambat, dan yang selesai bulan ini. Kartu bisa ditekan untuk menyaring; klik lagi untuk melepas." },
+    // HP (22 Des 2026): bagian atas board memakai BoardMobile.
+    { target: '.bm [data-tour="saring"]', title: "Saring", text: "Semua saringan ada di sini: tugas saya, PIC, deadline, dan yang terlambat. Angka di tombol adalah jumlah saringan yang aktif." },
+    { target: '.bm [data-tour="tahap"]', title: "Pilih tahap", text: "Ketuk tahap untuk membuka task di dalamnya; angkanya adalah jumlah task. Tahap yang tidak muat ada di tombol bertanda +." },
+    { target: '.bm [data-tour="lainnya"]', title: "Lainnya", text: "Export CSV dan salin link form request." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring deadline"]', title: "Saringan", text: "Tampilkan tugas saya saja atau semua, lalu saring per PIC dan deadline." },
     { target: '[data-tour="tentukan-pic"]', first: true, when: (c) => !c.readOnly, title: "Tentukan PIC", text: "Request baru belum punya PIC. Klik nama desainer; kartu tetap di Request sampai mulai dikerjakan." },
     { target: '[data-tour="mulai"]', first: true, when: (c) => !c.readOnly, title: "Mulai kerjakan", text: "Hanya PIC, SPV, atau Admin yang bisa memulai; SPV dan Admin yang bukan PIC diminta konfirmasi dulu. Task lalu pindah ke On Progress." },
@@ -61,9 +65,13 @@ export const TOURS = {
     { target: 'nav.subnav[aria-label="Pilih board"]', title: "Pindah board", text: "Tab Semua tim dan setiap board yang bisa dibuka akun ini. Klik tab untuk pindah board; nama board di header juga bisa diklik." },
 
     { target: "section.chips", title: "Kartu angka", text: "Kartu yang timbul bisa ditekan: klik untuk menampilkan kartu di tahap itu saja (kartu tampak tertekan), klik lagi untuk melepas." },
+    // HP (22 Des 2026): bagian atas board memakai BoardMobile.
+    { target: '.bm [data-tour="saring"]', title: "Saring", text: "Semua saringan ada di sini: tugas saya, PIC, kategori, dan subtask terlambat. Angka di tombol adalah jumlah saringan yang aktif." },
+    { target: '.bm [data-tour="tahap"]', title: "Pilih tahap", text: "Ketuk tahap untuk membuka kartu di dalamnya; angkanya adalah jumlah kartu. Tahap yang tidak muat ada di tombol bertanda +." },
+    { target: '.bm [data-tour="lainnya"]', title: "Lainnya", text: "Export CSV dan arsip kartu yang ditutup." },
     { target: '.filter-bar [aria-label="Tampilkan"], .filter-bar [aria-label="Saring PIC"], .filter-bar [aria-label="Saring kategori"]', title: "Saringan", text: "Tampilkan kartu saya saja, atau saring per PIC dan kategori." },
-    { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
-    { target: ".filter-bar .btn-add", title: "Tambah kartu", text: "Kartu baru masuk ke kolom pertama." },
+    { target: '.filter-bar [aria-label="Tampilan"], .bm [aria-label="Tampilan"]', title: "Tampilan", text: "Lihat kartu sebagai Board, List, Timeline, atau Kalender." },
+    { target: ".filter-bar .btn-add, .bm .btn-add", title: "Tambah kartu", text: "Kartu baru masuk ke kolom pertama." },
     { target: ".bd-board", title: "Kolom = tahap", text: "Kartu bergerak dari kiri ke kanan. Geser kartu ke kolom lain, atau pakai tombol Pindah ke… di kartu." },
     { target: ".bd-card", first: true, title: "Kartu", text: "Klik kartu untuk melihat subtask, komentar, dan riwayatnya." },
     // 16 Des 2026 (mockup kemudahan 8.3): aturan centang subtask per tahap (keputusan 4.2 A).
@@ -77,7 +85,7 @@ export const TOURS = {
   ],
   // Tampilan List board tim (16 Des 2026). Dipakai saat List sedang terbuka.
   list: [
-    { target: '.filter-bar [aria-label="Tampilan"]', title: "Tampilan", text: "Tampilan yang sedang dibuka: List. Pindah ke Board, Timeline, atau Kalender lewat tombol ini." },
+    { target: '.filter-bar [aria-label="Tampilan"], .bm [aria-label="Tampilan"]', title: "Tampilan", text: "Tampilan yang sedang dibuka: List. Pindah ke Board, Timeline, atau Kalender lewat tombol ini." },
     { target: ".bd-list-head", first: true, title: "Kelompok per kolom", text: "Kartu dikelompokkan menurut kolom board. Klik nama kolom untuk melipat atau membuka kelompoknya." },
     { target: ".bd-list .bd-table thead", first: true, title: "Kolom tabel", text: "Keadaan mengumpulkan tanda penting: merah untuk subtask terlambat atau lewat target, oranye untuk alasan tertahan. Di tahap ini = berapa hari kartu di kolomnya." },
     { target: ".bd-list-row", first: true, title: "Buka kartu", text: "Klik baris mana pun untuk membuka kartunya." },
