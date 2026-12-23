@@ -9,6 +9,7 @@ import { STORAGE_MODE } from "../config";
 import { newId } from "../lib/images";
 import { db } from "./supabaseClient";
 import { fromRow, normalizeChecklistItem, normalizeTask, toRow } from "./taskModel";
+import { dbOutdated } from "../lib/errors";
 
 const BUCKET = "references";
 // Task yang belum Finish selalu dimuat semua; task Finish hanya FINISHED_LIMIT yang paling baru selesai.
@@ -22,18 +23,22 @@ const SELECT_TASK = "*, checklist:task_checklist(*), workSessions:work_sessions(
 
 function friendlyError(error) {
   const msg = `${error?.message || ""} ${error?.details || ""} ${error?.code || ""}`;
-  if (msg.includes("tasks_pic_wajib")) return new Error("Pilih PIC dulu sebelum memindah task dari Request.");
-  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini atau admin yang bisa memulainya.");
+  if (msg.includes("tasks_pic_wajib")) return new Error("Pilih PIC dulu sebelum memindahkan task dari Request.");
+  if (msg.includes("bukan_pic")) return new Error("Hanya PIC task ini, SPV Marketing, atau Admin yang bisa memulainya.");
   if (msg.includes("tasks_lampiran_maks")) return new Error("Maksimal 5 lampiran per request.");
-  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya admin yang bisa memulihkannya.");
+  if (msg.includes("deadline_wajib")) return new Error("Isi deadline request.");
+  if (msg.includes("judul_wajib")) return new Error("Isi judul request.");
+  if (msg.includes("data_tidak_valid")) return new Error("Lampiran atau link tidak valid. Muat ulang halaman lalu coba lagi.");
+  if (msg.includes("tidak_boleh")) return new Error("Akun ini tidak punya akses untuk tindakan ini.");
+  if (msg.includes("task_terhapus")) return new Error("Task ini sudah dihapus. Hanya SPV Marketing atau Admin yang bisa memulihkannya.");
   // Kolom/tabel/fungsi belum ada = schema.sql versi terbaru belum dijalankan di Supabase.
   if (msg.includes("42703") || msg.includes("42P01") || msg.includes("PGRST200") || msg.includes("PGRST202") || /does not exist|Could not find/.test(msg)) {
-    return new Error("Struktur database belum diperbarui. Admin perlu menjalankan ulang supabase/schema.sql di Supabase (SQL Editor → Run).");
+    return dbOutdated(msg);
   }
-  if (msg.includes("PGRST116")) return new Error("Task tidak ditemukan atau kamu tidak punya akses.");
+  if (msg.includes("PGRST116")) return new Error("Task tidak ditemukan atau akun ini tidak punya akses.");
   if (msg.includes("JWT") || msg.includes("PGRST301")) return new Error("Sesi login berakhir. Muat ulang halaman lalu masuk lagi.");
   if (msg.includes("row-level security") || msg.includes("permission denied") || msg.includes("42501")) {
-    return new Error("Aksi ini tidak diizinkan untuk akunmu.");
+    return new Error("Akun ini tidak punya akses untuk tindakan ini.");
   }
   if (msg.includes("Payload too large") || msg.includes("exceeded the maximum")) return new Error("File terlalu besar (maks 5 MB).");
   if (msg.includes("Failed to fetch") || msg.includes("NetworkError")) return new Error("Tidak bisa terhubung ke server. Periksa koneksi internet lalu coba lagi.");
@@ -138,7 +143,7 @@ export async function listTasks() {
   return loading;
 }
 
-// Analitik rentang pilihan: task yang masuk ATAU selesai di rentang itu (termasuk yang tidak dimuat board).
+// Analitik rentang pilihan: task yang masuk ATAU selesai pada rentang itu (termasuk yang tidak dimuat board).
 export async function listTasksBetween(fromIso, toIso) {
   const [byFinish, byCreate] = await Promise.all([
     db().from("tasks").select(SELECT_TASK).is("deleted_at", null).gte("finished_at", fromIso).lt("finished_at", toIso).limit(1000),
@@ -190,6 +195,25 @@ export async function createTask(input) {
   const { title, category, division, requesterName, description, dueDate, attachments, referenceLinks } = task;
   must(await db().from("tasks").insert(toRow({ id, title, category, division, requesterName, description, dueDate, attachments, referenceLinks })));
   return task;
+}
+
+// Bantuan ke Tim Desain dari kartu board tim (9 Des 2026): lampiran diunggah ke folder task, lalu satu RPC membuat
+// task desain + catatan bantuan di kartu peminta (minta_bantuan_desain). Peminta (mis. Prodev) tidak bisa membaca task desain.
+export async function createHelpTask(cardId, input) {
+  const id = newId();
+  const uploaded = [];
+  for (const a of input.attachments || []) uploaded.push(await uploadAttachment(id, a));
+  const t = normalizeTask({ ...input, id, attachments: uploaded, status: "request", pic: null });
+  try {
+    must(await db().rpc("minta_bantuan_desain", {
+      p_card: cardId,
+      p_task: { id, title: t.title, category: t.category, division: t.division, requester_name: t.requesterName, description: t.description, due_date: t.dueDate || null, attachments: t.attachments, reference_links: t.referenceLinks },
+    }));
+  } catch (e) {
+    await removeFiles(attachmentPaths(uploaded));
+    throw e;
+  }
+  return t;
 }
 
 // Perubahan dari tim. patch: objek field baru, atau fungsi (task) => objek field baru.

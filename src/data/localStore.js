@@ -7,6 +7,8 @@
 
 import { blobToDataUrl, newId } from "../lib/images";
 import { localMember } from "./auth";
+import { isDesignLead } from "../lib/roles";
+import { localAccess } from "./boardStore";
 import { applyTransition, arr, historyAction, normalizeChecklistItem, normalizeTask, taskChanges } from "./taskModel";
 
 const KEY = "infarm_tasks_v8";
@@ -83,9 +85,9 @@ function patchTask(id, patch, { log = true } = {}) {
   const list = getCache();
   const current = list.find((t) => t.id === id);
   if (!current) throw new Error("Task tidak ditemukan. Mungkin sudah dihapus.");
-  if (current.deletedAt && localMember()?.role !== "admin") throw new Error("Task ini sudah dihapus. Hanya admin yang bisa memulihkannya.");
+  if (current.deletedAt && !isDesignLead(localAccess(localMember()))) throw new Error("Task ini sudah dihapus. Hanya SPV divisi atau admin yang bisa memulihkannya.");
   const changes = typeof patch === "function" ? patch(current) : patch;
-  const updated = normalizeTask({ ...applyTransition(current, changes, undefined, localMember()), updatedAt: new Date().toISOString() });
+  const updated = normalizeTask({ ...applyTransition(current, changes, undefined, localAccess(localMember())), updatedAt: new Date().toISOString() });
   if (!current.deletedAt && updated.deletedAt) updated.deletedBy = localMember()?.email || null;
   write(list.map((t) => (t.id === id ? updated : t)));
   if (log) {
@@ -174,7 +176,7 @@ export async function markRead(taskId, email) {
 export async function listAllHistory(limit = 500) {
   const titles = new Map(getCache().map((t) => [t.id, t]));
   return Object.entries(readRaw(HISTORY_KEY) || {})
-    .flatMap(([taskId, list]) => arr(list).map((h) => ({ ...h, taskId, taskTitle: titles.get(taskId)?.title || "(task tidak ditemukan)", taskDeleted: !!titles.get(taskId)?.deletedAt })))
+    .flatMap(([taskId, list]) => arr(list).map((h) => ({ ...h, taskId, taskTitle: titles.get(taskId)?.title || "(task tidak ditemukan)", taskDeleted: !!titles.get(taskId)?.deletedAt, taskPic: titles.get(taskId)?.pic || null })))
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .slice(0, limit);
 }
@@ -212,4 +214,12 @@ export async function removeChecklistItem(taskId, itemId) {
   const t = await getTask(taskId);
   const old = t?.checklist.find((c) => c.id === itemId);
   return changeChecklist(taskId, (list) => list.filter((c) => c.id !== itemId), old ? summary(old) : null, null);
+}
+
+// Ganti nama akun (mode uji coba, padanan ubah_nama_anggota() di SQL): PIC task dan pengerja checklist ikut diganti.
+export function renameLocalPic(oldName, newName) {
+  const next = getCache().map((t) => (t.pic === oldName || t.checklist.some((c) => c.assignee === oldName)
+    ? { ...t, pic: t.pic === oldName ? newName : t.pic, checklist: t.checklist.map((c) => (c.assignee === oldName ? { ...c, assignee: newName } : c)) }
+    : t));
+  write(next);
 }

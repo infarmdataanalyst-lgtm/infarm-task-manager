@@ -1,7 +1,6 @@
 // Periode analitik dan pembandingnya. Minggu = Senin–Minggu, bulan = bulan kalender (waktu lokal).
-// Periode selalu penuh dan dibandingkan dengan periode penuh tepat sebelumnya:
-// Minggu ini (2–8 Nov) vs minggu lalu (26 Okt – 1 Nov); Bulan ini (1–30 Nov) vs bulan lalu (1–31 Okt).
-// Selama periode ini belum selesai, angkanya masih bisa bertambah (lihat `progress`).
+// Periode penuh: Minggu ini (2–8 Nov), Bulan ini (1–30 Nov). Pembanding = periode tepat sebelumnya, dan selama periode ini
+// masih berjalan dipotong sampai hari yang sama (Bulan ini pada 17 Nov dibanding 1–17 Okt), lihat comparePeriods.
 
 const DAY = 86400000;
 
@@ -19,7 +18,7 @@ export const PERIODS = [
 // { unit, current: {from, to}, previous: {from, to}, prevLabel, progress: {day, days} }. `to` eksklusif.
 export function comparePeriods(key, now = new Date()) {
   const p = PERIODS.find((x) => x.key === key) || PERIODS[0];
-  let current, previous, prevLabel;
+  let current, previous, prevLabel; // previous bisa dipotong di bawah (periode berjalan)
   if (p.unit === "week") {
     const from = startOfWeek(now);
     current = { from, to: addDays(from, 7) };
@@ -33,8 +32,19 @@ export function comparePeriods(key, now = new Date()) {
   }
   const days = Math.round((current.to - current.from) / DAY);
   const day = Math.floor((startOfDay(now) - current.from) / DAY) + 1;
+  // 17 Des 2026 (keputusan pemilik proyek, pilihan A): selama periode ini berjalan, pembandingnya periode lalu
+  // sampai hari yang sama (Bulan ini 1–17 Des dibanding 1–17 Nov; Minggu ini Sen–Kam dibanding Sen–Kam minggu lalu).
+  // Dulu dibanding periode lalu penuh, sehingga angka awal bulan selalu tampak "turun".
+  if (day < days) {
+    const cut = addDays(previous.from, day);
+    if (cut < previous.to) {
+      previous = { from: previous.from, to: cut, partial: true };
+      prevLabel = p.unit === "week" ? `minggu lalu s.d. ${LONG_DAY[addDays(cut, -1).getDay()]}` : `bulan lalu s.d. tgl ${addDays(cut, -1).getDate()}`;
+    }
+  }
   return { unit: p.unit, current, previous, prevLabel, progress: { day, days, running: true } };
 }
+const LONG_DAY = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 
 // ─── Rentang tanggal pilihan (laporan mingguan, dll.) ───────────
 
@@ -65,10 +75,16 @@ export function customPeriods(fromYmd, toYmdStr, now = new Date()) {
   const to = addDays(parseYmd(toYmdStr), 1);
   const days = Math.round((to - from) / DAY);
   const current = { from, to };
-  const previous = { from: addDays(from, -days), to: from };
+  let previous = { from: addDays(from, -days), to: from };
+  let prevLabel = "periode sebelumnya";
   const running = now >= from && now < to;
   const day = Math.min(days, Math.floor((startOfDay(now) - from) / DAY) + 1);
-  return { unit: days <= 31 ? "days" : "weeks", custom: true, current, previous, prevLabel: "periode sebelumnya", progress: { day, days, running } };
+  // Rentang yang masih berjalan: pembanding dipotong sampai hari yang sama (pilihan A, 17 Des 2026).
+  if (running && day < days) {
+    previous = { from: previous.from, to: addDays(previous.from, day), partial: true };
+    prevLabel = `${day} hari pertama periode sebelumnya`;
+  }
+  return { unit: days <= 31 ? "days" : "weeks", custom: true, current, previous, prevLabel, progress: { day, days, running } };
 }
 
 // Pilihan cepat di panel tanggal (laporan mingguan = Senin–Minggu lalu).
@@ -119,6 +135,7 @@ const fmt = (d, year) => d.toLocaleDateString("id-ID", { day: "numeric", month: 
 export function rangeLabel(range) {
   const end = new Date(range.to.getTime() - 1);
   const sameMonth = end.getMonth() === range.from.getMonth() && end.getFullYear() === range.from.getFullYear();
+  if (sameMonth && end.getDate() === range.from.getDate()) return fmt(end, true); // satu hari, mis. "7 Des 2026"
   const start = sameMonth ? String(range.from.getDate()) : fmt(range.from, range.from.getFullYear() !== end.getFullYear());
   return `${start} – ${fmt(end, true)}`;
 }

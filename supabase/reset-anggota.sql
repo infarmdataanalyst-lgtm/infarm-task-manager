@@ -9,9 +9,15 @@ begin;
 delete from public.team_members;
 
 insert into public.team_members (email, name, role, color) values
-  ('gmail.denny@gmail.com', 'Denny', 'designer', '#00843b'),
-  ('gmail.arum@gmail.com',  'Arum',  'designer', '#6b4e3d'),
+  ('gmail.denny@gmail.com', 'Denny', 'anggota',  '#00843b'),
+  ('gmail.arum@gmail.com',  'Arum',  'anggota',  '#6b4e3d'),
   ('gmail.spv@gmail.com',   'SPV',   'admin',    '#3f3f46');
+
+-- Denny dan Arum = anggota Tim Desain (pilihan PIC board desain).
+delete from public.board_members where email not in (select email from public.team_members);
+insert into public.board_members (board_id, email, access)
+  select b.id, e, 'anggota' from public.boards b, unnest(array['gmail.denny@gmail.com', 'gmail.arum@gmail.com']) e where b.slug = 'desain'
+on conflict do nothing;
 
 commit;
 

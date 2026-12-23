@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { STORAGE_MODE } from "../config";
 import { listMembers, readLocalMembers } from "./members";
 import { db } from "./supabaseClient";
+import { isGooglePhoto } from "../lib/identity";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_local_member";
@@ -41,13 +42,21 @@ async function resolve() {
   const { data: row, error } = await db().rpc("my_membership");
   if (error) return { status: "error", email, message: "Tidak bisa memeriksa akun. Periksa koneksi lalu muat ulang halaman." };
   if (!row?.email) return { status: "denied", email };
+  // Foto akun Google (16.2): hanya alamatnya yang disimpan (teks di team_members.avatar_url), diperbarui setiap kali masuk.
+  const meta = data.session.user.user_metadata || {};
+  const photo = meta.avatar_url || meta.picture || null;
+  if (isGooglePhoto(photo) && photo !== row.avatar_url) {
+    const { error: e2 } = await db().rpc("perbarui_foto", { url: photo });
+    if (!e2) row.avatar_url = photo;
+  }
   return { status: "member", member: row, email };
 }
 
-export async function signInWithGoogle() {
+// redirectTo: halaman tujuan setelah login (bawaan /tim; halaman persetujuan /oauth/izin kembali ke dirinya sendiri).
+export async function signInWithGoogle(redirectTo = `${window.location.origin}/tim`) {
   const { error } = await db().auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${window.location.origin}/tim`, queryParams: { prompt: "select_account" } },
+    options: { redirectTo, queryParams: { prompt: "select_account" } },
   });
   if (error) throw new Error("Tidak bisa membuka login Google. Coba lagi.");
 }

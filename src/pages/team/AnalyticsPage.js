@@ -1,12 +1,15 @@
 // /tim/analitik — performa tim dan per desainer, dibandingkan dengan periode sebelumnya.
-// Urutan: periode → ringkasan tim → "Kinerja tiap desainer" (kartu per orang) → "Perbandingan antar desainer"
+// Urutan: periode → ringkasan tim → "Kinerja tiap desainer" (kartu per orang) → "Perbandingan antardesainer"
 // (grafik garis task selesai per hari, ketepatan waktu, rata-rata waktu per task bertumpuk).
 // Semua grafik punya tooltip: hover/fokus keyboard di desktop, ketuk di HP.
 // Task bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu memakai jam kerja (lib/worktime.js).
 
 import React, { useEffect, useMemo, useState } from "react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
-import { CalendarDays, Info, Printer, X } from "lucide-react";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { CalendarDays, Download, Info, Printer } from "lucide-react";
+import { downloadCsv } from "../../lib/csv";
+import { canSeePeople } from "../../lib/roles";
+import { personPath } from "../../lib/people";
 import { CATEGORIES, DIVISIONS } from "../../config";
 import { finishedOnTime } from "../../lib/dates";
 import { bucketLabels, bucketOf, bucketShort, bucketTitle, comparePeriods, customPeriods, dayAt, dayCount, dayIndex, longDate, PERIODS, rangeError, rangeLabel, rangePresets, toYmd, within } from "../../lib/periods";
@@ -15,7 +18,9 @@ import * as actions from "../../data/taskActions";
 import { daysBetween, fmtDayShort, fmtLongDate, parseDay } from "../../lib/dates";
 import { helpers } from "../../data/taskModel";
 import { fmtDuration, stageMinutes, WORKDAY_MINUTES } from "../../lib/worktime";
-import { Avatar, Modal } from "../../components/ui";
+import { Avatar } from "../../components/ui";
+import { PartHead } from "./DashPart";
+import { RangePanel } from "../../components/RangePanel";
 
 const involved = (t, name) => t.pic === name || t.checklist.some((c) => c.assignee === name);
 const avg = (list, fn) => (list.length ? Math.round(list.reduce((s, x) => s + fn(x), 0) / list.length) : null);
@@ -24,7 +29,7 @@ const MAX_TITLES = 5;
 const DASHES = ["", "6 4", "2 3", "10 3 2 3"]; // garis desainer ke-2, ke-3, … tetap terbedakan tanpa warna
 
 // Ukuran satu periode untuk sekumpulan task (seluruh tim, atau task yang melibatkan satu orang).
-// Semua rata-rata waktu dihitung dari task yang SAMA (selesai di periode ini), jadi bisa dijumlah.
+// Semua rata-rata waktu dihitung dari task yang SAMA (selesai pada periode ini), jadi bisa dijumlah.
 function measure(tasks, range) {
   const finished = tasks.filter((t) => t.status === "finish" && within(t.finishedAt, range));
   const stages = finished.map((t) => stageMinutes(t));
@@ -46,18 +51,18 @@ function measure(tasks, range) {
 
 // Teks dan warna selisih. better: "up" bila naik = membaik, "down" bila turun = membaik, "flat" = netral.
 function delta(cur, prev, { better, kind, prevLabel }) {
-  if (cur === null || prev === null) return { text: prev === null ? `belum ada data ${prevLabel}` : "-", tone: "flat" };
+  if (cur === null || prev === null) return { text: prev === null ? `belum ada data ${prevLabel}` : "belum ada data periode ini", tone: "flat" };
   const diff = cur - prev;
   if (diff === 0) return { text: `sama dengan ${prevLabel}`, tone: "flat" };
   const good = better === "up" ? diff > 0 : diff < 0;
-  if (better === "flat") return { text: `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari ${prevLabel}`, tone: "flat" };
+  if (better === "flat") return { text: `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${prevLabel}`, tone: "flat" };
   let text;
-  if (kind === "pct") text = `${diff > 0 ? "+" : "−"}${Math.abs(diff)} poin dari ${prevLabel}`;
+  if (kind === "pct") text = `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} poin dari ${prevLabel}`;
   else if (kind === "minutes") text = `${fmtDuration(Math.abs(diff))} ${diff < 0 ? "lebih cepat" : "lebih lama"} dari ${prevLabel}`;
-  else text = `${diff > 0 ? "+" : "−"}${Math.abs(diff)} dari ${prevLabel}`;
+  else text = `${diff > 0 ? "naik" : "turun"} ${Math.abs(diff)} dari ${prevLabel}`;
   return { text, tone: good ? "good" : "bad" };
 }
-const diffText = (cur, prev, prevLabel) => (cur === prev ? `sama dengan ${prevLabel}` : `${cur > prev ? "+" : "−"}${Math.abs(cur - prev)} dari ${prevLabel}`);
+const diffText = (cur, prev, prevLabel) => (cur === prev ? `sama dengan ${prevLabel}` : `${cur > prev ? "naik" : "turun"} ${Math.abs(cur - prev)} dari ${prevLabel}`);
 
 // Sumbu angka yang rapi: 0..top dengan maksimal ±5 garis.
 function niceTicks(max) {
@@ -300,7 +305,7 @@ function OnTimeBars({ people }) {
                       )}
                     </>
                   ) : (
-                    <span>Belum ada task selesai di periode ini.</span>
+                    <span>Belum ada task selesai pada periode ini.</span>
                   )}
                 </span>
               )}
@@ -388,8 +393,11 @@ function TimeStacks({ people }) {
   );
 }
 
+// Nilai di luar daftar form (mis. divisi "Product Development" dari request bantuan board tim, atau kategori lama) tetap dihitung
+// (16 Des 2026: dulu dibuang sehingga "Request per divisi" kosong padahal ada request). Daftar form sendiri tidak diubah.
 const rows = (tasks, key, values) => {
-  const counts = values.map((v) => [v, tasks.filter((t) => t[key] === v).length]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+  const extra = [...new Set(tasks.map((t) => t[key]).filter((v) => v && !values.includes(v)))];
+  const counts = [...values, ...extra].map((v) => [v, tasks.filter((t) => t[key] === v).length]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   const max = Math.max(1, ...counts.map((c) => c[1]));
   const total = counts.reduce((s, c) => s + c[1], 0);
   return counts.map(([label, value]) => ({ label, value, pct: `${Math.round((value / max) * 100)}%`, share: Math.round((value / total) * 100) }));
@@ -407,7 +415,7 @@ function BreakdownBars({ list }) {
   ));
 }
 
-// Tabel "Daftar task selesai" di rentang terpilih: hanya muncul di hasil cetak / PDF (paling bawah).
+// Tabel "Daftar task selesai" pada rentang terpilih: hanya muncul di hasil cetak / PDF (paling bawah).
 function FinishedTable({ tasks, range }) {
   const list = tasks.filter((t) => t.status === "finish" && within(t.finishedAt, range)).sort((a, b) => new Date(a.finishedAt) - new Date(b.finishedAt));
   const onTime = list.filter(finishedOnTime).length;
@@ -425,7 +433,7 @@ function FinishedTable({ tasks, range }) {
         </span>
       </div>
       {list.length === 0 ? (
-        <p className="muted">Tidak ada task yang selesai di rentang ini.</p>
+        <p className="muted">Tidak ada task yang selesai pada rentang ini.</p>
       ) : (
         <table className="report-table">
           <thead>
@@ -469,55 +477,8 @@ function FinishedTable({ tasks, range }) {
   );
 }
 
-// Panel "Pilih tanggal": pilihan cepat + dari/sampai. Desktop: melayang di bawah tombol; HP: lembar dari bawah.
-function RangePanel({ initial, onApply, onClose }) {
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
-  const presets = useMemo(() => rangePresets(), []);
-  const error = rangeError(from, to);
-  const preview = !error ? customPeriods(from, to) : null;
-  return (
-    <Modal labelledBy="pilih-tanggal" onClose={onClose} className="range-panel">
-      <div className="modal-head">
-        <h2 id="pilih-tanggal" className="h-section grow">Pilih tanggal laporan</h2>
-        <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" onClick={onClose}><X size={18} /></button>
-      </div>
-      <div className="stack">
-        <p className="eyebrow">Pilihan cepat</p>
-        <div className="preset-chips">
-          {presets.map((p) => (
-            <button key={p.key} type="button" className="preset-chip" aria-pressed={p.from === from && p.to === to} onClick={() => { setFrom(p.from); setTo(p.to); }}>{p.label}</button>
-          ))}
-        </div>
-      </div>
-      <div className="grid-2 keep">
-        <div className="field">
-          <label className="label" htmlFor="r-dari">Dari tanggal</label>
-          <input id="r-dari" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="r-sampai">Sampai tanggal</label>
-          <input id="r-sampai" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
-        </div>
-      </div>
-      {error ? (
-        <p className="error-text" role="alert">{error}</p>
-      ) : (
-        <p className="range-summary">
-          <strong>{preview.progress.days} hari</strong> ({rangeLabel(preview.current)}), grafik {preview.unit === "days" ? "per hari" : "per minggu"}.
-          <br />Dibandingkan dengan {preview.progress.days} hari sebelumnya: {rangeLabel(preview.previous)}.
-        </p>
-      )}
-      <div className="modal-actions">
-        <button type="button" className="btn btn-neutral" onClick={onClose}>Batal</button>
-        <button type="button" className="btn btn-primary" disabled={!!error} onClick={() => onApply(from, to)}>Terapkan</button>
-      </div>
-    </Modal>
-  );
-}
-
 export default function AnalyticsPage() {
-  const { tasks: loadedTasks, designers, exportRef } = useOutletContext();
+  const { tasks: loadedTasks, designers, exportRef, showToast, member } = useOutletContext();
   // Periode: ?periode=bulan, atau rentang pilihan ?dari=YYYY-MM-DD&sampai=YYYY-MM-DD (link laporan bisa dibagikan).
   const [params, setParams] = useSearchParams();
   const dari = params.get("dari");
@@ -535,7 +496,7 @@ export default function AnalyticsPage() {
     setPanelOpen(false);
   };
 
-  // Rentang lama: board hanya memuat task aktif + 500 Finish terbaru, jadi ambil task di rentang itu langsung dari database.
+  // Rentang lama: board hanya memuat task aktif + 500 Finish terbaru, jadi ambil task pada rentang itu langsung dari database.
   const [extra, setExtra] = useState([]);
   useEffect(() => {
     if (!isCustom || STORAGE_MODE !== "supabase") return setExtra([]);
@@ -553,18 +514,26 @@ export default function AnalyticsPage() {
     return [...loadedTasks, ...extra.filter((t) => !ids.has(t.id) && !t.deletedAt)];
   }, [loadedTasks, extra]);
 
-  // Export CSV di header: task yang masuk atau selesai di periode terpilih.
+  // Export CSV: task yang masuk atau selesai pada periode terpilih (17 kolom seperti production). Tombolnya di baris periode
+  // (10 Des 2026: tab Kinerja tidak punya tombol di header); exportRef tetap diisi untuk header/menu akun bila ada.
+  const exportScope = useMemo(() => ({
+    label: `analitik ${rangeLabel(cmp.current)}`,
+    filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
+    tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+  }), [tasks, cmp]);
+  const exportPeriod = () => {
+    const list = exportScope.tasks();
+    if (!list.length) return showToast?.("Tidak ada task yang masuk atau selesai pada periode ini.", "error");
+    downloadCsv(list, exportScope.filename);
+    showToast?.(`${list.length} task diekspor (${exportScope.label}).`);
+  };
   useEffect(() => {
     if (!exportRef) return undefined;
-    exportRef.current = {
-      label: `analitik ${rangeLabel(cmp.current)}`,
-      filename: `infarm-analitik-${toYmd(cmp.current.from)}_${toYmd(new Date(cmp.current.to.getTime() - 1))}.csv`,
-      tasks: () => tasks.filter((t) => within(t.createdAt, cmp.current) || within(t.finishedAt, cmp.current)).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
-    };
+    exportRef.current = exportScope;
     return () => {
       exportRef.current = null;
     };
-  }, [exportRef, tasks, cmp]);
+  }, [exportRef, exportScope]);
 
   // Cetak / simpan PDF: judul dokumen = nama file PDF.
   useEffect(() => {
@@ -615,11 +584,11 @@ export default function AnalyticsPage() {
   const prevTitles = labels.map((_, i) => `${cmp.prevLabel[0].toUpperCase() + cmp.prevLabel.slice(1)} (${bucketShort(cmp.previous, cmp.unit, i)})`);
   const received = tasks.filter((t) => within(t.createdAt, cmp.current));
   const INFO = {
-    done: "Task yang masuk Finish di periode ini. Task bersama dihitung untuk PIC dan setiap pengerja checklist.",
-    onTime: "Persen task selesai di periode ini yang selesai sebelum atau pada hari deadline.",
-    work: "Rata-rata waktu di kolom On Progress (sejak Mulai kerjakan sampai Finish, tanpa waktu Delay), dari task yang selesai di periode ini. Hanya jam kerja Sen–Jum 08.00–17.00.",
-    wait: "Rata-rata waktu di kolom Request (sejak request masuk sampai Mulai kerjakan), dari task yang selesai di periode ini. Hanya jam kerja.",
-    delays: "Berapa kali task dipindah ke Delay di periode ini.",
+    done: "Task yang masuk Finish pada periode ini. Task bersama dihitung untuk PIC dan setiap pengerja checklist.",
+    onTime: "Persentase task yang selesai paling lambat pada hari deadline, dari task yang selesai pada periode ini.",
+    work: "Rata-rata waktu di kolom On Progress (sejak Mulai kerjakan sampai Finish, tanpa waktu Delay), dari task yang selesai pada periode ini. Hanya jam kerja Sen–Jum 08.00–17.00.",
+    wait: "Rata-rata waktu di kolom Request (sejak request masuk sampai Mulai kerjakan), dari task yang selesai pada periode ini. Hanya jam kerja.",
+    delays: "Berapa kali task dipindahkan ke Delay pada periode ini.",
   };
 
   return (
@@ -636,18 +605,27 @@ export default function AnalyticsPage() {
         </div>
       </header>
       <div className="filter-bar no-print">
-        <div className="segmented" role="group" aria-label="Periode">
-          {PERIODS.map((p) => (
-            <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
-          ))}
-          <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
-            <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
-          </button>
-        </div>
+        {(() => {
+          // Periode di baris ini (10 Des 2026: tab Kinerja ringkasan tim Desain, /tim/dashboard/desain/kinerja).
+          const periodCtl = (
+            <div className="segmented no-print" role="group" aria-label="Periode">
+              {PERIODS.map((p) => (
+                <button key={p.key} type="button" aria-pressed={period === p.key} onClick={() => choose(p.key)}>{p.label}</button>
+              ))}
+              <button type="button" aria-pressed={isCustom} aria-haspopup="dialog" onClick={() => setPanelOpen(true)} className="range-btn">
+                <CalendarDays size={15} aria-hidden="true" /> {isCustom ? rangeLabel(cmp.current) : "Pilih tanggal"}
+              </button>
+            </div>
+          );
+          return periodCtl;
+        })()}
         <span className="small muted grow">
           {rangeLabel(cmp.current)}{cmp.custom ? ` (${cmp.progress.days} hari)` : ""} dibanding {rangeLabel(cmp.previous)} ({cmp.prevLabel})
           {cmp.progress.running && ` · periode masih berjalan, hari ke-${cmp.progress.day} dari ${cmp.progress.days}`}
         </span>
+        <button type="button" className="btn btn-outline" onClick={exportPeriod} title="Task yang masuk atau selesai pada periode ini">
+          <Download size={16} aria-hidden="true" /> Export CSV
+        </button>
         <button type="button" className="btn btn-outline" onClick={() => window.print()}>
           <Printer size={16} aria-hidden="true" /> Cetak / simpan PDF
         </button>
@@ -660,6 +638,7 @@ export default function AnalyticsPage() {
         />
       )}
 
+      <PartHead id="an-part-team" title="Kinerja tim" desc={`Hasil Tim Desain pada periode ini dibanding ${cmp.prevLabel}.`} className="first" />
       <section aria-label="Ringkasan tim" className="stats">
         {[
           ["Request masuk", team.cur.received, delta(team.cur.received, team.prev.received, { ...opts, better: "flat" })],
@@ -676,8 +655,19 @@ export default function AnalyticsPage() {
         ))}
       </section>
 
+      <section className="grid-auto-340 no-print" data-tour="an-kategori">
+        {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
+          <div key={title} className="card card-pad stack">
+            <h3 className="dh-h2">{title}</h3>
+            {list.length === 0 && <p className="muted">Belum ada request pada periode ini.</p>}
+            <BreakdownBars list={list} />
+          </div>
+        ))}
+      </section>
+
+      <PartHead id="an-part-people" title="Kinerja pegawai" desc={`Hasil tiap desainer dibanding ${cmp.prevLabel}, lalu perbandingan antardesainer.`} />
       <div className="section-head">
-        <h2 className="h-section">Kinerja tiap desainer</h2>
+        <h3 className="dh-h2">Kinerja tiap desainer</h3>
         <p className="small muted">Angka masing-masing desainer dibanding {cmp.prevLabel}</p>
       </div>
       <section aria-label="Kinerja tiap desainer" className="grid-auto-340">
@@ -686,7 +676,7 @@ export default function AnalyticsPage() {
             <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
               <Avatar name={p.name} color={p.color} size={40} />
               <div>
-                <h3 className="h-section" style={{ fontSize: 16 }}>{p.name}</h3>
+                <h3 className="h-section" style={{ fontSize: 16 }}>{canSeePeople(member) ? <Link to={personPath(p.name, window.location.search)} className="person-link">{p.name}</Link> : p.name}</h3>
                 <p className="small muted">{p.active} task aktif · {p.shared} selesai dikerjakan bersama</p>
               </div>
             </div>
@@ -700,7 +690,7 @@ export default function AnalyticsPage() {
               <Metric label="Masuk Delay" value={p.cur.delays} d={delta(p.cur.delays, p.prev.delays, { ...opts, better: "down" })} info={INFO.delays} />
             </dl>
             <div className="stack">
-              <p className="eyebrow">Task selesai per {unitWord}</p>
+              <p className="dh-h3" style={{ margin: 0 }}>Task selesai per {unitWord}</p>
               <DayBars cur={p.curSeries} prev={p.prevSeries} labels={labels} titles={titles} prevTitles={prevTitles} tasksByBucket={p.curGroups} color={p.color} cmp={cmp} />
               <p className="legend small muted">
                 <span><i style={{ background: p.color }} /> Periode ini</span>
@@ -711,17 +701,17 @@ export default function AnalyticsPage() {
             </div>
           </article>
         ))}
-        {!people.length && <p className="empty-box">Belum ada anggota berperan desainer.</p>}
+        {!people.length && <p className="empty-box">Belum ada anggota di Tim Desain.</p>}
       </section>
 
       {people.length > 0 && (
         <>
           <div className="compare-block">
           <div className="section-head">
-            <h2 className="h-section">Perbandingan antar desainer</h2>
+            <h3 className="dh-h2">Perbandingan antardesainer</h3>
             <p className="small muted">{people.map((p) => p.name).join(" dan ")} dalam satu grafik, periode yang sama</p>
           </div>
-          <section aria-label="Perbandingan antar desainer" className="compare-grid">
+          <section aria-label="Perbandingan antardesainer" className="compare-grid">
             <div className="card card-pad stack">
               <div className="row-between">
                 <h3 className="h-sub">Task selesai per hari</h3>
@@ -739,7 +729,7 @@ export default function AnalyticsPage() {
             <div className="card card-pad stack compare-wide">
               <div className="row-between">
                 <h3 className="h-sub">Rata-rata waktu per task: menunggu, dikerjakan, ditunda</h3>
-                <span className="small muted">Jam kerja, dari task yang selesai di periode ini ({people.map((p) => `${p.name} ${p.cur.done} task`).join(", ")})</span>
+                <span className="small muted">Jam kerja, dari task yang selesai pada periode ini ({people.map((p) => `${p.name} ${p.cur.done} task`).join(", ")})</span>
               </div>
               <TimeStacks people={people} />
             </div>
@@ -748,11 +738,12 @@ export default function AnalyticsPage() {
         </>
       )}
 
-      <section className="grid-auto-340">
+      {/* Cetak: kategori/divisi tetap setelah perbandingan (urutan laporan PDF tidak berubah). */}
+      <section className="grid-auto-340 screen-hide">
         {[["Request per kategori", rows(received, "category", CATEGORIES)], ["Request per divisi", rows(received, "division", DIVISIONS)]].map(([title, list]) => (
           <div key={title} className="card card-pad stack">
             <h2 className="h-section">{title}</h2>
-            {list.length === 0 && <p className="muted">Belum ada request di periode ini.</p>}
+            {list.length === 0 && <p className="muted">Belum ada request pada periode ini.</p>}
             <BreakdownBars list={list} />
           </div>
         ))}
@@ -760,7 +751,7 @@ export default function AnalyticsPage() {
       <FinishedTable tasks={tasks} range={cmp.current} />
       <p className="hint">
         Task yang dikerjakan bersama dihitung untuk PIC dan setiap pengerja checklist. Waktu hanya jam kerja Senin–Jumat 08.00–17.00 (1 hari = {WORKDAY_MINUTES / 60} jam kerja).
-        Semua rata-rata waktu dihitung dari task yang selesai di periode ini. Periode ini dibandingkan dengan periode penuh sebelumnya; selama periode ini belum selesai, angkanya masih bisa bertambah.
+        Semua rata-rata waktu dihitung dari task yang selesai pada periode ini. Periode ini dibandingkan dengan periode penuh sebelumnya; selama periode ini belum selesai, angkanya masih bisa bertambah.
       </p>
     </>
   );

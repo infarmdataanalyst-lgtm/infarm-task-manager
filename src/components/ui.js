@@ -2,26 +2,82 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ExternalLink, FileText, FolderOpen, Link as LinkIcon, X } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, FileText, FolderOpen, Link as LinkIcon, Lock, X } from "lucide-react";
 import { ATTACHMENT_RETENTION_DAYS, STATUS, STORAGE_MODE } from "../config";
 import { displayUrl } from "../lib/links";
 import { fmtBytes } from "../lib/images";
 import { fmtLongDate } from "../lib/dates";
 import { driveLink } from "../data/taskModel";
+import { identityOf, initialsOf } from "../lib/identity";
 
-export function AppHeader({ title, subtitle, to = "/", narrow = false, center, children }) {
+// heading (opsional): judul halaman board { division, team, switcher } menggantikan subjudul; "Infarm Task Manager" mengecil di atasnya.
+// 9 Des 2026 sore (mockup Page 7 nomor 7.C): ikon (i) deskripsi board dihapus; klik judul = ganti tim (switcher = [{ label, items: [{ to, label, active }] }]).
+// nav (opsional): menu utama di header hijau (desktop; HP memakai menu bawah).
+// Judul "Divisi › Tim" yang panjang diperkecil supaya muat di slot judul header yang lebarnya tetap (16 Des 2026).
+const headingSize = (h) => { const n = (h.division || "").length + (h.team || "").length; return n > 30 ? " xlong" : n > 24 ? " long" : ""; };
+
+function HeadingSwitcher({ title, heading }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const canSwitch = heading.switcher?.some((g) => g.items.length) && heading.switcher.reduce((n, g) => n + g.items.length, 0) > 1;
+  const text = (
+    <span className="brand-text">
+      <span className="brand-sub brand-app">{title}</span>
+      <span className={`brand-title brand-heading${headingSize(heading)}`} title={heading.division ? `${heading.division} › ${heading.team}` : undefined}>
+        <span className="brand-heading-text">{heading.division && <span className="brand-div">{heading.division} <span className="brand-sep" aria-hidden="true">›</span> </span>}{heading.team}</span>
+        {canSwitch && <span className="brand-switch" aria-hidden="true"><ChevronDown size={15} /></span>}
+      </span>
+    </span>
+  );
+  if (!canSwitch) return text;
   return (
-    <header className="app-header">
+    <div ref={ref} className="brand-switcher">
+      <button type="button" className="brand-switch-btn" aria-haspopup="menu" aria-expanded={open} aria-label={`Ganti tim (sekarang ${heading.team})`} onClick={() => setOpen(!open)}>
+        {text}
+      </button>
+      {open && (
+        <div className="menu switch-menu" role="menu">
+          {heading.switcher.filter((g) => g.items.length).map((g) => (
+            <div key={g.label} className="switch-group">
+              <span className="switch-group-label">{g.label}</span>
+              {g.items.map((it) => (
+                <Link key={it.to} to={it.to} role="menuitem" className={`menu-item ${it.active ? "active" : ""}`} aria-current={it.active ? "page" : undefined} onClick={() => setOpen(false)}>{it.label}</Link>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// classic: header board Desain seperti production (nama akun, label tombol, dan jam lengkap tampil).
+export function AppHeader({ title, subtitle, eyebrow, heading, nav, to = "/", narrow = false, center, classic = false, children }) {
+  return (
+    <header className={`app-header ${classic ? "classic" : ""}`}>
       <div className={`container ${narrow ? "container-narrow" : ""}`}>
-        <Link to={to} className="brand">
+        <Link to={to} className="brand" aria-label={heading ? "Halaman utama" : undefined}>
           <span className="brand-logo">
             <img src="/logo-infarm.png" alt="Logo Infarm" />
           </span>
-          <span style={{ minWidth: 0 }}>
-            <span className="brand-title">{title}</span>
-            {subtitle && <span className="brand-sub">{subtitle}</span>}
-          </span>
+          {!heading && (
+            <span style={{ minWidth: 0 }}>
+              {eyebrow && <span className="brand-eyebrow">{eyebrow}</span>}
+              <span className="brand-title">{title}</span>
+              {subtitle && <span className="brand-sub">{subtitle}</span>}
+            </span>
+          )}
         </Link>
+        {heading && <div className="brand-slot"><HeadingSwitcher title={title} heading={heading} /></div>}
+        {nav}
         {center}
         {children && <div className="header-actions">{children}</div>}
       </div>
@@ -42,11 +98,30 @@ export function LocalModeBanner() {
 
 export const StatusBadge = ({ status }) => <span className={`badge badge-${status}`}>{STATUS[status]?.label}</span>;
 
-export const Avatar = ({ name, color, size = 24 }) => (
-  <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.45), background: color || "#6b7280" }} aria-hidden="true">
-    {name?.[0]}
-  </span>
-);
+// Akun nonaktif (12 Des 2026, catatan uji G5): nama PIC disimpan sebagai teks, jadi kartu milik akun nonaktif tetap ada.
+// TeamLayout mengisi daftar nama nonaktif setiap render; InactiveTag dan nameLabel menandainya di kartu, detail, dan pilihan PIC.
+let INACTIVE = new Set();
+export function setInactiveNames(names) { INACTIVE = new Set(names); }
+export const isInactiveName = (name) => !!name && INACTIVE.has(name);
+export const nameLabel = (name) => (isInactiveName(name) ? `${name} (nonaktif)` : name);
+export function InactiveTag({ name }) {
+  if (!isInactiveName(name)) return null;
+  return <span className="tag inactive-tag" title="Akun ini sudah dinonaktifkan dan tidak bisa masuk. Ganti PIC bila pekerjaan masih berjalan.">nonaktif</span>;
+}
+
+// Avatar (16.2): foto akun Google bila ada (gagal dimuat = inisial), selain itu inisial dua huruf dengan warna otomatis dari identityOf().
+// Prop color hanya cadangan untuk nama yang bukan anggota (mis. "+3").
+export function Avatar({ name, email, color, size = 24, label }) {
+  const id = identityOf(name, email);
+  const [broken, setBroken] = useState(false);
+  const photo = id?.photo && !broken ? id.photo : null;
+  const text = label ?? (id?.initials || initialsOf(name));
+  const style = { width: size, height: size, fontSize: Math.max(10, Math.round(size * (text.length > 2 ? 0.32 : text.length > 1 ? 0.38 : 0.45))), background: id?.color || color || "#6b7280" };
+  if (photo) {
+    return <img className="avatar avatar-photo" src={photo} alt="" width={size} height={size} style={{ width: size, height: size }} referrerPolicy="no-referrer" loading="lazy" onError={() => setBroken(true)} aria-hidden="true" />;
+  }
+  return <span className="avatar" style={style} aria-hidden="true">{text}</span>;
+}
 
 export function useToast() {
   const [toast, setToast] = useState(null);
@@ -91,6 +166,27 @@ export function useAction(showToast) {
 }
 
 // Waktu sekarang yang diperbarui berkala (untuk angka waktu kerja yang berjalan).
+// Judul tab browser per halaman (16 Des 2026, mockup kemudahan 1.3): "Tugas saya · Infarm Task Manager".
+// suffix = nama aplikasi (semua halaman, termasuk formulir publik).
+// Logo Google untuk tombol masuk (halaman masuk tim dan halaman persetujuan /oauth/izin).
+export function GoogleIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.6v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.1z" />
+      <path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z" />
+      <path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.8-.7-4.3s.3-3 .7-4.3V14H4.5C3 17 2 20.4 2 24s1 7 2.5 10l7.3-5.7z" />
+      <path fill="#EA4335" d="M24 10.8c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-8.9 12.2-8.9z" />
+    </svg>
+  );
+}
+
+export function useDocumentTitle(title, suffix = "Infarm Task Manager") {
+  useEffect(() => {
+    if (!title) return;
+    document.title = `${title} · ${suffix}`;
+  }, [title, suffix]);
+}
+
 export function useNow(intervalMs = 60000) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -101,29 +197,104 @@ export function useNow(intervalMs = 60000) {
 }
 
 // Tumpukan pop-up yang terbuka: Escape hanya menutup yang paling atas.
+// Kunci scroll halaman dihitung dari tumpukan (bukan disimpan per pop-up), supaya halaman tidak tetap terkunci
+// saat beberapa pop-up tertutup bersamaan (mis. konfirmasi + detail kartu ditutup sekaligus).
 const modalStack = [];
+const syncBodyLock = () => {
+  document.body.style.overflow = modalStack.length ? "hidden" : "";
+};
+
+// Keadaan halaman (15 Des 2026, mockup Page 24 nomor 24.2): tidak tersedia, gagal dimuat, memuat.
+// Setiap keadaan menyebut penyebab dan langkah berikutnya, bukan hanya satu baris teks.
+export function PageState({ tone = "", icon = "lock", title, children, action = null, role }) {
+  const Icon = icon === "alert" ? AlertCircle : icon === "clock" ? Clock : Lock;
+  return (
+    <section className={`card page-state ${tone}`} role={role} aria-live={role === "alert" ? "assertive" : undefined}>
+      <Icon size={22} aria-hidden="true" className="page-state-icon" />
+      <h2 className="page-state-title">{title}</h2>
+      {children && <div className="page-state-text">{children}</div>}
+      {action}
+    </section>
+  );
+}
+
+export function LoadError({ title = "Data gagal dimuat", message, onRetry }) {
+  return (
+    <PageState tone="error" icon="alert" title={title} role="alert"
+      action={<div className="row" style={{ gap: 10 }}>{onRetry && <button type="button" className="btn btn-primary btn-sm" onClick={onRetry}>Coba lagi</button>}<span className="small muted">Bila tetap gagal, hubungi Admin.</span></div>}>
+      <p>Koneksi ke database terputus atau database belum diperbarui. Data di layar tidak berubah.</p>
+      {message && <p className="small muted">Rincian: {message}</p>}
+    </PageState>
+  );
+}
+
+export function LoadingState({ title = "Memuat…", text = "Isi halaman tampil sebentar lagi. Bila lebih dari 10 detik, periksa koneksi.", columns = 4 }) {
+  return (
+    <PageState icon="clock" title={title} role="status">
+      <p>{text}</p>
+      <div className="page-state-skeleton" style={{ "--n": columns }} aria-hidden="true">
+        {Array.from({ length: columns }, (_, i) => <span key={i} />)}
+      </div>
+    </PageState>
+  );
+}
 
 export function Modal({ labelledBy, onClose, className = "", children }) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const token = {};
     modalStack.push(token);
-    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && onClose();
+    syncBodyLock();
+    const onKey = (e) => e.key === "Escape" && modalStack[modalStack.length - 1] === token && closeRef.current();
     document.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      modalStack.splice(modalStack.indexOf(token), 1);
-      document.body.style.overflow = prev;
+      const i = modalStack.indexOf(token);
+      if (i >= 0) modalStack.splice(i, 1);
+      syncBodyLock();
     };
-  }, [onClose]);
+  }, []);
   return (
-    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && closeRef.current()}>
       <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
         {children}
       </div>
     </div>
   );
+}
+
+// Pola dialog bersama (mockup 21.10, 16 Des 2026): judul menyebut objeknya + tombol tutup di kepala bergaris bawah,
+// isi berupa isian berlabel, tombol Batal + tombol utama di kanan bawah. Dipakai dengan <Modal className="dlg">.
+export function DialogHead({ id, title, sub, onClose }) {
+  return (
+    <div className="dlg-head">
+      <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+        <h2 id={id} className="h-section" style={{ margin: 0 }}>{title}</h2>
+        {sub && <span className="small muted">{sub}</span>}
+      </div>
+      <button type="button" className="icon-btn icon-btn-close" aria-label="Tutup" title="Tutup" onClick={onClose}><X size={18} aria-hidden="true" /></button>
+    </div>
+  );
+}
+
+// Konfirmasi sebelum bertindak atas pekerjaan orang lain atau mengubah akses (18 Des 2026, audit Direksi nomor 1A).
+// const [confirmEl, confirm] = useConfirm(); … if (!(await confirm({ title, body, ok }))) return; … render {confirmEl}.
+export function useConfirm() {
+  const [req, setReq] = useState(null);
+  const ask = useCallback((opts) => new Promise((resolve) => setReq({ ...opts, resolve })), []);
+  const done = (v) => { req?.resolve(v); setReq(null); };
+  const el = req ? (
+    <Modal labelledBy="cfm-title" onClose={() => done(false)} className="dlg dlg-confirm">
+      <DialogHead id="cfm-title" title={req.title} onClose={() => done(false)} />
+      <div className="dlg-body stack" style={{ gap: 8 }}>{req.body}</div>
+      <div className="modal-actions dlg-foot">
+        <button type="button" className="btn btn-secondary" onClick={() => done(false)}>Batal</button>
+        <button type="button" className="btn btn-primary" autoFocus onClick={() => done(true)}>{req.ok || "Lanjutkan"}</button>
+      </div>
+    </Modal>
+  ) : null;
+  return [el, ask];
 }
 
 // Pratinjau foto layar penuh. images: [{ name, url }]; bisa digeser dengan tombol, panah keyboard, atau geser jari.
@@ -220,7 +391,7 @@ export function AttachmentList({ task, onRemove }) {
         <p className="empty-box drive-note">
           <FolderOpen size={16} aria-hidden="true" />
           <span>
-            {drive.files ? `${drive.files} lampiran` : "Lampiran"} dipindah ke Google Drive pada {fmtLongDate(task.attachmentsDeletedAt)}.{" "}
+            {drive.files ? `${drive.files} lampiran` : "Lampiran"} dipindahkan ke Google Drive pada {fmtLongDate(task.attachmentsDeletedAt)}.{" "}
             <a href={drive.url} target="_blank" rel="noopener noreferrer">Buka folder Google Drive</a>
           </span>
         </p>

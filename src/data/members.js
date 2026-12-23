@@ -5,6 +5,8 @@
 
 import { LOCAL_MEMBERS, STORAGE_MODE } from "../config";
 import { db } from "./supabaseClient";
+import { logMemberChange } from "./settingsLog";
+import { dbOutdated } from "../lib/errors";
 
 const remote = STORAGE_MODE === "supabase";
 const LOCAL_KEY = "infarm_members_v8";
@@ -27,13 +29,30 @@ const must = ({ data, error }) => {
 
 // ─── Mode uji coba ──────────────────────────────────────────────
 
-export function readLocalMembers() {
+// Peran lama (sebelum 8 Des 2026) dibaca sebagai peran baru; keanggotaan timnya dipindah boardStore (migrateLocal).
+const LEGACY_ROLE = { designer: "anggota", prodev: "anggota", spv_desain: "spv" };
+export const readLocalMembersRaw = () => {
   try {
     const list = JSON.parse(localStorage.getItem(LOCAL_KEY) || "null");
     return Array.isArray(list) ? list : LOCAL_MEMBERS;
   } catch {
     return LOCAL_MEMBERS;
   }
+};
+export const readLocalMembers = () => readLocalMembersRaw().map((m) => (LEGACY_ROLE[m.role] ? { ...m, role: LEGACY_ROLE[m.role] } : m));
+
+// Anggota baru dari SPV (mode uji coba): peran Anggota, tanpa cek admin.
+export function addLocalAnggota({ email, name, color }) {
+  const list = readLocalMembers();
+  const row = { email, name, role: "anggota", color: color || MEMBER_COLORS[0], active: true };
+  localStorage.setItem(LOCAL_KEY, JSON.stringify([...list, row]));
+  logMemberChange(null, row);
+  return row;
+}
+export function setLocalActive(email, active) {
+  const before = readLocalMembers().find((m) => m.email === email);
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(readLocalMembers().map((m) => (m.email === email ? { ...m, active } : m))));
+  if (before) logMemberChange(before, { ...before, active });
 }
 
 function writeLocal(next) {
@@ -57,23 +76,63 @@ export async function addMember({ email, name, role, color }) {
     const list = readLocalMembers();
     if (list.some((m) => m.email === row.email)) throw friendly({ code: "23505" });
     writeLocal([...list, row]);
+    logMemberChange(null, row);
     return row;
   }
   return must(await db().from("team_members").insert(row).select().single());
 }
 
-// fields: { active, role, color }. Nama tidak diubah di sini: PIC dan pengerja checklist disimpan dengan nama.
+// fields: { active, role, color }. Nama diganti lewat renameMember (ikut mengganti PIC).
 export async function updateMember(email, fields) {
   if (!remote) {
+    const before = readLocalMembers().find((m) => m.email === email);
     writeLocal(readLocalMembers().map((m) => (m.email === email ? { ...m, ...fields } : m)));
+    if (before) logMemberChange(before, { ...before, ...fields });
     return;
   }
   must(await db().from("team_members").update(fields).eq("email", email).select().single());
 }
 
+// Ganti nama akun (14 Des 2026): RPC ubah_nama_anggota (Admin: semua; SPV: Anggota di timnya). PIC task/checklist/kartu/subtask ikut
+// diganti, kecuali bila nama lama dipakai beberapa akun. Hasil: { diganti, nama_sama, task, checklist, kartu, subtask }.
+export async function renameMember(email, name) {
+  const next = String(name || "").trim();
+  if (!next) throw new Error("Isi nama.");
+  if (next.length > 80) throw new Error("Nama maksimal 80 huruf.");
+  if (!remote) {
+    const list = readLocalMembers();
+    const me = list.find((m) => m.email === email);
+    if (!me) throw new Error("Anggota tidak ditemukan.");
+    if (me.name === next) return { diganti: false };
+    if (list.some((m) => m.email !== email && m.name.trim().toLowerCase() === next.toLowerCase())) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
+    const shared = list.some((m) => m.email !== email && m.name === me.name);
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(list.map((m) => (m.email === email ? { ...m, name: next } : m))));
+    logMemberChange(me, { ...me, name: next });
+    if (!shared) {
+      // Dimuat saat dipakai supaya tidak ada impor melingkar (boardStore mengimpor file ini).
+      const [{ renameLocalPic }, { renameLocalBoardPic }] = await Promise.all([import("./localStore"), import("./boardStore")]);
+      renameLocalPic(me.name, next);
+      renameLocalBoardPic(me.name, next);
+    }
+    return { diganti: true, nama_sama: shared };
+  }
+  const { data, error } = await db().rpc("ubah_nama_anggota", { p_email: email, p_name: next });
+  if (error) {
+    const msg = `${error.message || ""} ${error.hint || ""}`;
+    if (msg.includes("nama_dipakai")) throw new Error("Nama ini sudah dipakai akun lain. Pakai nama yang berbeda.");
+    if (msg.includes("tidak_boleh")) throw new Error("Anda tidak punya akses untuk mengganti nama akun ini.");
+    if (msg.includes("nama_panjang")) throw new Error("Nama maksimal 80 huruf.");
+    if (msg.includes("ubah_nama_anggota") || error.code === "PGRST202") throw dbOutdated(msg);
+    throw new Error(error.hint || error.message || "Gagal mengganti nama.");
+  }
+  return data || { diganti: true };
+}
+
 export async function removeMember(email) {
   if (!remote) {
+    const before = readLocalMembers().find((m) => m.email === email);
     writeLocal(readLocalMembers().filter((m) => m.email !== email));
+    if (before) logMemberChange(before, null);
     return;
   }
   must(await db().from("team_members").delete().eq("email", email));
