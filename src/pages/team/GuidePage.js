@@ -177,7 +177,7 @@ const SECTIONS = [
             "Halaman yang bukan untuk peran Anda menampilkan Halaman ini tidak tersedia untuk peran Anda, beserta untuk siapa halaman itu dan tombol ke halaman yang boleh dibuka.",
           ]}
         />
-        <p>Klik avatar di kanan atas untuk membuka menu akun: nama, email, dan peran, lalu Panduan penggunaan (halaman ini), Salin link form request (bagi yang bisa melihat board Desain), dan Keluar. Di HP, menu akun di halaman Tim Desain juga berisi Export CSV.</p>
+        <p>Klik avatar di kanan atas untuk membuka menu akun: nama, email, dan peran, lalu Panduan penggunaan (halaman ini), Hubungkan ke Claude (bila konektornya sudah aktif), Salin link form request (bagi yang bisa melihat board Desain), dan Keluar. Di HP, menu akun di halaman Tim Desain juga berisi Export CSV.</p>
         <Note>Akun yang dinonaktifkan langsung tidak bisa masuk lagi. Datanya tetap tersimpan.</Note>
       </>
     ),
@@ -542,7 +542,7 @@ const SECTIONS = [
         <p>Infarm Task Manager bisa disambungkan ke Claude sebagai konektor. Setelah tersambung, pegawai cukup bertanya, misalnya &quot;tugas saya minggu ini apa saja?&quot;, dan Claude menjawab dari data aplikasi ini. Fitur ini masih diuji dan belum dibuka untuk semua pegawai.</p>
         <Points
           items={[
-            "Menyambungkan: di Claude buka Plugins (atau Settings › Connectors), tambahkan konektor kustom dengan alamat yang diberikan Admin, lalu klik Connect. Halaman Infarm Task Manager terbuka: masuk dengan Gmail yang terdaftar, periksa akunnya, lalu klik Izinkan.",
+            "Menyambungkan: buka menu akun › Hubungkan ke Claude, lalu klik Salin link (tersedia bila konektornya sudah aktif; di sana juga ada video tutorial). Di Claude, klik nama profil › Pengaturan › Plugin › Temukan dan tambahkan plugin lainnya › Tambahkan › Tambahkan konektor kustom, tempel link di URL server, lalu klik Lanjutkan dan Tambahkan. Browser terbuka sendiri: masuk dengan Gmail yang terdaftar, periksa akunnya, lalu klik Izinkan.",
             "Yang bisa ditanyakan: profil dan tim saya, Tugas saya (bisa per periode atau hanya yang terlambat), jadwal dan deadline suatu periode, yang perlu perhatian (terlambat, tertahan, lewat rencana tahap, terlalu lama di satu kolom), daftar board, ringkasan board, pencarian kartu dan task Desain, detail satu kartu atau task, request desain baru, dan ringkasan semua tim.",
             "Contoh pertanyaan: \"Tugas saya yang terlambat apa saja?\", \"Deadline tim Prodev bulan ini?\", \"Kartu pupuk organik sudah sampai mana?\", \"Ada request desain baru hari ini?\", \"Bandingkan beban kerja semua tim bulan ini\".",
             "Claude bertanya balik bila pertanyaannya kurang jelas: board tidak disebut padahal akun bisa melihat beberapa board, judul kartu cocok dengan beberapa kartu, atau nama orang cocok dengan beberapa akun. Jawab dengan memilih salah satu pilihannya.",

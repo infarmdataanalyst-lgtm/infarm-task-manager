@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, Lock, ListChecks, LayoutDashboard, PieChart, Search, ShieldCheck, UserRound } from "lucide-react";
-import { STORAGE_MODE } from "../../config";
+import { STORAGE_MODE, MCP_URL } from "../../config";
 import { readLocalMembers } from "../../data/members";
 import { computeIdentity, personColor, setIdentity } from "../../lib/identity";
 import { signInLocal, signInWithGoogle, signOut, useAuth } from "../../data/auth";
@@ -21,6 +21,7 @@ import { HelpMenu, PageTour, TourWelcome, resolveSteps } from "../../components/
 import TrialPanel from "../../components/TrialPanel";
 import { videoFor } from "../../lib/videos";
 import VideoGuide from "../../components/VideoGuide";
+import ConnectClaude from "../../components/ConnectClaude";
 import { TOURS, pickTour, tourKeyFor } from "../../lib/tours";
 import { hasSeenTour, markTourSeen } from "../../data/tourSeen";
 import HeaderSearch from "../../components/HeaderSearch";
@@ -116,7 +117,7 @@ function LoginScreen({ auth }) {
   );
 }
 
-function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
+function AccountMenu({ auth, onCopy, onExport, onClaude, mobile, onClose }) {
   // 21.23 (16 Des 2026): nama, email, dan peran dalam satu blok; aksi berupa teks bersekat garis tipis.
   const content = (
     <>
@@ -128,6 +129,7 @@ function AccountMenu({ auth, onCopy, onExport, mobile, onClose }) {
         </span>
       </div>
       <Link to="/tim/panduan" className="menu-item" onClick={() => onClose?.()}>Panduan penggunaan</Link>
+      {MCP_URL && <button type="button" className="menu-item" onClick={() => { onClose?.(); onClaude(); }}>Hubungkan ke Claude</button>}
       {auth.designTools && <button type="button" className="menu-item" onClick={() => { onCopy(); onClose?.(); }}>Salin link form request</button>}
       {mobile && auth.designTools && auth.canExport && <button type="button" className="menu-item" onClick={onExport}>Export CSV</button>}
       <button type="button" className="menu-item" onClick={signOut}>Keluar</button>
@@ -230,6 +232,7 @@ function TeamApp({ auth }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [videoOpen, setVideoOpen] = useState(false);
+  const [claudeOpen, setClaudeOpen] = useState(false);
   const [navSlot, setNavSlot] = useState(null);
   const menuRef = useRef(null);
   // Akun + tim + divisi SPV-nya (peran v9: menu dan tombol bergantung pada keanggotaan tim).
@@ -503,7 +506,7 @@ function TeamApp({ auth }) {
             <span className="name">{auth.member.name}</span>
             <ChevronDown size={14} className="chev" aria-hidden="true" />
           </button>
-          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setMenuOpen(false)} />}
+          {menuOpen && <AccountMenu auth={accountAuth} onCopy={copyRequestLink} onExport={exportCsv} onClaude={() => setClaudeOpen(true)} onClose={() => setMenuOpen(false)} />}
         </div>
       </AppHeader>
       <main className="container page">
@@ -550,7 +553,7 @@ function TeamApp({ auth }) {
         })}
         <button type="button" onClick={() => setSheetOpen(true)}><UserRound size={22} aria-hidden="true" />Akun</button>
       </nav>
-      {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClose={() => setSheetOpen(false)} />}
+      {sheetOpen && <AccountMenu auth={accountAuth} mobile onCopy={copyRequestLink} onExport={exportCsv} onClaude={() => setClaudeOpen(true)} onClose={() => setSheetOpen(false)} />}
       {welcome && (
         <TourWelcome canTour={hasTour}
           onLater={() => { setWelcome(false); markTourSeen(auth.member); }}
@@ -559,6 +562,7 @@ function TeamApp({ auth }) {
       {tour && <PageTour key={`${pathname}-${tour.length}-${tour[0]?.title}`} steps={tour} onClose={() => setTour(null)} />}
       <TrialPanel email={member.email} />
       {videoOpen && videoFor(member) && <VideoGuide video={videoFor(member)} onClose={() => setVideoOpen(false)} />}
+      {claudeOpen && MCP_URL && <ConnectClaude showToast={showToast} onClose={() => setClaudeOpen(false)} />}
       {toast}
     </>
   );

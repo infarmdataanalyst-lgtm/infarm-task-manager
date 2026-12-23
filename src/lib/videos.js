@@ -13,3 +13,10 @@ export const VIDEO_GUIDES = {
 export const videoFor = (member) => (member ? VIDEO_GUIDES[member.role] || null : null);
 export const videoEmbedUrl = (v) => `https://drive.google.com/file/d/${v.id}/preview`;
 export const videoDriveUrl = (v) => `https://drive.google.com/file/d/${v.id}/view`;
+
+// Video cara menghubungkan Claude (23 Des 2026), sama untuk semua peran. File ada di repo (public/video), bukan di Drive,
+// supaya langsung tampil tanpa mengatur akses berbagi. Ganti file itu dan `length` bila videonya diperbarui.
+export const CLAUDE_VIDEO = {
+  src: "/video/hubungkan-claude.mp4", title: "Hubungkan ke Claude", length: "1 menit 59 detik",
+  note: "Link di video hanya contoh. Pakai link dari tombol Salin link.",
+};

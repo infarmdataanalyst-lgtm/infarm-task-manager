@@ -487,6 +487,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **22 Des 2026 siang, Semua tim di HP (masukan pemilik proyek):** hanya ≤ 720px. Judul, keterangan, tiga tombol tampilan, "Hanya yang perlu perhatian", dan dropdown divisi menjadi satu baris: **Saring** · dropdown tampilan · "N tim" (`AllTeamsPage.js`).
 > Isi Saring mengikuti tampilan (Ringkas: perlu perhatian, divisi, nama tim; Timeline: tim, orang; Kalender: tim); saringan Timeline dipindah dari lembar Atur tampilan (prop `activeFilters` di `Timeline` dihapus, state di halaman). Buka board sebaris dengan nama tim.
 > Panah ganti tim di judul header disembunyikan di HP (tab board sudah ada di bawahnya) dan judul boleh dua baris supaya tidak terpotong. Saat perlu perhatian aktif, kolom tanpa hasil tidak tampil di HP. Desktop: tampilan tetap; saringan tim dari Timeline tidak lagi ikut diam-diam ke Kalender. Tanpa perubahan database.
+> **23 Des 2026, menu akun › Hubungkan ke Claude (permintaan pemilik proyek):** pop-up `ConnectClaude` (`src/components/ConnectClaude.js`; semua peran, desktop dan HP): alamat konektor + **Salin link**, tiga langkah
+> singkat, **Lihat video tutorial** (`CLAUDE_VIDEO` di `src/lib/videos.js`, file di repo `public/video/hubungkan-claude.mp4`, diputar `VideoGuide` lewat `<video>`), tautan Aplikasi terhubung (`/oauth/izin`). `MCP_URL` di `config.js` hanya terisi bila
+> ref proyek Supabase ada di `MCP_PROJECTS` (sekarang proyek dev saja), jadi menunya **tidak tampil di production** sampai konektor dipasang di sana dan ref production ditambahkan. Mode uji coba: alamat contoh.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses

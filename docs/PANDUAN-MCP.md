@@ -73,6 +73,9 @@ Function sendiri yang memeriksa token (ke Supabase Auth) dan keanggotaan.
 
 Alamat server MCP: `https://<ref-proyek-dev>.supabase.co/functions/v1/mcp`
 
+Pegawai menyalin alamat ini dari aplikasi: menu akun › Hubungkan ke Claude. Menu itu hanya tampil bila ref proyek Supabase ada di
+`MCP_PROJECTS` (`src/config.js`). Setelah konektor dipasang di production, tambahkan ref proyek production di sana.
+
 ### 3. Secret (Edge Functions › Secrets)
 
 | Nama | Isi |
