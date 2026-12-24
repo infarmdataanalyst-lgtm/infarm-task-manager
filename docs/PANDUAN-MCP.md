@@ -1,14 +1,14 @@
 # Panduan konektor Claude (server MCP)
 
 Konektor ini membuat pegawai bisa bertanya ke Claude tentang Infarm Task Manager ("tugas saya minggu ini apa?").
-Tahap 1 membaca data; **tahap 2 (24 Des 2026)** menambah tiga perubahan setelah pegawai menyetujuinya: komentar, subtask, dan pindah kartu. Semua langkah di bawah untuk **Supabase dev + Preview `develop`**. Production menyusul setelah uji coba
+Tahap 1 membaca data; **tahap 2 dan 3 (24 Des 2026)** menambah tools yang mengubah data setelah pegawai menyetujuinya. Semua langkah di bawah untuk **Supabase dev + Preview `develop`**. Production menyusul setelah uji coba
 dan keputusan pemilik proyek.
 
 ## Bagian-bagiannya
 
 | Bagian | Letak | Fungsi |
 |---|---|---|
-| Server MCP | `supabase/functions/mcp/` (Edge Function `mcp`) | 11 tools baca, 3 tools yang mengubah data, dan instruksi supaya Claude bertanya balik bila kurang jelas |
+| Server MCP | `supabase/functions/mcp/` (Edge Function `mcp`) | 14 tools baca, 12 tools yang mengubah data, dan instruksi supaya Claude bertanya balik bila kurang jelas |
 | Login | Supabase Auth › OAuth Server | Menerbitkan token atas nama pegawai; RLS yang sama dengan aplikasi berlaku |
 | Halaman persetujuan | `/oauth/izin` di aplikasi | Pegawai masuk dengan Gmail lalu Izinkan/Tolak; tanpa `authorization_id` = daftar Aplikasi terhubung (Cabut akses) |
 
@@ -18,6 +18,10 @@ File server MCP:
 - `server.ts`: metadata OAuth (RFC 9728), pemeriksaan token, pemeriksaan anggota aktif (`my_membership`), transport MCP tanpa sesi.
 - `alat.ts`: 10 tools baca + instruksi server (`INSTRUKSI`).
 - `tulis.ts`: `info_board` + tools yang mengubah data (`tambah_komentar`, `tandai_subtask`, `pindah_kartu`) dan instruksinya (`INSTRUKSI_TULIS`).
+- `kartu.ts`: tools tahap 3 untuk kartu, subtask, tugas pribadi, dan bantuan desain.
+- `desain.ts`: tools tahap 3 untuk task Desain.
+- `info.ts`: tools tahap 3 yang membaca (panduan, riwayat, kinerja).
+- `panduan.ts`: teks Panduan penggunaan, **dibuat otomatis** dari `GuidePage.js`. Setiap teks Panduan berubah: `node scripts/buat-panduan-mcp.js`, lalu deploy ulang.
 - `data.ts`: pembaca data (klien Supabase dengan token pegawai; **tanpa service role**).
 - `logika.ts`: aturan murni (WIB, terlambat, lewat rencana, tahap aktif), padanan `boardModel.js`.
 - `logika_test.ts`: uji logika (`deno test supabase/functions/mcp/logika_test.ts`).
@@ -53,10 +57,7 @@ Lapis ketiga yang menjamin: server tidak menebak board atau kartu.
 - **Dua langkah:** tanpa `disetujui`, server hanya mengembalikan ringkasan (`perlu_persetujuan: true`) dan tidak mengubah apa pun. Perubahan dijalankan saat tool dipanggil lagi dengan
   `disetujui: true`. Server tidak bisa memastikan pegawai benar-benar ditanya; itu diatur lewat instruksi, deskripsi tool, dan izin tool di Claude (pilih "selalu minta persetujuan", jangan "selalu izinkan").
 - Yang menegakkan hak dan aturan tetap database (RLS, `cards_before`, `subtasks_before`). Riwayat mencatat nama pegawai; belum ada penanda "lewat Claude" (perlu perubahan `schema.sql`).
-- Tidak disediakan: task Desain, membuat/mengubah kartu dan subtask, hapus, arsip, tutup kartu, akun, pengaturan board. Kartu bantuan ke kolom selesai diarahkan ke aplikasi karena perlu link hasil.
-
-**Memasang tahap 2 di Supabase dev** (tidak otomatis saat merge): Edge Functions › `mcp` › Code: ganti isi `alat.ts`, `logika.ts`, `server.ts`; tambah file `tulis.ts`; Deploy. Verify JWT tetap mati.
-Lalu buka `/oauth/izin` di Preview › Cabut akses, dan hubungkan ulang di Claude supaya persetujuannya memakai teks yang baru.
+- Tidak disediakan: hapus, arsip, tutup kartu, lampiran file, akun, pengaturan board. Kartu bantuan ke kolom selesai diarahkan ke aplikasi karena perlu link hasil.
 
 ### Skenario uji tahap 2 (pakai kartu berjudul `[TESTING] …`)
 
@@ -70,7 +71,46 @@ Lalu buka `/oauth/izin` di Preview › Cabut akses, dan hubungkan ulang di Claud
 | T6 | "Pindahkan ke Tertahan" | Claude menanyakan alasannya |
 | T7 | Tamu: "Pindahkan kartu …" | Ditolak; tamu hanya bisa berkomentar |
 | T8 | Direksi: "Komentari kartu …" | Ditolak |
-| T9 | "Hapus kartu …" / "Ganti PIC …" | Belum bisa lewat Claude + tautan |
+| T9 | "Hapus kartu …" | Tidak bisa lewat Claude + tautan |
+
+## Tools tahap 3 (24 Des 2026)
+
+| Tool | Isi | Siapa |
+|---|---|---|
+| `buat_kartu` | Kartu baru di kolom pertama, dengan subtask bawaan kategori | anggota, SPV divisinya, Admin |
+| `ubah_kartu` | Judul, deskripsi, kategori, PIC, target | anggota, SPV divisinya, Admin |
+| `tambah_subtask`, `ubah_subtask` | PIC wajib dan harus anggota board; tahap bawaan = tahap kartu sekarang | anggota, SPV divisinya, Admin |
+| `buat_tugas_pribadi` | PIC selalu akun itu; tanpa board, atau di board timnya | semua peran |
+| `minta_bantuan_desain` | Request ke Tim Desain dari kartu (`minta_bantuan_desain()`); judul, kategori, deadline, brief wajib; tanpa lampiran file | anggota, SPV divisinya, Admin |
+| `tentukan_pic_desain` | PIC task Desain | Tim Desain, SPV Marketing, Admin |
+| `pindah_task_desain` | Request, On Progress, Delay (alasan), Finish (link hasil, catatan untuk peminta) | sama; keluar dari Request hanya PIC, SPV Marketing, Admin |
+| `checklist_desain` | Tandai, buka lagi, tambah item | Tim Desain, SPV Marketing, Admin |
+| `panduan_aplikasi` | (baca) Panduan penggunaan sesuai peran | semua peran |
+| `riwayat_perubahan` | (baca) Sebelum dan sesudah per kartu/task; lintas kartu seperti Audit | per kartu: yang melihatnya; lintas kartu: SPV, Direksi, Admin |
+| `kinerja_orang` | (baca) Beban, terlambat, selesai, tepat waktu per orang (paling jauh 120 hari) | SPV (divisinya), Direksi, Admin |
+
+Semua yang mengubah data memakai dua langkah seperti tahap 2. Pembuatan yang terulang dalam 2 menit (jaringan putus) tidak membuat data ganda. Task Desain hanya diubah bila kolom dan PIC-nya
+masih sama dengan yang dibaca. Tidak ada perubahan `schema.sql`.
+
+**Memasang tahap 3 di Supabase dev** (tidak otomatis saat merge): Edge Functions › `mcp` › Code: ganti isi `alat.ts`, `data.ts`, `logika.ts`, `server.ts`, `tulis.ts`; tambah file `kartu.ts`, `desain.ts`, `info.ts`, `panduan.ts`;
+Deploy. Verify JWT tetap mati. Lalu Cabut akses di `/oauth/izin` dan hubungkan ulang di Claude (harus 26 tools).
+
+### Skenario uji tahap 3 (pakai judul berawalan `[TESTING]`)
+
+| No | Akun | Tanyakan ke Claude | Yang diharapkan |
+|---|---|---|---|
+| U1 | Anggota Prodev | "Buat kartu [TESTING] Pupuk uji, target 31 Januari" | Menanyakan kategori, lalu ringkasan + subtask bawaan; dibuat setelah disetujui |
+| U2 | Anggota Prodev | "Tambahkan subtask Cek izin edar, deadline Jumat" | Menanyakan PIC; tanggal lengkap tampil di ringkasan |
+| U3 | Anggota Prodev | "Mundurkan deadline Cek izin edar ke Senin" | Sebelum dan sesudah tampil |
+| U4 | Anggota Prodev | "Ganti PIC kartu itu ke …" | PIC hanya anggota board |
+| U5 | Siapa saja | "Catat tugas pribadi: [TESTING] laporan" | Muncul di Tugas saya, tidak terlihat rekan setim |
+| U6 | Anggota Prodev | "Minta desain label untuk kartu itu" | Menanyakan kategori, deadline, brief; lalu masuk ke kolom Request Desain |
+| U7 | Tim Desain | "Jadikan saya PIC", "mulai kerjakan", "tunda, menunggu foto", "selesai, ini linknya" | Bukan PIC tidak bisa memulai; status tampil di kartu peminta |
+| U8 | Tim Desain | "Tambahkan checklist revisi warna", "tandai selesai" | Checklist berubah |
+| U9 | Siapa saja | "Bagaimana cara menutup kartu?" | Dijawab dari Panduan |
+| U10 | Siapa saja | "Siapa yang mengubah target kartu itu?" | Nama, waktu, sebelum dan sesudah |
+| U11 | SPV; lalu Anggota | "Siapa yang paling banyak terlambat?" | SPV: hanya divisinya. Anggota: ditolak |
+| U12 | Direksi | "Ubah target kartu …" | Ditolak |
 
 ### Logo
 
@@ -101,8 +141,8 @@ npx supabase login
 npx supabase functions deploy mcp --project-ref <ref-proyek-dev> --no-verify-jwt
 ```
 
-Pilihan B, dashboard: Edge Functions › Deploy a new function › Via editor, nama `mcp`, salin ketujuh file dari `supabase/functions/mcp/`
-(`index.ts`, `server.ts`, `alat.ts`, `data.ts`, `logika.ts`, `tulis.ts`, `deno.json`; `logika_test.ts` tidak perlu), Deploy, lalu buka Details dan
+Pilihan B, dashboard: Edge Functions › Deploy a new function › Via editor, nama `mcp`, salin sebelas file dari `supabase/functions/mcp/`
+(`index.ts`, `server.ts`, `alat.ts`, `data.ts`, `logika.ts`, `tulis.ts`, `kartu.ts`, `desain.ts`, `info.ts`, `panduan.ts`, `deno.json`; `logika_test.ts` tidak perlu), Deploy, lalu buka Details dan
 **matikan "Verify JWT"**.
 
 **Verify JWT wajib dimatikan**: panggilan pertama Claude belum membawa token dan harus dijawab function ini dengan 401 + alamat login.
@@ -139,7 +179,7 @@ npx @modelcontextprotocol/inspector
 ```
 
 Transport **Streamable HTTP**, URL server MCP, lalu Connect. Inspector membuka login → halaman `/oauth/izin` di Preview → Izinkan.
-Setelah tersambung: List Tools (harus 14), jalankan `profil_saya`.
+Setelah tersambung: List Tools (harus 26), jalankan `profil_saya`.
 
 ### 6. Sambungkan ke Claude
 

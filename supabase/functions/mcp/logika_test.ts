@@ -2,7 +2,7 @@
 import { deepStrictEqual as assertEquals } from "node:assert";
 import {
   cariPilihan, cocok, hariIniWib, kartuTerlambat, kelompokWaktu, keteranganDeadline, lewatRencana, pekanDari, selisihHari,
-  subtaskPenahan, tahapAktif, tulisTanggal,
+  hitungKinerja, rapikanLink, statusKinerja, subtaskPenahan, tahapAktif, tulisTanggal, uraiRiwayat,
 } from "./logika.ts";
 import type { Kartu, Kolom, Subtask } from "./logika.ts";
 
@@ -77,4 +77,27 @@ Deno.test("subtask penahan sama dengan aturan aplikasi", () => {
   assertEquals(ids("t", "a"), []);
   assertEquals(ids("a", "b"), []);
   assertEquals(ids("c", null), []);
+});
+
+Deno.test("riwayat: teks sebelum → sesudah", () => {
+  assertEquals(uraiRiwayat("diubah", { changes: [{ field: "target_date", before: "2026-12-31", after: null }] }), ["Target: Kam, 31 Des 2026 → (kosong)"]);
+  assertEquals(uraiRiwayat("diambil", { changes: [{ field: "status", before: "request", after: "on_progress" }] }), ["Kolom: Request → On Progress"]);
+  assertEquals(uraiRiwayat("dipindah", { from: "Riset", to: "Tertahan", reason: "tunggu vendor" }), ["dari Riset ke Tertahan", "alasan: tunggu vendor"]);
+});
+
+Deno.test("link: tanpa https diterima, bukan link ditolak", () => {
+  assertEquals(rapikanLink("drive.google.com/abc"), "https://drive.google.com/abc");
+  assertEquals(rapikanLink("belum ada"), null);
+  assertEquals(rapikanLink("javascript:alert(1)"), null);
+});
+
+Deno.test("kinerja: tepat waktu hanya yang ber-deadline, beban dibanding rekan", () => {
+  const kol = new Map([["b", { id: "b", board_id: "x", name: "Kerja", position: 1, status_group: "berjalan", reason_required: false }], ["s", { id: "s", board_id: "x", name: "Beres", position: 2, status_group: "selesai", reason_required: false }]] as [string, Kolom][]);
+  const k = (id: string, col: string, target: string | null, sejak: string) => ({ id, board_id: "x", column_id: col, title: id, pic: "Arum", target_date: target, column_since: sejak, closed: null }) as unknown as Kartu;
+  const h = hitungKinerja("Arum", [], [k("1", "s", "2026-12-10", "2026-12-10T10:00:00Z"), k("2", "s", null, "2026-12-11T03:00:00Z"), k("3", "s", "2026-12-01", "2026-11-30T03:00:00Z"), k("4", "b", "2026-12-20", "2026-12-01T03:00:00Z")],
+    new Map(), kol, "2026-12-01", "2026-12-24", "2026-12-24");
+  assertEquals([h.selesai.kartu, h.berDeadline, h.tepat, h.aktif, h.bersamaan, h.terlambat], [2, 1, 1, 1, 1, 1]);
+  const beban = { ...h, bersamaan: 6 };
+  assertEquals(statusKinerja(beban, [6, 1, 1]), "Kelebihan beban");
+  assertEquals(statusKinerja(beban, [6, 6, 6]), "Normal");
 });

@@ -1,5 +1,5 @@
 // Tools yang membaca data untuk server MCP Infarm Task Manager.
-// Tools yang mengubah data ada di tulis.ts.
+// Tools yang mengubah data ada di tulis.ts, kartu.ts, dan desain.ts; panduan, riwayat, dan kinerja di info.ts.
 // Setiap tool mengembalikan JSON (teks) yang lalu disusun Claude menjadi jawaban untuk pegawai.
 //
 // Perilaku bertanya balik (proaktif), tiga lapis:
@@ -38,13 +38,15 @@ import {
 } from "./logika.ts";
 import type { Kartu, Kelompok, Kolom, Subtask, TaskDesain } from "./logika.ts";
 
-export const INSTRUKSI = `Server ini membaca data Infarm Task Manager (aplikasi task internal Infarm) atas nama pegawai yang login, dan bisa mengubah sebagian kecil data setelah pegawai menyetujuinya. Data yang terlihat sudah dibatasi hak akses akun (Anggota hanya timnya, SPV divisinya, Direksi dan Admin semua).
+export const INSTRUKSI = `Server ini membaca data Infarm Task Manager (aplikasi task internal Infarm) atas nama pegawai yang login, dan bisa mengubah sebagian data setelah pegawai menyetujuinya. Data yang terlihat sudah dibatasi hak akses akun (Anggota hanya timnya, SPV divisinya, Direksi dan Admin semua).
 
 Cara kerja yang diharapkan:
 - Di awal percakapan tentang tugas atau board, panggil profil_saya untuk mengetahui peran dan tim pegawai.
 - Pegawai bisa menjadi anggota beberapa tim. Bila pertanyaan tidak menyebut board atau tim dan akun bisa melihat lebih dari satu board, tanyakan dulu board yang dimaksud dengan menyebut pilihannya (atau tawarkan "semua board"). Bila hanya satu board, langsung pakai board itu.
 - Bila jawaban tool berisi "perlu_klarifikasi": true, JANGAN menebak. Ajukan "pertanyaan" ke pegawai dengan menyebut "pilihan" yang diberikan, lalu panggil tool lagi dengan pilihan yang dipilih pegawai.
 - "Tugas saya" mencakup semua tim pegawai sekaligus, jadi tugas_saya tidak perlu menanyakan board.
+- Pertanyaan cara memakai aplikasi ("bagaimana cara…", "di mana…"): panggil panduan_aplikasi dan jawab dari isinya, jangan dari perkiraan.
+- "Siapa yang mengubah…" dan "kapan diubah": riwayat_perubahan. Kinerja atau beban per orang: kinerja_orang (hanya SPV, Direksi, Admin).
 - Tanggal ditulis dalam WIB. Hari ini ada di setiap jawaban (field "hari_ini").
 - Tulis jawaban dalam Bahasa Indonesia yang baik, ringkas, dan sertakan tautan "buka" bila pegawai perlu membuka kartu atau task di aplikasi.
 
@@ -68,7 +70,7 @@ export const tautanKartu = (url: string, k: Kartu, tim: Tim | undefined) =>
   tim ? `${url}/tim/board/${tim.slug}/kartu/${k.id}` : `${url}/tim/tugas/kartu/${k.id}`;
 export const tautanTask = (url: string, t: TaskDesain) => `${url}/tim/task/${t.id}`;
 
-const ringkasTeks = (s: string | null | undefined, n = 280) => {
+export const ringkasTeks = (s: string | null | undefined, n = 280) => {
   const t = (s || "").trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t || undefined;
 };
@@ -154,7 +156,7 @@ export function ringkasKartu(ctx: Konteks, k: Kartu, tim: Tim | undefined, kol: 
   };
 }
 
-function ringkasTask(ctx: Konteks, t: TaskDesain) {
+export function ringkasTask(ctx: Konteks, t: TaskDesain) {
   const hariIni = ctx.data.hariIni;
   return {
     id: t.id,
@@ -634,7 +636,7 @@ export function daftarkanAlat(server: McpServer, ctx: Konteks) {
         mulai_dikerjakan: tulisTanggal(tanggalWib(t.started_at)) || undefined,
         link_referensi: (t.reference_links || []).map((l) => l.label ? `${l.label}: ${l.url}` : l.url),
         link_hasil: (t.result_links || []).map((l) => l.url),
-        checklist: cek.map((x) => ({ item: x.text, pengerja: x.assignee || undefined, selesai: x.done })),
+        checklist: cek.map((x) => ({ item_id: x.id, item: x.text, pengerja: x.assignee || undefined, selesai: x.done })),
         riwayat_terbaru: riwayat.map((h) => ({ waktu: tulisTanggal(tanggalWib(h.created_at)), oleh: h.actor_name, aksi: h.action })),
       });
     }
@@ -651,6 +653,7 @@ export function daftarkanAlat(server: McpServer, ctx: Konteks) {
       const tahap = s.column_id ? kolomById.get(s.column_id) : undefined;
       const nama = tahap?.name || "Tanpa tahap";
       (perTahap[nama] ||= []).push({
+        subtask_id: s.id,
         subtask: s.title,
         pic: s.pic,
         mulai: tulisTanggal(s.start_date) || undefined,

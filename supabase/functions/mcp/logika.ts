@@ -240,3 +240,152 @@ export function cariPilihan<T>(nilai: string, daftar: T[], kunci: (x: T) => stri
   if (persis.length) return persis;
   return daftar.filter((x) => kunci(x).some((k) => rapikan(k).includes(v) || (v.length >= 3 && cocok(v, k))));
 }
+
+// ─── Isian dari pegawai ────────────────────────────────────────────
+// Kategori form request desain (CATEGORIES di src/config.js; harus sama).
+export const KATEGORI_DESAIN = [
+  "Social Media Post", "Banner Marketplace", "Promo Material", "Kemasan Baru", "Revisi Kemasan", "Key Visual Marketplace",
+  "Email Template", "Product Photo", "Infografis", "Struktur Organisasi", "Poster", "Lainnya",
+];
+
+// Link tanpa https:// tetap diterima (padanan normalizeUrl di src/lib/links.js). null = bukan link.
+export function rapikanLink(v: string): string | null {
+  const t = (v || "").trim();
+  if (!t || /\s/.test(t)) return null;
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`);
+    return (u.protocol === "https:" || u.protocol === "http:") && u.hostname.includes(".") ? u.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// "kosong" (atau "-") = mengosongkan isian; undefined = tidak diubah.
+export const KOSONG = /^(kosong|kosongkan|hapus|tanpa|tidak ada|-)$/i;
+
+// Task Desain yang berasal dari permintaan bantuan board tim (padanan helpOrigin di boardModel.js).
+export const taskBantuan = (t: Pick<TaskDesain, "description">) => /^\[Bantuan untuk .+? · .+?\]/.test(t.description || "");
+
+// ─── Riwayat ───────────────────────────────────────────────────────
+// "Kam, 24 Des 2026 10.06" (WIB)
+export function tulisWaktu(iso: string): string {
+  const jam = new Intl.DateTimeFormat("en-GB", { timeZone: WIB, hour: "2-digit", minute: "2-digit" }).format(new Date(iso)).replace(":", ".");
+  return `${tulisTanggal(tanggalWib(iso))} ${jam}`;
+}
+
+const AKSI: Record<string, string> = {
+  dibuat: "Dibuat", diubah: "Diubah", dipindah: "Dipindahkan", diambil: "Mulai dikerjakan", ditunda: "Ditunda", dilanjutkan: "Dilanjutkan",
+  selesai: "Task selesai", revisi: "Task direvisi", dilepas: "Dikembalikan ke Request", ditutup: "Kartu ditutup", dibuka_lagi: "Kartu dibuka lagi",
+  dihapus: "Dihapus", dipulihkan: "Dipulihkan", checklist: "Checklist diubah", subtask_ditambah: "Subtask ditambahkan", subtask_diubah: "Subtask diubah",
+  subtask_selesai: "Subtask selesai", subtask_dibuka: "Subtask dibuka lagi", subtask_dihapus: "Subtask dihapus", pic_ditentukan: "PIC ditentukan",
+  pic_dilepas: "PIC dilepas", lampiran_dihapus: "Lampiran dipindahkan ke Google Drive", bantuan_diminta: "Bantuan diminta", pindah_tempat: "Tempat dipindahkan",
+};
+export const labelAksi = (a: string) => AKSI[a] || a.replace(/_/g, " ");
+
+const ISIAN: Record<string, string> = {
+  title: "Judul", description: "Deskripsi/brief", category: "Kategori", division: "Divisi peminta", requester_name: "Peminta", requested_by: "Peminta",
+  due_date: "Deadline", target_date: "Target", status: "Kolom", pic: "PIC", delay_reason: "Alasan Delay", attachments: "Lampiran", reference_links: "Link referensi",
+  result_links: "Link hasil", result_note: "Catatan hasil", stage_plan: "Rencana tahap", guests: "Tamu kartu", checklist: "Checklist",
+};
+function nilaiRiwayat(field: string, v: unknown): string {
+  if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return "(kosong)";
+  if (field === "status") return STATUS_DESAIN[String(v)]?.label || String(v);
+  if ((field === "due_date" || field === "target_date") && validTanggal(v)) return tulisTanggal(v)!;
+  if (field === "stage_plan") return "diubah";
+  const t = Array.isArray(v) ? v.join(", ") : String(v);
+  return t.length > 160 ? `${t.slice(0, 159)}…` : t;
+}
+type Ubahan = { field: string; before?: unknown; after?: unknown };
+// Isi satu baris riwayat (card_history.detail atau { changes } dari task_history) menjadi teks yang bisa dibaca.
+export function uraiRiwayat(aksi: string, detail: Record<string, unknown> | null | undefined): string[] {
+  const d = detail || {};
+  const out: string[] = [];
+  if (d.from || d.to) out.push(`dari ${d.from || "?"} ke ${d.to || "?"}`);
+  if (aksi === "dibuat" && d.column) out.push(`di kolom ${d.column}`);
+  if (d.reason) out.push(`alasan: ${d.reason}`);
+  if (d.kind) out.push(d.kind === "gagal" ? "gagal launching" : "dihentikan");
+  if (aksi.startsWith("subtask") || aksi === "bantuan_diminta") {
+    if (d.title) out.push(`"${d.title}"`);
+    const b = d.before as Record<string, unknown> | undefined;
+    if (b) {
+      for (const [k, label] of [["title", "Judul"], ["pic", "PIC"], ["start", "Mulai"], ["due", "Deadline"]] as const) {
+        if ((b[k] ?? null) !== (d[k] ?? null)) {
+          const f = k === "due" || k === "start" ? "due_date" : k;
+          out.push(`${label}: ${nilaiRiwayat(f, b[k])} → ${nilaiRiwayat(f, d[k])}`);
+        }
+      }
+    }
+  }
+  if (aksi === "pindah_tempat" && d.ke) out.push(`ke ${d.ke}`);
+  for (const c of (Array.isArray(d.changes) ? d.changes : []) as Ubahan[]) {
+    out.push(`${ISIAN[c.field] || c.field}: ${nilaiRiwayat(c.field, c.before)} → ${nilaiRiwayat(c.field, c.after)}`);
+  }
+  return out;
+}
+
+// ─── Kinerja per orang (padanan src/lib/people.js) ─────────────────
+export const BEBAN_LEBIH = 5; // OVERLOAD
+export const BATAS_TERLAMBAT = 3; // LATE_ALERT
+
+export type Kinerja = {
+  aktif: number; bersamaan: number; terlambat: number; selesai: { task: number; kartu: number; subtask: number };
+  berDeadline: number; tepat: number; adaData: boolean; daftarTerlambat: { jenis: string; judul: string; deadline: string }[];
+};
+
+// tasks = hanya bila orang itu anggota Tim Desain; kartu = kartu di board tempat ia anggota + tugas pribadinya.
+export function hitungKinerja(nama: string, tasks: TaskDesain[], kartu: Kartu[], subs: Map<string, Subtask[]>, kolom: Map<string, Kolom>,
+  dari: string, sampai: string, hariIni: string): Kinerja {
+  const r: Kinerja = { aktif: 0, bersamaan: 0, terlambat: 0, selesai: { task: 0, kartu: 0, subtask: 0 }, berDeadline: 0, tepat: 0, adaData: false, daftarTerlambat: [] };
+  const telat = (jenis: string, judul: string, deadline: string) => { r.terlambat += 1; r.daftarTerlambat.push({ jenis, judul, deadline }); };
+  const beres = (jenis: "task" | "kartu" | "subtask", pada: string | null, deadline: string | null) => {
+    if (!pada || pada < dari || pada > sampai) return;
+    r.selesai[jenis] += 1;
+    if (deadline) { r.berDeadline += 1; if (pada <= deadline) r.tepat += 1; }
+  };
+  for (const t of tasks) {
+    if (t.pic !== nama) continue;
+    r.adaData = true;
+    if (t.status === "finish") beres("task", tanggalWib(t.finished_at), t.due_date);
+    else {
+      r.aktif += 1;
+      if (t.status !== "request") r.bersamaan += 1;
+      if (taskTerlambat(t, hariIni)) telat("Task Desain", t.title, t.due_date!);
+    }
+  }
+  for (const k of kartu) {
+    if (k.pic === nama) {
+      r.adaData = true;
+      const g = kelompokKartu(kolom.get(k.column_id));
+      if (!k.closed && g === "selesai") beres("kartu", tanggalWib(k.column_since), k.target_date);
+      else if (!k.closed) {
+        r.aktif += 1;
+        if (g !== "belum") r.bersamaan += 1;
+        if (kartuTerlambat(k, kolom.get(k.column_id), hariIni)) telat("Kartu", k.title, k.target_date!);
+      }
+    }
+    for (const s of subs.get(k.id) || []) {
+      if (s.pic !== nama) continue;
+      r.adaData = true;
+      if (s.done) beres("subtask", tanggalWib(s.done_at), s.due_date);
+      else if (!k.closed) {
+        r.aktif += 1;
+        if (subtaskTerlambat(s, hariIni)) telat("Subtask", `${s.title} (kartu: ${k.title})`, s.due_date!);
+      }
+    }
+  }
+  return r;
+}
+
+export function nilaiTengah(xs: number[]): number {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// rekan = jumlah pekerjaan bersamaan semua orang yang satu tim (termasuk dirinya), seperti withTeamContext().
+export function statusKinerja(k: Kinerja, rekan: number[]): string {
+  if (!k.adaData) return "Belum ada data";
+  if (k.bersamaan >= BEBAN_LEBIH && k.bersamaan >= 1.5 * nilaiTengah(rekan)) return "Kelebihan beban";
+  return k.terlambat >= BATAS_TERLAMBAT ? "Perlu perhatian" : "Normal";
+}
