@@ -42,7 +42,7 @@ export default function ConnectClaude({ showToast, onClose }) {
           <button type="button" className="btn btn-secondary btn-block" onClick={() => setVideo(true)}>
             <PlayCircle size={16} aria-hidden="true" /> Lihat video tutorial ({CLAUDE_VIDEO.length})
           </button>
-          <p className="small muted cc-note"><Eye size={16} aria-hidden="true" /> <span>Claude hanya membaca data yang bisa dilihat akun ini. Akses bisa dicabut di <Link to="/oauth/izin">Aplikasi terhubung</Link>.</span></p>
+          <p className="small muted cc-note"><Eye size={16} aria-hidden="true" /> <span>Hak akses Claude sama dengan akun ini, dan kartu hanya diubah setelah Anda menyetujuinya. Akses bisa dicabut di <Link to="/oauth/izin">Aplikasi terhubung</Link>.</span></p>
         </div>
       </Modal>
       {video && <VideoGuide video={CLAUDE_VIDEO} onClose={() => setVideo(false)} />}

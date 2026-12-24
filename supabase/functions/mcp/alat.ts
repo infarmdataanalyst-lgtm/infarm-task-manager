@@ -1,4 +1,5 @@
-// Tools tahap 1 (hanya membaca) untuk server MCP Infarm Task Manager.
+// Tools yang membaca data untuk server MCP Infarm Task Manager.
+// Tools yang mengubah data ada di tulis.ts.
 // Setiap tool mengembalikan JSON (teks) yang lalu disusun Claude menjadi jawaban untuk pegawai.
 //
 // Perilaku bertanya balik (proaktif), tiga lapis:
@@ -37,7 +38,7 @@ import {
 } from "./logika.ts";
 import type { Kartu, Kelompok, Kolom, Subtask, TaskDesain } from "./logika.ts";
 
-export const INSTRUKSI = `Server ini membaca data Infarm Task Manager (aplikasi task internal INFARM.ID) atas nama pegawai yang login. Semua tool hanya membaca; tidak ada yang mengubah data. Data yang terlihat sudah dibatasi hak akses akun (Anggota hanya timnya, SPV divisinya, Direksi dan Admin semua).
+export const INSTRUKSI = `Server ini membaca data Infarm Task Manager (aplikasi task internal Infarm) atas nama pegawai yang login, dan bisa mengubah sebagian kecil data setelah pegawai menyetujuinya. Data yang terlihat sudah dibatasi hak akses akun (Anggota hanya timnya, SPV divisinya, Direksi dan Admin semua).
 
 Cara kerja yang diharapkan:
 - Di awal percakapan tentang tugas atau board, panggil profil_saya untuk mengetahui peran dan tim pegawai.
@@ -46,27 +47,26 @@ Cara kerja yang diharapkan:
 - "Tugas saya" mencakup semua tim pegawai sekaligus, jadi tugas_saya tidak perlu menanyakan board.
 - Tanggal ditulis dalam WIB. Hari ini ada di setiap jawaban (field "hari_ini").
 - Tulis jawaban dalam Bahasa Indonesia yang baik, ringkas, dan sertakan tautan "buka" bila pegawai perlu membuka kartu atau task di aplikasi.
-- Bila pegawai meminta mengubah data (memindahkan kartu, mencentang subtask, menambah komentar, dan sebagainya), jelaskan bahwa konektor ini baru bisa membaca, lalu berikan tautan ke kartu atau task itu supaya pegawai mengubahnya di aplikasi.
 
 Istilah: board = papan kanban satu tim; kartu = satu pekerjaan di board tim; subtask = bagian kartu dengan PIC dan deadline sendiri; task Desain = request desain di board Tim Desain (kolom Request, On Progress, Delay, Finish); PIC = penanggung jawab. Kelompok status semua board: Belum mulai, Berjalan, Tertahan (Delay di Desain), Selesai.`;
 
 // ─── Bantu ─────────────────────────────────────────────────────────
-type Hasil = { content: { type: "text"; text: string }[]; isError?: boolean };
+export type Hasil = { content: { type: "text"; text: string }[]; isError?: boolean };
 
-const jawab = (data: Data, isi: Record<string, unknown>): Hasil => ({
+export const jawab = (data: Data, isi: Record<string, unknown>): Hasil => ({
   content: [{ type: "text", text: JSON.stringify({ hari_ini: tulisTanggal(data.hariIni), ...isi }, null, 1) }],
 });
 
-const klarifikasi = (data: Data, pertanyaan: string, pilihan: unknown[], petunjuk: string): Hasil =>
+export const klarifikasi = (data: Data, pertanyaan: string, pilihan: unknown[], petunjuk: string): Hasil =>
   jawab(data, { perlu_klarifikasi: true, pertanyaan, pilihan, petunjuk_untuk_claude: petunjuk });
 
-const gagal = (pesan: string): Hasil => ({ content: [{ type: "text", text: pesan }], isError: true });
+export const gagal = (pesan: string): Hasil => ({ content: [{ type: "text", text: pesan }], isError: true });
 
 export type Konteks = { data: Data; urlAplikasi: string };
 
-const tautanKartu = (url: string, k: Kartu, tim: Tim | undefined) =>
+export const tautanKartu = (url: string, k: Kartu, tim: Tim | undefined) =>
   tim ? `${url}/tim/board/${tim.slug}/kartu/${k.id}` : `${url}/tim/tugas/kartu/${k.id}`;
-const tautanTask = (url: string, t: TaskDesain) => `${url}/tim/task/${t.id}`;
+export const tautanTask = (url: string, t: TaskDesain) => `${url}/tim/task/${t.id}`;
 
 const ringkasTeks = (s: string | null | undefined, n = 280) => {
   const t = (s || "").trim();
@@ -86,7 +86,7 @@ function statusBantuan(kelompok: string, pic: string | null): string {
 const pilihanTim = (tim: Tim[]) => tim.map((t) => ({ board: t.slug, nama: `${t.divisi ? `${t.divisi} › ` : ""}${t.nama}` }));
 
 // Menentukan board yang dibahas. Mengembalikan daftar tim, atau Hasil klarifikasi.
-async function tentukanBoard(
+export async function tentukanBoard(
   data: Data,
   board: string | undefined,
   semua: boolean | undefined,
@@ -113,10 +113,10 @@ async function tentukanBoard(
   );
 }
 
-const adalahHasil = (x: unknown): x is Hasil => !!x && typeof x === "object" && "content" in (x as object);
+export const adalahHasil = (x: unknown): x is Hasil => !!x && typeof x === "object" && "content" in (x as object);
 
 // Indeks bantu untuk kartu: tim, kolom, subtask per kartu.
-async function indeks(data: Data) {
+export async function indeks(data: Data) {
   const [tim, kolom, kartu, subtask, boards] = await Promise.all([data.tim(), data.kolom(), data.kartu(), data.subtask(), data.boards()]);
   const timById = new Map(tim.map((t) => [t.board.id, t]));
   const kolomById = new Map(kolom.map((c) => [c.id, c]));
@@ -129,7 +129,7 @@ async function indeks(data: Data) {
   return { tim, timById, kolomById, kartu, subPerKartu, pribadiIds };
 }
 
-function ringkasKartu(ctx: Konteks, k: Kartu, tim: Tim | undefined, kol: Kolom | undefined, subs: Subtask[]) {
+export function ringkasKartu(ctx: Konteks, k: Kartu, tim: Tim | undefined, kol: Kolom | undefined, subs: Subtask[]) {
   const { data } = ctx;
   const hariIni = data.hariIni;
   const kelompok = k.closed ? null : kelompokKartu(kol);
@@ -174,7 +174,7 @@ function ringkasTask(ctx: Konteks, t: TaskDesain) {
 }
 
 // ─── Pendaftaran tools ─────────────────────────────────────────────
-const BACA = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+export const BACA = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
 
 const paramBoard = {
   board: z.string().optional().describe(

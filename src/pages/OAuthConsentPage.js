@@ -137,7 +137,7 @@ function ConsentStep({ authorizationId, auth }) {
     <>
       <div>
         <h1 id="oauth-title" className="h-page">Izinkan {client} mengakses Infarm Task Manager?</h1>
-        <p className="muted" style={{ marginTop: 4 }}>{client} akan memakai akun ini untuk menjawab pertanyaan tentang tugas dan board.</p>
+        <p className="muted" style={{ marginTop: 4 }}>{client} akan memakai akun ini untuk menjawab pertanyaan dan mengubah kartu sesuai permintaan Anda.</p>
       </div>
       <div className="oauth-account">
         <span className="small muted">Akun</span>
@@ -148,7 +148,7 @@ function ConsentStep({ authorizationId, auth }) {
       <ul className="oauth-list" aria-label={`Yang bisa dilakukan ${client}`}>
         <li><Eye size={16} aria-hidden="true" /><span>Membaca tugas, board, kartu, subtask, komentar, dan task Desain yang bisa dilihat akun ini.</span></li>
         <li><ShieldCheck size={16} aria-hidden="true" /><span>Hak aksesnya sama dengan akun ini di aplikasi: Anggota hanya timnya, SPV divisinya.</span></li>
-        <li><Check size={16} aria-hidden="true" /><span>Hanya membaca. Mengubah data tetap dilakukan di aplikasi.</span></li>
+        <li><Check size={16} aria-hidden="true" /><span>Mengubah kartu setelah Anda menyetujuinya: menambah komentar, menandai subtask, dan memindahkan kartu. Tercatat di riwayat atas nama akun ini.</span></li>
       </ul>
       <p className="small muted" style={{ textAlign: "left", width: "100%" }}>Setelah memilih, browser kembali ke <strong>{hostOf(d.redirect_uri)}</strong>. Akses bisa dicabut kapan saja di <Link to="/oauth/izin">Aplikasi terhubung</Link>.</p>
       {error && <p role="alert" className="alert-error">{error}</p>}
@@ -172,7 +172,7 @@ function ConnectedApps({ auth }) {
   const revoke = async (app) => {
     const ok = await ask({
       title: `Cabut akses ${app.client?.name || "aplikasi ini"}?`,
-      body: <p>{app.client?.name || "Aplikasi ini"} tidak bisa lagi membaca data Infarm Task Manager atas nama akun ini. Untuk memakainya lagi, sambungkan ulang dari aplikasinya.</p>,
+      body: <p>{app.client?.name || "Aplikasi ini"} tidak bisa lagi membaca atau mengubah data Infarm Task Manager atas nama akun ini. Untuk memakainya lagi, sambungkan ulang dari aplikasinya.</p>,
       ok: "Cabut akses",
     });
     if (!ok) return;
@@ -188,7 +188,7 @@ function ConnectedApps({ auth }) {
     <>
       <div>
         <h1 id="oauth-title" className="h-page">Aplikasi terhubung</h1>
-        <p className="muted" style={{ marginTop: 4 }}>Aplikasi yang diberi akses membaca data Infarm Task Manager atas nama {auth.member?.name || auth.email}.</p>
+        <p className="muted" style={{ marginTop: 4 }}>Aplikasi yang diberi akses membaca dan mengubah data Infarm Task Manager atas nama {auth.member?.name || auth.email}.</p>
       </div>
       {error && <p role="alert" className="alert-error">{error}</p>}
       {apps === null && !error && <p className="muted" role="status">Memuat…</p>}

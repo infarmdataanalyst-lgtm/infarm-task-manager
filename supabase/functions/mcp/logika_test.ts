@@ -2,9 +2,9 @@
 import { deepStrictEqual as assertEquals } from "node:assert";
 import {
   cariPilihan, cocok, hariIniWib, kartuTerlambat, kelompokWaktu, keteranganDeadline, lewatRencana, pekanDari, selisihHari,
-  tahapAktif, tulisTanggal,
+  subtaskPenahan, tahapAktif, tulisTanggal,
 } from "./logika.ts";
-import type { Kartu, Kolom } from "./logika.ts";
+import type { Kartu, Kolom, Subtask } from "./logika.ts";
 
 Deno.test("hari ini memakai WIB, bukan UTC", () => {
   assertEquals(hariIniWib(new Date("2026-12-20T17:30:00Z")), "2026-12-21"); // 00.30 WIB
@@ -64,4 +64,17 @@ Deno.test("pencocokan teks dan pilihan", () => {
   assertEquals(cariPilihan("desain", boards, (b) => [b.slug, b.nama]).map((b) => b.slug), ["desain"]); // persis didahulukan
   assertEquals(cariPilihan("tim", boards, (b) => [b.slug, b.nama]).length, 2); // ambigu
   assertEquals(cariPilihan("prod", boards, (b) => [b.slug, b.nama]).map((b) => b.slug), ["prodev"]);
+});
+
+Deno.test("subtask penahan sama dengan aturan aplikasi", () => {
+  const kol = (id: string, position: number, status_group: Kolom["status_group"]): Kolom => ({ id, board_id: "b", name: id, position, status_group, reason_required: status_group === "tertahan" });
+  const kolom = new Map([kol("a", 1, "belum"), kol("b", 2, "berjalan"), kol("t", 3, "tertahan"), kol("c", 4, "selesai")].map((c) => [c.id, c]));
+  const sub = (id: string, column_id: string | null, done = false) => ({ id, column_id, done }) as Subtask;
+  const subs = [sub("1", "a"), sub("2", "a", true), sub("3", "b"), sub("4", null), sub("5", "c")];
+  const ids = (ke: string, aktif: string | null) => subtaskPenahan(subs, kolom.get(ke)!, aktif, kolom).map((s) => s.id);
+  assertEquals(ids("b", "a"), ["1"]);
+  assertEquals(ids("c", "a"), ["1", "3"]);
+  assertEquals(ids("t", "a"), []);
+  assertEquals(ids("a", "b"), []);
+  assertEquals(ids("c", null), []);
 });
