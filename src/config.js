@@ -44,6 +44,15 @@ export const SUPABASE_KEY = (process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY || p
 // "supabase" kalau koneksi di atas diatur; selain itu "local" = localStorage browser (mode uji coba).
 export const STORAGE_MODE = SUPABASE_URL && SUPABASE_KEY ? "supabase" : "local";
 
+// Konektor Claude (server MCP, Edge Function `mcp`). Menu akun › "Hubungkan ke Claude" hanya tampil bila konektor sudah
+// terpasang di proyek Supabase yang dipakai. Sekarang baru proyek dev; setelah dipasang di production (docs/PANDUAN-MCP.md),
+// tambahkan ref proyek production di daftar ini. Mode uji coba menampilkan alamat contoh.
+const MCP_PROJECTS = ["isiqebotrvgwofyfjwgo"];
+const mcpReady = MCP_PROJECTS.some((ref) => SUPABASE_URL.startsWith(`https://${ref}.supabase.co`));
+export const MCP_URL = STORAGE_MODE === "local"
+  ? "https://contoh.supabase.co/functions/v1/mcp"
+  : mcpReady ? `${SUPABASE_URL.replace(/\/+$/, "")}/functions/v1/mcp` : "";
+
 // Mode uji coba: akun tiruan pengganti login Google.
 export const LOCAL_MEMBERS = [
   // Peran v9: tim diatur lewat keanggotaan board (mode uji coba: boardStore seedLocal / LOCAL_TEAMS).

@@ -17,7 +17,7 @@ const HEADER = [
   { target: "nav.header-nav", title: "Menu utama", text: "Tugas saya, Dashboard, Board, dan Admin (sesuai peran akun). Di HP, menu ini ada di bawah layar." },
   { target: ".header-search", first: true, title: "Cari", text: "Di halaman board, kotak ini menyaring kartu. Di halaman lain, kotak ini mencari kartu dan task yang bisa dilihat akun ini." },
   { target: '.app-header .notif-btn[aria-label^="Notifikasi"]', first: true, title: "Notifikasi", text: "Komentar, kartu yang dipindahkan, penugasan PIC, bantuan yang selesai, dan (untuk Tim Desain) request desain baru. Titik hijau berarti belum dibaca." },
-  { target: ".app-header .account-btn", first: true, title: "Menu akun", text: "Nama, email, dan peran akun, lalu Panduan penggunaan dan Keluar." },
+  { target: ".app-header .account-btn", first: true, title: "Menu akun", text: "Nama, email, dan peran akun, lalu Panduan penggunaan, Hubungkan ke Claude (bila sudah aktif), dan Keluar." },
 ];
 
 // Langkah penutup tur pop-up: tombol tanda tanya di kepala pop-up.

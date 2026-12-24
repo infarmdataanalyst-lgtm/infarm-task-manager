@@ -2431,8 +2431,18 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 /* Video panduan per peran (21 Des 2026): pop-up lebar dengan pemutar Google Drive 16:9. */
 .modal.video-guide { max-width: 960px; width: calc(100vw - 48px); }
 .video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #0b0f0c; border-radius: 10px; overflow: hidden; }
-.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-frame iframe, .video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 @media (max-width: 720px) { .modal.video-guide { width: 100%; } }
+
+/* Hubungkan ke Claude (menu akun, 23 Des 2026) */
+.modal.connect-claude { max-width: 560px; }
+.cc-link { display: flex; gap: 8px; }
+.cc-link .input { flex: 1; min-width: 0; text-overflow: ellipsis; }
+.cc-link .btn { flex: none; min-width: 122px; }
+.cc-steps { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+.cc-note { margin: 0; display: flex; gap: 8px; align-items: flex-start; }
+.cc-note svg { flex: none; margin-top: 1px; color: var(--brand-primary); }
+@media (max-width: 720px) { .cc-link { flex-direction: column; } .cc-link .input { flex: none; width: 100%; } }
 
 /* Bagian atas board di HP (22 Des 2026, mockup Page 27 nomor 27.F + 27.D; components/BoardMobile.js): Saring · tampilan · tombol utama ·
    titik tiga, lalu tahap dalam satu baris tanpa digeser ("+N" = tahap yang tidak muat). */
