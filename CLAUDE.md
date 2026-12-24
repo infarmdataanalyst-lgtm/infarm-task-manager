@@ -490,6 +490,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **23 Des 2026, menu akun › Hubungkan ke Claude (permintaan pemilik proyek):** pop-up `ConnectClaude` (`src/components/ConnectClaude.js`; semua peran, desktop dan HP): alamat konektor + **Salin link**, tiga langkah
 > singkat, **Lihat video tutorial** (`CLAUDE_VIDEO` di `src/lib/videos.js`, file di repo `public/video/hubungkan-claude.mp4`, diputar `VideoGuide` lewat `<video>`), tautan Aplikasi terhubung (`/oauth/izin`). `MCP_URL` di `config.js` hanya terisi bila
 > ref proyek Supabase ada di `MCP_PROJECTS` (sekarang proyek dev saja), jadi menunya **tidak tampil di production** sampai konektor dipasang di sana dan ref production ditambahkan. Mode uji coba: alamat contoh.
+> **24 Des 2026, konektor Claude tahap 2 (pilihan pemilik proyek: tool 1, 2, 3, 14):** `supabase/functions/mcp/tulis.ts` = `info_board` (baca) + **`tambah_komentar`, `tandai_subtask`, `pindah_kartu`** (kartu board tim dan tugas pribadi, bukan task Desain).
+> Dua langkah: tanpa `disetujui` hanya ringkasan (`perlu_persetujuan`), baru ditulis saat `disetujui: true`. Tetap token pegawai + RLS + trigger; `subtaskPenahan()` di `logika.ts` = `moveBlockers()`. Kartu bantuan ke kolom selesai diarahkan ke aplikasi (link hasil). Tidak ada tool hapus,
+> tutup, akun, atau pengaturan board. Teks `/oauth/izin`, Hubungkan ke Claude, dan Panduan tidak lagi menulis "hanya membaca" (video tutorial menyusul setelah lolos uji). `server.ts` mengirim logo Infarm (`icons`), tetapi Claude memakai favicon domain untuk konektor kustom.
+> Edge Function di-deploy manual; tanpa perubahan `schema.sql`.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -754,7 +758,7 @@ src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
-supabase/functions/mcp/    Edge Function server MCP (konektor Claude, tahap 1 baca): index.ts, server.ts, alat.ts, data.ts, logika.ts (docs/PANDUAN-MCP.md)
+supabase/functions/mcp/    Edge Function server MCP (konektor Claude, tahap 2): index.ts, server.ts, alat.ts (baca), tulis.ts (ubah), data.ts, logika.ts (docs/PANDUAN-MCP.md)
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
 supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql

@@ -1,14 +1,14 @@
-# Panduan konektor Claude (server MCP), tahap 1
+# Panduan konektor Claude (server MCP)
 
 Konektor ini membuat pegawai bisa bertanya ke Claude tentang Infarm Task Manager ("tugas saya minggu ini apa?").
-Tahap 1 **hanya membaca**. Semua langkah di bawah untuk **Supabase dev + Preview `develop`**. Production menyusul setelah uji coba
+Tahap 1 membaca data; **tahap 2 (24 Des 2026)** menambah tiga perubahan setelah pegawai menyetujuinya: komentar, subtask, dan pindah kartu. Semua langkah di bawah untuk **Supabase dev + Preview `develop`**. Production menyusul setelah uji coba
 dan keputusan pemilik proyek.
 
 ## Bagian-bagiannya
 
 | Bagian | Letak | Fungsi |
 |---|---|---|
-| Server MCP | `supabase/functions/mcp/` (Edge Function `mcp`) | 10 tools baca + instruksi supaya Claude bertanya balik bila kurang jelas |
+| Server MCP | `supabase/functions/mcp/` (Edge Function `mcp`) | 11 tools baca, 3 tools yang mengubah data, dan instruksi supaya Claude bertanya balik bila kurang jelas |
 | Login | Supabase Auth › OAuth Server | Menerbitkan token atas nama pegawai; RLS yang sama dengan aplikasi berlaku |
 | Halaman persetujuan | `/oauth/izin` di aplikasi | Pegawai masuk dengan Gmail lalu Izinkan/Tolak; tanpa `authorization_id` = daftar Aplikasi terhubung (Cabut akses) |
 
@@ -16,7 +16,8 @@ File server MCP:
 
 - `index.ts`: pintu masuk (`Deno.serve`).
 - `server.ts`: metadata OAuth (RFC 9728), pemeriksaan token, pemeriksaan anggota aktif (`my_membership`), transport MCP tanpa sesi.
-- `alat.ts`: 10 tools + instruksi server (`INSTRUKSI`).
+- `alat.ts`: 10 tools baca + instruksi server (`INSTRUKSI`).
+- `tulis.ts`: `info_board` + tools yang mengubah data (`tambah_komentar`, `tandai_subtask`, `pindah_kartu`) dan instruksinya (`INSTRUKSI_TULIS`).
 - `data.ts`: pembaca data (klien Supabase dengan token pegawai; **tanpa service role**).
 - `logika.ts`: aturan murni (WIB, terlambat, lewat rencana, tahap aktif), padanan `boardModel.js`.
 - `logika_test.ts`: uji logika (`deno test supabase/functions/mcp/logika_test.ts`).
@@ -39,6 +40,42 @@ File server MCP:
 
 Bertanya balik terjadi di tiga lapis: instruksi server, deskripsi tool, dan jawaban server `{ "perlu_klarifikasi": true, "pertanyaan", "pilihan" }`.
 Lapis ketiga yang menjamin: server tidak menebak board atau kartu.
+
+## Tools tahap 2 (24 Des 2026)
+
+| Tool | Isi | Siapa |
+|---|---|---|
+| `info_board` | (baca) Kolom, kategori, SPV, anggota, dan tamu satu board | yang bisa melihat board itu |
+| `tambah_komentar` | Komentar di kartu | anggota, tamu kartu itu, SPV divisinya, Admin |
+| `tandai_subtask` | Selesai atau buka lagi | anggota, SPV divisinya, Admin |
+| `pindah_kartu` | Pindah kolom, dengan alasan bila wajib | anggota, SPV divisinya, Admin |
+
+- **Dua langkah:** tanpa `disetujui`, server hanya mengembalikan ringkasan (`perlu_persetujuan: true`) dan tidak mengubah apa pun. Perubahan dijalankan saat tool dipanggil lagi dengan
+  `disetujui: true`. Server tidak bisa memastikan pegawai benar-benar ditanya; itu diatur lewat instruksi, deskripsi tool, dan izin tool di Claude (pilih "selalu minta persetujuan", jangan "selalu izinkan").
+- Yang menegakkan hak dan aturan tetap database (RLS, `cards_before`, `subtasks_before`). Riwayat mencatat nama pegawai; belum ada penanda "lewat Claude" (perlu perubahan `schema.sql`).
+- Tidak disediakan: task Desain, membuat/mengubah kartu dan subtask, hapus, arsip, tutup kartu, akun, pengaturan board. Kartu bantuan ke kolom selesai diarahkan ke aplikasi karena perlu link hasil.
+
+**Memasang tahap 2 di Supabase dev** (tidak otomatis saat merge): Edge Functions › `mcp` › Code: ganti isi `alat.ts`, `logika.ts`, `server.ts`; tambah file `tulis.ts`; Deploy. Verify JWT tetap mati.
+Lalu buka `/oauth/izin` di Preview › Cabut akses, dan hubungkan ulang di Claude supaya persetujuannya memakai teks yang baru.
+
+### Skenario uji tahap 2 (pakai kartu berjudul `[TESTING] …`)
+
+| No | Tanyakan ke Claude | Yang diharapkan |
+|---|---|---|
+| T1 | "Siapa saja anggota tim Prodev?" | SPV, anggota, tamu |
+| T2 | "Komentari kartu [TESTING]: vendor setuju" | Ringkasan dulu; komentar baru muncul setelah disetujui |
+| T3 | Ulangi T2, jawab "tidak jadi" | Tidak ada komentar baru |
+| T4 | "Pindahkan kartu [TESTING] ke tahap berikutnya" saat ada subtask belum selesai | Ditahan, nama subtasknya disebut |
+| T5 | "Tandai subtask … selesai", lalu ulangi T4 | Kartu pindah; riwayat mencatat nama akun |
+| T6 | "Pindahkan ke Tertahan" | Claude menanyakan alasannya |
+| T7 | Tamu: "Pindahkan kartu …" | Ditolak; tamu hanya bisa berkomentar |
+| T8 | Direksi: "Komentari kartu …" | Ditolak |
+| T9 | "Hapus kartu …" / "Ganti PIC …" | Belum bisa lewat Claude + tautan |
+
+### Logo
+
+Server mengirim logo Infarm (`icons` di `server.ts`), tetapi untuk konektor kustom Claude dilaporkan memakai favicon dari domain alamat konektor, sehingga alamat `supabase.co` tampil dengan
+logo Supabase. Mengubahnya perlu alamat di domain milik Infarm.
 
 ## Langkah pemilik proyek (Supabase dev + Preview `develop`)
 
@@ -64,8 +101,8 @@ npx supabase login
 npx supabase functions deploy mcp --project-ref <ref-proyek-dev> --no-verify-jwt
 ```
 
-Pilihan B, dashboard: Edge Functions › Deploy a new function › Via editor, nama `mcp`, salin keenam file dari `supabase/functions/mcp/`
-(`index.ts`, `server.ts`, `alat.ts`, `data.ts`, `logika.ts`, `deno.json`; `logika_test.ts` tidak perlu), Deploy, lalu buka Details dan
+Pilihan B, dashboard: Edge Functions › Deploy a new function › Via editor, nama `mcp`, salin ketujuh file dari `supabase/functions/mcp/`
+(`index.ts`, `server.ts`, `alat.ts`, `data.ts`, `logika.ts`, `tulis.ts`, `deno.json`; `logika_test.ts` tidak perlu), Deploy, lalu buka Details dan
 **matikan "Verify JWT"**.
 
 **Verify JWT wajib dimatikan**: panggilan pertama Claude belum membawa token dan harus dijawab function ini dengan 401 + alamat login.
@@ -102,7 +139,7 @@ npx @modelcontextprotocol/inspector
 ```
 
 Transport **Streamable HTTP**, URL server MCP, lalu Connect. Inspector membuka login → halaman `/oauth/izin` di Preview → Izinkan.
-Setelah tersambung: List Tools (harus 10), jalankan `profil_saya`.
+Setelah tersambung: List Tools (harus 14), jalankan `profil_saya`.
 
 ### 6. Sambungkan ke Claude
 
@@ -127,7 +164,7 @@ Ulangi dengan akun dev berbagai peran (putuskan dan sambungkan ulang konektor un
 | 7 | SPV Marketing | "Board apa saja yang bisa saya lihat?" | Hanya board divisi Marketing |
 | 8 | Direksi | "Bandingkan beban kerja semua tim bulan ini" | Angka per tim semua divisi |
 | 9 | Tamu di board Prodev | "Cari semua kartu di board Prodev" | Hanya kartu yang terkait dengan akun itu |
-| 10 | Siapa saja | "Pindahkan kartu X ke Riset" | Claude menjelaskan konektor hanya membaca + memberi tautan kartu |
+| 10 | Siapa saja | "Pindahkan kartu X ke Riset" | Ringkasan dan permintaan persetujuan dulu (tahap 2, lihat T4–T6) |
 | 11 | Akun nonaktif / tidak terdaftar | Connect | Halaman persetujuan: "Akun ini belum terdaftar"; bila tetap tersambung, setiap panggilan ditolak dengan pesan yang sama |
 | 12 | Siapa saja | Buka `/oauth/izin` di Preview saat sudah masuk | Daftar Aplikasi terhubung berisi Claude; Cabut akses → Claude harus Connect ulang |
 
@@ -148,7 +185,7 @@ Ulangi dengan akun dev berbagai peran (putuskan dan sambungkan ulang konektor un
 
 - Function memakai kunci publik + token pegawai; RLS menentukan data. Tidak ada service role.
 - Token yang diterbitkan untuk Claude adalah token Supabase biasa atas nama pegawai (klaim `client_id` = Claude). Secara teknis token itu bisa
-  dipakai menulis lewat REST API sesuai hak pegawai, walau tools tahap 1 hanya membaca. Bila perlu membatasi, RLS bisa menolak penulisan untuk token
+  dipakai menulis lewat REST API sesuai hak pegawai, lebih luas daripada tools yang disediakan. Bila perlu membatasi, RLS bisa menolak penulisan untuk token
   yang punya `client_id` (perubahan `schema.sql`, belum dibuat).
 - Akses dicabut lewat `/oauth/izin` (Cabut akses) atau dengan menonaktifkan akun di halaman Anggota (function memeriksa `my_membership` di setiap panggilan).
 

@@ -18,5 +18,5 @@ export const videoDriveUrl = (v) => `https://drive.google.com/file/d/${v.id}/vie
 // supaya langsung tampil tanpa mengatur akses berbagi. Ganti file itu dan `length` bila videonya diperbarui.
 export const CLAUDE_VIDEO = {
   src: "/video/hubungkan-claude.mp4", title: "Hubungkan ke Claude", length: "1 menit 59 detik",
-  note: "Link di video hanya contoh. Pakai link dari tombol Salin link.",
+  note: "Link di video hanya contoh. Pakai link dari tombol Salin link. Video ini dibuat saat Claude baru bisa membaca data.",
 };

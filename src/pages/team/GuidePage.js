@@ -535,7 +535,7 @@ const SECTIONS = [
     ),
   },
   {
-    // 21 Des 2026: konektor Claude (server MCP supabase/functions/mcp, tahap 1 hanya membaca). Masih diuji di develop.
+    // 21 Des 2026: konektor Claude (server MCP supabase/functions/mcp, tahap 2: membaca + tiga perubahan, 24 Des 2026). Masih diuji di develop.
     id: "claude", title: "Bertanya lewat Claude (uji coba)", roles: ALL,
     body: (
       <>
@@ -547,7 +547,10 @@ const SECTIONS = [
             "Contoh pertanyaan: \"Tugas saya yang terlambat apa saja?\", \"Deadline tim Prodev bulan ini?\", \"Kartu pupuk organik sudah sampai mana?\", \"Ada request desain baru hari ini?\", \"Bandingkan beban kerja semua tim bulan ini\".",
             "Claude bertanya balik bila pertanyaannya kurang jelas: board tidak disebut padahal akun bisa melihat beberapa board, judul kartu cocok dengan beberapa kartu, atau nama orang cocok dengan beberapa akun. Jawab dengan memilih salah satu pilihannya.",
             "Hak aksesnya sama dengan di aplikasi: Anggota hanya timnya, tamu hanya kartu yang terkait dengannya, SPV divisinya, Direksi dan Admin semua divisi.",
-            "Konektor ini hanya membaca. Memindahkan kartu, mencentang subtask, berkomentar, dan perubahan lain tetap dilakukan di aplikasi; Claude memberi tautan ke kartu atau task-nya.",
+            "Susunan tim juga bisa ditanyakan: \"Siapa saja anggota tim Prodev?\", \"Kolom board Prodev apa saja?\".",
+            "Yang bisa diubah lewat Claude: menambah komentar kartu, menandai subtask selesai (atau membukanya lagi), dan memindahkan kartu ke kolom lain. Contoh: \"Pindahkan kartu Pupuk cair ke Uji & izin\". Claude menampilkan ringkasan dulu; kartu baru berubah setelah Anda menyetujuinya.",
+            "Aturan aplikasi tetap berlaku: kolom Tertahan wajib alasan, kartu tidak bisa pindah maju selama subtask di tahap sekarang belum selesai, tamu hanya bisa berkomentar, dan Direksi hanya melihat. Perubahan tercatat di riwayat kartu atas nama akun Anda.",
+            "Yang tetap dikerjakan di aplikasi: membuat atau mengubah kartu dan subtask, task Desain, menghapus, menutup kartu, serta mengatur akun dan board. Claude memberi tautannya.",
             "Mencabut akses: buka /oauth/izin (Aplikasi terhubung) saat sudah masuk, lalu Cabut akses. Memutus konektor di Claude juga menghentikan pemakaiannya.",
           ]}
         />

@@ -27,7 +27,7 @@ export const LABEL_PERAN: Record<string, string> = {
 };
 
 export const LABEL_AKSES: Record<string, string> = {
-  edit: "anggota (bisa mengubah)",
+  edit: "bisa mengubah",
   comment: "tamu (melihat kartu terkait dan berkomentar)",
   view: "lihat saja",
 };
@@ -173,6 +173,17 @@ export function tahapAktif(k: Kartu, kolom: Kolom | undefined, riwayat: Riwayat[
     .filter((h) => h.card_id === k.id && h.action === "dipindah" && h.detail?.to_id === k.column_id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   return (masuk?.detail?.from_id as string) || null;
+}
+
+// Subtask yang menahan kartu pindah maju: belum selesai, di tahap aktif sampai sebelum kolom tujuan (padanan moveBlockers dan
+// trigger cards_before). Pindah ke Tertahan dan mundur tidak ditahan.
+export function subtaskPenahan(subs: Subtask[], tujuan: Kolom, aktif: string | null, kolom: Map<string, Kolom>): Subtask[] {
+  const dari = aktif ? kolom.get(aktif)?.position : undefined;
+  if (tujuan.status_group === "tertahan" || dari === undefined || tujuan.position <= dari) return [];
+  return subs.filter((s) => {
+    const c = s.column_id ? kolom.get(s.column_id) : undefined;
+    return !s.done && !!c && c.status_group !== "tertahan" && c.position >= dari && c.position < tujuan.position;
+  });
 }
 
 export function hariDiKolom(k: Kartu, hariIni: string): number {
