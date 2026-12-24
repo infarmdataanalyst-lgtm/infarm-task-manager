@@ -1,4 +1,4 @@
-// Isi Edge Function "mcp" (pintu masuknya index.ts): server MCP (Model Context Protocol) Infarm Task Manager, membaca data dan mengubah sebagian kecil data (tulis.ts).
+// Isi Edge Function "mcp" (pintu masuknya index.ts): server MCP (Model Context Protocol) Infarm Task Manager, membaca data dan mengubah sebagian kecil data (tulis.ts, kartu.ts, desain.ts).
 // Pegawai menyambungkannya sebagai konektor kustom di Claude, lalu bisa bertanya "tugas saya minggu ini apa?" dan sejenisnya.
 //
 // Alur login (OAuth 2.1, oleh Supabase Auth sebagai server otorisasi; panduan: docs/PANDUAN-MCP.md):
@@ -24,8 +24,11 @@ import { Data } from "./data.ts";
 import type { Anggota } from "./data.ts";
 import { daftarkanAlat, INSTRUKSI } from "./alat.ts";
 import { daftarkanAlatTulis, INSTRUKSI_TULIS } from "./tulis.ts";
+import { daftarkanAlatKartu } from "./kartu.ts";
+import { daftarkanAlatDesain } from "./desain.ts";
+import { daftarkanAlatInfo } from "./info.ts";
 
-const VERSI = "2.0.0";
+const VERSI = "3.0.0";
 // Logo Infarm 128 px (inline, < 10 KB) untuk aplikasi yang menampilkan ikon server. Untuk konektor kustom, Claude biasanya memakai
 // favicon domain alamat konektor, jadi logo ini belum tentu tampil di sana (docs/PANDUAN-MCP.md, bagian Logo).
 const IKON = "data:image/png;base64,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";
@@ -132,6 +135,9 @@ export async function tangani(req: Request): Promise<Response> {
   const konteks = { data: new Data(db, saya), urlAplikasi: urlAplikasi() };
   daftarkanAlat(server, konteks);
   daftarkanAlatTulis(server, konteks);
+  daftarkanAlatKartu(server, konteks);
+  daftarkanAlatDesain(server, konteks);
+  daftarkanAlatInfo(server, konteks);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   const res = await transport.handleRequest(req);

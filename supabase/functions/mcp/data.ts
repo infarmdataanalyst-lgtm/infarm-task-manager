@@ -18,6 +18,7 @@ export type Board = {
   kind: "umum" | "desain" | "pribadi";
   owner_email: string | null;
   position: number;
+  features: { bantuan?: boolean; kategori_wajib?: boolean | string; [k: string]: unknown } | null;
 };
 export type AnggotaBoard = { board_id: string; email: string; access: "anggota" | "tamu" };
 
@@ -74,7 +75,7 @@ export class Data {
   boards(): Promise<Board[]> {
     return this.sekali("boards", async () =>
       periksa(
-        await this.db.from("boards").select("id,slug,division_id,name,description,card_label,kind,owner_email,position").order("position"),
+        await this.db.from("boards").select("id,slug,division_id,name,description,card_label,kind,owner_email,position,features").order("position"),
         "board",
       ));
   }
@@ -196,8 +197,8 @@ export class Data {
   }
 
   async checklist(taskId: string) {
-    return periksa<{ text: string; assignee: string | null; done: boolean; done_at: string | null }[]>(
-      await this.db.from("task_checklist").select("text,assignee,done,done_at").eq("task_id", taskId).order("position"),
+    return periksa<{ id: string; position: number; text: string; assignee: string | null; done: boolean; done_at: string | null }[]>(
+      await this.db.from("task_checklist").select("id,position,text,assignee,done,done_at").eq("task_id", taskId).order("position"),
       "checklist",
     );
   }
@@ -208,6 +209,21 @@ export class Data {
         .order("created_at", { ascending: false }).limit(batas),
       "riwayat task",
     );
+  }
+
+  // Kategori (dan subtask bawaannya) satu board.
+  async kategori(boardId: string) {
+    return periksa<{ name: string; items: { column?: string; title: string }[] | null }[]>(
+      await this.db.from("board_templates").select("name,items,position").eq("board_id", boardId).order("position"),
+      "kategori board",
+    );
+  }
+
+  // Hak khusus board Desain: SPV divisinya atau Admin (fungsi database yang sama dengan trigger tasks_before_update).
+  async pemimpinDesain(): Promise<boolean> {
+    const r = await this.db.rpc("is_design_lead");
+    if (r.error) throw new Error(`Gagal memeriksa akses Desain: ${r.error.message}`);
+    return !!r.data;
   }
 
   // Task Desain yang sudah pernah dibuka akun ini (badge "Baru" di aplikasi).

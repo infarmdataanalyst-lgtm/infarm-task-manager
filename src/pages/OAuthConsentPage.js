@@ -137,7 +137,7 @@ function ConsentStep({ authorizationId, auth }) {
     <>
       <div>
         <h1 id="oauth-title" className="h-page">Izinkan {client} mengakses Infarm Task Manager?</h1>
-        <p className="muted" style={{ marginTop: 4 }}>{client} akan memakai akun ini untuk menjawab pertanyaan dan mengubah kartu sesuai permintaan Anda.</p>
+        <p className="muted" style={{ marginTop: 4 }}>{client} akan memakai akun ini untuk menjawab pertanyaan dan mengubah pekerjaan sesuai permintaan Anda.</p>
       </div>
       <div className="oauth-account">
         <span className="small muted">Akun</span>
@@ -148,7 +148,7 @@ function ConsentStep({ authorizationId, auth }) {
       <ul className="oauth-list" aria-label={`Yang bisa dilakukan ${client}`}>
         <li><Eye size={16} aria-hidden="true" /><span>Membaca tugas, board, kartu, subtask, komentar, dan task Desain yang bisa dilihat akun ini.</span></li>
         <li><ShieldCheck size={16} aria-hidden="true" /><span>Hak aksesnya sama dengan akun ini di aplikasi: Anggota hanya timnya, SPV divisinya.</span></li>
-        <li><Check size={16} aria-hidden="true" /><span>Mengubah kartu setelah Anda menyetujuinya: menambah komentar, menandai subtask, dan memindahkan kartu. Tercatat di riwayat atas nama akun ini.</span></li>
+        <li><Check size={16} aria-hidden="true" /><span>Mengubah pekerjaan setelah Anda menyetujuinya: membuat, mengubah, dan memindahkan kartu, subtask, komentar, tugas pribadi, request ke Tim Desain, serta task Desain (khusus yang boleh mengubahnya). Tercatat di riwayat atas nama akun ini.</span></li>
       </ul>
       <p className="small muted" style={{ textAlign: "left", width: "100%" }}>Setelah memilih, browser kembali ke <strong>{hostOf(d.redirect_uri)}</strong>. Akses bisa dicabut kapan saja di <Link to="/oauth/izin">Aplikasi terhubung</Link>.</p>
       {error && <p role="alert" className="alert-error">{error}</p>}

@@ -74,7 +74,8 @@ const START_STEPS = [
   ["Tulis komentar atau minta bantuan", "Komentar memberi tahu PIC kartu. Minta bantuan mengirim permintaan ke tim lain, mis. Tim Desain."],
 ];
 
-const SECTIONS = [
+// Diekspor juga untuk scripts/buat-panduan-mcp.js (tool panduan_aplikasi di konektor Claude). Setelah teks di sini berubah, jalankan skrip itu.
+export const SECTIONS = [
   {
     id: "mulai", title: "Mulai di sini untuk Anggota", roles: ALL,
     body: (
@@ -548,9 +549,13 @@ const SECTIONS = [
             "Claude bertanya balik bila pertanyaannya kurang jelas: board tidak disebut padahal akun bisa melihat beberapa board, judul kartu cocok dengan beberapa kartu, atau nama orang cocok dengan beberapa akun. Jawab dengan memilih salah satu pilihannya.",
             "Hak aksesnya sama dengan di aplikasi: Anggota hanya timnya, tamu hanya kartu yang terkait dengannya, SPV divisinya, Direksi dan Admin semua divisi.",
             "Susunan tim juga bisa ditanyakan: \"Siapa saja anggota tim Prodev?\", \"Kolom board Prodev apa saja?\".",
-            "Yang bisa diubah lewat Claude: menambah komentar kartu, menandai subtask selesai (atau membukanya lagi), dan memindahkan kartu ke kolom lain. Contoh: \"Pindahkan kartu Pupuk cair ke Uji & izin\". Claude menampilkan ringkasan dulu; kartu baru berubah setelah Anda menyetujuinya.",
-            "Aturan aplikasi tetap berlaku: kolom Tertahan wajib alasan, kartu tidak bisa pindah maju selama subtask di tahap sekarang belum selesai, tamu hanya bisa berkomentar, dan Direksi hanya melihat. Perubahan tercatat di riwayat kartu atas nama akun Anda.",
-            "Yang tetap dikerjakan di aplikasi: membuat atau mengubah kartu dan subtask, task Desain, menghapus, menutup kartu, serta mengatur akun dan board. Claude memberi tautannya.",
+            "Cara memakai aplikasi, riwayat, dan kinerja juga bisa ditanyakan: \"Bagaimana cara menutup kartu?\", \"Siapa yang mengubah target kartu ini?\". Riwayat lintas kartu dan kinerja per orang hanya untuk SPV (divisinya), Direksi, dan Admin.",
+            "Kartu board tim dan tugas pribadi: Claude bisa membuat kartu, mengubah judul, deskripsi, kategori, PIC, dan target, menambah dan mengubah subtask, menandai subtask selesai, memindahkan kartu, menulis komentar, dan mencatat tugas pribadi. Contoh: \"Buat kartu Pupuk organik di board Prodev, target 31 Januari\".",
+            "Bantuan Tim Desain: request bisa dikirim dari sebuah kartu (judul, kategori, deadline, dan brief wajib). Lampiran file tidak bisa dikirim lewat Claude; pakai link atau form di aplikasi.",
+            "Task Desain (Tim Desain, SPV Marketing, Admin): menentukan PIC, memindahkan task beserta alasan Delay atau link hasil, dan mengisi checklist. Task hanya bisa dimulai oleh PIC-nya, SPV Marketing, atau Admin.",
+            "Claude menampilkan ringkasan dulu; data baru berubah setelah Anda menyetujuinya. Periksa ringkasannya, terutama nama kartu, PIC, dan tanggal.",
+            "Aturan aplikasi tetap berlaku: kolom Tertahan wajib alasan, PIC harus anggota tim, kartu tidak bisa pindah maju selama subtask di tahap sekarang belum selesai, tamu hanya bisa berkomentar, dan Direksi hanya melihat. Perubahan tercatat di riwayat atas nama akun Anda.",
+            "Yang tetap dikerjakan di aplikasi: menghapus, mengarsipkan, dan menutup kartu, mengirim lampiran, serta mengatur akun, peran, divisi, dan board. Claude memberi tautannya.",
             "Mencabut akses: buka /oauth/izin (Aplikasi terhubung) saat sudah masuk, lalu Cabut akses. Memutus konektor di Claude juga menghentikan pemakaiannya.",
           ]}
         />

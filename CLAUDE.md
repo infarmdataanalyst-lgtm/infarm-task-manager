@@ -494,6 +494,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Dua langkah: tanpa `disetujui` hanya ringkasan (`perlu_persetujuan`), baru ditulis saat `disetujui: true`. Tetap token pegawai + RLS + trigger; `subtaskPenahan()` di `logika.ts` = `moveBlockers()`. Kartu bantuan ke kolom selesai diarahkan ke aplikasi (link hasil). Tidak ada tool hapus,
 > tutup, akun, atau pengaturan board. Teks `/oauth/izin`, Hubungkan ke Claude, dan Panduan tidak lagi menulis "hanya membaca" (video tutorial menyusul setelah lolos uji). `server.ts` mengirim logo Infarm (`icons`), tetapi Claude memakai favicon domain untuk konektor kustom.
 > Edge Function di-deploy manual; tanpa perubahan `schema.sql`.
+> **24 Des 2026 siang, konektor Claude tahap 3 (pilihan pemilik proyek: tool A–L, total 26 tools):** `kartu.ts` = `buat_kartu`, `ubah_kartu`, `tambah_subtask`, `ubah_subtask`, `buat_tugas_pribadi`, `minta_bantuan_desain`;
+> `desain.ts` = `tentukan_pic_desain`, `pindah_task_desain`, `checklist_desain`; `info.ts` (baca) = `panduan_aplikasi`, `riwayat_perubahan` (lintas kartu lewat `audit_pekerjaan()`, hanya SPV/Direksi/Admin), `kinerja_orang` (`hitungKinerja()` di `logika.ts` = `people.js`).
+> Tetap dua langkah, token pegawai + RLS; pembuatan yang terulang dalam 2 menit tidak ganda. Yang tidak disediakan: hapus/arsip/tutup kartu, lampiran, akun, pengaturan board. **`panduan.ts` dibuat otomatis dari `SECTIONS` di `GuidePage.js`: setiap teks Panduan berubah,
+> jalankan `node scripts/buat-panduan-mcp.js`** lalu deploy ulang function. Peringatan "Melewati tahap"/"mundur" di `pindah_kartu` kini dihitung dari tahap aktif dan tidak muncul saat ke Tertahan. Tanpa perubahan `schema.sql`.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 
 ## Peran dan akses
@@ -758,7 +762,8 @@ src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
-supabase/functions/mcp/    Edge Function server MCP (konektor Claude, tahap 2): index.ts, server.ts, alat.ts (baca), tulis.ts (ubah), data.ts, logika.ts (docs/PANDUAN-MCP.md)
+supabase/functions/mcp/    Edge Function server MCP (konektor Claude): index.ts, server.ts, alat.ts + info.ts (baca), tulis.ts + kartu.ts + desain.ts (ubah), data.ts, logika.ts, panduan.ts (otomatis) (docs/PANDUAN-MCP.md)
+scripts/buat-panduan-mcp.js  membuat panduan.ts untuk konektor Claude dari teks GuidePage.js
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
 supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql
