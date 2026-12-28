@@ -488,6 +488,12 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Isi Saring mengikuti tampilan (Ringkas: perlu perhatian, divisi, nama tim; Timeline: tim, orang; Kalender: tim); saringan Timeline dipindah dari lembar Atur tampilan (prop `activeFilters` di `Timeline` dihapus, state di halaman). Buka board sebaris dengan nama tim.
 > Panah ganti tim di judul header disembunyikan di HP (tab board sudah ada di bawahnya) dan judul boleh dua baris supaya tidak terpotong. Saat perlu perhatian aktif, kolom tanpa hasil tidak tampil di HP. Desktop: tampilan tetap; saringan tim dari Timeline tidak lagi ikut diam-diam ke Kalender. Tanpa perubahan database.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
+> **28 Des 2026, Dari Infarm 360 (keputusan pemilik proyek 24 Des 2026):** Tugas saya menampilkan pengingat penilaian 360 (`src/components/Infarm360.js`, `src/data/infarm360.js`)
+> dari tabel `infarm360_tasks`, yang diisi website Infarm 360 lewat Edge Function `supabase/functions/terima-infarm360/` → `terima_infarm360()` (kiriman = keadaan lengkap, bukan perubahan).
+> **Hanya jumlah penilaian + jumlah terkirim (kemajuan "1 dari 7 selesai", pemilik 28 Des 2026) + deadline + selesai**: jangan tambah nama yang dinilai atau skor.
+> Layar mendengar `infarm360_ping` (bel tanpa data pribadi) lalu membaca baris sendiri; `infarm360_tasks` jangan masuk Realtime (kabar hapus memuat email). Tampil juga di Kalender Tugas saya
+> (`calendarItemOf`), **tidak** di Timeline/Kalender board karena dilihat satu tim. **Hanya pemiliknya** yang bisa membaca (juga bukan Admin/Direksi/SPV): jangan masukkan ke
+> Dashboard, Semua tim, Audit, notifikasi, atau konektor Claude, dan jangan dijadikan `cards` (kartu pribadi terlihat SPV/Direksi/Admin). Tanpa tombol selesai/hapus. Pasang: `docs/PANDUAN-INFARM-360.md`.
 
 ## Peran dan akses
 
@@ -752,6 +758,7 @@ supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, a
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
 supabase/functions/mcp/    Edge Function server MCP (konektor Claude, tahap 1 baca): index.ts, server.ts, alat.ts, data.ts, logika.ts (docs/PANDUAN-MCP.md)
+supabase/functions/terima-infarm360/  Edge Function penerima jumlah penilaian dari Infarm 360 (docs/PANDUAN-INFARM-360.md)
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
 docs/PANDUAN-ARSIP-DRIVE.md  panduan pasang Apps Script + secrets + uji mode [TESTING]
 supabase/reset-dev.sql     kosongkan database DEV (semua isi + akun selain Admin), lalu jalankan ulang schema.sql

@@ -14,6 +14,8 @@ import { ActiveFilters, FilterButton, FilterField } from "../../components/Filte
 import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
 import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, helpStatusText, privatePlaces, subtaskStage } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
+import Infarm360 from "../../components/Infarm360";
+import { calendarItemOf, useInfarm360 } from "../../data/infarm360";
 import { CardFormDialog } from "./CardDialogs";
 import CardDetail from "./CardDetail";
 import { DateInput, Select } from "../../components/Controls";
@@ -95,6 +97,7 @@ export default function MyTasksPage() {
     try { localStorage.setItem(foldKey, JSON.stringify(next)); } catch {}
   };
   const me = member.name;
+  const row360 = useInfarm360(member.email);
   // Tugas pribadi (11 Des 2026, mockup Page 10): board pribadi dibuat otomatis saat pertama dipakai; PIC = akun ini.
   const myPrivate = privateBoards.find((b) => b.ownerEmail === member.email);
   // Pop-up tugas tanpa board (/tim/tugas/kartu/:id). Kartu pribadi di board tim dialihkan ke board-nya.
@@ -164,6 +167,9 @@ export default function MyTasksPage() {
   const needle = search.trim().toLowerCase();
   const inTeamFilter = (it) => (team === "semua" || it.slug === team)
     && (!needle || `${it.title} ${it.crumb} ${it.column} ${it.board || ""} ${teamOf(it.slug)?.name || ""}`.toLowerCase().includes(needle));
+  // Penilaian 360 di Kalender: bukan pekerjaan tim, jadi hanya tampil saat tidak disaring per tim.
+  const cal360 = calendarItemOf(row360);
+  const item360 = cal360 && team === "semua" && `${cal360.title} ${cal360.sub}`.toLowerCase().includes(needle) ? cal360 : null;
   const shown = items.filter(inTeamFilter).filter((it) => filter === "semua" || bucket(it.due) === filter || (filter === "minggu" && ["hari", "telat"].includes(bucket(it.due))));
   const groups = groupBy === "deadline"
     ? BUCKETS.map(([k, label]) => ({ key: k, label, items: shown.filter((it) => bucket(it.due) === k) }))
@@ -237,10 +243,10 @@ export default function MyTasksPage() {
       </div>
       {mobileBar}
       {mode === "kalender" ? (
-        <CalendarView toolbar={narrow ? null : toolbarLeft} items={items.filter(inTeamFilter).map((it) => ({
+        <CalendarView toolbar={narrow ? null : toolbarLeft} items={[item360, ...items.filter(inTeamFilter).map((it) => ({
           id: it.key, title: it.title, sub: it.crumb, start: it.start || null, end: it.due || null,
           color: multiTeam ? teamOf(it.slug)?.color : colorOf(it.who), late: bucket(it.due) === "telat", href: it.href,
-        })).filter((it) => it.start || it.end)} />
+        }))].filter((it) => it && (it.start || it.end))} />
       ) : (
       <>
       {!narrow && (
@@ -258,6 +264,7 @@ export default function MyTasksPage() {
       )}
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
+          <Infarm360 row={row360} />
           {loading && <p className="muted">Memuat…</p>}
           {!loading && !shown.length && (items.length ? <p className="empty-box">Tidak ada tugas untuk saringan ini.</p> : <EmptyTasks member={member} boards={teamBoards} />)}
           {/* 21.11 (16 Des 2026): semua kelompok dalam satu kartu bersekat; kelompok kosong tetap tampil dengan "tidak ada"

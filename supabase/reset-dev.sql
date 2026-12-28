@@ -39,6 +39,10 @@ begin
     public.catalog_history, public.catalog_skus, public.catalog_products
   restart identity cascade;
 
+  if to_regclass('public.infarm360_tasks') is not null then
+    execute 'truncate table public.infarm360_tasks';
+  end if;
+
   -- Akun: hanya Admin yang tersisa (SPV, Direksi, dan Anggota ditambahkan lagi lewat aplikasi).
   delete from public.team_members where role <> 'admin';
   -- Riwayat pengaturan (14 Des 2026) ikut dikosongkan, termasuk catatan penghapusan akun di atas.

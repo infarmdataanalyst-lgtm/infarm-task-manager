@@ -528,6 +528,9 @@ export function Timeline({ rows, labelTitle = "", unscheduled = [], defaultScale
 }
 
 // Kalender bulan / minggu. Item rentang tampil sebagai bar melintasi hari; item satu tanggal sebagai chip di harinya.
+// external = halaman website lain (mis. Infarm 360), dibuka di tab baru.
+const linkOf = (it) => ({ to: it.href || "#", ...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {}) });
+
 export function CalendarView({ items, sidebar = null, toolbar = null }) {
   const narrow = useNarrow();
   const [view, setView] = useState(() => (narrow ? "minggu" : "bulan"));
@@ -588,7 +591,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   <div className="cal-aday-items">
                     {!list.length && <span className="small muted cal-aday-empty">Tidak ada jadwal</span>}
                     {list.map((it) => (
-                      <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
+                      <Link key={it.id} {...linkOf(it)} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
                         <strong className={it.done ? "done" : ""}><Done it={it} />{titleOf(it)}</strong>
                         <span className="small muted">{narrow && it.shortSub ? it.shortSub : it.sub}{whenText(it)}{it.late ? " · lewat deadline" : ""}</span>
                       </Link>
@@ -627,7 +630,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   );
                 })}
                 {spans.filter((sp) => sp.lane < shownLanes).map((sp) => (
-                  <Link key={sp.it.id} to={sp.it.href || "#"} {...tip(sp.it)} className={`cal-span ${stCls(sp.it)} ${sp.it.plan ? "plan" : ""}`}
+                  <Link key={sp.it.id} {...linkOf(sp.it)} {...tip(sp.it)} className={`cal-span ${stCls(sp.it)} ${sp.it.plan ? "plan" : ""}`}
                     style={{ gridColumn: `${sp.a + 1} / ${sp.b + 2}`, gridRow: sp.lane + 2, ...(sp.it.plan ? { borderLeftColor: scheduleColor(sp.it.color) } : { background: fill(sp.it) }) }}><Done it={sp.it} />{titleOf(sp.it)}</Link>
                 ))}
                 {wDays.map((d, i) => {
@@ -636,7 +639,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
                   return (
                     <div key={d} className="cal-cell" style={{ gridColumn: i + 1, gridRow: shownLanes + 2 }}>
                       {list.slice(0, chipCap).map((it) => (
-                        <Link key={it.id} to={it.href || "#"} {...tip(it)} className={`cal-chip ${stCls(it)} ${it.plan ? "plan" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{titleOf(it)}</Link>
+                        <Link key={it.id} {...linkOf(it)} {...tip(it)} className={`cal-chip ${stCls(it)} ${it.plan ? "plan" : ""}`} style={{ borderLeftColor: fill(it) }}><Done it={it} />{titleOf(it)}</Link>
                       ))}
                       {list.length + hidden > chipCap && <button type="button" className="cal-more" onClick={() => setSelected(d)}>+{list.length - Math.min(list.length, chipCap) + hidden} lainnya</button>}
                     </div>
@@ -657,7 +660,7 @@ export function CalendarView({ items, sidebar = null, toolbar = null }) {
           <strong>{parseYmd(selected).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" })}</strong>
           {onDay(selected).length === 0 && <span className="small muted">Tidak ada pekerjaan di tanggal ini.</span>}
           {onDay(selected).map((it) => (
-            <Link key={it.id} to={it.href || "#"} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
+            <Link key={it.id} {...linkOf(it)} className="cal-agenda" style={{ borderLeftColor: it.late ? "var(--rose-600, #e11d48)" : it.done ? "#00843b" : it.held ? "#ea580c" : scheduleColor(it.color) }}>
               <strong className={it.done ? "done" : ""}><Done it={it} />{titleOf(it)}</strong>
               <span className="small muted">{narrow && it.shortSub ? it.shortSub : it.sub}{whenText(it)}{it.late ? " · lewat deadline" : ""}</span>
             </Link>
