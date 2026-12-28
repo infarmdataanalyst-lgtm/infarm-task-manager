@@ -1,8 +1,7 @@
-// Tugas saya › "Dari Infarm 360" (28 Des 2026, mockup disetujui 24 Des 2026): hanya jumlah penilaian dan deadline, tanpa nama dan
-// tanpa sisa. Tidak ada tombol selesai/ubah/hapus: statusnya hanya berubah dari Infarm 360.
+// Tugas saya › "Dari Infarm 360" (28 Des 2026, mockup disetujui 24 Des 2026): kemajuan dan deadline, tanpa nama yang dinilai. Tidak ada tombol selesai/ubah/hapus: statusnya hanya berubah dari Infarm 360.
 import React from "react";
 import { Check, ExternalLink, Lock, TriangleAlert } from "lucide-react";
-import { dueOf, isStale, useInfarm360 } from "../data/infarm360";
+import { dueOf, isStale, progressOf } from "../data/infarm360";
 import { fmtDayShort, toYMD } from "../lib/dates";
 
 function whenText(iso) {
@@ -10,10 +9,10 @@ function whenText(iso) {
   return `${fmtDayShort(toYMD(d))}, ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-export default function Infarm360({ email }) {
-  const row = useInfarm360(email);
+export default function Infarm360({ row }) {
   if (!row) return null;
   const due = dueOf(row);
+  const progress = progressOf(row);
   return (
     <section className="card i360" aria-labelledby="i360-h">
       <div className="i360-head">
@@ -26,7 +25,8 @@ export default function Infarm360({ email }) {
         </span>
         <div className="i360-text">
           <strong>Isi penilaian 360° {row.period}</strong>
-          <span className="small muted">{row.total} penilaian</span>
+          <span className="small muted">{progress.text}</span>
+          {progress.pct !== null && <span className="i360-bar" aria-hidden="true"><i style={{ width: `${progress.pct}%` }} /></span>}
         </div>
         {due.text && <strong className={`i360-due ${due.tone}`}>{due.text}</strong>}
         <a className={`btn ${row.done ? "btn-outline" : "btn-primary"} i360-open`} href={row.url} target="_blank" rel="noopener noreferrer">
