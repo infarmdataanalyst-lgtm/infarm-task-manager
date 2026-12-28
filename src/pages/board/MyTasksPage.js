@@ -14,6 +14,7 @@ import { ActiveFilters, FilterButton, FilterField } from "../../components/Filte
 import { CalendarDays, ChevronRight, List, Plus } from "lucide-react";
 import { canCheckSubtask, cardAccess, columnOf, groupOf, HELP_STATUS, helpStatusText, privatePlaces, subtaskStage } from "../../data/boardModel";
 import { helpStatus, updateSubtask } from "../../data/boardStore";
+import Infarm360 from "../../components/Infarm360";
 import { CardFormDialog } from "./CardDialogs";
 import CardDetail from "./CardDetail";
 import { DateInput, Select } from "../../components/Controls";
@@ -258,6 +259,7 @@ export default function MyTasksPage() {
       )}
       <div className="bd-mytasks">
         <div className="stack" style={{ minWidth: 0 }}>
+          <Infarm360 email={member.email} />
           {loading && <p className="muted">Memuat…</p>}
           {!loading && !shown.length && (items.length ? <p className="empty-box">Tidak ada tugas untuk saringan ini.</p> : <EmptyTasks member={member} boards={teamBoards} />)}
           {/* 21.11 (16 Des 2026): semua kelompok dalam satu kartu bersekat; kelompok kosong tetap tampil dengan "tidak ada"
