@@ -2636,3 +2636,20 @@ body:has(.trial-panel) { padding-bottom: 260px; }
   .brand-slot .brand-heading-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14.5px; line-height: 1.2; text-align: left; }
 }
 @media (max-width: 380px) { .app-header:not(.classic) .brand-slot .brand-title, .brand-slot .brand-heading-text { font-size: 13px; } }
+
+/* Tugas saya › Dari Infarm 360 (28 Des 2026) */
+.i360 { padding: 0; overflow: hidden; }
+.i360-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 16px; background: #fafafa; border-bottom: 1px solid var(--zinc-100); }
+.i360-head h2 { margin: 0; font-family: var(--font-sans); font-size: 14px; font-weight: 600; }
+.i360-lock { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--zinc-700); }
+.i360-body { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; }
+.i360-mark { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--brand-light); border-radius: 10px; background: var(--brand-surface); color: var(--brand-primary); }
+.i360-mark img { width: 24px; height: 24px; object-fit: contain; }
+.i360-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.i360-due { font-size: 13px; white-space: nowrap; }
+.i360-due.late { color: var(--rose-700); }
+.i360-due.today { color: var(--amber-800); }
+.i360-due.done { color: var(--brand-primary); }
+.i360-stale { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 16px; background: var(--amber-50); color: var(--amber-800); font-size: 12.5px; }
+.i360-stale svg { flex: none; }
+@media (max-width: 720px) { .i360-text { flex-basis: 150px; } .i360-open { flex: 1 1 100%; } }
