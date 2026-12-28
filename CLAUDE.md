@@ -490,7 +490,9 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
 > **28 Des 2026, Dari Infarm 360 (keputusan pemilik proyek 24 Des 2026):** Tugas saya menampilkan pengingat penilaian 360 (`src/components/Infarm360.js`, `src/data/infarm360.js`)
 > dari tabel `infarm360_tasks`, yang diisi website Infarm 360 lewat Edge Function `supabase/functions/terima-infarm360/` → `terima_infarm360()` (kiriman = keadaan lengkap, bukan perubahan).
-> **Hanya jumlah penilaian + deadline + selesai**: jangan tambah nama yang dinilai, sisa, atau skor. **Hanya pemiliknya** yang bisa membaca (juga bukan Admin/Direksi/SPV): jangan masukkan ke
+> **Hanya jumlah penilaian + jumlah terkirim (kemajuan "1 dari 7 selesai", pemilik 28 Des 2026) + deadline + selesai**: jangan tambah nama yang dinilai atau skor.
+> Layar mendengar `infarm360_ping` (bel tanpa data pribadi) lalu membaca baris sendiri; `infarm360_tasks` jangan masuk Realtime (kabar hapus memuat email). Tampil juga di Kalender Tugas saya
+> (`calendarItemOf`), **tidak** di Timeline/Kalender board karena dilihat satu tim. **Hanya pemiliknya** yang bisa membaca (juga bukan Admin/Direksi/SPV): jangan masukkan ke
 > Dashboard, Semua tim, Audit, notifikasi, atau konektor Claude, dan jangan dijadikan `cards` (kartu pribadi terlihat SPV/Direksi/Admin). Tanpa tombol selesai/hapus. Pasang: `docs/PANDUAN-INFARM-360.md`.
 
 ## Peran dan akses

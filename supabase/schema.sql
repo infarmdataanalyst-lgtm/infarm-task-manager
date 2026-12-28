@@ -3090,8 +3090,8 @@ revoke all on function public.tandai_tur_dilihat() from public;
 grant execute on function public.tandai_tur_dilihat() to authenticated;
 
 -- ═══ Dari Infarm 360 (28 Des 2026) ═══════════════════════════════════════════════════════════════
--- Pengingat penilaian 360 di halaman Tugas saya: HANYA jumlah penilaian, deadline, dan tanda selesai. Tidak ada nama yang dinilai,
--- sisa, atau skor. Satu baris per akun, dan hanya pemiliknya yang bisa membaca (Admin, Direksi, dan SPV juga tidak).
+-- Pengingat penilaian 360 di halaman Tugas saya: HANYA jumlah penilaian, jumlah yang sudah terkirim, deadline, dan tanda selesai. Tidak ada
+-- nama yang dinilai atau skor. Satu baris per akun, dan hanya pemiliknya yang bisa membaca (Admin, Direksi, dan SPV juga tidak).
 -- Tidak ada izin tulis dari aplikasi. Isinya diganti utuh oleh terima_infarm360(), dipanggil Edge Function "terima-infarm360".
 create table if not exists public.infarm360_tasks (
   email       text primary key references public.team_members(email) on update cascade on delete cascade,
@@ -3102,12 +3102,40 @@ create table if not exists public.infarm360_tasks (
   url         text not null check (url ~ '^https://[^[:space:]]+$' and char_length(url) <= 300),
   sent_at     timestamptz not null
 );
+-- Jumlah yang sudah terkirim (kemajuan). Kosong = kiriman Infarm 360 versi lama, layar hanya menampilkan jumlahnya.
+alter table public.infarm360_tasks add column if not exists sent int;
+alter table public.infarm360_tasks drop constraint if exists infarm360_tasks_sent_check;
+alter table public.infarm360_tasks add constraint infarm360_tasks_sent_check check (sent between 0 and total);
 alter table public.infarm360_tasks enable row level security;
 revoke all on public.infarm360_tasks from anon, authenticated;
 grant select on public.infarm360_tasks to authenticated;
 drop policy if exists "Penilaian 360 milik sendiri" on public.infarm360_tasks;
 create policy "Penilaian 360 milik sendiri" on public.infarm360_tasks
   for select to authenticated using (public.is_member() and email = public.current_email());
+
+-- Bel untuk layar yang sedang terbuka: satu baris berisi waktu kiriman terakhir (juga dasar menolak kiriman yang lebih lama, termasuk
+-- setelah daftarnya kosong). Yang didengarkan browser HANYA bel ini, lalu tiap akun
+-- membaca barisnya sendiri. infarm360_tasks sengaja TIDAK masuk Realtime: kabar hapus barisnya memuat email orang lain.
+create table if not exists public.infarm360_ping (
+  id  int primary key default 1 check (id = 1),
+  at  timestamptz not null default 'epoch'
+);
+insert into public.infarm360_ping (id) values (1) on conflict (id) do nothing;
+alter table public.infarm360_ping enable row level security;
+revoke all on public.infarm360_ping from anon, authenticated;
+grant select on public.infarm360_ping to authenticated;
+drop policy if exists "Bel penilaian 360" on public.infarm360_ping;
+create policy "Bel penilaian 360" on public.infarm360_ping for select to authenticated using (public.is_member());
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'infarm360_ping'
+  ) then
+    alter publication supabase_realtime add table public.infarm360_ping;
+  end if;
+end;
+$$;
 
 -- Kiriman = keadaan lengkap saat itu. Akun yang tidak ada di kiriman dihapus barisnya (mis. periode ditutup = items kosong).
 -- Email yang bukan anggota aktif diabaikan dan tidak disimpan. Kiriman yang lebih lama dari data tersimpan ditolak.
@@ -3125,20 +3153,21 @@ begin
     raise exception 'isi_tidak_sah' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtext('terima_infarm360'));
-  if v_sent < (select max(sent_at) from infarm360_tasks) then
+  if v_sent < greatest((select at from infarm360_ping), (select max(sent_at) from infarm360_tasks)) then
     return jsonb_build_object('usang', true, 'tersimpan', 0);
   end if;
 
   delete from infarm360_tasks t
     where not exists (select 1 from jsonb_array_elements(p -> 'items') i where lower(trim(i ->> 'email')) = t.email);
 
-  insert into infarm360_tasks (email, period, total, deadline, done, url, sent_at)
-    select distinct on (m.email) m.email, p ->> 'period', (i ->> 'total')::int, (p ->> 'deadline')::date, (i ->> 'done')::boolean, p ->> 'url', v_sent
+  insert into infarm360_tasks (email, period, total, sent, deadline, done, url, sent_at)
+    select distinct on (m.email) m.email, p ->> 'period', (i ->> 'total')::int, (i ->> 'sent')::int, (p ->> 'deadline')::date, (i ->> 'done')::boolean, p ->> 'url', v_sent
     from jsonb_array_elements(p -> 'items') i
     join team_members m on m.email = lower(trim(i ->> 'email')) and m.active
-  on conflict (email) do update set period = excluded.period, total = excluded.total, deadline = excluded.deadline,
-    done = excluded.done, url = excluded.url, sent_at = excluded.sent_at;
+  on conflict (email) do update set period = excluded.period, total = excluded.total, sent = excluded.sent,
+    deadline = excluded.deadline, done = excluded.done, url = excluded.url, sent_at = excluded.sent_at;
   get diagnostics v_saved = row_count;
+  insert into infarm360_ping (id, at) values (1, v_sent) on conflict (id) do update set at = excluded.at;
   return jsonb_build_object('usang', false, 'tersimpan', v_saved);
 end;
 $$;

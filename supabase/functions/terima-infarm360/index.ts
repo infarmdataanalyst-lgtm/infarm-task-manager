@@ -1,9 +1,10 @@
 // Supabase Edge Function "terima-infarm360": menerima jumlah penilaian 360 dari website Infarm 360 (28 Des 2026).
 // Tampil di Tugas saya › "Dari Infarm 360". Cara memasang: docs/PANDUAN-INFARM-360.md.
 //
-// Kiriman (POST, sekitar tiap 10 menit) = keadaan lengkap saat itu, bukan perubahan:
+// Kiriman (POST, setiap ada perubahan di Infarm 360 dan tiap jam sebagai cadangan) = keadaan lengkap saat itu, bukan perubahan:
 //   { "sent_at": "2026-12-28T03:00:00Z", "period": "Q4 2026", "deadline": "2027-01-10" | null,
-//     "url": "https://…/penilaian", "items": [{ "email": "…", "total": 5, "done": false }] }
+//     "url": "https://…/penilaian", "items": [{ "email": "…", "total": 5, "sent": 1, "done": false }] }
+// sent = jumlah yang sudah terkirim (boleh tidak ada: pengirim versi lama).
 // items kosong = periode penilaian ditutup, semua baris dihapus (period dan url boleh kosong).
 //
 // Penjaga pintu: "Verify JWT" dimatikan (pengirimnya server lain, bukan akun Supabase), jadi function sendiri yang memeriksa
@@ -15,7 +16,7 @@ const MAX_BYTES = 500_000;
 const MAX_ITEMS = 2000;
 const MAX_AGE_MS = 15 * 60_000;
 
-type Item = { email: string; total: number; done: boolean };
+type Item = { email: string; total: number; sent: number | null; done: boolean };
 type Kiriman = { sent_at: string; period: string | null; deadline: string | null; url: string | null; items: Item[] };
 
 const json = (status: number, body: unknown) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -62,14 +63,16 @@ function check(body: unknown, now: number): Kiriman | string {
   const seen = new Set<string>();
   const clean: Item[] = [];
   for (const it of items) {
-    if (!isObject(it) || !onlyKeys(it, ["email", "total", "done"])) return "bentuk item";
+    if (!isObject(it) || !onlyKeys(it, ["email", "total", "sent", "done"])) return "bentuk item";
     if (typeof it.email !== "string" || it.email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(it.email.trim())) return "email";
     if (!Number.isInteger(it.total) || (it.total as number) < 1 || (it.total as number) > 500) return "total";
     if (typeof it.done !== "boolean") return "done";
+    const sentN = it.sent ?? null;
+    if (sentN !== null && (!Number.isInteger(sentN) || (sentN as number) < 0 || (sentN as number) > (it.total as number))) return "sent";
     const email = it.email.trim().toLowerCase();
     if (seen.has(email)) return "email ganda";
     seen.add(email);
-    clean.push({ email, total: it.total as number, done: it.done });
+    clean.push({ email, total: it.total as number, sent: sentN as number | null, done: it.done });
   }
   return { sent_at: new Date(sent).toISOString(), period: period as string | null, deadline: deadline as string | null, url: url as string | null, items: clean };
 }

@@ -2646,6 +2646,8 @@ body:has(.trial-panel) { padding-bottom: 260px; }
 .i360-mark { display: flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; border: 1px solid var(--brand-light); border-radius: 10px; background: var(--brand-surface); color: var(--brand-primary); }
 .i360-mark img { width: 24px; height: 24px; object-fit: contain; }
 .i360-text { display: flex; flex: 1 1 200px; flex-direction: column; gap: 2px; min-width: 0; }
+.i360-bar { display: block; height: 6px; max-width: 260px; margin-top: 4px; border-radius: 99px; background: var(--zinc-100); overflow: hidden; }
+.i360-bar i { display: block; height: 100%; border-radius: 99px; background: var(--brand-primary); }
 .i360-due { font-size: 13px; white-space: nowrap; }
 .i360-due.late { color: var(--rose-700); }
 .i360-due.today { color: var(--amber-800); }
