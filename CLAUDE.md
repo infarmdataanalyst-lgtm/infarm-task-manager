@@ -499,6 +499,10 @@ Tim Desain (Denny & Arum) memproses task di papan Kanban internal sampai selesai
 > Tetap dua langkah, token pegawai + RLS; pembuatan yang terulang dalam 2 menit tidak ganda. Yang tidak disediakan: hapus/arsip/tutup kartu, lampiran, akun, pengaturan board. **`panduan.ts` dibuat otomatis dari `SECTIONS` di `GuidePage.js`: setiap teks Panduan berubah,
 > jalankan `node scripts/buat-panduan-mcp.js`** lalu deploy ulang function. Peringatan "Melewati tahap"/"mundur" di `pindah_kartu` kini dihitung dari tahap aktif dan tidak muncul saat ke Tertahan. Tanpa perubahan `schema.sql`.
 > **Belum:** keputusan memindah board Desain ke mesin board umum (tabel `cards`; sekarang tetap tabel `tasks`); pindah ke production ("nanti dulu").
+> **28 Des 2026, Dari Infarm 360 (keputusan pemilik proyek 24 Des 2026):** Tugas saya menampilkan pengingat penilaian 360 (`src/components/Infarm360.js`, `src/data/infarm360.js`)
+> dari tabel `infarm360_tasks`, yang diisi website Infarm 360 lewat Edge Function `supabase/functions/terima-infarm360/` → `terima_infarm360()` (kiriman = keadaan lengkap, bukan perubahan).
+> **Hanya jumlah penilaian + deadline + selesai**: jangan tambah nama yang dinilai, sisa, atau skor. **Hanya pemiliknya** yang bisa membaca (juga bukan Admin/Direksi/SPV): jangan masukkan ke
+> Dashboard, Semua tim, Audit, notifikasi, atau konektor Claude, dan jangan dijadikan `cards` (kartu pribadi terlihat SPV/Direksi/Admin). Tanpa tombol selesai/hapus. Pasang: `docs/PANDUAN-INFARM-360.md`.
 
 ## Peran dan akses
 
@@ -762,6 +766,7 @@ src/styles.css             semua style (token Infarm, komponen, responsive)
 supabase/schema.sql        skema v8: tabel, RLS, trigger (riwayat, sesi kerja, aturan kolom), work_minutes(), Storage, Realtime
 supabase/anggota-awal.sql  anggota awal (Gmail Denny, Arum, SPV) — diisi pemilik proyek, dijalankan sekali
 supabase/functions/hapus-lampiran/index.ts  Edge Function harian: pindah lampiran ke Google Drive 30 hari setelah Finish/arsip + bersihkan file yatim
+supabase/functions/terima-infarm360/  Edge Function penerima jumlah penilaian dari Infarm 360 (docs/PANDUAN-INFARM-360.md)
 supabase/functions/mcp/    Edge Function server MCP (konektor Claude): index.ts, server.ts, alat.ts + info.ts (baca), tulis.ts + kartu.ts + desain.ts (ubah), data.ts, logika.ts, panduan.ts (otomatis) (docs/PANDUAN-MCP.md)
 scripts/buat-panduan-mcp.js  membuat panduan.ts untuk konektor Claude dari teks GuidePage.js
 supabase/apps-script/arsip-drive.gs  Google Apps Script (Web app): simpan lampiran satu task ke folder Drive, dipanggil hapus-lampiran
